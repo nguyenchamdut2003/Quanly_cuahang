@@ -308,8 +308,9 @@
       .cc-pay-grid .span-2{grid-column:auto}
     }
   </style>
+  <%- include('../../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body>
+<body class="kv-ui-standard kv-app-typography">
   <%- include('../../partials/header', { activeMenu: activeMenu, user: user }) %>
   <main class="cc-page">
     <section class="cc-shell">

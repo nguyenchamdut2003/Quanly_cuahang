@@ -1,5 +1,6 @@
 ﻿var { LoaiDiaChiKhachHang } = require('../../../models/kiot.model');
 var { normalizeAddress } = require('../../../utils/address');
+var addressTypeLifecycle = require('../../../services/addressTypeLifecycle.service');
 
 function normalizeImportLookupText(value) {
     return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -14,36 +15,11 @@ function slugifyAddressType(value) {
         .toLowerCase() || 'loai_dia_chi';
 }
 
-async function resolveImportAddressType(text, typeState) {
-    typeState = typeState || {};
-    var raw = String(text || '').trim();
-    var key = normalizeImportLookupText(raw || 'Khác');
-
-    if (typeState.lookup[key]) {
-        return typeState.lookup[key].ma_loai;
-    }
-
-    var tenLoai = raw || 'Khác';
-    var baseCode = raw ? slugifyAddressType(raw) : 'khac';
-    var maLoai = baseCode;
-    var suffix = 2;
-
-    while (typeState.codes[maLoai]) {
-        maLoai = baseCode + '_' + suffix;
-        suffix += 1;
-    }
-
-    var created = await LoaiDiaChiKhachHang.create({
-        ma_loai: maLoai,
-        ten_loai: tenLoai,
-        trang_thai: 'active'
-    });
-
-    var type = created.toObject ? created.toObject() : created;
-    typeState.codes[maLoai] = true;
-    typeState.lookup[normalizeImportLookupText(maLoai)] = type;
-    typeState.lookup[normalizeImportLookupText(tenLoai)] = type;
-    return maLoai;
+async function resolveImportAddressType(text, typeState, options) {
+    // Resolve against current shared data, including inactive names/codes.
+    // The old per-file cache cannot authorize a new address assignment.
+    void typeState;
+    return addressTypeLifecycle.resolveImportAddressType(text, options || {});
 }
 
 async function buildImportAddressTypeState() {
@@ -61,14 +37,6 @@ async function buildImportAddressTypeState() {
             state.lookup[normalizeImportLookupText(type.ten_loai)] = type;
         }
     });
-
-    if (!state.lookup[normalizeImportLookupText('khac')] && !state.lookup[normalizeImportLookupText('Khác')]) {
-        var created = await LoaiDiaChiKhachHang.create({ ma_loai: 'khac', ten_loai: 'Khác', trang_thai: 'active' });
-        var type = created.toObject ? created.toObject() : created;
-        state.codes.khac = true;
-        state.lookup[normalizeImportLookupText('khac')] = type;
-        state.lookup[normalizeImportLookupText('Khác')] = type;
-    }
 
     return state;
 }

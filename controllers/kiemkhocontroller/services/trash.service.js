@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { PhieuKiemKho, CTPhieuKiemKho } = require('../../../models/kiot.model');
 const { activeKiemKhoDocumentFilter } = require('../helpers/filter.helper');
-const { rollbackKiemKhoStock } = require('./rollback.service');
+const { rollbackKiemKhoStock, withKiemKhoTransaction } = require('./rollback.service');
 
 function normalizeIds(ids) {
     const raw = Array.isArray(ids) ? ids : [];
@@ -64,12 +64,17 @@ async function moveKiemKhoToTrash(ids, userId) {
     const cleanIds = normalizeIds(ids);
     const tickets = await PhieuKiemKho.find(activeKiemKhoDocumentFilter({ _id: { $in: cleanIds } }));
     let movedCount = 0;
-    for (const ticket of tickets) {
-        await rollbackKiemKhoStock(ticket, userId);
+    for (const selected of tickets) {
+        const moved = await withKiemKhoTransaction(async session => {
+        const ticket = await PhieuKiemKho.findOne(activeKiemKhoDocumentFilter({ _id: selected._id })).session(session);
+        if (!ticket) return;
+        await rollbackKiemKhoStock(ticket, userId, session);
         ticket.trang_thai = 'cancelled';
         ticket.trang_thai_du_lieu = 'inactive';
-        await ticket.save();
-        movedCount += 1;
+        await ticket.save({ session });
+        return true;
+        });
+        if (moved) movedCount += 1;
     }
 
     return { moved_count: movedCount };

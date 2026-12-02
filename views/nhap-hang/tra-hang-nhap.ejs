@@ -163,8 +163,9 @@
     }
     .total-bar strong { font-size: 20px; margin-left: 8px; }
   </style>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body class="admin-body">
+<body class="kv-ui-standard kv-app-typography admin-body">
   <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
   
   <main class="page">

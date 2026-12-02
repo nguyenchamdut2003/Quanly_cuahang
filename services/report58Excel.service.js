@@ -342,7 +342,7 @@ function buildStockLedgerRows(movements, openingState, fallbackUnitCost = 0) {
 async function loadS2cFilterOptions(store = null) {
     const storeId = store?._id;
     const productFilter = { trang_thai: 'active' };
-    const warehouseFilter = { trang_thai: 'active' };
+    const warehouseFilter = {};
     if (storeId) {
         productFilter.cua_hang_id = storeId;
         warehouseFilter.cua_hang_id = storeId;

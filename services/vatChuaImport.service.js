@@ -197,6 +197,7 @@ async function createNhapVatChuaAndIncreaseStock(options = {}, session) {
     throw new Error('Thiếu thông tin nhập vật chứa');
   }
   const existing = linked ? await loadLinkedMovement(NhapVatChua, { ...options, storeId, vatChuaId, qty }, 'nhap', session) : null;
+  const returnAllocations = linked ? await require('./vatChuaIndependentReturn.service').allocateGoodsReturn({ ...options, storeId, vatChuaId, qty }, 'nhap', existing, session) : undefined;
 
   const vatChua = await withSessionQuery(
     VatChua.findOne({
@@ -219,6 +220,7 @@ async function createNhapVatChuaAndIncreaseStock(options = {}, session) {
   const maNhap = existing ? existing.ma_nhap_vat_chua : await makeNhapVatChuaCode(storeId, session);
   const values = {
     ma_nhap_vat_chua: maNhap,
+    return_allocations: returnAllocations,
     loai_nhap: options.loaiNhap || 'mua_moi',
     doi_tuong_type: options.doiTuongType || 'none',
     doi_tuong_id: options.doiTuongId || undefined,

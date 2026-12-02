@@ -1,0 +1,1342 @@
+/* Customer-only layout and states. Typography and text controls use the
+   shared opt-in classes in typography.css and form-standard.css. */
+.kv-ui-standard.kv-customer-page :is(.kv-page-title, .kv-modal-title,
+  .kv-section-title, .kv-form-label, .kv-form-choice),
+.kv-ui-standard.kv-customer-page .kv-table-text :where(th) {
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .customer-detail {
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .customer-detail-fields > div {
+  min-width: 0;
+}
+
+.kv-customer-page .customer-detail-fields .kv-body-text {
+  overflow-wrap: anywhere;
+}
+
+/* Keep one shared control border, including the filter's composite ranges. */
+.kv-customer-page .customer-search {
+  position: relative;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.kv-customer-page .customer-search > span {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+}
+
+.kv-customer-page .customer-search .kv-form-control {
+  padding-inline-start: 36px;
+}
+
+.kv-customer-page .range-row .kv-form-control {
+  --kv-control-border-width: 0;
+  --kv-control-radius: 0;
+}
+
+.kv-customer-page .auto-code-preview {
+  height: var(--kv-control-height-normal);
+  color: var(--kv-text-muted);
+}
+
+.kv-customer-page .customer-form-field {
+  --kv-control-textarea-min-height: 80px;
+}
+
+.kv-customer-page .customer-pay-field {
+  --kv-control-textarea-min-height: 48px;
+}
+
+/* Generated GHN controls inherit the compact variant inside address cells. */
+.kv-customer-page .customer-address-table .address-combobox {
+  --kv-control-height-normal: var(--kv-control-height-compact);
+}
+
+.kv-customer-page .address-combobox .kv-form-control {
+  padding-inline-end: 34px;
+}
+
+.kv-customer-page .warehouse-table td > .address-combobox .address-combobox-toggle {
+  top: 1px;
+  right: 1px;
+  height: calc(100% - 2px);
+}
+
+.kv-customer-page .warehouse-table select.kv-form-control {
+  padding-inline-end: 28px;
+}
+
+/* Fetched panels remain within the list's existing horizontal scroll area. */
+.kv-customer-page .customer-table-wrap:has(.kv-inline-detail-tr),
+.kv-customer-page .customer-table-wrap:has(.product-detail-row) {
+  overflow-x: auto;
+}
+
+.kv-customer-page .customer-address-toolbar {
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  margin:0 0 10px;
+}
+
+.kv-customer-page .customer-import-wrap {
+  position:relative;
+  display:inline-flex;
+}
+
+.kv-customer-page .customer-import-menu {
+  position:absolute;
+  top:calc(100% + 6px);
+  right:0;
+  min-width:180px;
+  display:none;
+  z-index:20;
+  border:1px solid #d0d5dd;
+  border-radius:8px;
+  background:#fff;
+  box-shadow:0 14px 30px rgba(16,24,40,.15);
+  overflow:hidden;
+}
+
+.kv-customer-page .customer-import-menu.is-open {
+  display:block;
+}
+
+.kv-customer-page .customer-import-menu button,
+.kv-customer-page .customer-import-menu a {
+  display:block;
+  width:100%;
+  border:0;
+  background:#fff;
+  text-align:left;
+  padding:10px 14px;
+  color: var(--kv-text-primary);
+  text-decoration:none;
+  cursor:pointer;
+}
+
+.kv-customer-page .customer-import-menu button:hover,
+.kv-customer-page .customer-import-menu a:hover {
+  background:#f8fafc;
+}
+
+.kv-customer-page .customer-import-menu a + button {
+  border-top:1px solid #f2f4f7;
+}
+
+.kv-customer-page .customer-pagination {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 14px;
+  border-top:1px solid #e5e7eb;
+  background:#fff;
+  color: var(--kv-text-secondary);
+}
+
+.kv-customer-page .customer-pagination__actions {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+
+.kv-customer-page .customer-page-link {
+  min-width:34px;
+  height:34px;
+  border:1px solid #d0d5dd;
+  border-radius:6px;
+  background:#fff;
+  color: var(--kv-text-secondary);
+  text-decoration:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 10px;
+}
+
+.kv-customer-page .customer-page-link.is-active {
+  background:#0070f4;
+  border-color:#0070f4;
+  color:#fff;
+}
+
+.kv-customer-page .customer-page-link.is-disabled {
+  pointer-events:none;
+  opacity:.45;
+}
+
+.kv-customer-page .customer-advance-link {
+  border:0;
+  background:transparent;
+  color:#2563eb;
+  cursor:pointer;
+  padding:0;
+  text-align:right;
+  width:100%;
+}
+
+.kv-customer-page .customer-advance-link:hover {
+  color:#1d4ed8;
+  text-decoration:underline;
+}
+
+.kv-customer-page .customer-money-positive {
+  color:#b42318;
+}
+
+.kv-customer-page .customer-money-negative {
+  color:#027a48;
+}
+
+.kv-customer-page .store-delete-modal-overlay {
+  position:fixed;
+  inset:0;
+  z-index:1600;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  background:rgba(15,23,42,.45);
+  padding:24px;
+}
+
+.kv-customer-page .store-delete-modal-overlay.is-visible {
+  display:flex;
+}
+
+.kv-customer-page .store-delete-modal {
+  width:min(760px,calc(100vw - 24px));
+  max-height:calc(100vh - 48px);
+  display:flex;
+  flex-direction:column;
+  background:#fff;
+  border-radius:10px;
+  box-shadow:0 20px 60px rgba(15,23,42,.28);
+  overflow:hidden;
+}
+
+.kv-customer-page .store-delete-modal-header,
+.kv-customer-page .store-delete-modal-footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:16px 20px;
+  border-bottom:1px solid #e5e7eb;
+}
+
+.kv-customer-page .store-delete-modal-footer {
+  justify-content:flex-end;
+  border-top:1px solid #e5e7eb;
+  border-bottom:0;
+  background:#f8fafc;
+}
+
+.kv-customer-page .store-delete-modal-header h3 {
+  margin:0;
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .store-delete-modal-close {
+  border:0;
+  background:transparent;
+  color:#94a3b8;
+  font-size:28px;
+  font-weight:700;
+  line-height:1;
+  cursor:pointer;
+}
+
+.kv-customer-page .store-delete-modal-body {
+  padding:18px 20px;
+  overflow:auto;
+}
+
+.kv-customer-page .store-delete-message {
+  margin:0 0 12px;
+  color: var(--kv-text-secondary);
+}
+
+.kv-customer-page .store-delete-message.is-error {
+  color:#d92d20;
+}
+
+.kv-customer-page .store-delete-target-list {
+  margin:0 0 14px;
+  padding-left:18px;
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .store-delete-relations-table {
+  width:100%;
+  border-collapse:collapse;
+  border:1px solid #e2e8f0;
+  border-radius:8px;
+  overflow:hidden;
+}
+
+.kv-customer-page .store-delete-relations-table th,
+.kv-customer-page .store-delete-relations-table td {
+  padding:10px 12px;
+  border-bottom:1px solid #e2e8f0;
+  text-align:left;
+}
+
+.kv-customer-page .store-delete-relations-table th {
+  background:#f1f5f9;
+  color: var(--kv-text-secondary);
+}
+
+.kv-customer-page .store-delete-relations-table td:nth-child(2),
+.kv-customer-page .store-delete-relations-table th:nth-child(2) {
+  text-align:right;
+  width:120px;
+}
+
+.kv-customer-page .customer-address-table {
+  table-layout:fixed;
+}
+
+.kv-customer-page .customer-address-table th:nth-child(1),
+.kv-customer-page .customer-address-table td:nth-child(1) {
+  width:150px;
+  max-width:150px;
+}
+
+.kv-customer-page .customer-address-table th:nth-child(2),
+.kv-customer-page .customer-address-table td:nth-child(2) {
+  width:120px;
+  max-width:120px;
+}
+
+.kv-customer-page .customer-address-table td:nth-child(2) > input {
+  letter-spacing:0;
+  padding:0 8px;
+}
+
+.kv-customer-page .customer-address-table th:nth-child(3),
+.kv-customer-page .customer-address-table td:nth-child(3) {
+  width:160px;
+  max-width:160px;
+}
+
+.kv-customer-page .customer-address-table th:nth-child(4),
+.kv-customer-page .customer-address-table td:nth-child(4) {
+  width:180px;
+  max-width:180px;
+}
+
+.kv-customer-page .customer-address-table th:nth-child(6),
+.kv-customer-page .customer-address-table td:nth-child(6) {
+  width:140px;
+  max-width:140px;
+  white-space:nowrap;
+  padding-left:8px;
+  padding-right:8px;
+}
+
+.kv-customer-page .customer-address-table th:nth-child(7),
+.kv-customer-page .customer-address-table td:nth-child(7) {
+  width:92px;
+  max-width:92px;
+}
+
+.kv-customer-page .customer-address-table th:nth-child(8),
+.kv-customer-page .customer-address-table td:nth-child(8) {
+  width:150px;
+  max-width:150px;
+  min-width:150px;
+}
+
+.kv-customer-page .customer-address-table td:nth-child(8).warehouse-action-cell {
+  padding-left:6px!important;
+  padding-right:6px!important;
+}
+
+.kv-customer-page .customer-address-table td:nth-child(8) .warehouse-action-buttons {
+  gap:6px;
+  justify-content:center;
+  flex-wrap:nowrap;
+}
+
+.kv-customer-page .address-type-list {
+  display:grid;
+  gap:8px;
+  max-height:280px;
+  overflow:auto;
+}
+
+.kv-customer-page .address-type-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:8px;
+  align-items:center;
+  border:1px solid #e2e8f0;
+  border-radius:6px;
+  padding:8px;
+}
+
+.kv-customer-page .address-type-row.is-default {
+  background:#f8fafc;
+}
+
+.kv-customer-page .address-type-name {
+}
+
+.kv-customer-page .address-type-code {
+  margin-top:2px;
+}
+
+.kv-customer-page .address-type-actions {
+  display:flex;
+  gap:6px;
+}
+
+.kv-customer-page .address-type-badge {
+  display:inline-flex;
+  align-items:center;
+  height:24px;
+  border-radius:999px;
+  background:#eaf2ff;
+  color:#0058d4;
+  padding:0 8px;
+}
+
+.kv-customer-page #addressTypeModalOverlay .group-modal {
+  width:min(760px,calc(100vw - 96px));
+  max-width:calc(100vw - 96px);
+}
+
+.kv-customer-page #addressTypeModalOverlay .group-modal-body {
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+  align-items:start;
+  gap:14px 18px;
+}
+
+.kv-customer-page #addressTypeModalOverlay .address-type-list {
+  grid-row:span 2;
+  max-height:420px;
+}
+
+.kv-customer-page #addressTypeModalOverlay .address-type-row {
+  padding:12px;
+}
+
+.kv-customer-page .address-type-form-panel {
+  display:grid;
+  gap:14px;
+  align-self:start;
+}
+
+.kv-customer-page #addressTypeModalOverlay .group-modal-footer {
+  justify-content:space-between;
+}
+
+    @media (max-width:900px){
+.kv-customer-page #addressTypeModalOverlay .group-modal {
+  width:min(520px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+}
+
+.kv-customer-page #addressTypeModalOverlay .group-modal-body {
+  grid-template-columns:1fr;
+}
+
+.kv-customer-page #addressTypeModalOverlay .address-type-list {
+  grid-row:auto;
+  max-height:280px;
+}
+
+.kv-customer-page .address-type-form-panel {
+  gap:10px;
+}
+
+.kv-customer-page #addressTypeModalOverlay .group-modal-footer {
+  justify-content:flex-end;
+}
+
+    }
+.kv-customer-page .debt-period-modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.45);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.kv-customer-page .debt-period-modal-overlay.is-open {
+  display: flex;
+}
+
+.kv-customer-page .debt-period-modal {
+  width: min(420px, 100%);
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+  overflow: hidden;
+}
+
+.kv-customer-page .debt-period-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.kv-customer-page .debt-period-modal__header h3 {
+  margin: 0;
+}
+
+.kv-customer-page .debt-period-modal__close {
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: #64748b;
+}
+
+.kv-customer-page .debt-period-modal__body {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.kv-customer-page .debt-period-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.kv-customer-page .debt-period-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.kv-customer-page .debt-period-field {
+  display: grid;
+  gap: 4px;
+}
+
+.kv-customer-page .debt-period-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.kv-customer-page #addCustomerModalOverlay .modal-content.customer-create-modal {
+  width: min(900px, calc(100vw - 96px)) !important;
+  max-width: calc(100vw - 96px) !important;
+}
+
+.kv-customer-page #addCustomerModalOverlay .customer-form-main {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kv-customer-page #addCustomerModalOverlay .customer-form-field.form-row-full {
+  grid-column: 1 / -1;
+}
+
+
+    /* Mobile — Khách hàng (desktop giữ nguyên) */
+    @media (max-width: 900px) {
+.kv-customer-page main.customer-page.admin-shell {
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 8px !important;
+}
+
+.kv-customer-page main.customer-page .customer-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  grid-template-columns: none !important;
+}
+
+.kv-customer-page main.customer-page .customer-filter {
+  width: 100%;
+  padding: 12px;
+  border-right: 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.kv-customer-page main.customer-page .customer-filter h2 {
+  margin-bottom: 12px;
+}
+
+.kv-customer-page main.customer-page .customer-filter-section {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  gap: 6px;
+}
+
+.kv-customer-page main.customer-page .customer-filter form {
+  gap: 6px;
+}
+
+.kv-customer-page main.customer-page .custom-date-range {
+  grid-template-columns: 1fr;
+}
+
+.kv-customer-page main.customer-page .customer-filter h4 {
+  margin: 10px 0 6px;
+}
+
+.kv-customer-page main.customer-page .customer-filter .pill-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kv-customer-page main.customer-page .customer-filter .pill-btn {
+  flex: 1 1 calc(33.333% - 4px);
+  min-width: 0;
+  padding: 0 6px;
+  height: 32px;
+}
+
+.kv-customer-page main.customer-page .range-stack {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.kv-customer-page main.customer-page .customer-filter .filter-control,
+.kv-customer-page main.customer-page .customer-filter select,
+.kv-customer-page main.customer-page .customer-filter input[type="text"],
+.kv-customer-page main.customer-page .customer-filter input[type="number"],
+.kv-customer-page main.customer-page .customer-filter input[type="date"] {
+  width: 100%;
+  max-width: 100%;
+}
+
+.kv-customer-page main.customer-page .customer-filter .btn {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.kv-customer-page main.customer-page .customer-filter .btn-primary {
+  color: #fff;
+}
+
+.kv-customer-page main.customer-page .customer-content {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 0 24px;
+}
+
+.kv-customer-page main.customer-page .customer-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.kv-customer-page main.customer-page .customer-search {
+  width: 100% !important;
+  max-width: none;
+}
+
+.kv-customer-page main.customer-page .customer-toolbar-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.kv-customer-page main.customer-page .customer-toolbar-actions > .btn-primary,
+.kv-customer-page main.customer-page .customer-toolbar-actions > #openAddCustomerModal {
+  grid-column: 1 / -1;
+}
+
+.kv-customer-page main.customer-page .customer-import-wrap {
+  display: block;
+  width: 100%;
+}
+
+.kv-customer-page main.customer-page .customer-import-wrap > .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.kv-customer-page main.customer-page .customer-import-menu {
+  left: 0;
+  right: 0;
+  min-width: 0;
+  width: 100%;
+}
+
+.kv-customer-page main.customer-page .customer-toolbar-actions > a.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kv-customer-page main.customer-page .customer-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.kv-customer-page main.customer-page .customer-table {
+  min-width: 980px;
+}
+
+.kv-customer-page .debt-period-range {
+  grid-template-columns: 1fr;
+}
+
+.kv-customer-page .customer-create-modal {
+  width: min(640px, calc(100vw - 16px)) !important;
+  max-width: calc(100vw - 16px) !important;
+}
+
+.kv-customer-page #addCustomerModalOverlay .customer-form-main {
+  grid-template-columns: 1fr;
+}
+
+    }
+    @media (max-width: 520px) {
+.kv-customer-page main.customer-page .customer-filter .pill-btn {
+  flex: 1 1 calc(50% - 4px);
+}
+
+    }
+.kv-customer-page .customer-debt-toolbar {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin-bottom:10px;
+  flex-wrap:wrap;
+}
+
+.kv-customer-page .customer-debt-summary {
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+}
+
+.kv-customer-page .customer-debt-summary-label {
+  color: var(--kv-text-muted);
+  text-transform:uppercase;
+  letter-spacing:.02em;
+}
+
+.kv-customer-page .customer-debt-summary-value {
+  color:#b42318;
+}
+
+.kv-customer-page .customer-debt-actions {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+
+.kv-customer-page .customer-pay-modal-overlay {
+  position:fixed;
+  inset:0;
+  z-index:1700;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  background:rgba(15,23,42,.45);
+  padding:18px;
+}
+
+.kv-customer-page .customer-pay-modal-overlay.is-open {
+  display:flex;
+}
+
+.kv-customer-page .customer-pay-modal {
+  width:min(920px,calc(100vw - 24px));
+  max-height:calc(100vh - 36px);
+  display:flex;
+  flex-direction:column;
+  background:#fff;
+  border-radius:10px;
+  box-shadow:0 20px 60px rgba(15,23,42,.28);
+  overflow:hidden;
+}
+
+.kv-customer-page .customer-pay-header {
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  align-items:flex-start;
+  padding:18px 24px 10px;
+  border-bottom:1px solid #eef2f6;
+}
+
+.kv-customer-page .customer-pay-title {
+  margin:0 0 4px;
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .customer-pay-subtitle {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+
+.kv-customer-page .customer-pay-debt-badge {
+  padding:2px 7px;
+  border-radius:4px;
+  background:#f1f5f9;
+}
+
+.kv-customer-page .customer-pay-close {
+  border:0;
+  background:transparent;
+  color:#4b5563;
+  font-size:30px;
+  line-height:1;
+  cursor:pointer;
+}
+
+.kv-customer-page .customer-pay-body {
+  padding:0 24px 12px;
+  overflow:auto;
+}
+
+.kv-customer-page .customer-pay-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px 22px;
+}
+
+.kv-customer-page .customer-pay-field {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  color: var(--kv-text-secondary);
+}
+
+.kv-customer-page .customer-pay-field-full {
+  grid-column:1/-1;
+}
+
+.kv-customer-page .customer-pay-input-wrap {
+  position:relative;
+}
+
+.kv-customer-page .customer-pay-readonly {
+  --kv-control-readonly-background: #f1f5f9;
+  text-align: right;
+}
+
+.kv-customer-page .customer-pay-icons {
+  position:absolute;
+  right:10px;
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  gap:10px;
+  color:#4b5563;
+}
+
+.kv-customer-page .customer-pay-check {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  margin:14px 0 6px;
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .customer-pay-check input {
+  width:14px;
+  height:14px;
+  accent-color:#0070f4;
+}
+
+.kv-customer-page .customer-pay-reconcile-note {
+  margin:0 0 8px;
+  color: var(--kv-text-muted);
+}
+
+.kv-customer-page .customer-pay-reconcile-note strong {
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .customer-pay-table-wrap {
+  border-top:0;
+  min-height:150px;
+  background:#fff;
+}
+
+.kv-customer-page .customer-pay-table-wrap table {
+  min-width:820px;
+}
+
+.kv-customer-page .customer-pay-table-wrap th {
+  background:#f1f3f5!important;
+  height:38px;
+  color: var(--kv-text-secondary);
+}
+
+.kv-customer-page .customer-pay-table-wrap td {
+  height:40px;
+}
+
+.kv-customer-page .customer-pay-row-input {
+  width:88px;
+  text-align:right;
+}
+
+.kv-customer-page .customer-pay-total-row td {
+  border-top:1px solid #e5e7eb;
+}
+
+.kv-customer-page .customer-pay-unallocated-row td {
+  border-bottom:0;
+}
+
+.kv-customer-page .customer-pay-empty {
+  display:grid;
+  place-items:center;
+  gap:14px;
+  min-height:180px;
+  color: var(--kv-text-primary);
+}
+
+.kv-customer-page .customer-pay-empty-icon {
+  width:92px;
+  height:92px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:#eff6ff;
+  color:#1d7ff5;
+  font-size:42px;
+}
+
+.kv-customer-page .customer-pay-footer {
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  padding:12px 24px;
+  border-top:1px solid #eef2f6;
+  background:#f8fafc;
+}
+
+.kv-customer-page .customer-pay-footer button:disabled {
+  opacity:.5;
+  cursor:not-allowed;
+}
+
+.kv-customer-page .customer-muted-cell {
+  margin-top:2px;
+}
+
+.kv-customer-page .customer-pay-remaining-hint {
+  display:block;
+  margin-top:4px;
+}
+
+    @media (max-width:720px){
+.kv-customer-page .customer-pay-grid {
+  grid-template-columns:1fr;
+}
+
+    }
+
+
+.kv-customer-page .customer-advance-modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: rgba(15, 23, 42, 0.45);
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow: auto;
+}
+
+.kv-customer-page .customer-advance-modal-overlay.is-open {
+  display: flex;
+}
+
+.kv-customer-page .customer-advance-modal {
+  width: min(1100px, 100%);
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+  overflow: hidden;
+  margin-top: 24px;
+}
+
+.kv-customer-page .customer-advance-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.kv-customer-page .customer-advance-modal__header h3 {
+  margin: 0;
+}
+
+.kv-customer-page .customer-advance-modal__close {
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: #64748b;
+}
+
+.kv-customer-page .customer-advance-modal__body {
+  padding: 16px;
+}
+
+.kv-customer-page .customer-advance-modal__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.kv-customer-page .customer-advance-modal__desc {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kv-customer-page .customer-advance-modal__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.kv-customer-page .customer-advance-modal__table-wrap {
+  overflow: auto;
+  max-height: min(520px, calc(100vh - 220px));
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.kv-customer-page .customer-advance-modal__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.kv-customer-page .customer-advance-modal__table th,
+.kv-customer-page .customer-advance-modal__table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #eef2f7;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.kv-customer-page .customer-advance-modal__table th {
+  background: #f8fafc;
+  color: var(--kv-text-secondary);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.kv-customer-page .customer-advance-modal__table td.num,
+.kv-customer-page .customer-advance-modal__table th.num {
+  text-align: right;
+}
+
+.kv-customer-page .customer-advance-modal__table th.note,
+.kv-customer-page .customer-advance-modal__table td.note {
+  width: 180px;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kv-customer-page .customer-advance-modal__table th.actions,
+.kv-customer-page .customer-advance-modal__table td.actions {
+  width: 64px;
+  text-align: center;
+  overflow: visible;
+  white-space: normal;
+}
+
+.kv-customer-page .customer-advance-action-menu {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.kv-customer-page .customer-advance-more-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #cfd8e3;
+  background: #fff;
+  color: #344054;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0;
+}
+
+.kv-customer-page .customer-advance-more-btn:hover,
+.kv-customer-page .customer-advance-action-menu.is-open .customer-advance-more-btn {
+  border-color: #0070f4;
+  color: #006dff;
+  background: #eff6ff;
+}
+
+.kv-customer-page .customer-advance-more-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.kv-customer-page .customer-advance-action-dropdown {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1500;
+  display: none;
+  min-width: 168px;
+  padding: 6px;
+  border: 1px solid #d9e2ec;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, .16);
+}
+
+.kv-customer-page .customer-advance-action-menu.is-open .customer-advance-action-dropdown {
+  display: block;
+}
+
+.kv-customer-page .customer-advance-menu-item {
+  width: 100%;
+  min-height: 34px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--kv-text-primary);
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kv-customer-page .customer-advance-menu-item:hover {
+  background: #f1f5f9;
+  color: #006dff;
+}
+
+.kv-customer-page .customer-advance-modal__empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--kv-text-muted);
+}
+
+.kv-customer-page .customer-advance-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.kv-customer-page .customer-advance-create-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  background: rgba(15, 23, 42, 0.45);
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow: auto;
+}
+
+.kv-customer-page .customer-advance-create-overlay.is-open {
+  display: flex;
+}
+
+.kv-customer-page .customer-advance-create-modal {
+  width: min(560px, 100%);
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+  overflow: hidden;
+  margin-top: 40px;
+}
+
+.kv-customer-page .customer-advance-create-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.kv-customer-page .customer-advance-create-modal__header h3 {
+  margin: 0;
+}
+
+.kv-customer-page .customer-advance-create-modal__close {
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: #64748b;
+}
+
+.kv-customer-page .customer-advance-create-modal__body {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.kv-customer-page .customer-advance-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kv-customer-page .customer-advance-create-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--kv-text-secondary);
+}
+
+.kv-customer-page .customer-advance-create-grid label.full {
+  grid-column: 1 / -1;
+}
+
+.kv-customer-page .customer-advance-create-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.kv-customer-page .customer-advance-action-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1450;
+  background: rgba(15, 23, 42, 0.45);
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow: auto;
+}
+
+.kv-customer-page .customer-advance-action-overlay.is-open {
+  display: flex;
+}
+
+.kv-customer-page .customer-advance-offset-modal {
+  width: min(980px, 100%);
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+  overflow: hidden;
+  margin-top: 24px;
+}
+
+.kv-customer-page .customer-advance-offset-body {
+  padding: 16px;
+}
+
+.kv-customer-page .customer-advance-offset-hint {
+  margin: 12px 0 8px;
+}
+
+.kv-customer-page .customer-advance-offset-table-wrap {
+  max-height: min(360px, 45vh);
+  overflow: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.kv-customer-page .customer-advance-offset-table th,
+.kv-customer-page .customer-advance-offset-table td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.kv-customer-page .customer-advance-offset-table td.text-right {
+  font-variant-numeric: tabular-nums;
+}
+
+.kv-customer-page .customer-advance-offset-code-cell {
+  min-width: 118px;
+}
+
+.kv-customer-page .customer-advance-offset-code {
+  display: block;
+  color: var(--kv-text-primary);
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+}
+
+.kv-customer-page .customer-advance-offset-type {
+  display: block;
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.kv-customer-page .customer-advance-offset-form .customer-advance-create-grid {
+  margin-bottom: 0;
+}
+
+.kv-customer-page #customerAdvanceCreateAmount,
+.kv-customer-page #customerAdvanceOffsetAmount,
+.kv-customer-page #customerAdvanceOffsetRemain,
+.kv-customer-page #customerAdvanceRefundRemain,
+.kv-customer-page #customerAdvanceRefundAmount {
+  cursor: default;
+}
+
+  @media (max-width: 640px) {
+.kv-customer-page .customer-advance-create-grid {
+  grid-template-columns: 1fr;
+}
+
+  }

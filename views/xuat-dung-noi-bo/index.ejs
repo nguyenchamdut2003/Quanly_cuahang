@@ -6,89 +6,16 @@
   <title>Xuất dùng nội bộ</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/buttons.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
-  <style>
-    .xnb-page{min-height:calc(100vh - 58px);box-sizing:border-box;background:#f8fafc;display:grid;grid-template-columns:300px minmax(0,1fr);gap:0;padding:0}
-    .xnb-sidebar{background:#f8fafc;border-right:1px solid #e2e8f0;padding:16px 14px;overflow:auto}
-    .xnb-title{font-size:20px;font-weight:800;color:#1e293b;margin:0 0 16px}
-    .filter-block{display:grid;gap:8px;margin:0 0 16px;padding-bottom:16px;border-bottom:1px solid #f1f5f9}
-    .filter-block:last-child{border-bottom:0}
-    .filter-title{font-size:13px;font-weight:700;color:#475569;margin:0}
-    .check-filter{display:flex;align-items:center;gap:8px;margin:2px 0;color:#334155;font-size:13px;font-weight:500}
-    .check-filter input,.radio-filter input{width:15px;height:15px;accent-color:#3b82f6}
-    .radio-filter{display:flex;align-items:center;gap:8px;margin:2px 0;color:#334155;font-size:13px;font-weight:500}
-    .radio-filter span{flex:1;height:36px;display:flex;align-items:center;justify-content:space-between;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:0 12px;color:#1e293b;font-size:13px}
-    .filter-control{width:100%;height:36px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#1e293b;padding:0 12px;font-size:13px;outline:none}
-    .filter-control:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
-    .xnb-filter-actions{display:grid;gap:8px;margin-top:2px}
-    .xnb-filter-actions .btn{width:100%;height:46px;font-size:14px;font-weight:800}
-    .xnb-main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:14px 16px 0;background:#f8fafc}
-    .xnb-toolbar{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:8px}
-    .xnb-search{position:relative;width:min(300px,23vw);flex:0 0 auto}
-    .xnb-search i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#64748b}
-    .xnb-search input{width:100%;height:44px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:0 44px 0 42px;font-size:14px;outline:none}
-    .xnb-search input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
-    .xnb-search button{position:absolute;right:8px;top:8px;width:28px;height:28px;border:none;background:#fff;color:#64748b;border-radius:4px;cursor:pointer}
-    .toolbar-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
-    .kv-btn{height:40px;border:1px solid #cfd8e3;background:#fff;border-radius:6px;padding:0 14px;color:#374151;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:7px;cursor:pointer;text-decoration:none}
-    .kv-btn.small{height:30px;padding:0 10px;font-size:12px}
-    .kv-btn.primary{border-color:#86bfff;color:#0070f4}.kv-btn:hover{background:#f8fbff;border-color:#8fc2ff;color:#0070f4}
-    .kv-btn.danger{border-color:#fecaca;background:#b42318;color:#fff}.kv-btn.danger:hover{background:#991b1b;border-color:#fca5a5;color:#fff}
-    .toolbar-actions .xnb-delete-btn{display:inline-flex!important;background:#d92d20!important;color:#fff!important;border-color:#d92d20!important;visibility:visible!important;opacity:1!important}
-    .toolbar-actions .xnb-delete-btn:hover{background:#b42318!important;border-color:#b42318!important;color:#fff!important}
-    .kv-btn[hidden]{display:none}
-    .xnb-table-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:4px 4px 0 0;box-shadow:0 8px 22px rgba(15,23,42,.04);overflow:auto}
-    .xnb-toolbar-summary{height:44px;min-width:360px;flex:1;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 14px;color:#374151;font-size:13px;background:#fff;border:1px solid #cbd5e1;border-radius:8px}
-    .xnb-toolbar-summary strong{font-size:18px;color:#111827;white-space:nowrap}
-    .xnb-table{width:100%;min-width:980px;border-collapse:collapse}
-    .xnb-table th{position:sticky;top:0;background:#f1f7ff;color:#1e293b;font-size:13px;font-weight:800;text-align:left;padding:12px 14px;border-bottom:1px solid #d8e8fb}
-    .xnb-table td{height:54px;padding:0 14px;border-bottom:1px solid #edf0f3;color:#1e293b;font-size:13px}
-    .xnb-row{cursor:pointer}.xnb-row:hover td{background:#f8fbff}
-    .check-col{width:36px;text-align:center}.row-check{width:16px;height:16px;accent-color:#0070f4}
-    .num{text-align:right;font-weight:600;color:#4b5563}.badge-status{display:inline-flex;align-items:center;height:24px;border-radius:5px;background:#eef2f7;color:#374151;padding:0 8px;font-size:12px;font-weight:700}
-    .empty-state{height:100%;min-height:460px;display:flex;align-items:center;justify-content:center;text-align:center;color:#374151}
-    .empty-box i{width:72px;height:72px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#e9f5ff;color:#4d9fe8;font-size:34px;box-shadow:0 0 0 12px rgba(233,245,255,.55);margin-bottom:22px}
-    .empty-box strong{display:block;margin-bottom:8px;font-size:15px}
-    .xnb-detail-row td{height:auto;padding:0;background:#fff;border:1px solid #1677ff;border-top:0}
-    .xnb-detail{background:#fff;padding:18px 22px 20px}
-    .xnb-detail-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
-    .xnb-detail-title{font-size:15px;font-weight:800;color:#111827}
-    .xnb-detail-total{display:flex;gap:18px;font-size:13px;color:#475467}.xnb-detail-total b{color:#111827;font-size:15px}
-    .detail-table{width:100%;border-collapse:collapse}.detail-table th{background:#eaf3ff;color:#374151;text-align:left;font-size:13px;padding:9px 10px;border-bottom:1px solid #d8e8fb}.detail-table td{height:auto;padding:9px 10px;border-bottom:1px solid #edf0f3;font-size:13px;color:#374151}.detail-table .num{text-align:left}
-    .xnb-detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
-    .xnb-vat-chua-block{margin-top:14px}
-    .xnb-vat-chua-title{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:800;color:#374151}
-    .summary-actions{display:flex;align-items:center;gap:12px}
-    .summary-modal{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:1200;padding:24px}
-    .summary-modal.is-open{display:flex}
-    .summary-card{width:min(820px,100%);max-height:calc(100vh - 48px);background:#fff;border-radius:8px;box-shadow:0 18px 44px rgba(15,23,42,.25);display:flex;flex-direction:column;overflow:hidden}
-    .summary-head{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #e5e7eb}
-    .summary-title{font-size:16px;font-weight:800;color:#111827}.summary-sub{font-size:12px;color:#667085;margin-top:3px}
-    .summary-close{width:32px;height:32px;border:1px solid #d1d5db;border-radius:6px;background:#fff;cursor:pointer;color:#374151}
-    .summary-body{padding:16px;overflow:auto}
-    .summary-total{display:flex;justify-content:flex-end;gap:22px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:6px;padding:12px 14px;margin-bottom:12px;font-size:13px;color:#475467}
-    .summary-total b{color:#111827;font-size:16px}
-    .xnb-trash-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1450;align-items:center;justify-content:center;padding:16px}
-    .xnb-trash-overlay.is-open{display:flex}
-    .xnb-trash-modal{width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 32px);background:#fff;border-radius:12px;box-shadow:0 20px 60px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden}
-    .xnb-trash-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 12px;border-bottom:1px solid #e5e9ee}
-    .xnb-trash-head h3{margin:0;font-size:18px;font-weight:800;color:#111827}
-    .xnb-trash-close{border:0;background:transparent;color:#667085;font-size:26px;line-height:1;cursor:pointer}
-    .xnb-trash-body{padding:14px 22px 18px;overflow:auto}
-    .xnb-trash-desc{margin:0;font-size:13px;line-height:1.5;color:#475467}
-    .xnb-trash-foot{display:flex!important;align-items:center;justify-content:flex-end;gap:8px;padding:12px 22px 18px;border-top:1px solid #e5e9ee;flex:0 0 auto;background:#fff}
-    .xnb-trash-foot .btn{display:inline-flex!important;align-items:center;justify-content:center;min-width:74px;visibility:visible!important;opacity:1!important}
-    .xnb-trash-foot .btn.danger{background:#d92d20;color:#fff;border-color:#d92d20}
-    .xnb-footer{min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#475569;font-size:14px;background:#fff;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 4px 4px;padding:0 12px;margin-bottom:14px}
-    .xnb-page-size{font-weight:600}
-    .xnb-pagination{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    .xnb-page-link{min-width:46px;height:28px;padding:0 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#111827;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
-    .xnb-page-link.is-disabled{color:#94a3b8;background:#f8fafc;cursor:not-allowed}
-    .xnb-page-current{font-weight:800;color:#111827}
-  </style>
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/xuat-dung-noi-bo.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
 </head>
-<body>
-  <%- include('../partials/header') %>
+<body class="kv-store-list-ui kv-app-typography kv-ui-standard kv-ui-standard--responsive kv-internal-export-page kv-internal-export-list">
+  <%- include('../partials/header', { skipResponsiveStylesheet: true }) %>
   <%
     const safePagination = locals.pagination || { page: 1, totalPages: 1, total: 0, from: 0, to: 0, limit: 10 };
     const pageHref = page => {
@@ -110,99 +37,105 @@
     const formatVnd = value => `${Number(value || 0).toLocaleString('vi-VN')} VNĐ`;
   %>
 
-  <form class="xnb-page" method="GET" action="/xuat-dung-noi-bo" id="filterForm">
+  <form class="xnb-page kv-list-layout" method="GET" action="/xuat-dung-noi-bo" id="filterForm">
     <input type="hidden" name="page" id="xnbPageInput" value="<%= safePagination.page %>">
-    <aside class="xnb-sidebar">
-      <h1 class="xnb-title">Xuất dùng nội bộ</h1>
-      <div class="filter-block">
-        <div class="filter-title">Trạng thái</div>
-        <label class="check-filter"><input type="checkbox" name="trang_thai" value="draft" <%= selectedStatuses.includes('draft') ? 'checked' : '' %> onchange="submitFilters()"> Phiếu tạm</label>
-        <label class="check-filter"><input type="checkbox" name="trang_thai" value="completed" <%= selectedStatuses.includes('completed') ? 'checked' : '' %> onchange="submitFilters()"> Hoàn thành</label>
-        <label class="check-filter"><input type="checkbox" name="trang_thai" value="cancelled" <%= selectedStatuses.includes('cancelled') ? 'checked' : '' %> onchange="submitFilters()"> Đã hủy</label>
-      </div>
-      <div class="filter-block">
-        <div class="filter-title">Thời gian</div>
-        <label class="radio-filter"><input type="radio" checked><span>Tháng này <i class="fa-solid fa-chevron-right"></i></span></label>
-        <label class="radio-filter"><input type="radio"><span>Tùy chỉnh <i class="fa-regular fa-calendar"></i></span></label>
-      </div>
-      <div class="filter-block"><div class="filter-title">Người tạo</div><select class="filter-control" name="nguoi_tao_id" onchange="submitFilters()"><option value="">Chọn người tạo</option><% users.forEach(u=>{ %><option value="<%= u._id %>" <%= filters.nguoi_tao_id == u._id ? 'selected' : '' %>><%= u.ho_ten || u.email %></option><% }) %></select></div>
-      <div class="filter-block"><div class="filter-title">Loại xuất</div><select class="filter-control" name="loai_xuat" onchange="submitFilters()"><option value="">Chọn loại xuất</option><% (loaiXuatList || []).forEach(function(loai) { %><option value="<%= loai.ten_loai %>" <%= filters.loai_xuat === loai.ten_loai ? 'selected' : '' %>><%= loai.ten_loai %></option><% }) %></select></div>
-      <div class="filter-block"><div class="filter-title">Người nhận</div><input class="filter-control" name="nguoi_nhan" value="<%= filters.nguoi_nhan || '' %>" placeholder="Chọn người nhận"></div>
-      <div class="xnb-filter-actions">
-        <button class="btn btn-primary" type="submit">Áp dụng lọc</button>
-        <a class="btn btn-light" href="/xuat-dung-noi-bo">Xóa lọc</a>
-      </div>
-    </aside>
-
-    <main class="xnb-main">
-      <div class="xnb-toolbar">
-        <div class="xnb-search">
+    <div class="kv-store-list-toolbar xnb-toolbar kv-list-toolbar">
+        <h1 class="kv-page-title kv-store-list-title">Xuất dùng nội bộ</h1>
+        <div class="xnb-search kv-list-search">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input name="q" value="<%= filters.q || '' %>" placeholder="Theo mã xuất dùng nội bộ">
+          <input name="q" value="<%= filters.q || '' %>" placeholder="Theo mã xuất dùng nội bộ" class="kv-form-control kv-form-control--normal">
           <button type="submit"><i class="fa-solid fa-sliders"></i></button>
         </div>
-        <div class="xnb-toolbar-summary">
+        <div class="toolbar-actions">
+        <div class="xnb-toolbar-summary kv-body-text">
           <span>Tổng giá trị xuất dùng nội bộ</span>
           <span class="summary-actions">
-            <strong><%= formatVnd(tongGiaTriXuatValue) %></strong>
-            <button class="kv-btn small" type="button" id="summaryDetailBtn"><i class="fa-regular fa-eye"></i> Chi tiết</button>
+            <strong class="kv-body-text"><%= formatVnd(tongGiaTriXuatValue) %></strong>
+            <button class="kv-btn small kv-button-text" type="button" id="summaryDetailBtn"><i class="fa-regular fa-eye"></i> Chi tiết</button>
           </span>
         </div>
-        <div class="toolbar-actions">
-          <a class="kv-btn primary" href="/xuat-dung-noi-bo/create"><i class="fa-solid fa-plus"></i> Xuất dùng</a>
-          <a class="kv-btn" href="/xuat-dung-noi-bo/export.xlsx<%= exportQuery ? '?' + exportQuery : '' %>"><i class="fa-solid fa-file-export"></i> Xuất file</a>
-          <button class="kv-btn danger xnb-delete-btn" type="button" id="deleteSelectedBtn"><i class="fa-regular fa-trash-can"></i> Xóa</button>
+          <a class="kv-btn primary kv-button-text" href="/xuat-dung-noi-bo/create"><i class="fa-solid fa-plus"></i> Xuất dùng</a>
+          <a class="kv-btn kv-button-text" href="/xuat-dung-noi-bo/export.xlsx<%= exportQuery ? '?' + exportQuery : '' %>"><i class="fa-solid fa-file-export"></i> Xuất file</a>
+          <button class="kv-btn danger xnb-delete-btn kv-button-text" type="button" id="deleteSelectedBtn"><i class="fa-regular fa-trash-can"></i> Xóa</button>
         </div>
       </div>
-      <div class="xnb-table-wrap">
-        <table class="xnb-table">
+<aside class="xnb-sidebar kv-list-filter">
+      <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/xuat-dung-noi-bo">Xóa lọc</a>
+          </div>
+        </div>
+      <div class="filter-block">
+        <div class="filter-title kv-form-label">Trạng thái</div>
+        <label class="check-filter kv-form-choice"><input type="checkbox" name="trang_thai" value="draft" <%= selectedStatuses.includes('draft') ? 'checked' : '' %> onchange="submitFilters()"> Phiếu tạm</label>
+        <label class="check-filter kv-form-choice"><input type="checkbox" name="trang_thai" value="completed" <%= selectedStatuses.includes('completed') ? 'checked' : '' %> onchange="submitFilters()"> Hoàn thành</label>
+        <label class="check-filter kv-form-choice"><input type="checkbox" name="trang_thai" value="cancelled" <%= selectedStatuses.includes('cancelled') ? 'checked' : '' %> onchange="submitFilters()"> Đã hủy</label>
+      </div>
+      <div class="filter-block">
+        <div class="filter-title kv-form-label">Thời gian</div>
+        <label class="radio-filter kv-form-choice"><input type="radio" checked><span class="kv-body-text">Tháng này <i class="fa-solid fa-chevron-right"></i></span></label>
+        <label class="radio-filter kv-form-choice"><input type="radio"><span class="kv-body-text">Tùy chỉnh <i class="fa-regular fa-calendar"></i></span></label>
+      </div>
+      <div class="filter-block"><div class="filter-title kv-form-label">Người tạo</div><select class="filter-control kv-form-control kv-form-control--normal" name="nguoi_tao_id" onchange="submitFilters()"><option value="">Chọn người tạo</option><% users.forEach(u=>{ %><option value="<%= u._id %>" <%= filters.nguoi_tao_id == u._id ? 'selected' : '' %>><%= u.ho_ten || u.email %></option><% }) %></select></div>
+      <div class="filter-block"><div class="filter-title kv-form-label">Loại xuất</div><select class="filter-control kv-form-control kv-form-control--normal" name="loai_xuat" onchange="submitFilters()"><option value="">Chọn loại xuất</option><% (loaiXuatList || []).forEach(function(loai) { %><option value="<%= loai.ten_loai %>" <%= filters.loai_xuat === loai.ten_loai ? 'selected' : '' %>><%= loai.ten_loai %></option><% }) %></select></div>
+      <div class="filter-block"><div class="filter-title kv-form-label">Người nhận</div><input class="filter-control kv-form-control kv-form-control--normal" name="nguoi_nhan" value="<%= filters.nguoi_nhan || '' %>" placeholder="Chọn người nhận"></div>
+    </aside>
+
+    <main class="xnb-main kv-list-content">
+      
+      <div class="xnb-list-panel">
+      <div class="xnb-table-wrap kv-list-table-scroll">
+        <table class="xnb-table kv-table-text kv-table-text--standard">
           <thead><tr><th class="check-col"><input class="row-check" type="checkbox" id="selectAllTickets"></th><th>Mã xuất dùng nội bộ</th><th>Loại xuất</th><th class="num">Tổng giá trị</th><th>Thời gian</th><th>Cửa hàng</th><th>Ghi chú</th><th>Trạng thái</th></tr></thead>
           <tbody>
             <% if (tickets.length) { %>
               <% tickets.forEach(t => { %>
-                <tr class="xnb-row" data-detail-id="<%= t._id %>"><td class="check-col"><input class="row-check ticket-check" type="checkbox" value="<%= t._id %>"></td><td><strong><%= t.ma_xuat_noi_bo %></strong></td><td><%= t.loai_xuat || '' %></td><td class="num"><%= formatVnd(t.tong_gia_tri || 0) %></td><td><%= t.ngay_xuat ? t.ngay_xuat.toLocaleString('vi-VN') : '' %></td><td><%= t.cua_hang_id ? t.cua_hang_id.ten_cua_hang : '' %></td><td><%= t.ghi_chu || '' %></td><td><span class="badge-status"><%= statusMap[t.trang_thai] || t.trang_thai %></span></td></tr>
+                <tr class="xnb-row" data-detail-id="<%= t._id %>"><td class="check-col"><input class="row-check ticket-check" type="checkbox" value="<%= t._id %>"></td><td><strong class="kv-table-code"><%= t.ma_xuat_noi_bo %></strong></td><td><%= t.loai_xuat || '' %></td><td class="num"><%= formatVnd(t.tong_gia_tri || 0) %></td><td><%= t.ngay_xuat ? t.ngay_xuat.toLocaleString('vi-VN') : '' %></td><td class="kv-object-name"><%= t.cua_hang_id ? t.cua_hang_id.ten_cua_hang : '' %></td><td class="kv-table-secondary kv-text-secondary"><%= t.ghi_chu || '' %></td><td><span class="badge-status kv-table-text"><%= statusMap[t.trang_thai] || t.trang_thai %></span></td></tr>
               <% }) %>
             <% } else { %>
-              <tr><td colspan="8"><div class="empty-state"><div class="empty-box"><i class="fa-solid fa-inbox"></i><strong>Không tìm thấy kết quả</strong><div>Không tìm thấy giao dịch nào phù hợp trong tháng này.<br>Nhấn vào đây để tiếp tục tìm kiếm.</div></div></div></td></tr>
+              <tr><td colspan="8"><div class="empty-state kv-body-text kv-text-secondary"><div class="empty-box"><i class="fa-solid fa-inbox"></i><strong class="kv-body-text">Không tìm thấy kết quả</strong><div>Không tìm thấy giao dịch nào phù hợp trong tháng này.<br>Nhấn vào đây để tiếp tục tìm kiếm.</div></div></div></td></tr>
             <% } %>
           </tbody>
         </table>
       </div>
       <div class="xnb-footer">
-        <span class="xnb-page-size">Hiển thị 10 dòng/trang</span>
+        <span class="xnb-page-size kv-table-secondary kv-text-secondary">Hiển thị 10 dòng/trang</span>
         <nav class="xnb-pagination" aria-label="Phân trang xuất dùng nội bộ">
           <% if (safePagination.page > 1) { %>
-            <a class="xnb-page-link" href="<%= pageHref(1) %>">Đầu</a>
-            <a class="xnb-page-link" href="<%= pageHref(safePagination.page - 1) %>">Trước</a>
+            <a class="xnb-page-link kv-button-text" href="<%= pageHref(1) %>">Đầu</a>
+            <a class="xnb-page-link kv-button-text" href="<%= pageHref(safePagination.page - 1) %>">Trước</a>
           <% } else { %>
-            <span class="xnb-page-link is-disabled">Đầu</span>
-            <span class="xnb-page-link is-disabled">Trước</span>
+            <span class="xnb-page-link is-disabled kv-button-text">Đầu</span>
+            <span class="xnb-page-link is-disabled kv-button-text">Trước</span>
           <% } %>
-          <span class="xnb-page-current"><%= safePagination.page %> / <%= safePagination.totalPages %></span>
+          <span class="xnb-page-current kv-button-text"><%= safePagination.page %> / <%= safePagination.totalPages %></span>
           <% if (safePagination.page < safePagination.totalPages) { %>
-            <a class="xnb-page-link" href="<%= pageHref(safePagination.page + 1) %>">Sau</a>
-            <a class="xnb-page-link" href="<%= pageHref(safePagination.totalPages) %>">Cuối</a>
+            <a class="xnb-page-link kv-button-text" href="<%= pageHref(safePagination.page + 1) %>">Sau</a>
+            <a class="xnb-page-link kv-button-text" href="<%= pageHref(safePagination.totalPages) %>">Cuối</a>
           <% } else { %>
-            <span class="xnb-page-link is-disabled">Sau</span>
-            <span class="xnb-page-link is-disabled">Cuối</span>
+            <span class="xnb-page-link is-disabled kv-button-text">Sau</span>
+            <span class="xnb-page-link is-disabled kv-button-text">Cuối</span>
           <% } %>
         </nav>
         <span><%= safePagination.from %> - <%= safePagination.to %> trong <%= safePagination.total %> phiếu</span>
       </div>
+      </div><!-- /.xnb-list-panel -->
     </main>
   </form>
   <div id="xnbTrashModalOverlay" class="xnb-trash-overlay" aria-hidden="true">
     <div class="xnb-trash-modal" role="dialog" aria-labelledby="xnbTrashModalTitle" aria-modal="true">
       <div class="xnb-trash-head">
-        <h3 id="xnbTrashModalTitle">Xóa phiếu xuất dùng nội bộ</h3>
+        <h3 id="xnbTrashModalTitle" class="kv-modal-title">Xóa phiếu xuất dùng nội bộ</h3>
         <button type="button" class="xnb-trash-close" id="xnbTrashClose" aria-label="Đóng">×</button>
       </div>
       <div class="xnb-trash-body">
-        <p class="xnb-trash-desc" id="xnbTrashModalDesc">Bạn có chắc chắn muốn xóa các phiếu xuất dùng nội bộ đã chọn không?</p>
+        <p class="xnb-trash-desc kv-body-text kv-text-secondary" id="xnbTrashModalDesc">Bạn có chắc chắn muốn xóa các phiếu xuất dùng nội bộ đã chọn không?</p>
       </div>
       <div class="xnb-trash-foot">
-        <button type="button" class="btn" id="xnbTrashCancel">Không</button>
-        <button type="button" class="btn danger" id="xnbTrashConfirm">Có</button>
+        <button type="button" class="btn kv-button-text" id="xnbTrashCancel">Không</button>
+        <button type="button" class="btn danger kv-button-text" id="xnbTrashConfirm">Có</button>
       </div>
     </div>
   </div>
@@ -210,20 +143,22 @@
     <div class="summary-card">
       <div class="summary-head">
         <div>
-          <div class="summary-title">Chi tiết tổng xuất dùng nội bộ</div>
-          <div class="summary-sub">Tổng hợp theo các phiếu xuất dùng nội bộ trong danh sách hiện tại</div>
+          <div class="summary-title kv-modal-title">Chi tiết tổng xuất dùng nội bộ</div>
+          <div class="summary-sub kv-table-secondary kv-text-muted">Tổng hợp theo các phiếu xuất dùng nội bộ trong danh sách hiện tại</div>
         </div>
         <button class="summary-close" type="button" id="summaryClose"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="summary-body">
-        <div class="summary-total">
-          <span>Tổng số lượng <b id="summaryQty">0</b></span>
-          <span>Tổng giá trị <b id="summaryValue">0 VNĐ</b></span>
+        <div class="summary-total kv-body-text">
+          <span class="kv-body-text kv-text-primary">Tổng số lượng <b id="summaryQty" class="kv-body-text">0</b></span>
+          <span class="kv-body-text kv-text-primary">Tổng giá trị <b id="summaryValue" class="kv-body-text">0 VNĐ</b></span>
         </div>
-        <table class="detail-table">
-          <thead><tr><th>Mã hàng</th><th>Tên hàng hóa</th><th>Đơn vị</th><th>Thuộc tính</th><th class="num">Số lượng</th><th class="num">Tổng giá trị</th></tr></thead>
-          <tbody id="summaryBody"></tbody>
-        </table>
+        <div class="table-wrap kv-list-table-scroll">
+          <table class="detail-table kv-table-text kv-table-text--standard">
+            <thead><tr><th>Mã hàng</th><th>Tên hàng hóa</th><th>Đơn vị</th><th>Thuộc tính</th><th class="num">Số lượng</th><th class="num">Tổng giá trị</th></tr></thead>
+            <tbody id="summaryBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -359,13 +294,13 @@
       function renderVatChuaDetailTable(rows) {
         if (!rows.length) return '';
         return '<div class="xnb-vat-chua-block">' +
-          '<div class="xnb-vat-chua-title"><i class="fa-solid fa-box"></i> Két xuất dùng nội bộ</div>' +
-          '<table class="detail-table">' +
+          '<div class="xnb-vat-chua-title kv-section-title"><i class="fa-solid fa-box"></i> Két xuất dùng nội bộ</div>' +
+          '<table class="detail-table kv-table-text kv-table-text--standard">' +
             '<thead><tr><th>Mã vật chứa</th><th>Tên vật chứa</th><th class="num">Số lượng</th><th class="num">Giá vốn</th><th class="num">Giá trị xuất</th></tr></thead>' +
             '<tbody>' + rows.map(function(item) {
               return '<tr>' +
-                '<td>' + escapeHtml(item.ma_vat_chua) + '</td>' +
-                '<td>' + escapeHtml(item.ten_vat_chua) + '</td>' +
+                '<td class="kv-table-code">' + escapeHtml(item.ma_vat_chua) + '</td>' +
+                '<td class="kv-object-name">' + escapeHtml(item.ten_vat_chua) + '</td>' +
                 '<td class="num">' + formatNumber(item.so_luong) + '</td>' +
                 '<td class="num">' + formatMoney(item.gia_von) + '</td>' +
                 '<td class="num">' + formatMoney(item.thanh_tien) + '</td>' +
@@ -382,30 +317,30 @@
         const ticketId = encodeURIComponent(ticket.id || '');
         const detailActions = ticketId
           ? '<div class="xnb-detail-actions">' +
-              '<button class="kv-btn xnb-detail-cancel-btn" type="button" data-ticket-id="' + escapeHtml(ticket.id || '') + '" data-ticket-code="' + escapeHtml(ticket.ma_xuat_noi_bo || '') + '"><i class="fa-regular fa-trash-can"></i> Hủy</button>' +
-              '<a class="kv-btn" href="/xuat-dung-noi-bo/' + ticketId + '/export.xlsx"><i class="fa-solid fa-file-excel"></i> Xuất Excel</a>' +
-              '<a class="kv-btn" target="_blank" href="/chung-tu-kho/xuat-noi-bo/' + ticketId + '">Chứng từ</a>' +
+              '<button class="kv-btn xnb-detail-cancel-btn kv-button-text" type="button" data-ticket-id="' + escapeHtml(ticket.id || '') + '" data-ticket-code="' + escapeHtml(ticket.ma_xuat_noi_bo || '') + '"><i class="fa-regular fa-trash-can"></i> Hủy</button>' +
+              '<a class="kv-btn kv-button-text" href="/xuat-dung-noi-bo/' + ticketId + '/export.xlsx"><i class="fa-solid fa-file-excel"></i> Xuất Excel</a>' +
+              '<a class="kv-btn kv-button-text" target="_blank" href="/chung-tu-kho/xuat-noi-bo/' + ticketId + '">Chứng từ</a>' +
             '</div>'
           : '';
         return '<div class="xnb-detail">' +
           '<div class="xnb-detail-head">' +
-            '<div><div class="xnb-detail-title">Chi tiết ' + escapeHtml(ticket.ma_xuat_noi_bo || '') + '</div>' +
-            '<div style="font-size:12px;color:#667085;margin-top:3px">' + escapeHtml([ticket.loai_xuat, ticket.kho, ticket.chi_nhanh].filter(Boolean).join(' - ')) + '</div></div>' +
-            '<div class="xnb-detail-total"><span>Tổng số lượng <b>' + formatNumber(result.totalQuantity || ticket.tong_so_luong || 0) + '</b></span><span>Tổng giá trị xuất <b>' + formatMoney(result.totalValue || ticket.tong_gia_tri || 0) + '</b></span></div>' +
+            '<div><div class="xnb-detail-title kv-table-code">Chi tiết ' + escapeHtml(ticket.ma_xuat_noi_bo || '') + '</div>' +
+            '<div class="kv-table-secondary kv-text-secondary" style="margin-top:3px">' + escapeHtml([ticket.loai_xuat, ticket.kho, ticket.chi_nhanh].filter(Boolean).join(' - ')) + '</div></div>' +
+            '<div class="xnb-detail-total kv-body-text"><span>Tổng số lượng <b class="kv-body-text">' + formatNumber(result.totalQuantity || ticket.tong_so_luong || 0) + '</b></span><span>Tổng giá trị xuất <b class="kv-body-text">' + formatMoney(result.totalValue || ticket.tong_gia_tri || 0) + '</b></span></div>' +
           '</div>' +
-          '<table class="detail-table">' +
+          '<table class="detail-table kv-table-text kv-table-text--standard">' +
             '<thead><tr><th>Mã hàng</th><th>Tên hàng hóa</th><th>Đơn vị</th><th>Thuộc tính</th><th class="num">Số lượng</th><th class="num">Giá trị xuất</th></tr></thead>' +
             '<tbody>' + (rows.length ? rows.map(function(item) {
               const thuocTinh = item.thuoc_tinh || item.ten_quy_cach || 'Không có';
               return '<tr>' +
-                '<td>' + escapeHtml(item.ma_hang) + '</td>' +
-                '<td>' + escapeHtml(item.ten_hang) + '</td>' +
-                '<td>' + escapeHtml(item.don_vi_tinh) + '</td>' +
-                '<td>' + escapeHtml(thuocTinh) + '</td>' +
+                '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '</td>' +
+                '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
+                '<td class="kv-table-secondary kv-text-secondary">' + escapeHtml(item.don_vi_tinh) + '</td>' +
+                '<td class="kv-table-secondary kv-text-secondary">' + escapeHtml(thuocTinh) + '</td>' +
                 '<td class="num">' + formatNumber(item.so_luong) + '</td>' +
                 '<td class="num">' + formatMoney(item.thanh_tien) + '</td>' +
               '</tr>';
-            }).join('') : '<tr><td colspan="6">Phiếu chưa có hàng hóa.</td></tr>') + '</tbody>' +
+            }).join('') : '<tr><td colspan="6" class="kv-form-help kv-text-muted">Phiếu chưa có hàng hóa.</td></tr>') + '</tbody>' +
           '</table>' +
           renderVatChuaDetailTable(vatChuaRows) +
           detailActions +
@@ -436,14 +371,14 @@
 
         detailRow.style.display = 'table-row';
         if (detailRow.getAttribute('data-loaded') === '1') return;
-        detailRow.querySelector('td').innerHTML = '<div class="xnb-detail">Đang tải dữ liệu...</div>';
+        detailRow.querySelector('td').innerHTML = '<div class="xnb-detail kv-form-help kv-text-muted">Đang tải dữ liệu...</div>';
 
         try {
           const result = await fetchJson('/xuat-dung-noi-bo/' + encodeURIComponent(id) + '/details');
           detailRow.querySelector('td').innerHTML = renderDetailContent(result);
           detailRow.setAttribute('data-loaded', '1');
         } catch (error) {
-          detailRow.querySelector('td').innerHTML = '<div class="xnb-detail">' + escapeHtml(error.message || 'Có lỗi xảy ra.') + '</div>';
+          detailRow.querySelector('td').innerHTML = '<div class="xnb-detail kv-form-error">' + escapeHtml(error.message || 'Có lỗi xảy ra.') + '</div>';
         }
       }
 
@@ -478,7 +413,7 @@
         if (!summaryModal || !summaryBody) return;
         summaryQty.textContent = '0';
         summaryValue.textContent = '0 VNĐ';
-        summaryBody.innerHTML = '<tr><td colspan="6">Đang tải dữ liệu...</td></tr>';
+        summaryBody.innerHTML = '<tr><td colspan="6" class="kv-form-help kv-text-muted">Đang tải dữ liệu...</td></tr>';
         summaryModal.classList.add('is-open');
 
         try {
@@ -489,16 +424,16 @@
           summaryBody.innerHTML = rows.length ? rows.map(function(item) {
             const thuocTinh = item.thuoc_tinh || item.ten_quy_cach || 'Không có';
             return '<tr>' +
-              '<td>' + escapeHtml(item.ma_hang) + '</td>' +
-              '<td>' + escapeHtml(item.ten_hang) + '</td>' +
-              '<td>' + escapeHtml(item.don_vi_tinh) + '</td>' +
-              '<td>' + escapeHtml(thuocTinh) + '</td>' +
+              '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '</td>' +
+              '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
+              '<td class="kv-table-secondary kv-text-secondary">' + escapeHtml(item.don_vi_tinh) + '</td>' +
+              '<td class="kv-table-secondary kv-text-secondary">' + escapeHtml(thuocTinh) + '</td>' +
               '<td class="num">' + formatNumber(item.so_luong) + '</td>' +
               '<td class="num">' + formatMoney(item.thanh_tien) + '</td>' +
             '</tr>';
-          }).join('') : '<tr><td colspan="6">Chưa có hàng hóa xuất dùng nội bộ.</td></tr>';
+          }).join('') : '<tr><td colspan="6" class="kv-form-help kv-text-muted">Chưa có hàng hóa xuất dùng nội bộ.</td></tr>';
         } catch (error) {
-          summaryBody.innerHTML = '<tr><td colspan="6">' + escapeHtml(error.message || 'Có lỗi xảy ra.') + '</td></tr>';
+          summaryBody.innerHTML = '<tr><td colspan="6" class="kv-form-error">' + escapeHtml(error.message || 'Có lỗi xảy ra.') + '</td></tr>';
         }
       }
 

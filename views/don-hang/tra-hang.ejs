@@ -56,14 +56,33 @@
     .return-page-link.is-disabled{color:#94a3b8;background:#f8fafc;pointer-events:none}
     .return-page-current{font-weight:800;color:#111827}
   </style>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+  <link rel="stylesheet" href="/stylesheets/order-lists-standard.css" media="screen">
 </head>
-<body>
+<body class="kv-store-list-ui kv-order-list-page kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
   <form class="page" id="returnFilterForm" method="GET" action="/don-hang/tra-hang">
     <input type="hidden" name="page" id="returnPageInput" value="<%= safePagination.page %>">
-    <div class="shell">
-      <aside class="sidebar">
-        <h1 class="title">Trả hàng</h1>
+    <div class="toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Trả hàng</h1>
+          <div class="search kv-list-search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu trả"><button><i class="fa-solid fa-sliders"></i></button></div>
+          <div class="actions kv-list-actions">
+            <button type="button" class="btn primary" onclick="openInvoiceModal()"><i class="fa-solid fa-plus"></i> Trả hàng</button>
+            <a href="/don-hang/tra-hang/export.xlsx<%= exportQuery ? '?' + exportQuery : '' %>" class="btn"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></a>
+            <button type="button" class="btn return-delete-btn" id="returnTrashBtn" onclick="trashSelectedReturns()"><i class="fa-regular fa-trash-can"></i> Xóa</button>
+          </div>
+        </div>
+
+    <div class="shell kv-list-layout">
+      <aside class="sidebar kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/don-hang/tra-hang">Xóa lọc</a>
+          </div>
+        </div>
         <div class="filter">
           <div class="filter-title">Loại trả hàng</div>
           <label class="check"><input type="checkbox" name="loai_tra_hang" value="theo_hoa_don" <%= !selectedTypes.length || selectedTypes.includes('theo_hoa_don') ? 'checked' : '' %> onchange="submitReturnFilters()"> Theo hóa đơn</label>
@@ -86,16 +105,10 @@
         <div class="filter"><div class="filter-title">Kênh bán <a style="float:right;color:#0070f4;text-decoration:none" href="#">Tạo mới</a></div><input class="control" name="kenh_ban" value="<%= safeFilters.kenh_ban || '' %>" placeholder="Chọn kênh bán"></div>
         <div class="filter"><div class="filter-title">Loại thu khác</div><input class="control" name="loai_thu_khac" value="<%= safeFilters.loai_thu_khac || '' %>" placeholder="Chọn loại thu khác"></div>
       </aside>
-      <main class="main">
-        <div class="toolbar">
-          <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu trả"><button><i class="fa-solid fa-sliders"></i></button></div>
-          <div class="actions">
-            <button type="button" class="btn primary" onclick="openInvoiceModal()"><i class="fa-solid fa-plus"></i> Trả hàng</button>
-            <a href="/don-hang/tra-hang/export.xlsx<%= exportQuery ? '?' + exportQuery : '' %>" class="btn"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></a>
-            <button type="button" class="btn return-delete-btn" id="returnTrashBtn" onclick="trashSelectedReturns()"><i class="fa-regular fa-trash-can"></i> Xóa</button>
-          </div>
-        </div>
-        <div class="table-wrap">
+      <main class="main kv-list-content">
+        
+        <div class="kv-order-table-card">
+          <div class="table-wrap kv-list-table-scroll">
           <table class="table">
             <thead><tr>
               <th class="check-col">
@@ -157,6 +170,7 @@
             <% } %>
           </nav>
           <span><%= safePagination.from %> - <%= safePagination.to %> trong <%= safePagination.total %> phiếu trả</span>
+        </div>
         </div>
       </main>
     </div>

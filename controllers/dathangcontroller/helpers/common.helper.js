@@ -539,6 +539,7 @@ function applyLotAllocationsToInvoiceLine(allocations) {
 
 async function deductStockForInvoiceLines({
     kho_id,
+    hoa_don_id,
     ma_hoa_don,
     lineRefs = [],
     nguoi_tao_id,
@@ -549,6 +550,12 @@ async function deductStockForInvoiceLines({
     for (const { invoiceLineId, item } of lineRefs) {
         const stockResult = await truTonKho({
             session,
+            fifo_movement_key: invoiceLineId ? `sale:${invoiceLineId}` : undefined,
+            fifo_document_type: 'hoa_don',
+            fifo_document_id: hoa_don_id,
+            fifo_line_id: invoiceLineId,
+            fifo_reservation_owner: hoa_don_id ? `invoice:${hoa_don_id}` : undefined,
+            fifo_reservation_line_id: invoiceLineId,
             kho_id,
             hang_hoa_id: item.hang_hoa_id,
             lo_hang_id: item.lo_hang_id || undefined,
@@ -584,6 +591,14 @@ async function restoreStockLine(khoId, line, options = {}) {
 
     const base = {
         session: options.session,
+        fifo_restore_key: options.fifo_restore_key || (line._id ? `sale:${line._id}` : undefined),
+        fifo_restore_line_id: options.fifo_restore_line_id || line._id,
+        fifo_restore_document_code: options.fifo_restore_document_code || options.ma_phieu,
+        fifo_movement_key: options.fifo_movement_key || (line._id
+            ? `${options.loai_phieu || 'restore'}:${line._id}` : undefined),
+        fifo_document_type: options.fifo_document_type || 'hoa_don',
+        fifo_document_id: options.fifo_document_id || line.hoa_don_id,
+        fifo_line_id: options.fifo_line_id || line._id,
         kho_id: khoId,
         hang_hoa_id: line.hang_hoa_id,
         ten_quy_cach: line.ten_quy_cach || line.ten_thuoc_tinh || '',
@@ -592,6 +607,7 @@ async function restoreStockLine(khoId, line, options = {}) {
         nguoi_tao_id: options.nguoi_tao_id,
         loai_phieu: options.loai_phieu,
         ma_phieu: options.ma_phieu,
+        product_source_operation: options.product_source_operation,
         ghi_chu: options.ghi_chu
     };
 
@@ -636,6 +652,7 @@ async function deductStockLine(khoId, line, options = {}) {
         nguoi_tao_id: options.nguoi_tao_id,
         loai_phieu: options.loai_phieu,
         ma_phieu: options.ma_phieu,
+        product_source_operation: options.product_source_operation,
         ghi_chu: options.ghi_chu
     };
 
@@ -683,6 +700,8 @@ function sliceLotAllocationsByQuantity(allocations, quantity) {
 function buildReturnStockLine(item, invoiceLineMeta = {}) {
     const invoiceLine = item.invoiceLine || {};
     return {
+        _id: item.ct_hoa_don_id || invoiceLine._id,
+        hoa_don_id: invoiceLine.hoa_don_id,
         hang_hoa_id: item.hang_hoa_id,
         lo_hang_id: item.lo_hang_id || invoiceLine.lo_hang_id || undefined,
         so_luong: item.so_luong,
@@ -2613,6 +2632,10 @@ async function mergeInvoicesInSession(req, session) {
     const invoiceById = new Map(invoices.map(invoice => [String(invoice._id), invoice]));
     const receivingInvoice = invoiceById.get(receivingInvoiceId);
     const sourceInvoices = sourceInvoiceIds.map(id => invoiceById.get(id));
+    if (new Set(invoices.map(invoice => Boolean(invoice.da_tru_ton_kho))).size > 1) {
+        throw Object.assign(new Error('Không thể gộp hóa đơn đã xuất kho với hóa đơn nháp chưa xuất kho. Vui lòng xử lý riêng các chứng từ này.'),
+            { status: 409, statusCode: 409 });
+    }
 
     const storeIds = new Set(invoices.map(invoice => String(invoice.cua_hang_id || '')).filter(Boolean));
     if (storeIds.size !== 1) {
@@ -2710,8 +2733,16 @@ async function mergeInvoicesInSession(req, session) {
                 targetLine.lot_allocations = mergeInvoiceLotAllocations(targetLine.lot_allocations, sourceLine.lot_allocations);
                 recalcInvoiceLineTotal(targetLine);
                 await targetLine.save({ session });
+                await require('../../../services/fifoSource.service').reassignIssueLine({
+                    from_line_id: sourceLine._id, to_line_id: targetLine._id,
+                    to_document_id: receivingInvoice._id, session
+                });
             } else {
                 const clonedLine = await CTHoaDonBanHang.create([cloneMergedInvoiceLine(sourceLine, receivingInvoice._id)], { session });
+                await require('../../../services/fifoSource.service').reassignIssueLine({
+                    from_line_id: sourceLine._id, to_line_id: clonedLine[0]._id,
+                    to_document_id: receivingInvoice._id, session
+                });
                 receivingLines.push(clonedLine[0]);
                 receivingLineByKey.set(key, clonedLine[0]);
             }
@@ -2749,6 +2780,13 @@ async function mergeInvoicesInSession(req, session) {
         },
         { session }
     );
+
+    const { syncInvoiceReservations } = require('../../../services/salesFifo.service');
+    for (const sourceInvoice of sourceInvoices) {
+        sourceInvoice.trang_thai = 'merged';
+        await syncInvoiceReservations(sourceInvoice, { session });
+    }
+    await syncInvoiceReservations(receivingInvoice, { session });
 
     await PhieuThuChi.updateMany(
         { hoa_don_id: { $in: sourceInvoices.map(invoice => invoice._id) }, trang_thai: { $ne: 'cancelled' } },
@@ -3649,6 +3687,15 @@ async function mergeOrdersInSession(req, session) {
         },
         { session }
     );
+
+    // Source orders stop holding before the receiving order acquires their
+    // combined demand. All changes share the surrounding merge transaction.
+    const { syncOrderReservations } = require('../../../services/salesFifo.service');
+    for (const sourceOrder of sourceOrders) {
+        sourceOrder.trang_thai = 'merged';
+        await syncOrderReservations(sourceOrder, { session });
+    }
+    await syncOrderReservations(receivingOrder, { session });
 
     await VanDon.updateMany(
         { don_hang_id: { $in: sourceOrders.map(order => order._id) }, trang_thai: { $ne: 'cancelled' } },

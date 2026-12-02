@@ -1,9 +1,10 @@
+        <div data-vc-return-panel data-direction="supplier" data-party-id="<%= selectedSupplier._id %>"></div>
         <div class="supplier-pane-table-wrap table-wrap">
           <% var supplierVatChuaTotalQty=(supplierVatChuaHistory || []).reduce(function(sum, row) { var
             sign=row.loai==='tra_vat_chua' ? -1 : 1; return sum + sign * Number(row.so_luong || 0); }, 0); var
             supplierVatChuaTotalMoney=(supplierVatChuaHistory || []).reduce(function(sum, row) { var
             sign=row.loai==='tra_vat_chua' ? -1 : 1; return sum + sign * Number(row.tong_cong || 0); }, 0); %>
-            <table class="admin-table warehouse-table">
+            <table class="admin-table warehouse-table kv-table-text">
               <thead>
                 <tr>
                   <th class="text-center">Mã phiếu</th>
@@ -12,7 +13,7 @@
                   <th class="text-center">
                     Số lượng
                     <% if ((supplierVatChuaHistory || []).length> 0) { %>
-                      <div class="supplier-column-total <%= supplierVatChuaTotalQty < 0 ? 'is-return' : '' %>">
+                      <div class="supplier-column-total <%= supplierVatChuaTotalQty < 0 ? 'is-return' : '' %> kv-table-text">
                         <%= supplierVatChuaTotalQty.toLocaleString('vi-VN') %>
                       </div>
                       <% } %>
@@ -20,7 +21,7 @@
                   <th class="text-center">
                     Tổng tiền
                     <% if ((supplierVatChuaHistory || []).length> 0) { %>
-                      <div class="supplier-column-total <%= supplierVatChuaTotalMoney < 0 ? 'is-return' : '' %>">
+                      <div class="supplier-column-total <%= supplierVatChuaTotalMoney < 0 ? 'is-return' : '' %> kv-table-text">
                         <%= supplierVatChuaTotalMoney.toLocaleString('vi-VN') %> VNĐ
                       </div>
                       <% } %>
@@ -47,7 +48,7 @@
                         (row.trang_thai==='cancelled' ) vatChuaStatusClass +=' is-cancelled' ; %>
                         <tr>
                           <td class="text-center">
-                            <a href="<%= vatChuaHref %>" class="table-code-link ref-link">
+                            <a href="<%= vatChuaHref %>" class="table-code-link ref-link kv-table-text">
                               <% if (!isReturnVatChua) { %>
                                 <i class="fa-solid fa-file-import history-type-icon" title="Nhập vật chứa"></i>
                                 <% } else { %>
@@ -69,18 +70,18 @@
                             </div>
                           </td>
                           <td class="text-center">
-                            <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %>">
+                            <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %> kv-table-text">
                               <%= isReturnVatChua ? '-' : '' %>
                                 <%= Number(row.so_luong || 0).toLocaleString('vi-VN') %>
                             </span>
                           </td>
                           <td class="text-center">
-                            <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %>">
+                            <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %> kv-table-text">
                               <%= isReturnVatChua ? '-' : '' %>
                                 <%= Number(row.tong_cong || 0).toLocaleString('vi-VN') %> VNĐ
                             </span>
                           </td>
-                          <td class="text-center"><span class="<%= vatChuaStatusClass %>">
+                          <td class="text-center"><span class="<%= vatChuaStatusClass %> kv-table-text">
                               <%= vatChuaTypeLabel %>
                             </span></td>
                         </tr>

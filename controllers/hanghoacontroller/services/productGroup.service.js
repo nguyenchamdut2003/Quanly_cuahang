@@ -1,235 +1,60 @@
-﻿const {
-    mongoose,
-    getReservedQuantitiesByOrder,
-    getReservedQuantitiesForSale,
-    buildVariantKey,
-    buildLotKey,
-    querystring,
-    path,
-    HangHoa,
-    NhomHang,
-    DonViTinh,
-    NhaCungCap,
-    TonKho,
-    Kho,
-    BangGia,
-    CTBangGia,
-    CuaHang,
-    LoHang,
-    TonKhoLo,
-    TonKhoLoQuyCach,
-    LichSuKho,
-    ThuocTinhHang,
-    GiaTriThuocTinh,
-    HangHoaThuocTinh,
-    PhieuNhap,
-    CTPhieuNhap,
-    PhieuTraHangNhap,
-    CTPhieuTraHangNhap,
-    DonHang,
-    CTDonHang,
-    HoaDonBanHang,
-    CTHoaDonBanHang,
-    PhieuTraHang,
-    CTPhieuTraHang,
-    PhieuKiemKho,
-    CTPhieuKiemKho,
-    PhieuXuatHuy,
-    CTXuatHuy,
-    PhieuXuatNoiBo,
-    CTXuatNoiBo,
-    KhachHang,
-    DiaChiKhachHang,
-    VatChua,
-    pdfService,
-    buildLotProfitReport,
-    submitStockAllocation,
-    previewProductTrash,
-    moveProductsToTrash,
-    measureAsync,
-    isPerformanceEnabled,
-    resolveSalePrice,
-    buildPriceSetupLines,
-    upsertGiaBanHangHoa,
-    formatDate,
-    normalizeStockNumber,
-    isExpiredLot,
-    isSellableLot,
-    normalizeFilterQuery,
-    applyProductListStatusFilter,
-    normalizeBangGiaIdsFromQuery,
-    normalizePriceSetupQuery,
-    buildPriceSetupQueryString,
-    loadAvgLotCostByProductId,
-    loadAvgSalePriceByProductId,
-    buildProductListPriceMaps,
-    applyProductListPriceFields,
-    buildFilterQueryString,
-    decodeLegacyEntities,
-    normalizeProductNotePayload,
-    normalizeProductPayload,
-    normalizeAttributePayload,
-    normalizeAttributeValuePayload,
-    nextAttributeCode,
-    nextAttributeValueCode,
-    ensureDefaultAttributes,
-    normalizeSelectedAttributeValues,
-    saveProductAttributeValues,
-    makeProductCode,
-    makeLotCode,
-    getDefaultWarehouseForProduct,
-    createDefaultLotFromInventory,
-    uniqueValues,
-    mapBy,
-    labelStockTransactionType,
-    labelChungTuDocumentType,
-    partnerName,
-    unitPriceFromValue,
-    enrichStockCardRows,
-    filterTrashedKiemKhoStockRows,
-    makeRangeFilter,
-    normalizeIdParam,
-    toDatetimeLocalValue,
-    makeBangGiaCode,
-    shouldRespondJson,
-    escapeRegExp,
-    loadProductGroups,
-    findDuplicateGroupName,
-    makeProductGroupCode,
-    loadUnitOptions,
-    makeUnitCode,
-    resolveStoreId,
-    respondUnitError,
-    respondProductGroupError,
-    getDateRange,
-    buildProductQueryFromFilter,
-    loadProductContractData,
-    loadProductDetailById
-} = require('../helpers/common.helper');
+const { shouldRespondJson } = require('../helpers/common.helper');
+const { assertProductManagement, productError } = require('../../../utils/productPermission');
+const { inspectProductGroupUsage, loadProductGroups, createProductGroup, mutateProductGroup } = require('../../../services/productGroupLifecycle.service');
+
+function managementStore(req, write = false) {
+    const storeId = assertProductManagement(req);
+    if (write && req.storeHistory) throw productError('Đang tra cứu lịch sử; không thể thay đổi nhóm hàng.', 403, 'group_history_read_only');
+    return storeId;
+}
+
+async function lists(storeId) {
+    const managementGroups = await loadProductGroups({ storeId, includeInactive: true, withUsage: true });
+    return { groups: managementGroups.filter(group => group.trang_thai === 'active'), managementGroups };
+}
+
+function failure(req, res, next, error) {
+    if (error && (error.status || error.statusCode)) {
+        const status = error.status || error.statusCode;
+        if (shouldRespondJson(req) || status === 401 || status === 403) return res.status(status).json({ success: false, code: error.code, message: error.message });
+        return res.redirect('/hang-hoa?' + new URLSearchParams({ error: error.code || 'group_failed', message: error.message }));
+    }
+    return next(error);
+}
+
+async function listGroups(req, res, next) {
+    try { return res.json({ success: true, ...await lists(managementStore(req)) }); }
+    catch (error) { return failure(req, res, next, error); }
+}
+
+async function groupDeletionPreview(req, res, next) {
+    try {
+        const inspection = await inspectProductGroupUsage({ groupId: req.params.groupId, storeId: managementStore(req) });
+        return res.json({ success: true, data: inspection, inspection });
+    } catch (error) { return failure(req, res, next, error); }
+}
+
 async function addGroup(req, res, next) {
     try {
-        var tenNhom = String(req?.body?.ten_nhom_hang || '').trim();
-        var moTa = String(req?.body?.mo_ta || '').trim();
-        var maNhom = String(req?.body?.ma_nhom_hang || '').trim().toUpperCase();
-        if (!tenNhom) return respondProductGroupError(req, res, 400, 'Vui lòng nhập tên nhóm hàng.');
-        if (!maNhom) maNhom = await makeProductGroupCode();
+        const storeId = managementStore(req, true);
+        const data = await createProductGroup(req.body || {}, { storeId });
+        const message = `Đã thêm nhóm hàng "${data.ten_nhom_hang}".`;
+        if (shouldRespondJson(req)) return res.json({ success: true, action: 'create', message, data, selectedId: String(data._id), ...await lists(storeId) });
+        return res.redirect('/hang-hoa?' + new URLSearchParams({ success: 'product_group_created', message }));
+    } catch (error) { return failure(req, res, next, error); }
+}
 
-        var storeId = await resolveStoreId(req);
-        var duplicate = await findDuplicateGroupName(storeId, tenNhom);
-        if (duplicate) {
-            return respondProductGroupError(req, res, 409, 'Tên nhóm hàng đã tồn tại trong cửa hàng này.');
-        }
+function mutation(operation) {
+    return async function(req, res, next) {
+        try {
+            const storeId = managementStore(req, true);
+            const result = await mutateProductGroup({ groupId: req.params.groupId, storeId, operation, payload: req.body || {} });
+            if (shouldRespondJson(req)) return res.json({ success: true, ...result,
+                ...(result.data && operation !== 'remove' ? { selectedId: String(result.data._id) } : {}), ...await lists(storeId) });
+            return res.redirect('/hang-hoa?' + new URLSearchParams({ success: 'product_group_' + result.action, message: result.message }));
+        } catch (error) { return failure(req, res, next, error); }
+    };
+}
 
-        var doc = {
-            ma_nhom_hang: maNhom,
-            ten_nhom_hang: tenNhom,
-            mo_ta: moTa,
-            trang_thai: 'active'
-        };
-        if (storeId && mongoose.Types.ObjectId.isValid(storeId)) doc.cua_hang_id = storeId;
-
-        var created = await NhomHang.create(doc);
-
-        if (shouldRespondJson(req)) {
-            return res.json({
-                success: true,
-                message: 'Đã thêm nhóm hàng.',
-                data: created,
-                selectedId: String(created._id),
-                groups: await loadProductGroups(storeId)
-            });
-        }
-
-        res.redirect('/hang-hoa?success=created');
-    } catch (error) {
-        if (error && error.code === 11000) {
-            return respondProductGroupError(req, res, 409, 'Mã nhóm hàng đã tồn tại.');
-        }
-        if (error && error.name === 'ValidationError') {
-            return respondProductGroupError(req, res, 400, error.message || 'Dữ liệu nhóm hàng không hợp lệ.');
-        }
-        next(error);
-    }
-};
-
-async function updateGroup(req, res, next) {
-    try {
-        var groupId = normalizeIdParam(req?.params?.groupId);
-        if (!groupId || !mongoose.Types.ObjectId.isValid(groupId)) {
-            return respondProductGroupError(req, res, 400, 'Nhóm hàng không hợp lệ.');
-        }
-
-        var tenNhom = String(req?.body?.ten_nhom_hang || '').trim();
-        var moTa = String(req?.body?.mo_ta || '').trim();
-        if (!tenNhom) return respondProductGroupError(req, res, 400, 'Vui lòng nhập tên nhóm hàng.');
-
-        var existing = await NhomHang.findById(groupId).lean();
-        if (!existing) return respondProductGroupError(req, res, 404, 'Không tìm thấy nhóm hàng.');
-
-        var storeId = existing.cua_hang_id ? String(existing.cua_hang_id) : await resolveStoreId(req);
-        var duplicate = await findDuplicateGroupName(storeId, tenNhom, groupId);
-        if (duplicate) {
-            return respondProductGroupError(req, res, 409, 'Tên nhóm hàng đã tồn tại trong cửa hàng này.');
-        }
-
-        var updated = await NhomHang.findByIdAndUpdate(
-            groupId,
-            { ten_nhom_hang: tenNhom, mo_ta: moTa },
-            { runValidators: true, new: true }
-        );
-        if (!updated) return respondProductGroupError(req, res, 404, 'Không tìm thấy nhóm hàng.');
-
-        if (shouldRespondJson(req)) {
-            return res.json({
-                success: true,
-                message: 'Đã cập nhật nhóm hàng.',
-                data: updated,
-                selectedId: groupId,
-                groups: await loadProductGroups(storeId)
-            });
-        }
-
-        res.redirect('/hang-hoa?success=updated');
-    } catch (error) {
-        if (error && error.name === 'ValidationError') {
-            return respondProductGroupError(req, res, 400, error.message || 'Dữ liệu nhóm hàng không hợp lệ.');
-        }
-        next(error);
-    }
-};
-
-async function removeGroup(req, res, next) {
-    try {
-        var groupId = normalizeIdParam(req?.params?.groupId);
-        if (!groupId || !mongoose.Types.ObjectId.isValid(groupId)) {
-            return respondProductGroupError(req, res, 400, 'Nhóm hàng không hợp lệ.');
-        }
-
-        var usedCount = await HangHoa.countDocuments({ nhom_hang_id: groupId });
-        var deleted = null;
-        var message = 'Đã xóa nhóm hàng.';
-        if (usedCount > 0) {
-            deleted = await NhomHang.findByIdAndUpdate(groupId, { trang_thai: 'inactive' }, { new: true });
-            message = 'Nhóm hàng đang được sử dụng nên đã chuyển sang ngừng hoạt động.';
-        } else {
-            deleted = await NhomHang.findByIdAndDelete(groupId);
-        }
-        if (!deleted) return respondProductGroupError(req, res, 404, 'Không tìm thấy nhóm hàng.');
-        if (shouldRespondJson(req)) {
-            return res.json({
-                success: true,
-                message: message,
-                groups: await loadProductGroups()
-            });
-        }
-
-        res.redirect('/hang-hoa?success=deleted');
-    } catch (error) {
-        next(error);
-    }
-};
-
-
-module.exports = { addGroup, updateGroup, removeGroup };
-
-
+module.exports = { addGroup, updateGroup: mutation('update'), removeGroup: mutation('remove'),
+    reactivateGroup: mutation('reactivate'), listGroups, groupDeletionPreview };

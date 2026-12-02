@@ -8,114 +8,111 @@
   <link rel="stylesheet" href="/stylesheets/buttons.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
   <link rel="stylesheet" href="/stylesheets/global-loading.css">
-  <style>
-    .store-import-wrap{position:relative;display:inline-flex}
-    .store-import-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:180px;display:none;z-index:20;border:1px solid #d0d5dd;border-radius:8px;background:#fff;box-shadow:0 14px 30px rgba(16,24,40,.15);overflow:hidden}
-    .store-import-menu.is-open{display:block}
-    .store-import-menu button,.store-import-menu a{display:block;width:100%;border:0;background:#fff;text-align:left;padding:10px 14px;font-size:13px;color:#111827;text-decoration:none;cursor:pointer}
-    .store-import-menu button:hover,.store-import-menu a:hover{background:#f8fafc}
-    .store-import-menu button + button,.store-import-menu a + button{border-top:1px solid #f2f4f7}
-    .store-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid #e5e7eb;background:#fff;color:#475467;font-size:14px}
-    .store-pagination__actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .store-page-link{min-width:34px;height:34px;border:1px solid #d0d5dd;border-radius:6px;background:#fff;color:#344054;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:0 10px;font-weight:700}
-    .store-page-link.is-active{background:#0070f4;border-color:#0070f4;color:#fff}
-    .store-page-link.is-disabled{pointer-events:none;opacity:.45}
-    .store-notes-form label{display:block;margin-bottom:8px;font-size:14px;font-weight:600;color:#344054}
-    .store-notes-form textarea{display:block;width:100%;min-height:130px;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid #d0d5dd;border-radius:6px;font:inherit;line-height:1.5;color:#101828;background:#fff}
-    .store-notes-form textarea:focus{outline:2px solid #b2ddff;outline-offset:1px;border-color:#1570ef}
-    .store-note-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px}
-    .store-note-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#344054;font-size:14px}
-    .store-note-status{margin:12px 0 0;color:#027a48;font-size:14px}
-    .store-note-status.is-error{color:#b42318}
-    .store-note-confirm[hidden],.store-note-status[hidden],[data-store-note-empty][hidden],[data-store-save-action][hidden]{display:none!important}
-  </style>
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/cua-hang.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
 </head>
-<body class="admin-body">
+<body class="kv-app-typography admin-body kv-ui-standard kv-store-page">
   <div id="appRoot">
     <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
 
     <main class="admin-shell store-page">
-    <%- include('../partials/flash-message', { flash: flash }) %>
+    <%
+      var warehouseFlashCode = String((flash && (flash.error || flash.success)) || '');
+      var isWarehouseFlash = /^(warehouse_|store_)/.test(warehouseFlashCode);
+      var warehouseFlashDefaults = {
+        warehouse_deleted: 'Đã xóa kho chưa từng sử dụng.',
+        warehouse_deactivated: 'Kho đã có lịch sử giao dịch và được chuyển sang Ngừng hoạt động.',
+        warehouse_updated: 'Đã cập nhật kho.',
+        warehouse_blocked: 'Không thể xóa hoặc ngừng hoạt động kho. Vui lòng kiểm tra tồn và chứng từ đang xử lý.'
+      };
+    %>
+    <% if (isWarehouseFlash) { %>
+      <div class="flash-message <%= flash.error ? 'flash-error' : 'flash-success' %>" role="<%= flash.error ? 'alert' : 'status' %>"><%= flash.message || warehouseFlashDefaults[warehouseFlashCode] || 'Không thể thực hiện thao tác với kho. Vui lòng thử lại.' %></div>
+    <% } else { %>
+      <%- include('../partials/flash-message', { flash: flash }) %>
+    <% } %>
 
     <div id="addStoreModalOverlay" class="modal-overlay" data-auto-open="<%= formMode === 'create' ? '1' : '0' %>">
       <div class="modal-content store-create-modal">
         <div class="modal-header">
-          <h3>Tạo cửa hàng</h3>
+          <h3 class="kv-modal-title">Tạo cửa hàng</h3>
           <button type="button" class="modal-close" id="addStoreModalClose">×</button>
         </div>
         <form class="modal-body store-form-grid" method="post" action="/cua-hang/add" id="storeCreateForm">
-          <label>
-            <span>Mã cửa hàng</span>
-            <input name="ma_cua_hang" placeholder="Tự động nếu bỏ trống">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Mã cửa hàng</span>
+            <input class="kv-form-control kv-form-control--normal" name="ma_cua_hang" placeholder="Tự động nếu bỏ trống">
           </label>
-          <label>
-            <span>Tên cửa hàng *</span>
-            <input name="ten_cua_hang" required>
+          <label class="kv-form-group">
+            <span class="kv-form-label">Tên cửa hàng *</span>
+            <input class="kv-form-control kv-form-control--normal" name="ten_cua_hang" required>
           </label>
-          <label>
-            <span>Mã số thuế</span>
-            <input name="ma_so_thue">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Mã số thuế</span>
+            <input class="kv-form-control kv-form-control--normal" name="ma_so_thue">
           </label>
-          <label>
-            <span>Điện thoại</span>
-            <input name="sdt">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Điện thoại</span>
+            <input class="kv-form-control kv-form-control--normal" name="sdt">
           </label>
-          <label>
-            <span>Email</span>
-            <input name="email" type="email">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Email</span>
+            <input class="kv-form-control kv-form-control--normal" name="email" type="email">
           </label>
-          <label class="span-2">
-            <span>Địa chỉ chi tiết</span>
-            <input name="dia_chi_chi_tiet">
+          <label class="span-2 kv-form-group">
+            <span class="kv-form-label">Địa chỉ chi tiết</span>
+            <input class="kv-form-control kv-form-control--normal" name="dia_chi_chi_tiet">
           </label>
-          <label>
-            <span>Phường/xã</span>
-            <select class="js-ghn-ward" name="phuong_xa" data-selected-name="">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Phường/xã</span>
+            <select class="js-ghn-ward kv-form-control kv-form-control--normal" name="phuong_xa" data-selected-name="">
               <option value="">Chọn phường/xã</option>
             </select>
             <input type="hidden" name="phuong_xa_code" class="js-ghn-ward-code">
           </label>
-          <label>
-            <span>Tỉnh/thành</span>
-            <select class="js-ghn-province" name="tinh_thanh" data-selected-name="">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Tỉnh/thành</span>
+            <select class="js-ghn-province kv-form-control kv-form-control--normal" name="tinh_thanh" data-selected-name="">
               <option value="">Chọn tỉnh/thành</option>
             </select>
             <input type="hidden" name="tinh_thanh_id" class="js-ghn-province-id">
           </label>
-          <label>
-            <span>Trạng thái</span>
-            <select name="trang_thai">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Trạng thái</span>
+            <select class="kv-form-control kv-form-control--normal" name="trang_thai" <%= user && user.vai_tro === 'super_admin' ? '' : 'disabled' %>>
               <option value="active" selected>Đang hoạt động</option>
               <option value="inactive">Ngừng hoạt động</option>
             </select>
           </label>
         </form>
         <div class="page-actions modal-footer">
-          <button class="btn btn-light" type="button" id="addStoreModalCancel">Bỏ qua</button>
-          <button class="btn btn-primary" type="submit" form="storeCreateForm">Tạo cửa hàng</button>
+          <button class="btn btn-light kv-button-text" type="button" id="addStoreModalCancel">Bỏ qua</button>
+          <button class="btn btn-primary kv-button-text" type="submit" form="storeCreateForm">Tạo cửa hàng</button>
         </div>
       </div>
     </div>
 
-    <div class="store-toolbar">
-      <h1>Cửa hàng</h1>
-      <div class="store-search">
+    <div class="store-toolbar kv-list-toolbar">
+      <h1 class="kv-page-title">Cửa hàng</h1>
+      <div class="store-search kv-list-search">
         <span>⌕</span>
-        <input type="search" id="storeKeywordSearch" name="keyword" form="storeFilterForm" value="<%= filter.keyword || '' %>" placeholder="Theo mã, tên cửa hàng" aria-label="Tìm theo mã, tên cửa hàng">
+        <input class="kv-form-control kv-form-control--normal" type="search" id="storeKeywordSearch" name="keyword" form="storeFilterForm" value="<%= filter.keyword || '' %>" placeholder="Theo mã, tên cửa hàng" aria-label="Tìm theo mã, tên cửa hàng">
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" type="button" id="openAddStoreModal">+ Tạo mới</button>
+        <button class="btn btn-primary kv-button-text" type="button" id="openAddStoreModal">+ Tạo mới</button>
         <div class="store-import-wrap">
-          <button class="btn btn-light" type="button" id="storeImportToggle" aria-haspopup="true" aria-expanded="false">Thêm bằng file ▾</button>
+          <button class="btn btn-light kv-button-text" type="button" id="storeImportToggle" aria-haspopup="true" aria-expanded="false">Thêm bằng file ▾</button>
           <div class="store-import-menu" id="storeImportMenu" role="menu" aria-label="Thêm bằng file">
-            <a href="/cua-hang/import/template.xlsx" role="menuitem">Lấy file mẫu</a>
-            <button type="button" id="storeImportPickBtn" role="menuitem">Thêm</button>
+            <a class="kv-button-text" href="/cua-hang/import/template.xlsx" role="menuitem">Lấy file mẫu</a>
+            <button class="kv-button-text" type="button" id="storeImportPickBtn" role="menuitem">Thêm</button>
           </div>
         </div>
         <form id="storeImportForm" method="post" action="/cua-hang/import" enctype="multipart/form-data" hidden>
           <input type="file" name="file" id="storeImportFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         </form>
-        <a class="btn btn-light" href="/cua-hang/export.xlsx<%= filterQueryString ? '?' + filterQueryString : '' %>">Xuất file</a>
+        <a class="btn btn-light kv-button-text" href="/cua-hang/export.xlsx<%= filterQueryString ? '?' + filterQueryString : '' %>">Xuất file</a>
       </div>
     </div>
 
@@ -123,41 +120,41 @@
       <section class="store-form-panel">
         <div class="store-form-heading">
           <div>
-            <h2><%= formMode === 'edit' ? 'Cập nhật cửa hàng' : 'Tạo cửa hàng' %></h2>
-            <p>Nhập thông tin cơ bản của cửa hàng.</p>
+            <h2 class="kv-section-title"><%= formMode === 'edit' ? 'Cập nhật cửa hàng' : 'Tạo cửa hàng' %></h2>
+            <p class="kv-text-muted">Nhập thông tin cơ bản của cửa hàng.</p>
           </div>
-          <a class="link-button" href="/cua-hang">Hủy</a>
+          <a class="link-button kv-button-text" href="/cua-hang">Hủy</a>
         </div>
 
         <% var formStore = editingStore || {}; %>
         <form class="store-form-grid" method="post" action="<%= formMode === 'edit' ? '/cua-hang/' + editingStore._id + '/update' : '/cua-hang/add' %>">
-          <label>
-            <span>Mã cửa hàng</span>
-            <input name="ma_cua_hang" value="<%= formStore.ma_cua_hang || '' %>" placeholder="Tự động nếu bỏ trống">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Mã cửa hàng</span>
+            <input class="kv-form-control kv-form-control--normal" name="ma_cua_hang" value="<%= formStore.ma_cua_hang || '' %>" placeholder="Tự động nếu bỏ trống">
           </label>
-          <label>
-            <span>Tên cửa hàng *</span>
-            <input name="ten_cua_hang" value="<%= formStore.ten_cua_hang || '' %>" required>
+          <label class="kv-form-group">
+            <span class="kv-form-label">Tên cửa hàng *</span>
+            <input class="kv-form-control kv-form-control--normal" name="ten_cua_hang" value="<%= formStore.ten_cua_hang || '' %>" required>
           </label>
-          <label>
-            <span>Mã số thuế</span>
-            <input name="ma_so_thue" value="<%= formStore.ma_so_thue || '' %>">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Mã số thuế</span>
+            <input class="kv-form-control kv-form-control--normal" name="ma_so_thue" value="<%= formStore.ma_so_thue || '' %>">
           </label>
-          <label>
-            <span>Điện thoại</span>
-            <input name="sdt" value="<%= formStore.sdt || '' %>">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Điện thoại</span>
+            <input class="kv-form-control kv-form-control--normal" name="sdt" value="<%= formStore.sdt || '' %>">
           </label>
-          <label>
-            <span>Email</span>
-            <input name="email" value="<%= formStore.email || '' %>" type="email">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Email</span>
+            <input class="kv-form-control kv-form-control--normal" name="email" value="<%= formStore.email || '' %>" type="email">
           </label>
-          <label class="span-2">
-            <span>Địa chỉ chi tiết</span>
-            <input name="dia_chi_chi_tiet" value="<%= formStore.dia_chi_chi_tiet || '' %>">
+          <label class="span-2 kv-form-group">
+            <span class="kv-form-label">Địa chỉ chi tiết</span>
+            <input class="kv-form-control kv-form-control--normal" name="dia_chi_chi_tiet" value="<%= formStore.dia_chi_chi_tiet || '' %>">
           </label>
-          <label>
-            <span>Phường/xã</span>
-            <select class="js-ghn-ward" name="phuong_xa" data-selected-id="<%= formStore.phuong_xa_code || '' %>" data-selected-name="<%= formStore.phuong_xa || '' %>">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Phường/xã</span>
+            <select class="js-ghn-ward kv-form-control kv-form-control--normal" name="phuong_xa" data-selected-id="<%= formStore.phuong_xa_code || '' %>" data-selected-name="<%= formStore.phuong_xa || '' %>">
               <% if (formStore.phuong_xa) { %>
                 <option value="<%= formStore.phuong_xa %>" selected><%= formStore.phuong_xa %></option>
               <% } else { %>
@@ -166,9 +163,9 @@
             </select>
             <input type="hidden" name="phuong_xa_code" class="js-ghn-ward-code" value="<%= formStore.phuong_xa_code || '' %>">
           </label>
-          <label>
-            <span>Tỉnh/thành</span>
-            <select class="js-ghn-province" name="tinh_thanh" data-selected-id="<%= formStore.tinh_thanh_id || '' %>" data-selected-name="<%= formStore.tinh_thanh || '' %>">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Tỉnh/thành</span>
+            <select class="js-ghn-province kv-form-control kv-form-control--normal" name="tinh_thanh" data-selected-id="<%= formStore.tinh_thanh_id || '' %>" data-selected-name="<%= formStore.tinh_thanh || '' %>">
               <% if (formStore.tinh_thanh) { %>
                 <option value="<%= formStore.tinh_thanh %>" selected><%= formStore.tinh_thanh %></option>
               <% } else { %>
@@ -177,16 +174,16 @@
             </select>
             <input type="hidden" name="tinh_thanh_id" class="js-ghn-province-id" value="<%= formStore.tinh_thanh_id || '' %>">
           </label>
-          <label>
-            <span>Trạng thái</span>
-            <select name="trang_thai">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Trạng thái</span>
+            <select class="kv-form-control kv-form-control--normal" name="trang_thai" <%= user && user.vai_tro === 'super_admin' ? '' : 'disabled' %>>
               <option value="active" <%= formStore.trang_thai !== 'inactive' ? 'selected' : '' %>>Đang hoạt động</option>
               <option value="inactive" <%= formStore.trang_thai === 'inactive' ? 'selected' : '' %>>Ngừng hoạt động</option>
             </select>
           </label>
           <div class="store-form-actions">
-            <button class="btn btn-primary" type="submit"><%= formMode === 'edit' ? 'Lưu thay đổi' : 'Tạo cửa hàng' %></button>
-            <a class="btn btn-light" href="/cua-hang">Hủy</a>
+            <button class="btn btn-primary kv-button-text" type="submit"><%= formMode === 'edit' ? 'Lưu thay đổi' : 'Tạo cửa hàng' %></button>
+            <a class="btn btn-light kv-button-text" href="/cua-hang">Hủy</a>
           </div>
         </form>
       </section>
@@ -205,32 +202,32 @@
         return '/cua-hang' + (parts.length ? '?' + parts.join('&') : '');
       }
     %>
-    <div class="store-layout">
-      <aside class="store-filter-panel">
+    <div class="store-layout kv-list-layout">
+      <aside class="store-filter-panel kv-list-filter">
         <form method="get" action="/cua-hang" id="storeFilterForm" class="store-filter-form">
           <div class="filter-heading">
-            <h3>Bộ lọc</h3>
+            <h3 class="kv-section-title">Bộ lọc</h3>
             <div class="filter-heading-actions">
-              <button class="btn btn-primary btn-sm" type="submit">Áp dụng</button>
-              <a class="filter-reset" href="/cua-hang">Xóa lọc</a>
+              <button class="btn btn-primary btn-sm kv-button-text" type="submit">Áp dụng</button>
+              <a class="filter-reset kv-button-text" href="/cua-hang">Xóa lọc</a>
             </div>
           </div>
 
-          <section class="filter-group">
-            <h4>Trạng thái</h4>
-            <select name="status">
+          <section class="filter-group kv-form-group">
+            <h4 class="kv-form-label">Trạng thái</h4>
+            <select class="kv-form-control kv-form-control--normal" name="status">
               <option value="all" <%= filter.status === 'all' ? 'selected' : '' %>>Tất cả</option>
               <option value="active" <%= filter.status === 'active' ? 'selected' : '' %>>Đang hoạt động</option>
               <option value="inactive" <%= filter.status === 'inactive' ? 'selected' : '' %>>Ngưng hoạt động</option>
             </select>
           </section>
 
-          <section class="filter-group">
-            <h4>Tỉnh/thành</h4>
+          <section class="filter-group kv-form-group">
+            <h4 class="kv-form-label">Tỉnh/thành</h4>
             <% var selectedCityLabel = filter.city && filter.city !== 'all' ? filter.city : 'Tất cả tỉnh/thành'; %>
             <div class="group-manage-wrapper">
               <div class="group-manage-header">
-                <button class="group-manage-trigger" type="button" id="storeCityFilterTrigger">
+                <button class="group-manage-trigger kv-button-text" type="button" id="storeCityFilterTrigger">
                   <span id="storeCityFilterLabel"><%= selectedCityLabel %></span>
                   <span>▾</span>
                 </button>
@@ -238,20 +235,20 @@
               <input type="hidden" name="city" id="storeCityFilterValue" value="<%= filter.city || 'all' %>">
               <div class="group-manage-dropdown" id="storeCityFilterDropdown">
                 <div class="group-manage-item <%= (!filter.city || filter.city === 'all') ? 'is-active' : '' %>" data-value="all" data-name="Tất cả tỉnh/thành">
-                  <button class="group-manage-option" type="button">Tất cả tỉnh/thành</button>
+                  <button class="group-manage-option kv-button-text" type="button">Tất cả tỉnh/thành</button>
                 </div>
                 <% provinceOptions.forEach(function(city) { %>
                   <div class="group-manage-item <%= filter.city === city ? 'is-active' : '' %>" data-value="<%= city %>" data-name="<%= city %>">
-                    <button class="group-manage-option" type="button"><%= city %></button>
+                    <button class="group-manage-option kv-button-text" type="button"><%= city %></button>
                   </div>
                 <% }) %>
               </div>
             </div>
           </section>
 
-          <section class="filter-group">
-            <h4>Số lượng kho</h4>
-            <select name="warehouse">
+          <section class="filter-group kv-form-group">
+            <h4 class="kv-form-label">Số lượng kho</h4>
+            <select class="kv-form-control kv-form-control--normal" name="warehouse">
               <option value="all" <%= filter.warehouse === 'all' ? 'selected' : '' %>>Tất cả</option>
               <option value="none" <%= filter.warehouse === 'none' ? 'selected' : '' %>>Chưa có kho</option>
               <option value="has" <%= filter.warehouse === 'has' ? 'selected' : '' %>>Có kho</option>
@@ -260,9 +257,9 @@
             </select>
           </section>
 
-          <section class="filter-group">
-            <h4>Thời gian tạo</h4>
-            <select name="created" id="createdFilterSelect">
+          <section class="filter-group kv-form-group">
+            <h4 class="kv-form-label">Thời gian tạo</h4>
+            <select class="kv-form-control kv-form-control--normal" name="created" id="createdFilterSelect">
               <option value="all" <%= filter.created === 'all' ? 'selected' : '' %>>Toàn thời gian</option>
               <option value="today" <%= filter.created === 'today' ? 'selected' : '' %>>Hôm nay</option>
               <option value="7days" <%= filter.created === '7days' ? 'selected' : '' %>>7 ngày qua</option>
@@ -270,13 +267,13 @@
               <option value="custom" <%= filter.created === 'custom' ? 'selected' : '' %>>Tùy chỉnh</option>
             </select>
             <div class="custom-date-range <%= filter.created === 'custom' ? 'is-visible' : '' %>" id="customDateRange">
-              <label>
-                <span>Từ ngày</span>
-                <input type="date" name="createdFrom" value="<%= filter.createdFrom || '' %>">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Từ ngày</span>
+                <input class="kv-form-control kv-form-control--normal" type="date" name="createdFrom" value="<%= filter.createdFrom || '' %>">
               </label>
-              <label>
-                <span>Đến ngày</span>
-                <input type="date" name="createdTo" value="<%= filter.createdTo || '' %>">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Đến ngày</span>
+                <input class="kv-form-control kv-form-control--normal" type="date" name="createdTo" value="<%= filter.createdTo || '' %>">
               </label>
             </div>
           </section>
@@ -284,9 +281,9 @@
         </form>
       </aside>
 
-      <section class="store-table-panel">
-        <div class="table-wrap">
-          <table class="admin-table store-table" data-kv-master="cua-hang">
+      <section class="store-table-panel kv-list-content">
+        <div class="table-wrap kv-list-table-scroll">
+          <table class="admin-table store-table kv-table-text" data-kv-master="cua-hang">
             <thead>
               <tr>
                   <th>Mã cửa hàng</th>
@@ -307,14 +304,14 @@
               <% } %>
               <% stores.forEach(function(store) { %>
                 <tr class="store-list-row" data-kv-detail-id="<%= store._id %>">
-                  <td><a class="table-code-link kv-detail-code-link" href="/cua-hang"><%= store.ma_cua_hang || '---' %></a></td>
-                  <td><strong><%= store.ten_cua_hang || '---' %></strong><div class="muted-line"><%= store.dia_chi_day_du || store.dia_chi || 'Chưa có địa chỉ' %></div></td>
+                  <td><a class="table-code-link kv-detail-code-link kv-table-text" href="/cua-hang"><%= store.ma_cua_hang || '---' %></a></td>
+                  <td><strong class="kv-table-text"><%= store.ten_cua_hang || '---' %></strong><div class="muted-line kv-text-muted kv-table-secondary"><%= store.dia_chi_day_du || store.dia_chi || 'Chưa có địa chỉ' %></div></td>
                   <td><%= store.ma_so_thue || '---' %></td>
                   <td><%= store.sdt || '---' %></td>
                   <td><%= store.email || '---' %></td>
-                  <td><span class="store-warehouse-count" data-store-id="<%= store._id %>">...</span></td>
+                  <td><span class="store-warehouse-count kv-table-text" data-store-id="<%= store._id %>">...</span></td>
                   <td>
-                    <span class="status-pill <%= store.trang_thai === 'active' ? 'is-active' : '' %>">
+                    <span class="status-pill kv-table-text <%= store.trang_thai === 'active' ? 'is-active' : '' %>">
                       <%= store.trang_thai === 'active' ? 'Đang hoạt động' : 'Ngừng hoạt động' %>
                     </span>
                   </td>
@@ -329,11 +326,11 @@
             <div class="store-pagination">
               <div>Hiển thị <strong><%= pagination.from %>-<%= pagination.to %></strong> / <strong><%= pagination.total %></strong> cửa hàng</div>
               <div class="store-pagination__actions" aria-label="Phân trang cửa hàng">
-                <a class="store-page-link <%= pagination.page <= 1 ? 'is-disabled' : '' %>" href="<%= buildStorePageUrl(Math.max(1, pagination.page - 1)) %>">‹</a>
+                <a class="store-page-link <%= pagination.page <= 1 ? 'is-disabled' : '' %> kv-button-text" href="<%= buildStorePageUrl(Math.max(1, pagination.page - 1)) %>">‹</a>
                 <% for (var pageNumber = 1; pageNumber <= pagination.totalPages; pageNumber++) { %>
-                  <a class="store-page-link <%= pageNumber === pagination.page ? 'is-active' : '' %>" href="<%= buildStorePageUrl(pageNumber) %>"><%= pageNumber %></a>
+                  <a class="store-page-link <%= pageNumber === pagination.page ? 'is-active' : '' %> kv-button-text" href="<%= buildStorePageUrl(pageNumber) %>"><%= pageNumber %></a>
                 <% } %>
-                <a class="store-page-link <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %>" href="<%= buildStorePageUrl(Math.min(pagination.totalPages, pagination.page + 1)) %>">›</a>
+                <a class="store-page-link <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %> kv-button-text" href="<%= buildStorePageUrl(Math.min(pagination.totalPages, pagination.page + 1)) %>">›</a>
               </div>
             </div>
           <% } else if (pagination) { %>
@@ -416,12 +413,13 @@
         var wrapper = document.createElement('div');
         wrapper.className = 'address-combobox';
         wrapper.innerHTML =
-          '<input class="address-combobox-input" type="text" autocomplete="off">' +
+          '<input class="address-combobox-input kv-form-control" type="text" autocomplete="off">' +
           '<button class="address-combobox-toggle" type="button" aria-label="Mở danh sách">▾</button>' +
           '<div class="address-combobox-menu"></div>';
         select.parentNode.insertBefore(wrapper, select.nextSibling);
 
         var input = wrapper.querySelector('.address-combobox-input');
+        input.classList.add(select.classList.contains('kv-form-control--compact') ? 'kv-form-control--compact' : 'kv-form-control--normal');
         var toggle = wrapper.querySelector('.address-combobox-toggle');
         var menu = wrapper.querySelector('.address-combobox-menu');
         input.placeholder = placeholder || '';
@@ -446,9 +444,9 @@
           }).slice(0, 80);
           menu.innerHTML = rows.length
             ? rows.map(function(option) {
-              return '<button type="button" class="address-combobox-option" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>';
+              return '<button type="button" class="address-combobox-option kv-button-text" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>';
             }).join('')
-            : '<div class="address-combobox-empty">Không có dữ liệu phù hợp</div>';
+            : '<div class="address-combobox-empty kv-form-help kv-text-muted">Không có dữ liệu phù hợp</div>';
         }
 
         function openMenu() {
@@ -573,7 +571,7 @@
             row.className = 'group-manage-item' + (currentValue === city ? ' is-active' : '');
             row.setAttribute('data-value', city);
             row.setAttribute('data-name', city);
-            row.innerHTML = '<button class="group-manage-option" type="button">' + escapeHtml(city) + '</button>';
+            row.innerHTML = '<button class="group-manage-option kv-button-text" type="button">' + escapeHtml(city) + '</button>';
             storeCityFilterDropdown.appendChild(row);
           });
           bindStoreCityFilterOptions();
@@ -814,50 +812,53 @@
       loadWarehouseCounts();
       loadProvinceFilterOptions();
 
-      function ensureWarehouseDeleteActions(detailBlock) {
-        var formsMount = document.getElementById('storeDynamicFormsMount');
-        if (!detailBlock || !formsMount) return;
-
+      function bindWarehouseLifecycleActions(detailBlock) {
+        if (!detailBlock) return;
         detailBlock.querySelectorAll('.warehouse-edit-row:not(.warehouse-add-row)').forEach(function(row) {
-          var updateInput = row.querySelector('[form^="warehouseForm_"]');
-          if (!updateInput) return;
-
-          var updateFormId = updateInput.getAttribute('form') || '';
-          var warehouseId = updateFormId.replace(/^warehouseForm_/, '');
-          if (!warehouseId) return;
-
-          var buttons = row.querySelector('.warehouse-action-buttons');
-          if (!buttons || buttons.querySelector('[data-warehouse-delete-action]')) return;
-
-          var storeId = (detailBlock.getAttribute('data-store-id') || (detailBlock.querySelector('#storeWarehouseRows') || {}).dataset?.storeId || '').trim();
-          if (!storeId) return;
-
-          var deleteFormId = 'warehouseDeleteForm_' + warehouseId;
-          if (!document.getElementById(deleteFormId)) {
-            var form = document.createElement('form');
-            form.id = deleteFormId;
-            form.method = 'post';
-            form.action = '/cua-hang/' + encodeURIComponent(storeId) + '/warehouse/' + encodeURIComponent(warehouseId) + '/delete';
-            formsMount.appendChild(form);
+          var saveButton = row.querySelector('[data-warehouse-save-action]');
+          var statusSelect = row.querySelector('[name="trang_thai"]');
+          var updateForm = saveButton && document.getElementById(saveButton.getAttribute('form'));
+          if (updateForm && statusSelect) {
+            updateForm.addEventListener('submit', function(event) {
+              var stopping = statusSelect.value === 'inactive' && statusSelect.getAttribute('data-warehouse-original-status') !== 'inactive';
+              var question = stopping
+                ? 'Bạn có chắc muốn ngừng hoạt động kho này? Lịch sử và liên kết chứng từ được giữ nguyên. Máy chủ sẽ kiểm tra lại tồn và chứng từ đang xử lý trước khi thực hiện.'
+                : 'Bạn có muốn lưu chỉnh sửa kho này không?';
+              if (!confirm(question)) event.preventDefault();
+            });
           }
-
-          var button = document.createElement('button');
-          button.type = 'submit';
-          button.className = 'btn btn-danger btn-sm';
-          button.setAttribute('form', deleteFormId);
-          button.setAttribute('data-warehouse-delete-action', '1');
-          button.textContent = 'Xóa';
-          button.addEventListener('click', function(event) {
-            if (!confirm('Bạn có chắc muốn xóa kho này không?')) event.preventDefault();
-          });
-          buttons.appendChild(button);
+          var lifecycleButton = row.querySelector('[data-warehouse-delete-action]');
+          var lifecycleForm = lifecycleButton && document.getElementById(lifecycleButton.getAttribute('form'));
+          if (lifecycleForm) {
+            lifecycleForm.addEventListener('submit', function(event) {
+              if (lifecycleButton.disabled) {
+                event.preventDefault();
+                return;
+              }
+              var deleting = lifecycleButton.getAttribute('data-warehouse-lifecycle-action') === 'delete';
+              var question = deleting
+                ? 'Bạn có chắc muốn xóa vĩnh viễn kho chưa từng sử dụng này? Thao tác không thể hoàn tác. Máy chủ sẽ kiểm tra lại điều kiện trước khi thực hiện.'
+                : 'Bạn có chắc muốn ngừng hoạt động kho này? Lịch sử và liên kết chứng từ được giữ nguyên. Máy chủ sẽ kiểm tra lại tồn và chứng từ đang xử lý trước khi thực hiện.';
+              if (!confirm(question)) event.preventDefault();
+            });
+          }
         });
       }
 
       function bindStoreDetailPanel(detailBlock) {
         if (!detailBlock || detailBlock.getAttribute('data-store-detail-bound') === '1') return;
         detailBlock.setAttribute('data-store-detail-bound', '1');
-        ensureWarehouseDeleteActions(detailBlock);
+        bindWarehouseLifecycleActions(detailBlock);
+        var storeUpdateForm = detailBlock.querySelector('form[id^="storeUpdateForm_"]');
+        if (storeUpdateForm) storeUpdateForm.addEventListener('submit', function(event) {
+          var statusSelect = storeUpdateForm.querySelector('select[data-store-original-status]');
+          if (statusSelect && !statusSelect.disabled && statusSelect.value !== statusSelect.getAttribute('data-store-original-status')) {
+            var question = statusSelect.value === 'inactive'
+              ? 'Cửa hàng đã có lịch sử. Hệ thống sẽ ngừng hoạt động và giữ nguyên toàn bộ dữ liệu để tra cứu.'
+              : 'Bạn có chắc muốn kích hoạt lại cửa hàng này?';
+            if (!confirm(question)) event.preventDefault();
+          }
+        });
         var collapseBtn = detailBlock.querySelector('.detail-collapse-btn');
         var detailBody = detailBlock.querySelector('.store-detail-body');
         var tabs = Array.prototype.slice.call(detailBlock.querySelectorAll('.detail-tab'));
@@ -911,6 +912,7 @@
           noteStatus.textContent = message;
           noteStatus.hidden = !message;
           noteStatus.classList.toggle('is-error', Boolean(isError));
+          noteStatus.classList.toggle('kv-form-error', Boolean(isError));
           noteStatus.setAttribute('role', isError ? 'alert' : 'status');
           noteStatus.setAttribute('aria-live', isError ? 'assertive' : 'polite');
         }
@@ -1074,7 +1076,7 @@
         detailRow.className = 'store-detail-row kv-inline-detail-tr';
         var detailCell = document.createElement('td');
         detailCell.colSpan = self.colspan();
-        detailCell.innerHTML = '<div class="kv-detail-panel product-detail kv-detail-loading"><p class="kv-detail-loading-text">Đang tải thông tin...</p></div>';
+        detailCell.innerHTML = '<div class="kv-detail-panel product-detail kv-detail-loading"><p class="kv-detail-loading-text kv-text-muted">Đang tải thông tin...</p></div>';
         detailRow.appendChild(detailCell);
         row.parentNode.insertBefore(detailRow, row.nextSibling);
         self.detailRow = detailRow;
@@ -1099,6 +1101,11 @@
           var formsMount = document.getElementById('storeDynamicFormsMount');
           if (formsMount) formsMount.innerHTML = data.forms_html || '';
           bindStoreDetailPanel(detailCell.querySelector('.store-detail'));
+          var detailQuery = new URLSearchParams(window.location.search);
+          if (detailQuery.get('store') === id && detailQuery.get('tab') === 'warehouses') {
+            var warehouseTab = detailCell.querySelector('[data-tab-target="store-warehouses"]');
+            if (warehouseTab) warehouseTab.click();
+          }
           orderStoreAddressFields();
           initGhnAddressSelects(detailCell);
           var countNode = detailCell.querySelector('.store-detail-warehouse-count[data-store-id="' + id + '"]');
@@ -1112,12 +1119,21 @@
         }).catch(function(error) {
           if (error && error.name === 'AbortError') return;
           if (self.detailRow !== detailRow) return;
-          detailCell.innerHTML = '<div class="kv-detail-panel product-detail kv-detail-error"><p>Không tải được thông tin cửa hàng.</p></div>';
+          detailCell.innerHTML = '<div class="kv-detail-panel product-detail kv-detail-error"><p class="kv-form-error">Không tải được thông tin cửa hàng.</p></div>';
         });
       };
 
       var storeMasterTable = document.querySelector('table[data-kv-master="cua-hang"]');
-      if (storeMasterTable) new StoreInlineDetail(storeMasterTable);
+      if (storeMasterTable) {
+        var storeInlineDetail = new StoreInlineDetail(storeMasterTable);
+        var requestedStoreId = new URLSearchParams(window.location.search).get('store');
+        if (requestedStoreId) {
+          var requestedStoreRow = Array.prototype.slice.call(storeMasterTable.querySelectorAll('tr[data-kv-detail-id]')).find(function(row) {
+            return row.getAttribute('data-kv-detail-id') === requestedStoreId;
+          });
+          if (requestedStoreRow) storeInlineDetail.open(requestedStoreRow, requestedStoreId);
+        }
+      }
 
       document.addEventListener('click', function (event) {
         if (!storeCityFilterDropdown || !storeCityFilterTrigger) return;

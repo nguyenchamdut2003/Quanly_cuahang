@@ -29,9 +29,9 @@ function formatDate(value) {
     });
 }
 
-function normalizeSupplierPayload(body) {
+function normalizeSupplierPayload(body, options = {}) {
     body = body || {};
-    return {
+    var payload = {
         ma_ncc: String(body.ma_ncc || '').trim(),
         ten_ncc: String(body.ten_ncc || '').trim(),
         sdt: String(body.sdt || '').trim(),
@@ -41,6 +41,8 @@ function normalizeSupplierPayload(body) {
         ghi_chu: String(body.ghi_chu || '').trim(),
         trang_thai: body.trang_thai === 'inactive' ? 'inactive' : 'active'
     };
+    if (options.preserveStatus && !Object.prototype.hasOwnProperty.call(body, 'trang_thai')) delete payload.trang_thai;
+    return payload;
 }
 
 function getUserName(user) {
@@ -86,9 +88,8 @@ function respondSupplierGroupError(req, res, statusCode, message) {
     return res.redirect('/nha-cung-cap?error=group_error');
 }
 
-async function loadAddressTypes() {
-    if (!LoaiDiaChiKhachHang) return [];
-    return await LoaiDiaChiKhachHang.find({ trang_thai: 'active' }).sort({ created_at: 1 }).lean();
+async function loadAddressTypes(options) {
+    return require('../../../services/addressTypeLifecycle.service').loadAddressTypes(options);
 }
 
 function normalizeAddressTypeCode(value) {
@@ -118,7 +119,7 @@ function respondAddressTypeError(req, res, statusCode, message) {
 }
 
 function buildSupplierStoreAccessQuery(storeId) {
-    if (!storeId || !mongoose.Types.ObjectId.isValid(storeId)) return {};
+    if (!storeId || !mongoose.Types.ObjectId.isValid(storeId)) return { _id: { $in: [] } };
     var storeObjectId = new mongoose.Types.ObjectId(String(storeId));
     return {
         $or: [

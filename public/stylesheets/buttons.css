@@ -14,7 +14,7 @@
   border-radius: 6px;
 
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--kv-button-font-weight, 500);
   line-height: 1;
 
   cursor: pointer;
@@ -93,4 +93,9 @@
 .btn-loading {
   cursor: wait;
   pointer-events: none;
+}
+
+/* Typography tokens apply only to explicitly migrated buttons. */
+.kv-ui-standard .btn.kv-button-text {
+  --kv-button-font-weight: var(--kv-font-weight-button);
 }

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { beginStockRequest, finishStockRequest } = require('../services/stockRequest.service');
 const ExcelJS = require('exceljs');
 const {
   CuaHang,
@@ -338,10 +339,10 @@ async function ensureDestroyDataStatusDefault() {
   );
 }
 
-async function loadWarehousesAndUsers(storeId) {
+async function loadWarehousesAndUsers(storeId, activeOnly = false) {
   const filter = isObjectId(storeId) ? { cua_hang_id: storeId } : {};
   const [warehouses, users] = await Promise.all([
-    Kho.find(filter).sort({ ten_kho: 1, ma_kho: 1 }).lean(),
+    Kho.find(activeOnly ? { ...filter, trang_thai: 'active' } : filter).sort({ ten_kho: 1, ma_kho: 1 }).lean(),
     NguoiDung.find(filter).sort({ ho_ten: 1, email: 1 }).lean()
   ]);
   return { warehouses, users };
@@ -492,22 +493,28 @@ async function normalizeRows(items, khoId, skipStockCheck) {
   return rows;
 }
 
-async function persistDetails(ticketId, rows) {
-  await CTXuatHuy.deleteMany({ phieu_xuat_huy_id: ticketId });
+async function persistDetails(ticketId, rows, session) {
+  await CTXuatHuy.deleteMany({ phieu_xuat_huy_id: ticketId }, { session });
   if (!rows.length) return [];
-  return CTXuatHuy.insertMany(rows.map(row => Object.assign({}, row, { phieu_xuat_huy_id: ticketId })));
+  return CTXuatHuy.insertMany(rows.map(row => Object.assign({}, row, { phieu_xuat_huy_id: ticketId })), { session });
 }
 
-async function applyInventoryOut(ticket, rows, userId) {
+async function applyInventoryOut(ticket, rows, userId, session) {
   for (const row of rows) {
-    await applyXuatHuyLine(ticket, row, userId);
+    await applyXuatHuyLine(ticket, row, userId, session);
   }
 }
 
-async function reverseInventory(ticket, rows, userId) {
+async function reverseInventory(ticket, rows, userId, session) {
   for (const row of rows) {
-    await reverseXuatHuyLine(ticket, row, userId);
+    await reverseXuatHuyLine(ticket, row, userId, session);
   }
+}
+
+async function withDestroyTransaction(work) {
+  const session = await PhieuXuatHuy.db.startSession();
+  try { let result; await session.withTransaction(async () => { result = await work(session); }); return result; }
+  finally { await session.endSession(); }
 }
 
 exports.index = async function(req, res, next) {
@@ -653,7 +660,7 @@ async function loadDestroyCopyDraft(copyFromId) {
 exports.createPage = async function(req, res, next) {
   try {
     const storeId = await resolveStoreId(req);
-    const { warehouses } = await loadWarehousesAndUsers(storeId);
+    const { warehouses } = await loadWarehousesAndUsers(storeId, true);
     const copyFromId = String(req.query?.copy_from || '').trim();
     let copyDraft = null;
     let copyFromError = '';
@@ -698,6 +705,11 @@ exports.createSubmit = async function(req, res) {
     if (String(purchase.kho_id || '') !== String(khoId)) {
       return res.status(400).json({ success: false, message: 'Không cho chọn kho khác với kho của phiếu nhập gốc' });
     }
+    const ticket = await withDestroyTransaction(async session => {
+    const request = { storeId: storeId || kho.cua_hang_id, operation: 'disposal:create',
+      key: body.stock_request_key || body.request_key || (req.get && req.get('Idempotency-Key')), payload: body, session };
+    const previous = await beginStockRequest(request);
+    if (previous.replay) return PhieuXuatHuy.findById(previous.documentId).session(session);
     const rows = await normalizeRows(parseItems(body.items_json || body.items), khoId, false);
     const purchaseDetails = await CTPhieuNhap.find({
       phieu_nhap_id: phieuNhapId,
@@ -715,10 +727,10 @@ exports.createSubmit = async function(req, res) {
     for (const row of rows) {
       const productKey = String(row.hang_hoa_id || '');
       if (!allowedProducts.has(productKey)) {
-        return res.status(400).json({ success: false, message: 'Hàng xuất hủy không thuộc phiếu nhập gốc đã chọn' });
+        throw new Error('Hàng xuất hủy không thuộc phiếu nhập gốc đã chọn');
       }
       if (row.lo_hang_id && !allowedProductLots.has(productKey + ':' + String(row.lo_hang_id))) {
-        return res.status(400).json({ success: false, message: 'Lô hàng xuất hủy không thuộc phiếu nhập gốc đã chọn' });
+        throw new Error('Lô hàng xuất hủy không thuộc phiếu nhập gốc đã chọn');
       }
     }
     const totals = rows.reduce((sum, row) => {
@@ -727,7 +739,7 @@ exports.createSubmit = async function(req, res) {
       return sum;
     }, { qty: 0, value: 0 });
     const code = String(body.ma_xuat_huy || '').trim() || await makeCode();
-    const ticket = await PhieuXuatHuy.create({
+    const [created] = await PhieuXuatHuy.create([{
       ma_xuat_huy: code,
       ngay_xuat: ngayXuat,
       cua_hang_id: storeId || kho.cua_hang_id,
@@ -740,10 +752,13 @@ exports.createSubmit = async function(req, res) {
       trang_thai: mode,
       trang_thai_du_lieu: 'active',
       ghi_chu: String(body.ghi_chu || '').trim()
+    }], { session });
+    const savedRows = await persistDetails(created._id, rows, session);
+    if (mode === 'completed') await applyInventoryOut(created, savedRows, req.user?._id, session);
+    await finishStockRequest({ ...request, documentId: created._id });
+    return created;
     });
-    await persistDetails(ticket._id, rows);
-    if (mode === 'completed') await applyInventoryOut(ticket, rows, req.user?._id);
-    return res.json({ success: true, redirect: '/xuat-huy', id: ticket._id, ma_xuat_huy: code, print_url: '/chung-tu-kho/xuat-huy/' + ticket._id });
+    return res.json({ success: true, redirect: '/xuat-huy', id: ticket._id, ma_xuat_huy: ticket.ma_xuat_huy, print_url: '/chung-tu-kho/xuat-huy/' + ticket._id });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message || 'Không thể lưu phiếu xuất hủy' });
   }
@@ -764,11 +779,12 @@ exports.detail = async function(req, res, next) {
 exports.complete = async function(req, res) {
   try {
     await ensureDestroyDataStatusDefault();
-    const ticket = await PhieuXuatHuy.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' });
-    if (!ticket) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu xuất hủy' });
-    if (ticket.trang_thai === 'cancelled') return res.status(400).json({ success: false, message: 'Phiếu đã hủy' });
-    if (ticket.trang_thai === 'completed') return res.json({ success: true, message: 'Phiếu đã hoàn thành' });
-    const rows = await CTXuatHuy.find({ phieu_xuat_huy_id: ticket._id }).lean();
+    await withDestroyTransaction(async session => {
+    const ticket = await PhieuXuatHuy.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' }).session(session);
+    if (!ticket) throw new Error('Không tìm thấy phiếu xuất hủy');
+    if (ticket.trang_thai === 'cancelled') throw new Error('Phiếu đã hủy');
+    if (ticket.trang_thai === 'completed') return;
+    const rows = await CTXuatHuy.find({ phieu_xuat_huy_id: ticket._id }).session(session).lean();
     const normalizedRows = await normalizeRows(rows.map(row => ({
       hang_hoa_id: row.hang_hoa_id,
       lo_hang_id: row.lo_hang_id,
@@ -777,10 +793,11 @@ exports.complete = async function(req, res) {
       gia_von: row.gia_von,
       ghi_chu: row.ghi_chu
     })), ticket.kho_id, false);
-    await persistDetails(ticket._id, normalizedRows);
-    await applyInventoryOut(ticket, normalizedRows, req.user?._id);
+    const savedRows = await persistDetails(ticket._id, normalizedRows, session);
+    await applyInventoryOut(ticket, savedRows, req.user?._id, session);
     ticket.trang_thai = 'completed';
-    await ticket.save();
+    await ticket.save({ session });
+    });
     return res.json({ success: true, message: 'Đã hoàn thành phiếu xuất hủy' });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message || 'Không thể hoàn thành phiếu' });
@@ -790,12 +807,14 @@ exports.complete = async function(req, res) {
 exports.cancel = async function(req, res) {
   try {
     await ensureDestroyDataStatusDefault();
-    const ticket = await PhieuXuatHuy.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' });
-    if (!ticket) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu xuất hủy' });
-    const rows = await CTXuatHuy.find({ phieu_xuat_huy_id: ticket._id }).lean();
-    if (ticket.trang_thai === 'completed') await reverseInventory(ticket, rows, req.user?._id);
+    await withDestroyTransaction(async session => {
+    const ticket = await PhieuXuatHuy.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' }).session(session);
+    if (!ticket) return;
+    const rows = await CTXuatHuy.find({ phieu_xuat_huy_id: ticket._id }).session(session).lean();
+    if (ticket.trang_thai === 'completed') await reverseInventory(ticket, rows, req.user?._id, session);
     ticket.trang_thai_du_lieu = 'inactive';
-    await ticket.save();
+    await ticket.save({ session });
+    });
     return res.json({ success: true, message: 'Đã hủy phiếu xuất hủy' });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message || 'Không thể hủy phiếu' });
@@ -816,11 +835,15 @@ exports.deactivateSelected = async function(req, res) {
     if (!tickets.length) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu xuất hủy cần xóa' });
     }
-    for (const ticket of tickets) {
-      const rows = await CTXuatHuy.find({ phieu_xuat_huy_id: ticket._id }).lean();
-      if (ticket.trang_thai === 'completed') await reverseInventory(ticket, rows, req.user?._id);
+    for (const selected of tickets) {
+      await withDestroyTransaction(async session => {
+      const ticket = await PhieuXuatHuy.findOne({ _id: selected._id, trang_thai_du_lieu: 'active' }).session(session);
+      if (!ticket) return;
+      const rows = await CTXuatHuy.find({ phieu_xuat_huy_id: ticket._id }).session(session).lean();
+      if (ticket.trang_thai === 'completed') await reverseInventory(ticket, rows, req.user?._id, session);
       ticket.trang_thai_du_lieu = 'inactive';
-      await ticket.save();
+      await ticket.save({ session });
+      });
     }
     return res.json({ success: true, message: 'Đã xóa phiếu xuất hủy' });
   } catch (error) {

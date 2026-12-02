@@ -1,3 +1,5 @@
+const { stockRequestParams } = require('../../services/salesFifo.service');
+const { beginStockRequest, finishStockRequest, lookupStockRequest } = require('../../services/stockRequest.service');
 const {
     DonHang,
     CTDonHang,
@@ -618,6 +620,9 @@ exports.postTraHangAdd = async (req, res, next) => {
 
         const sessionStoreId = await resolveStoreId(req);
         if (!sessionStoreId) return res.status(403).json({ success: false, message: 'Chưa chọn cửa hàng làm việc.' });
+        const stockRequest = stockRequestParams(req, sessionStoreId, 'create_sales_return');
+        const replayRequest = await lookupStockRequest(stockRequest);
+        if (replayRequest.replay) return res.json(replayRequest.result);
         const containerRequestKey = req.body?.vat_chua_id ? String(req.body?.vat_chua_request_key || '').trim() : '';
         if (containerRequestKey.length > 120) return res.status(400).json({ success: false, message: 'Mã yêu cầu vật chứa không hợp lệ.' });
         const priorRequest = containerRequestKey ? await PhieuTraHang.findOne(activeReturnDataFilter({
@@ -872,6 +877,8 @@ exports.postTraHangAdd = async (req, res, next) => {
             vat_chua_thanh_toan: { ...(parsedVatChua.payment || {}) }
         } : undefined;
         await session.withTransaction(async () => {
+            const request = await beginStockRequest({ ...stockRequest, session });
+            if (request.replay) { response = request.result; return; }
             if (containerRequestKey && parsedVatChua.vatChuaId) {
                 await Counter.findOneAndUpdate({ _id: 'sales-return-vat-chua:' + sessionStoreId }, { $inc: { seq: 1 } }, { upsert: true, new: true, session });
             }
@@ -959,7 +966,7 @@ exports.postTraHangAdd = async (req, res, next) => {
 
             for (const item of cleanItems) {
                 const invoiceLineMeta = item.invoiceLine ? copyLineMetadata(item.invoiceLine) : copyLineMetadata(item);
-                await CTPhieuTraHang.create([{
+                const [returnLine] = await CTPhieuTraHang.create([{
                     phieu_tra_hang_id: returnSlip._id,
                     ct_hoa_don_id: item.ct_hoa_don_id || optionalLineObjectId(item.invoiceLine?._id),
                     hang_hoa_id: item.hang_hoa_id,
@@ -979,6 +986,9 @@ exports.postTraHangAdd = async (req, res, next) => {
                 }], { session });
                 await restoreStockLine(warehouseId, buildReturnStockLine(item, invoiceLineMeta), {
                     session,
+                    fifo_movement_key: `return:${returnLine._id}`,
+                    fifo_restore_document_code: invoice && invoice.ma_hoa_don,
+                    fifo_document_type: 'tra_hang', fifo_document_id: returnSlip._id, fifo_line_id: returnLine._id,
                     nguoi_tao_id: req.user?._id,
                     loai_phieu: 'tra_hang',
                     ma_phieu: ma_phieu_tra,
@@ -988,8 +998,11 @@ exports.postTraHangAdd = async (req, res, next) => {
 
             for (const item of cleanExchangeItems) {
                 const tenQuyCach = String(item.ten_quy_cach || item.ten_thuoc_tinh || '').trim();
+                const exchangeLineId = new mongoose.Types.ObjectId();
                 await truTonKho({
                     session,
+                    fifo_movement_key: `exchange:${exchangeLineId}`,
+                    fifo_document_type: 'tra_hang', fifo_document_id: returnSlip._id, fifo_line_id: exchangeLineId,
                     kho_id: warehouseId,
                     hang_hoa_id: item.hang_hoa_id,
                     lo_hang_id: item.lo_hang_id || undefined,
@@ -1004,6 +1017,7 @@ exports.postTraHangAdd = async (req, res, next) => {
                     ghi_chu: `Đổi hàng ${ma_phieu_tra}`
                 });
                 await CTPhieuTraHang.create([{
+                    _id: exchangeLineId,
                     phieu_tra_hang_id: returnSlip._id,
                     hang_hoa_id: item.hang_hoa_id,
                     lo_hang_id: item.lo_hang_id || undefined,
@@ -1114,6 +1128,7 @@ exports.postTraHangAdd = async (req, res, next) => {
             }
 
             response = { success: true, message: ' tạo phiếu trả hàng', ma_phieu_tra, id: returnSlip._id, print_url: '/chung-tu-kho/tra-hang-ban/' + returnSlip._id };
+            await finishStockRequest({ ...stockRequest, session, documentId: returnSlip._id, result: response });
         });
         return res.json(response);
     } catch (error) {
@@ -1175,6 +1190,7 @@ exports.postTraHangIdCancel = async (req, res, next) => {
                 nguoi_tao_id: req.user?._id,
                 loai_phieu: 'tra_hang',
                 ma_phieu: maPhieu,
+                product_source_operation: 'rollback',
                 ghi_chu: item.loai_dong === 'hang_doi' ? `Huy doi hang ${maPhieu}` : `Huy tra hang ${maPhieu}`
             };
             if (item.loai_dong === 'hang_doi') {

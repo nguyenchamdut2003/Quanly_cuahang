@@ -29,8 +29,10 @@ function parseMoney(value) {
   return Number(String(value || '').replace(/\./g, '').replace(/,/g, '')) || 0;
 }
 
-async function sumReceiptAmount(loaiPhieu, match) {
-  const rows = await PhieuThuChi.aggregate([
+function readSession(query, session) { return session ? query.session(session) : query; }
+
+async function sumReceiptAmount(loaiPhieu, match, session) {
+  const rows = await readSession(PhieuThuChi.aggregate([
     {
       $match: {
         loai_phieu: loaiPhieu,
@@ -39,13 +41,13 @@ async function sumReceiptAmount(loaiPhieu, match) {
       }
     },
     { $group: { _id: null, total: { $sum: { $ifNull: ['$gia_tri', 0] } } } }
-  ]);
+  ]), session);
   return Number(rows[0]?.total || 0);
 }
 
-async function sumCustomerNetPaid(match) {
-  const rows = await PhieuThuChi.find(receiptRowsForNetPaidFilter(match))
-    .select('loai_phieu loai_thu_chi gia_tri trang_thai')
+async function sumCustomerNetPaid(match, session) {
+  const rows = await readSession(PhieuThuChi.find(receiptRowsForNetPaidFilter(match))
+    .select('loai_phieu loai_thu_chi gia_tri trang_thai'), session)
     .lean();
   if (!rows.length) return null;
   return computeNetPaidFromReceiptRows(rows);
@@ -477,7 +479,7 @@ const DOC_REF_FIELD = {
 
 async function getDocumentRemaining({
   cua_hang_id, loai_phieu, document_type, document_id,
-  record_type, phieu_tra_tong_hop_id, nha_cung_cap_id
+  record_type, phieu_tra_tong_hop_id, nha_cung_cap_id, session
 }) {
   const storeId = toObjectId(cua_hang_id);
   const docId = toObjectId(phieu_tra_tong_hop_id || document_id);
@@ -488,15 +490,15 @@ async function getDocumentRemaining({
 
   if (loai_phieu === 'thu') {
     if (docType === 'don_hang') {
-      const order = await DonHang.findOne({ _id: docId, cua_hang_id: storeId }).lean();
+      const order = await readSession(DonHang.findOne({ _id: docId, cua_hang_id: storeId }), session).lean();
       if (!order || ['cancelled'].includes(String(order.trang_thai || ''))) return { remaining: 0, found: false };
       const payable = Number(order.khach_can_tra ?? order.tong_thanh_toan ?? order.tong_tien ?? 0);
-      const paidReceipts = await sumCustomerNetPaid({ don_hang_id: docId });
+      const paidReceipts = await sumCustomerNetPaid({ don_hang_id: docId }, session);
       const paid = paidReceipts == null ? Number(order.khach_thanh_toan || 0) : paidReceipts;
       return { remaining: Math.max(0, payable - paid), found: true, code: order.ma_don_hang };
     }
     if (docType === 'hoa_don') {
-      const invoice = await HoaDonBanHang.findOne({ _id: docId, cua_hang_id: storeId }).lean();
+      const invoice = await readSession(HoaDonBanHang.findOne({ _id: docId, cua_hang_id: storeId }), session).lean();
       if (!invoice || ['cancelled'].includes(String(invoice.trang_thai || ''))) return { remaining: 0, found: false };
       const payable = Number(invoice.thanh_toan || 0);
       const paid = await sumCustomerNetPaid({
@@ -504,7 +506,7 @@ async function getDocumentRemaining({
           { hoa_don_id: docId },
           ...(invoice.don_hang_id ? [{ don_hang_id: invoice.don_hang_id }] : [])
         ]
-      });
+      }, session);
       return { remaining: Math.max(0, payable - Number(paid || 0)), found: true, code: invoice.ma_hoa_don };
     }
     if (docType === 'phieu_tra_hang_nhap') {
@@ -552,17 +554,17 @@ async function getDocumentRemaining({
       return { remaining, found: remaining > 0, code: row.ma_phieu_nhap };
     }
     if (docType === 'phieu_tra_hang') {
-      const row = await PhieuTraHang.findOne({ _id: docId, cua_hang_id: storeId, deleted_at: null }).lean();
+      const row = await readSession(PhieuTraHang.findOne({ _id: docId, cua_hang_id: storeId, deleted_at: null }), session).lean();
       if (!row || ['cancelled'].includes(String(row.trang_thai || ''))) return { remaining: 0, found: false };
-      const paid = await sumReceiptAmount('chi', { phieu_tra_hang_id: docId });
+      const paid = await sumReceiptAmount('chi', { phieu_tra_hang_id: docId }, session);
       const remaining = Math.max(0, Number(row.can_tra_khach || 0) - paid);
       return { remaining, found: remaining > 0, code: row.ma_phieu_tra };
     }
     if (docType === 'van_don') {
-      const row = await VanDon.findOne({ _id: docId, cua_hang_id: storeId }).lean();
+      const row = await readSession(VanDon.findOne({ _id: docId, cua_hang_id: storeId }), session).lean();
       if (!row || row.trang_thai === 'cancelled') return { remaining: 0, found: false };
       const target = Math.max(Number(row.phi_giao_hang || 0), Number(row.thanh_tien_van_chuyen || 0));
-      const paid = await sumReceiptAmount('chi', { van_don_id: docId });
+      const paid = await sumReceiptAmount('chi', { van_don_id: docId }, session);
       const remaining = Math.max(0, target - paid);
       return { remaining, found: remaining > 0, code: row.ma_van_don };
     }

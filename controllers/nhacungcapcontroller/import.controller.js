@@ -13,6 +13,7 @@ const {
   buildSupplierImportAddressTypeState,
   resolveSupplierImportAddressType
 } = require('./helpers/excel.helper');
+const { assertSupplierAccess } = require('../../utils/supplierPermission');
 
 exports.downloadImportTemplate = async function(req, res, next) {
       try {
@@ -193,14 +194,16 @@ exports.downloadImportTemplate = async function(req, res, next) {
               try {
                   var addressPayload = normalizeSupplierAddressPayload(addressBody);
                   addressPayload.ma_dia_chi = addressPayload.ma_dia_chi || await makeSupplierAddressCode();
-                  addressPayload.loai_dia_chi = await resolveSupplierImportAddressType(addressBody.loai_dia_chi_text, addressTypeState);
                   addressPayload.nha_cung_cap_id = supplierIdByCode[addressBody.ma_ncc];
-  
-                  if (addressPayload.mac_dinh) {
-                      await DiaChiNhaCungCap.updateMany({ nha_cung_cap_id: addressPayload.nha_cung_cap_id }, { $set: { mac_dinh: false } });
-                  }
-  
-                  await DiaChiNhaCungCap.create(addressPayload);
+                  await DiaChiNhaCungCap.db.transaction(async function(session) {
+                      await assertSupplierAccess(req, addressPayload.nha_cung_cap_id, { model: NhaCungCap, session });
+                      var addressChanges = { ...addressPayload,
+                          loai_dia_chi: await resolveSupplierImportAddressType(addressBody.loai_dia_chi_text, addressTypeState, { session }) };
+                      if (addressChanges.mac_dinh) {
+                          await DiaChiNhaCungCap.updateMany({ nha_cung_cap_id: addressChanges.nha_cung_cap_id }, { $set: { mac_dinh: false } }, { session });
+                      }
+                      await DiaChiNhaCungCap.create([addressChanges], { session });
+                  });
                   insertedAddresses += 1;
               } catch (error) {
                   skipped += 1;

@@ -1,7 +1,7 @@
 var express = require('express');
 var multer = require('multer');
 var router = express.Router();
-var { isAuthenticated } = require('../middlewares/auth.middleware');
+var { isAuthenticated, checkRole } = require('../middlewares/auth.middleware');
 var khachHangController = require('../controllers/khachhangcontroller');
 
 var upload = multer({
@@ -37,9 +37,13 @@ router.post('/delete-selected', khachHangController.removeSelected);
 router.post('/groups/add', khachHangController.addGroup);
 router.post('/groups/:groupId/update', khachHangController.updateGroup);
 router.post('/groups/:groupId/delete', khachHangController.removeGroup);
-router.post('/address-types/add', khachHangController.addAddressType);
-router.post('/address-types/:addressTypeId/update', khachHangController.updateAddressType);
-router.post('/address-types/:addressTypeId/delete', khachHangController.removeAddressType);
+var manageAddressTypes = checkRole(['super_admin', 'admin']);
+router.get('/address-types', manageAddressTypes, khachHangController.listAddressTypes);
+router.post('/address-types/add', manageAddressTypes, khachHangController.addAddressType);
+router.post('/address-types/:addressTypeId/preview', manageAddressTypes, khachHangController.previewAddressType);
+router.post('/address-types/:addressTypeId/update', manageAddressTypes, khachHangController.updateAddressType);
+router.post('/address-types/:addressTypeId/delete', manageAddressTypes, khachHangController.removeAddressType);
+router.post('/address-types/:addressTypeId/reactivate', manageAddressTypes, khachHangController.reactivateAddressType);
 router.get('/:id/export/debt', khachHangController.exportCustomerDebt);
 router.get('/:id/export/:section.xlsx', khachHangController.exportSectionExcel);
 router.get('/:id/export.xlsx', khachHangController.exportOneExcel);

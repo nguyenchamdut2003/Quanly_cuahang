@@ -144,8 +144,9 @@
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body>
+<body class="kv-ui-standard kv-app-typography">
   <div id="appRoot">
   <div class="topbar">
     <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input id="itemSearch" placeholder="Tìm hàng trả (F3)" onfocus="handleItemSearch(true)" oninput="handleItemSearch()"><div id="productResults" class="product-results"></div></div>
@@ -327,6 +328,8 @@
   <script src="/javascripts/global-loading.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
+    const stockRequestKey = window.crypto && window.crypto.randomUUID
+      ? window.crypto.randomUUID() : 'sales-return-' + Date.now() + '-' + Math.random().toString(36).slice(2);
     let copyDraft = null;
     let prefillInvoicePayload = null;
     (function() {
@@ -1636,6 +1639,7 @@
       status.textContent = 'Đang gửi yêu cầu tạo phiếu trả hàng...';
       let shouldNavigate = false;
       try {
+        payload.stock_request_key = stockRequestKey;
         const res = await fetch('/don-hang/tra-hang/add', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
         const text = await res.text();
         let result = {};

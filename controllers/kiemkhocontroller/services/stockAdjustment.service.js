@@ -3,12 +3,14 @@ const { congTonKho, truTonKho, resolveTenQuyCachFromParams } = require('../../..
 const { normalizeTenQuyCach } = require('../helpers/common.helper');
 const { shouldSyncQuyCach } = require('../helpers/stock.helper');
 
-async function buildStockAdjustmentContext({ kho, item }) {
+const scoped = (query, session) => session ? query.session(session) : query;
+
+async function buildStockAdjustmentContext({ kho, item, session }) {
     const stock = item.lo_hang_id
-        ? await TonKhoLo.findOne({ kho_id: kho._id, hang_hoa_id: item.hang_hoa_id, lo_hang_id: item.lo_hang_id })
-        : await TonKho.findOne({ kho_id: kho._id, hang_hoa_id: item.hang_hoa_id });
-    const tenQuyCach = normalizeTenQuyCach(item.ten_quy_cach || item.ten_thuoc_tinh || await resolveTenQuyCachFromParams(item));
-    const syncQuyCach = await shouldSyncQuyCach(kho._id, item.hang_hoa_id, item.lo_hang_id, tenQuyCach);
+        ? await scoped(TonKhoLo.findOne({ kho_id: kho._id, hang_hoa_id: item.hang_hoa_id, lo_hang_id: item.lo_hang_id }), session)
+        : await scoped(TonKho.findOne({ kho_id: kho._id, hang_hoa_id: item.hang_hoa_id }), session);
+    const tenQuyCach = normalizeTenQuyCach(item.ten_quy_cach || item.ten_thuoc_tinh || await resolveTenQuyCachFromParams({ ...item, session }));
+    const syncQuyCach = await shouldSyncQuyCach(kho._id, item.hang_hoa_id, item.lo_hang_id, tenQuyCach, session);
     if (syncQuyCach && !tenQuyCach) {
         const error = new Error('Hàng có phân loại, vui lòng kiểm kho theo từng phân loại');
         error.status = 400;
@@ -16,25 +18,27 @@ async function buildStockAdjustmentContext({ kho, item }) {
     }
     let systemQuantity = Number(stock?.so_luong || 0);
     if (tenQuyCach) {
-        const qcStock = await TonKhoLoQuyCach.findOne({
+        const qcStock = await scoped(TonKhoLoQuyCach.findOne({
             kho_id: kho._id,
             hang_hoa_id: item.hang_hoa_id,
             lo_hang_id: item.lo_hang_id || null,
             $or: [{ ten_quy_cach: tenQuyCach }, { ten_thuoc_tinh: tenQuyCach }]
-        });
+        }), session);
         systemQuantity = Number(qcStock?.so_luong || 0);
         if (!qcStock && !item.lo_hang_id && tenQuyCach === 'Chưa phân loại') {
-            const hasVariants = await TonKhoLoQuyCach.exists({ kho_id: kho._id,
-                hang_hoa_id: item.hang_hoa_id, lo_hang_id: null });
+            const hasVariants = await scoped(TonKhoLoQuyCach.exists({ kho_id: kho._id,
+                hang_hoa_id: item.hang_hoa_id, lo_hang_id: null }), session);
             if (!hasVariants) systemQuantity = Number(stock?.so_luong || 0);
         }
     }
     return { systemQuantity, tenQuyCach, syncQuyCach };
 }
 
-async function applyKiemKhoDifference({ difference, kho, item, cost, userId, maPhieu, ngay, ghiChu, differenceReason, tenQuyCach, syncQuyCach }) {
+async function applyKiemKhoDifference({ difference, kho, item, cost, userId, maPhieu, ngay, ghiChu, differenceReason, tenQuyCach, syncQuyCach, lineId, session }) {
+    const fifoContext = { session, cua_hang_id: kho.cua_hang_id, fifo_line_id: String(lineId), fifo_movement_key: 'stocktake:' + lineId };
     if (difference > 0) {
         await congTonKho({
+            ...fifoContext,
             kho_id: kho._id,
             hang_hoa_id: item.hang_hoa_id,
             lo_hang_id: item.lo_hang_id,
@@ -51,6 +55,7 @@ async function applyKiemKhoDifference({ difference, kho, item, cost, userId, maP
         });
     } else if (difference < 0) {
         await truTonKho({
+            ...fifoContext,
             kho_id: kho._id,
             hang_hoa_id: item.hang_hoa_id,
             lo_hang_id: item.lo_hang_id,

@@ -4,9 +4,11 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const { dbWriteLoggerPlugin } = require('../utils/dbWriteLogger');
+const { warehouseWriteGuardPlugin } = require('../services/warehouseWriteGuard.service');
 
 mongoose.set("strictQuery", true);
 mongoose.plugin(dbWriteLoggerPlugin);
+mongoose.plugin(warehouseWriteGuardPlugin);
 
 const uri = process.env.MONGO_URI;
 if (!uri) {

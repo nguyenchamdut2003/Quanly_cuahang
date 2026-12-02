@@ -104,24 +104,18 @@ async function getMaxReturnQty(importDoc, vatChuaId, editedReturnId, session) {
   });
   if (!line) return 0;
 
-  const rows = await XuatVatChua.find({
-    cua_hang_id: importDoc.cua_hang_id,
-    source_type: 'manual',
-    source_id: importDoc._id,
-    trang_thai: 'active',
-    deleted_at: null,
-    _id: { $ne: editedReturnId },
-    'items.vat_chua_id': line.vat_chua_id
-  }).select('items').session(session || null).lean();
-  const returnedQty = rows.reduce(function(sum, row) {
-    const items = Array.isArray(row.items) ? row.items : [];
-    return sum + items.reduce(function(lineSum, item) {
-      return String(item && item.vat_chua_id || '') === String(vatChuaId)
-        ? lineSum + Math.max(0, Number(item.so_luong || 0))
-        : lineSum;
-    }, 0);
-  }, 0);
-  return Math.max(0, Number(line.so_luong || 0) - returnedQty);
+  await NhapVatChua.updateOne({ _id: importDoc._id, cua_hang_id: importDoc.cua_hang_id }, { $inc: { return_revision: 1 } }, { session });
+  if (importDoc.doi_tuong_type === 'nha_cung_cap') {
+    const svc = require('./vatChuaIndependentReturn.service');
+    const balances = await svc.loadBalances({ direction: 'supplier', storeId: importDoc.cua_hang_id, partyId: importDoc.doi_tuong_id }, session);
+    const rows = svc.reconcile(balances.sources, balances.returns.filter(r => String(r._id) !== String(editedReturnId)));
+    const row = rows.find(r => r.movement_id === String(importDoc._id) && r.vat_chua_id === String(vatChuaId));
+    if (!row || !row.reconciled) throw createHttpError(409, 'Nguồn vật chứa chưa đối chiếu được.');
+    return row.remaining;
+  }
+  const rows = await XuatVatChua.find({ cua_hang_id: importDoc.cua_hang_id, source_type: 'manual', source_id: importDoc._id,
+    trang_thai: 'active', deleted_at: null, _id: { $ne: editedReturnId } }).session(session).lean();
+  return Math.max(0, Number(line.so_luong || 0) - rows.reduce((sum, r) => sum + (r.items || []).filter(l => String(l.vat_chua_id) === String(vatChuaId)).reduce((n, l) => n + Number(l.so_luong || 0), 0), 0));
 }
 
 async function makeReceiptCode(session) {

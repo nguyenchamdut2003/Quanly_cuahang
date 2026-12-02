@@ -162,11 +162,11 @@ exports.createSupplierAdvance = async function(req, res, next) {
     session = await mongoose.startSession();
     await session.withTransaction(async function() {
       const supplierQuery = Object.assign(
-        { _id: supplierId },
+        { _id: supplierId, trang_thai: 'active' },
         buildSupplierStoreAccessQuery(storeId)
       );
       const supplier = await NhaCungCap.findOne(supplierQuery).session(session).lean();
-      if (!supplier) throw new Error('Không tìm thấy nhà cung cấp.');
+      if (!supplier) throw new Error('Nhà cung cấp không tồn tại, không thuộc cửa hàng hoặc đã ngừng hoạt động.');
 
       const cuaHangId = (storeId && mongoose.Types.ObjectId.isValid(storeId))
         ? storeId

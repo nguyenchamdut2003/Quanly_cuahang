@@ -3,6 +3,7 @@ const { createHash } = require('node:crypto');
 const models = require('../models/kiot.model');
 const stock = require('./kho.service');
 const availability = require('./availability.service');
+const fifo = require('./fifoSource.service');
 
 const UNCLASSIFIED = 'Chưa phân loại';
 const SCALE = 1000000;
@@ -42,7 +43,7 @@ async function loadScope(params, session, allowDiscovery = false) {
   if (!product || !active(product) || product.trang_thai === 'inactive' || product.cua_hang_id && !sameScope(product.cua_hang_id, storeId)) {
     throw error('Hàng hóa không thuộc cửa hàng đang làm việc hoặc đã ngừng hoạt động.', 403);
   }
-  const warehouses = await scoped(models.Kho.find({ cua_hang_id: storeId, trang_thai: { $ne: 'inactive' } }).sort({ ten_kho: 1 }), session).lean();
+  const warehouses = await scoped(models.Kho.find({ cua_hang_id: storeId, trang_thai: 'active' }).sort({ ten_kho: 1 }), session).lean();
   const khoId = oid(params.kho_id, 'Kho', allowDiscovery);
   if (!khoId) return { storeId, productId, product, warehouses, warehouse: null, lot: null, lots: [] };
   const warehouse = warehouses.find(row => sameScope(row._id, khoId));
@@ -139,21 +140,17 @@ async function validatePurchaseClassification(params = {}, session) {
     if (!linked) return denied('Không có liên kết lô xác định đến dòng phiếu nhập này.');
     if (scope.lot.phieu_nhap_id && !sameScope(scope.lot.phieu_nhap_id, purchaseId)) return denied('Lô hàng đang liên kết với phiếu nhập khác.');
   }
+  if (!scope.product.quan_ly_theo_lo) {
+    const sourceSummary = await fifo.getPurchaseSourceSummary({ cua_hang_id: storeId, kho_id: scope.khoId,
+      hang_hoa_id: scope.productId, phieu_nhap_id: purchaseId, ct_phieu_nhap_id: lineId, session });
+    if (!sourceSummary.verified) return { ...denied(sourceSummary.reason || 'Nguồn FIFO của dòng PN chưa được xác minh.'), scope, source_summary: sourceSummary };
+    if (!(sourceSummary.quy_cach || []).some(row => Number(row.so_luong_kha_dung) > 0)) {
+      return { ...denied('Dòng PN không còn lượng nguồn khả dụng để phân loại (đã xuất hết hoặc đang giữ cho đơn hàng).'), scope, source_summary: sourceSummary };
+    }
+    return { allowed: true, reason: '', purchase, line, lot: null, scope, source_summary: sourceSummary };
+  }
   const saleReason = await sourceHasSales(scope, purchase, session);
   if (saleReason) return denied(saleReason);
-  // Non-sale decreases and warehouse classifications can make a purchase's
-  // remaining source indistinguishable. Never guess it from the original qty.
-  if (!scope.product.quan_ly_theo_lo) {
-    const decreases = await scoped(models.LichSuKho.find({ cua_hang_id: storeId, kho_id: scope.khoId,
-      hang_hoa_id: scope.productId, so_luong_thay_doi: { $lt: 0 }, loai_phieu: { $ne: 'phan_loai' },
-      ngay: { $gte: new Date(purchase.ngay_nhap || purchase.created_at) } }), session).lean();
-    const unprovenDecreases = decreases.filter(row => !(['ban_hang', 'dieu_chinh_ban_hang'].includes(row.loai_phieu)
-      && scope.independentSalesCodes.has(String(row.ma_phieu || '').trim())));
-    if (unprovenDecreases.length) return denied('Nguồn không lô đã có biến động giảm, không thể đối soát tồn riêng của dòng PN.');
-    const warehouseChanges = await scoped(models.LichSuPhanLoai.find({ cua_hang_id: storeId, kho_id: scope.khoId,
-      hang_hoa_id: scope.productId, nguon_thao_tac: 'ton_kho', ngay_thuc_hien: { $gte: new Date(purchase.ngay_nhap || purchase.created_at) } }), session).lean();
-    if (warehouseChanges.length) return denied('Hàng không lô đã được phân loại trực tiếp tại kho, không còn đủ căn cứ tách nguồn PN.');
-  }
   return { allowed: true, reason: '', purchase, line, lot: scope.lot, scope };
 }
 
@@ -182,7 +179,9 @@ async function getClassificationContext(params = {}, session) {
   const scope = await loadScope(params, session, true);
   const result = { product: scope.product, warehouse: scope.warehouse, warehouses: scope.warehouses,
     warehouse_options: scope.warehouses, lot: scope.lot, lots: scope.lots, lot_options: scope.lots,
-    quy_cach: [], options: [], purchase_eligibility: { allowed: eligibility.allowed, reason: eligibility.reason }, bootstrap_required: false };
+    quy_cach: [], options: [], purchase: eligibility.purchase || null, purchase_line: eligibility.line || null,
+    source_summary: eligibility.source_summary || null,
+    purchase_eligibility: { allowed: eligibility.allowed, reason: eligibility.reason }, bootstrap_required: false };
   if (!scope.warehouse || scope.product.quan_ly_theo_lo && !scope.lot) return result;
   const snapshot = await stock.ensureQuyCachStock({ ...params, cua_hang_id: scope.storeId, kho_id: scope.khoId,
     hang_hoa_id: scope.productId, lo_hang_id: scope.lotId, read_only: true, session });
@@ -190,6 +189,17 @@ async function getClassificationContext(params = {}, session) {
   result.quy_cach = snapshot.rows.map(row => ({ ...plain(row), ten_quy_cach: rowName(row),
     so_luong_dang_dat: roundQty(reservedFor(maps, scope, row)),
     so_luong_kha_dung: Math.max(0, roundQty(Number(row.so_luong || 0) - reservedFor(maps, scope, row))) }));
+  if (params.nguon_thao_tac === 'phieu_nhap' && !scope.product.quan_ly_theo_lo) {
+    // The selector is scoped to this purchase line. Warehouse quantities are
+    // only an additional upper bound and never presented as this PN's stock.
+    result.quy_cach = (eligibility.source_summary && eligibility.source_summary.quy_cach || []).map(row => {
+      const actual = result.quy_cach.find(item => rowName(item) === rowName(row));
+      return { ...row, ten_quy_cach: rowName(row),
+        so_luong_ton_thuc_te: Number(actual && actual.so_luong || 0),
+        so_luong_kha_dung: Math.max(0, roundQty(Math.min(Number(row.so_luong_kha_dung || 0), Number(actual && actual.so_luong_kha_dung || 0)))) };
+    });
+    if (result.source_summary) result.source_summary = { ...result.source_summary, quy_cach: result.quy_cach };
+  }
   result.options = await catalogOptions(scope, snapshot.rows, session, eligibility.line);
   result.bootstrap_required = Boolean(snapshot.bootstrap_required);
   return result;
@@ -245,6 +255,14 @@ async function validateWarehouseClassification(params, session, snapshot, transf
   return { scope, source, reserved, snapshot, transfer };
 }
 async function validatePurchaseSourceQuantity(eligibility, transfer, session) {
+  if (!eligibility.scope.product.quan_ly_theo_lo) {
+    const source = (eligibility.source_summary && eligibility.source_summary.quy_cach || [])
+      .find(row => rowName(row) === transfer.nguon.ten_quy_cach);
+    if (!source || Number(source.so_luong_kha_dung || 0) + EPSILON / 10 < transfer.total) {
+      throw error('Nguồn FIFO của dòng PN không đủ lượng khả dụng ở phân loại đã chọn (đã trừ lượng xuất và đang giữ).', 409);
+    }
+    return;
+  }
   const line = eligibility.line;
   const sourceMap = new Map();
   const initial = (line.lot_info && line.lot_info.quy_cach_items) || [];
@@ -286,6 +304,13 @@ async function classifyStock(params = {}, options = {}) {
       await validatePurchaseSourceQuantity(eligibility, transfer, session);
     }
     const checked = await validateWarehouseClassification(params, session, snapshot, transfer);
+    if (!scope.product.quan_ly_theo_lo) {
+      await fifo.transfer({ cua_hang_id: storeId, kho_id: scope.khoId, hang_hoa_id: scope.productId,
+        phieu_nhap_id: eligibility && eligibility.purchase._id || null,
+        ct_phieu_nhap_id: eligibility && eligibility.line._id || null,
+        ten_quy_cach: transfer.nguon.ten_quy_cach, destinations: transfer.dich,
+        request_key: requestKey, nguoi_tao_id: userId, session });
+    }
     const source = checked.source;
     const sourceBefore = Number(source.so_luong || 0);
     const cost = Number(source.gia_von ?? source.don_gia_nhap);

@@ -2,10 +2,16 @@
 const { normalizeIdParam, normalizeStorePayload } = require('./helpers/common.helper');
 const { makeStoreCode } = require('./helpers/code.helper');
 const mongoose = require('mongoose');
+const { mutateStore } = require('../../services/storeLifecycle.service');
+const { assertStoreLifecyclePermission, clearStoreSession } = require('../../utils/storeLifecyclePermission');
+const { respondStoreLifecycle } = require('./storeLifecycle.controller');
+const { warehouseError } = require('../../utils/warehousePermission');
 
 const add = async function(req, res, next) {
     try {
         var payload = normalizeStorePayload(req?.body);
+
+        if (payload.trang_thai === 'inactive') assertStoreLifecyclePermission(req);
 
         if (!payload.ten_cua_hang) {
             return res.redirect('/cua-hang?mode=create&error=missing_name');
@@ -18,6 +24,7 @@ const add = async function(req, res, next) {
         var store = await CuaHang.create(payload);
         res.redirect('/cua-hang?store=' + store._id + '&success=created');
     } catch (error) {
+        if (error.status || error.statusCode) return respondStoreLifecycle(req, res, null, error);
         if (error && error.code === 11000) {
             return res.redirect('/cua-hang?mode=create&error=duplicate_code');
         }
@@ -29,7 +36,7 @@ const add = async function(req, res, next) {
 const update = async function(req, res, next) {
     try {
         var storeId = normalizeIdParam(req?.params?.id);
-        if (!storeId) return res.redirect('/cua-hang?error=invalid_store');
+        if (!mongoose.isObjectIdOrHexString(storeId)) throw warehouseError('Cửa hàng không hợp lệ.', 400, 'store_invalid');
 
         var payload = normalizeStorePayload(req?.body);
 
@@ -41,9 +48,22 @@ const update = async function(req, res, next) {
             delete payload.ma_cua_hang;
         }
 
-        await CuaHang.findByIdAndUpdate(storeId, payload, { runValidators: true });
+        const current = await CuaHang.findById(storeId).lean();
+        if (!current) throw warehouseError('Không tìm thấy cửa hàng.', 404, 'store_not_found');
+        if (!Object.hasOwn(req.body || {}, 'trang_thai')) delete payload.trang_thai;
+        else if (!['active', 'inactive'].includes(req.body.trang_thai)) throw warehouseError('Trạng thái cửa hàng không hợp lệ.', 400, 'store_invalid');
+        if (payload.trang_thai && payload.trang_thai !== current.trang_thai) {
+            assertStoreLifecyclePermission(req);
+            const result = await mutateStore({ storeId, operation: 'update', payload });
+            if (result.data.trang_thai === 'inactive') clearStoreSession(req, storeId);
+            return respondStoreLifecycle(req, res, result);
+        }
+        delete payload.trang_thai;
+        const updated = await CuaHang.findOneAndUpdate({ _id: storeId, trang_thai: current.trang_thai }, { $set: payload }, { runValidators: true, returnDocument: 'after' });
+        if (!updated) throw warehouseError('Trạng thái cửa hàng đã thay đổi. Vui lòng tải lại trang.', 409, 'store_conflict');
         res.redirect('/cua-hang?store=' + storeId + '&success=updated');
     } catch (error) {
+        if (error.status || error.statusCode) return respondStoreLifecycle(req, res, null, error);
         if (error && error.code === 11000) {
             return res.redirect('/cua-hang?error=duplicate_code');
         }

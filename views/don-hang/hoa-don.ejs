@@ -161,14 +161,35 @@
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+  <link rel="stylesheet" href="/stylesheets/order-lists-standard.css" media="screen">
 </head>
-<body>
+<body class="kv-store-list-ui kv-order-list-page kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
   <form class="page" id="invoiceFilterForm" method="GET" action="/don-hang/hoa-don">
     <input type="hidden" name="page" id="invoicePageInput" value="<%= safePagination.page %>">
-    <div class="shell">
-      <aside class="sidebar">
-        <h1 class="title">Hóa đơn</h1>
+    <div class="toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Hóa đơn</h1>
+          <div class="search kv-list-search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã hóa đơn"><button type="submit"><i class="fa-solid fa-sliders"></i></button></div>
+          <div class="actions kv-list-actions">
+            <a href="/don-hang/hoa-don/create" class="btn primary"><i class="fa-solid fa-plus"></i> Tạo mới</a>
+            <button type="button" class="btn" id="openInvoiceMergeModal"><i class="fa-regular fa-copy"></i> Gộp đơn</button>
+            <button type="button" class="btn" id="openInvoiceTripModal"><i class="fa-solid fa-truck"></i> Thêm chuyến xe</button>
+            <a href="/don-hang/hoa-don/export.xlsx<%= exportQuery ? '?' + exportQuery : '' %>" class="btn"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></a>
+            <button type="button" class="btn order-delete-btn" id="openInvoiceTrashModal"><i class="fa-regular fa-trash-can"></i> Xóa</button>
+          </div>
+        </div>
+
+    <div class="shell kv-list-layout">
+      <aside class="sidebar kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/don-hang/hoa-don">Xóa lọc</a>
+          </div>
+        </div>
         <div class="filter">
           <div class="filter-title">Thời gian</div>
           <select class="control" name="time_period" onchange="submitInvoiceFilters()">
@@ -208,18 +229,10 @@
           </div>
         </div>
       </aside>
-      <main class="main">
-        <div class="toolbar">
-          <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã hóa đơn"><button type="submit"><i class="fa-solid fa-sliders"></i></button></div>
-          <div class="actions">
-            <a href="/don-hang/hoa-don/create" class="btn primary"><i class="fa-solid fa-plus"></i> Tạo mới</a>
-            <button type="button" class="btn" id="openInvoiceMergeModal"><i class="fa-regular fa-copy"></i> Gộp đơn</button>
-            <button type="button" class="btn" id="openInvoiceTripModal"><i class="fa-solid fa-truck"></i> Thêm chuyến xe</button>
-            <a href="/don-hang/hoa-don/export.xlsx<%= exportQuery ? '?' + exportQuery : '' %>" class="btn"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></a>
-            <button type="button" class="btn order-delete-btn" id="openInvoiceTrashModal"><i class="fa-regular fa-trash-can"></i> Xóa</button>
-          </div>
-        </div>
-        <div class="table-wrap">
+      <main class="main kv-list-content">
+        
+        <div class="kv-order-table-card">
+          <div class="table-wrap kv-list-table-scroll">
           <table class="table">
             <thead><tr><th class="check-col"><input class="row-check" type="checkbox"></th><th class="star-col"><i class="fa-regular fa-star"></i></th><th>Mã hóa đơn</th><th>Thời gian</th><th>Mã trả hàng</th><th>Mã KH</th><th>Khách hàng</th><th>Tổng tiền hàng</th><th>Đã trả</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
             <tbody>
@@ -263,6 +276,7 @@
             <% } %>
           </nav>
           <span><%= safePagination.from %> - <%= safePagination.to %> trong <%= safePagination.total %> hóa đơn</span>
+        </div>
         </div>
       </main>
     </div>
@@ -948,6 +962,7 @@
           </div>
           ${mergedNotice}
           ${renderInvoiceVatChuaBox(data.vat_chua_lines || [])}
+          <div data-vc-return-panel data-direction="customer" data-source-type="hoa_don" data-source-id="${escapeHtml(invoice._id)}"></div>
           <table class="items-table"><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Lô</th><th>Thuộc tính</th><th>Số lượng</th><th>Đơn giá</th><th>Giảm giá</th><th>Thành tiền</th></tr></thead><tbody>${itemRows}</tbody></table>
           <div class="detail-bottom">
             <div class="note">${escapeHtml(invoice.ghi_chu || 'Ghi chú')}</div>

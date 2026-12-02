@@ -82,8 +82,8 @@ exports.index = async function(req, res, next) {
               );
           }
           var filter = normalizeFilterQuery(requestQuery);
-          var supplierQuery =
-              buildSupplierQueryFromFilter(filter);
+          var storeId = await resolveStoreId(req);
+          var supplierQuery = { $and: [buildSupplierQueryFromFilter(filter), buildSupplierStoreAccessQuery(storeId)] };
           var formMode =
               requestQuery.mode === 'create'
                   ? 'create'
@@ -93,11 +93,12 @@ exports.index = async function(req, res, next) {
           var initialData = await Promise.all([
               loadSupplierGroups(),
               NhaCungCap.countDocuments(supplierQuery),
-              loadAddressTypes()
+              loadAddressTypes({ includeInactive: true, withUsage: true })
           ]);
           var supplierGroups = initialData[0];
           var totalSuppliers = initialData[1];
-          var addressTypes = initialData[2];
+          var addressTypeManagement = initialData[2];
+          var addressTypes = addressTypeManagement.filter(function(type) { return type.trang_thai === 'active'; });
           var totalPages = Math.max(1, Math.ceil(totalSuppliers / pageSize));
           if (page > totalPages) page = totalPages;
           var skip = (page - 1) * pageSize;
@@ -115,7 +116,6 @@ exports.index = async function(req, res, next) {
               .limit(pageSize)
               .lean();
 
-          var storeId = await resolveStoreId(req);
           var advanceMap = suppliers.length
               ? await aggregateSupplierAdvanceBalances(
                   storeId,
@@ -137,10 +137,14 @@ exports.index = async function(req, res, next) {
   
               user: req.user,
               flash: requestQuery,
+              supplierLifecycleResults: req.session && req.session.supplierLifecycleResults || [],
   
               suppliers: suppliers,
               supplierGroups: supplierGroups,
               addressTypes: addressTypes,
+              addressTypeManagement: addressTypeManagement,
+              addressTypesAll: addressTypeManagement,
+              canManageAddressTypes: Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && ['super_admin', 'admin'].includes(req.user.vai_tro)),
   
               formMode: formMode,
               metricsLazyLoad: true,
@@ -212,6 +216,7 @@ exports.index = async function(req, res, next) {
               mapCongNoDirection:
                   mapCongNoDirection
           };
+          if (req.session) delete req.session.supplierLifecycleResults;
           return res.render(
               'nha-cung-cap/index',
               locals

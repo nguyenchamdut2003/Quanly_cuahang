@@ -13,8 +13,9 @@
     .error-card h2{margin:0 0 16px;font-size:16px;color:#475467;font-weight:600}
     .error-card pre{overflow:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
   </style>
+  <%- include('partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body>
+<body class="kv-ui-standard kv-app-typography">
   <div class="error-card">
     <h1><%= message %></h1>
     <h2><%= error.status %></h2>

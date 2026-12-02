@@ -800,8 +800,8 @@ async function sendReturnImportWorkbook(res, filename, returns, detailMap) {
 async function loadCreateData(storeId) {
   const storeFilter = isObjectId(storeId) ? { cua_hang_id: storeId } : {};
   let [warehouses, suppliers, users, units, products, lots, inventories, lotInventories, cashBooks] = await Promise.all([
-    Kho.find(storeFilter).sort({ ten_kho: 1, ma_kho: 1 }).lean(),
-    NhaCungCap.find(storeFilter).sort({ ten_ncc: 1, ma_ncc: 1 }).lean(),
+    Kho.find({ ...storeFilter, trang_thai: 'active' }).sort({ ten_kho: 1, ma_kho: 1 }).lean(),
+    NhaCungCap.find({ trang_thai: 'active', $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] }).sort({ ten_ncc: 1, ma_ncc: 1 }).lean(),
     NguoiDung.find(storeFilter).sort({ ho_ten: 1, email: 1 }).lean(),
     DonViTinh.find(Object.assign({}, storeFilter, { trang_thai: 'active' })).sort({ ten_don_vi: 1 }).lean(),
     HangHoa.find(Object.assign({}, storeFilter, { trang_thai: 'active' }))
@@ -1220,6 +1220,11 @@ async function completeInventory(returnDoc, rows, userId, options = {}) {
       nguoi_tao_id: userId,
       loai_phieu: 'tra_hang_nhap',
       ma_phieu: returnDoc.ma_phieu_tra_nhap,
+      fifo_source: { phieu_nhap_id: row.phieu_nhap_id || returnDoc.phieu_nhap_id,
+        ct_phieu_nhap_id: row.ct_phieu_nhap_id },
+      fifo_line_id: row._id || [row.ct_phieu_nhap_id || row.hang_hoa_id, tenQc].join(':'),
+      fifo_document_type: 'tra_hang_nhap', fifo_document_id: returnDoc._id,
+      fifo_movement_key: ['purchase-return', returnDoc._id, row._id || row.ct_phieu_nhap_id || row.hang_hoa_id, tenQc].join(':'),
       ghi_chu: returnDoc.ghi_chu || 'Trả hàng nhập',
       ten_quy_cach: tenQc || undefined,
       ton_kho_lo_quy_cach_id: row.ton_kho_lo_quy_cach_id || undefined,
@@ -2143,6 +2148,11 @@ exports.createSubmit = async function(req, res, next) {
     if (!isObjectId(storeId)) return res.status(400).json({ success: false, message: 'Cửa hàng không hợp lệ' });
 
     const body = req.body || {};
+    const stockRequests = require('../services/stockRequest.service');
+    const stockRequest = { storeId, operation: 'create_purchase_return',
+      key: body.stock_request_key || body.idempotency_key || req.get && req.get('Idempotency-Key'), payload: body };
+    const previousRequest = await stockRequests.lookupStockRequest(stockRequest);
+    if (previousRequest.replay) return res.json(previousRequest.result);
     const replayKey = body.vat_chua_id ? String(body.vat_chua_request_key || '').trim() : '';
     if (replayKey.length > 120) throw new Error('Mã yêu cầu vật chứa không hợp lệ.');
     if (replayKey) {
@@ -2224,6 +2234,8 @@ exports.createSubmit = async function(req, res, next) {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
+        const previousStockRequest = await stockRequests.beginStockRequest({ ...stockRequest, session });
+        if (previousStockRequest.replay) { returnDoc = await PhieuTraHangNhap.findById(previousStockRequest.documentId).session(session); return; }
         await acquirePurchaseGroupMutationLock(storeId, session);
         if (containerRequestKey) {
           const previous = await PhieuTraHangNhap.findOne({ cua_hang_id: storeId, vat_chua_request_key: containerRequestKey }).session(session);
@@ -2231,6 +2243,9 @@ exports.createSubmit = async function(req, res, next) {
             if (previous.trang_thai === 'cancelled' || previous.trang_thai_du_lieu === 'inactive') throw new Error('Yêu cầu vật chứa đã được sử dụng cho phiếu đã hủy.');
             if (JSON.stringify(previous.vat_chua_config) !== JSON.stringify(vatChuaConfigFromParsed(vatChuaParsed))) throw new Error('Mã yêu cầu đã được dùng cho dữ liệu vật chứa khác.');
             returnDoc = previous;
+            await stockRequests.finishStockRequest({ ...stockRequest, session, documentId: returnDoc._id,
+              result: { success: true, redirect: '/tra-hang-nhap', id: returnDoc._id, ma_phieu_tra_nhap: returnDoc.ma_phieu_tra_nhap,
+                print_url: '/tra-hang-nhap/' + returnDoc._id + '/in' } });
             return;
           }
         }
@@ -2269,10 +2284,10 @@ exports.createSubmit = async function(req, res, next) {
           nguoi_tra_id: req.user?._id
         }], { session });
         returnDoc = createdRows[0];
-        await persistDetails(returnDoc._id, detailRows, { session });
+        const persistedRows = await persistDetails(returnDoc._id, detailRows, { session });
 
         if (submitMode === 'completed') {
-          await completeInventory(returnDoc, detailRows, req.user?._id, { session });
+          await completeInventory(returnDoc, persistedRows, req.user?._id, { session });
           await exportVatChuaWithPurchaseReturn(returnDoc, Object.assign({}, body, {
             vat_chua_id: vatChuaParsed.vatChuaId,
             vat_chua_so_luong: vatChuaParsed.qty,
@@ -2288,6 +2303,9 @@ exports.createSubmit = async function(req, res, next) {
             session
           });
         }
+        await stockRequests.finishStockRequest({ ...stockRequest, session, documentId: returnDoc._id,
+          result: { success: true, redirect: '/tra-hang-nhap', id: returnDoc._id, ma_phieu_tra_nhap: returnDoc.ma_phieu_tra_nhap,
+            print_url: '/tra-hang-nhap/' + returnDoc._id + '/in' } });
       });
     } finally {
       await session.endSession();
@@ -2385,7 +2403,7 @@ exports.complete = async function(req, res) {
           })),
           storeId, khoId: returnDoc.kho_id, phieuNhapId: returnDoc.phieu_nhap_id, returnId: returnDoc._id, session
         });
-        await completeInventory(returnDoc, detailRows, req.user?._id, { session });
+        await completeInventory(returnDoc, detailRows.map((row, index) => ({ ...row, _id: rawRows[index]._id })), req.user?._id, { session });
         returnDoc.trang_thai = 'completed';
         returnDoc.ngay_tra = completeDate;
         returnDoc.nguoi_tra_id = req.user?._id || returnDoc.nguoi_tra_id;

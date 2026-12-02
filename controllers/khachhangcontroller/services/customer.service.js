@@ -1,4 +1,4 @@
-var { KhachHang, DiaChiKhachHang } = require('../../../models/kiot.model');
+var { KhachHang, DiaChiKhachHang, LoaiDiaChiKhachHang } = require('../../../models/kiot.model');
 var {
     normalizeCustomerPayload,
     finalizeCustomerPayload,
@@ -6,6 +6,7 @@ var {
 } = require('../helpers/customer.helper');
 var { normalizeAddressPayload } = require('../helpers/address.helper');
 var { makeCustomerCode, makeAddressCode } = require('../helpers/code.helper');
+var { validateAddressTypeAssignment } = require('../../../services/addressTypeWriteGuard.service');
 
 function applyCustomerTypeFields(payload) {
     if (payload.loai_khach_hang === 'ca_nhan') {
@@ -45,15 +46,16 @@ async function createCustomer(options) {
     if (options.user && options.user._id) payload.nguoi_tao_id = options.user._id;
     finalizeCustomerPayload(payload);
 
-    var customer = await KhachHang.create(payload);
     var addressPayload = normalizeAddressPayload(options.body);
-    if (hasAddressData(addressPayload)) {
-        addressPayload.ma_dia_chi = await makeAddressCode();
-        if (!addressPayload.loai_dia_chi) addressPayload.loai_dia_chi = 'khac';
-        addressPayload.khach_hang_id = customer._id;
-        await DiaChiKhachHang.create(addressPayload);
-    }
-    return customer;
+    if (!hasAddressData(addressPayload)) return KhachHang.create(payload);
+    addressPayload.ma_dia_chi = await makeAddressCode();
+    if (!addressPayload.loai_dia_chi) addressPayload.loai_dia_chi = 'khac';
+    return KhachHang.db.transaction(async function(session) {
+        await validateAddressTypeAssignment({ code: addressPayload.loai_dia_chi, isNew: true, session, models: { LoaiDiaChiKhachHang } });
+        var customer = (await KhachHang.create([payload], { session }))[0];
+        await DiaChiKhachHang.create([{ ...addressPayload, khach_hang_id: customer._id }], { session });
+        return customer;
+    });
 }
 
 async function updateCustomer(options) {
@@ -83,33 +85,25 @@ async function updateCustomer(options) {
         payload.nhom_khach_hang_id = existingCustomer.nhom_khach_hang_id || null;
     }
     finalizeCustomerPayload(payload, existingCustomer);
-    await KhachHang.findByIdAndUpdate(customerId, { $set: payload }, { runValidators: true });
-
     var addressPayload = normalizeAddressPayload(options.body);
-    if (hasAddressData(addressPayload)) {
-        if (!addressPayload.loai_dia_chi) addressPayload.loai_dia_chi = 'khac';
-        addressPayload.khach_hang_id = customerId;
-        if (addressPayload.ma_dia_chi) {
-            var existingAddress = await DiaChiKhachHang.findOne({ ma_dia_chi: addressPayload.ma_dia_chi, khach_hang_id: customerId });
-            if (existingAddress) {
-                if (addressPayload.mac_dinh) {
-                    await DiaChiKhachHang.updateMany({ khach_hang_id: customerId, _id: { $ne: existingAddress._id } }, { $set: { mac_dinh: false } });
-                }
-                await DiaChiKhachHang.findByIdAndUpdate(existingAddress._id, addressPayload, { runValidators: true });
-            } else {
-                if (addressPayload.mac_dinh) {
-                    await DiaChiKhachHang.updateMany({ khach_hang_id: customerId }, { $set: { mac_dinh: false } });
-                }
-                await DiaChiKhachHang.create(addressPayload);
-            }
-        } else {
-            addressPayload.ma_dia_chi = await makeAddressCode();
-            if (addressPayload.mac_dinh) {
-                await DiaChiKhachHang.updateMany({ khach_hang_id: customerId }, { $set: { mac_dinh: false } });
-            }
-            await DiaChiKhachHang.create(addressPayload);
+    if (!hasAddressData(addressPayload)) return KhachHang.findByIdAndUpdate(customerId, { $set: payload }, { runValidators: true });
+    var requestedAddressType = addressPayload.loai_dia_chi;
+    if (!addressPayload.ma_dia_chi) addressPayload.ma_dia_chi = await makeAddressCode();
+    return KhachHang.db.transaction(async function(session) {
+        var existingAddress = await DiaChiKhachHang.findOne({ ma_dia_chi: addressPayload.ma_dia_chi, khach_hang_id: customerId }).session(session).lean();
+        var addressChanges = { ...addressPayload, khach_hang_id: customerId,
+            loai_dia_chi: requestedAddressType || (existingAddress ? existingAddress.loai_dia_chi : 'khac') };
+        await validateAddressTypeAssignment({ code: addressChanges.loai_dia_chi, previousCode: existingAddress && existingAddress.loai_dia_chi,
+            isNew: !existingAddress, session, models: { LoaiDiaChiKhachHang } });
+        await KhachHang.findByIdAndUpdate(customerId, { $set: payload }, { runValidators: true, session });
+        if (addressChanges.mac_dinh) {
+            var defaultFilter = { khach_hang_id: customerId };
+            if (existingAddress) defaultFilter._id = { $ne: existingAddress._id };
+            await DiaChiKhachHang.updateMany(defaultFilter, { $set: { mac_dinh: false } }, { session });
         }
-    }
+        if (existingAddress) return DiaChiKhachHang.findOneAndUpdate({ _id: existingAddress._id, khach_hang_id: customerId }, addressChanges, { runValidators: true, session });
+        return (await DiaChiKhachHang.create([addressChanges], { session }))[0];
+    });
 }
 
 async function removeCustomer(customerId) {

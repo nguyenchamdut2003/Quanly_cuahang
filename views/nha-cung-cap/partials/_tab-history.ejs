@@ -21,22 +21,22 @@
   });
 %>
 <form class="supplier-history-filter supplier-debt-actions" data-supplier-history-filter method="get" action="<%= historyPath %>">
-  <input class="form-control" type="search" name="history_q" value="<%= historyFilters.q || '' %>" placeholder="Tìm mã GPN, PN, THG hoặc THN" aria-label="Tìm mã phiếu nhập/trả">
-  <select class="form-control" name="history_status" aria-label="Lọc trạng thái phiếu nhập/trả">
+  <input class="form-control kv-form-control kv-form-control--normal" type="search" name="history_q" value="<%= historyFilters.q || '' %>" placeholder="Tìm mã GPN, PN, THG hoặc THN" aria-label="Tìm mã phiếu nhập/trả">
+  <select class="form-control kv-form-control kv-form-control--normal" name="history_status" aria-label="Lọc trạng thái phiếu nhập/trả">
     <option value="">Tất cả trạng thái</option>
     <option value="completed" <%= historyFilters.status === 'completed' ? 'selected' : '' %>>Đã hoàn thành</option>
     <option value="draft" <%= historyFilters.status === 'draft' ? 'selected' : '' %>>Phiếu tạm</option>
     <option value="cancelled" <%= historyFilters.status === 'cancelled' ? 'selected' : '' %>>Đã hủy</option>
   </select>
-  <select class="form-control" name="history_limit" aria-label="Số phiếu mỗi trang">
+  <select class="form-control kv-form-control kv-form-control--normal" name="history_limit" aria-label="Số phiếu mỗi trang">
     <% [10, 20, 50].forEach(function(limit) { %>
       <option value="<%= limit %>" <%= Number(historyFilters.limit || 10) === limit ? 'selected' : '' %>><%= limit %> phiếu/trang</option>
     <% }); %>
   </select>
-  <button class="btn btn-light" type="submit">Lọc</button>
+  <button class="btn btn-light kv-button-text" type="submit">Lọc</button>
 </form>
 <div class="supplier-pane-table-wrap table-wrap supplier-purchase-history">
-  <table class="admin-table warehouse-table" data-supplier-purchase-history>
+  <table class="admin-table warehouse-table kv-table-text" data-supplier-purchase-history>
     <thead>
       <tr>
         <th class="text-center">Mã phiếu</th>
@@ -45,7 +45,7 @@
         <th class="text-center">
           Tổng cộng
           <% if (!historyPagination || historyPagination.total > 0) { %>
-            <div class="supplier-column-total <%= historyTotal < 0 ? 'is-return' : '' %>"><%= historyTotal.toLocaleString('vi-VN') %> VNĐ</div>
+            <div class="supplier-column-total <%= historyTotal < 0 ? 'is-return' : '' %> kv-table-text"><%= historyTotal.toLocaleString('vi-VN') %> VNĐ</div>
           <% } %>
         </th>
         <th class="text-center">Trạng thái</th>
@@ -78,11 +78,11 @@
           <td class="text-center">
             <span class="supplier-history-code">
               <% if (isGroup) { %>
-                <button type="button" class="lot-expand-btn" data-lot-expand="<%= groupKey %>" aria-expanded="false" aria-label="Xem phiếu nguồn của <%= row.ma_phieu %>" title="Chi tiết phiếu tổng hợp">+</button>
+                <button type="button" class="lot-expand-btn kv-button-text" data-lot-expand="<%= groupKey %>" aria-expanded="false" aria-label="Xem phiếu nguồn của <%= row.ma_phieu %>" title="Chi tiết phiếu tổng hợp">+</button>
               <% } else if (entry.isChild) { %>
                 <span class="supplier-history-source-number" title="Phiếu nguồn số <%= entry.sourceNumber %>"><%= entry.sourceNumber %></span>
               <% } %>
-              <a href="<%= historyHref %>" class="table-code-link <%= isGroup ? '' : 'ref-link' %>" <% if (isPurchase) { %>data-supplier-purchase-toggle aria-expanded="false"<% } %>>
+              <a href="<%= historyHref %>" class="table-code-link <%= isGroup ? '' : 'ref-link' %> kv-table-text" <% if (isPurchase) { %>data-supplier-purchase-toggle aria-expanded="false"<% } %>>
                 <i class="fa-solid <%= isReturn ? 'fa-arrow-rotate-left history-type-icon history-type-icon--return' : 'fa-file-import history-type-icon' %>" title="<%= historyTypeLabel %>"></i>
                 <%= row.ma_phieu || '--' %>
               </a>
@@ -95,8 +95,8 @@
               <%= row.nguoi_tao || '--' %>
             </div>
           </td>
-          <td class="text-center"><span class="history-amount <%= isReturn ? 'is-return' : '' %>"><%= isReturn ? '-' : '' %><%= Number(row.tong_cong || 0).toLocaleString('vi-VN') %> VNĐ</span></td>
-          <td class="text-center"><span class="<%= statusClass %>"><%= statusText %></span></td>
+          <td class="text-center"><span class="history-amount <%= isReturn ? 'is-return' : '' %> kv-table-text"><%= isReturn ? '-' : '' %><%= Number(row.tong_cong || 0).toLocaleString('vi-VN') %> VNĐ</span></td>
+          <td class="text-center"><span class="<%= statusClass %> kv-table-text"><%= statusText %></span></td>
         </tr>
       <% }); %>
     </tbody>
@@ -106,9 +106,9 @@
   <div class="supplier-pagination">
     <div>Hiển thị <strong><%= historyPagination.from %>-<%= historyPagination.to %></strong> / <strong><%= historyPagination.total %></strong> phiếu</div>
     <div class="supplier-pagination__actions" aria-label="Phân trang nhập/trả hàng hóa">
-      <a class="supplier-page-link <%= historyPagination.page <= 1 ? 'is-disabled' : '' %>" data-supplier-history-page href="<%= historyPageUrl(Math.max(1, historyPagination.page - 1)) %>" aria-label="Trang trước" aria-disabled="<%= historyPagination.page <= 1 %>">‹</a>
+      <a class="supplier-page-link <%= historyPagination.page <= 1 ? 'is-disabled' : '' %> kv-button-text" data-supplier-history-page href="<%= historyPageUrl(Math.max(1, historyPagination.page - 1)) %>" aria-label="Trang trước" aria-disabled="<%= historyPagination.page <= 1 %>">‹</a>
       <span>Trang <%= historyPagination.page %>/<%= historyPagination.totalPages %></span>
-      <a class="supplier-page-link <%= historyPagination.page >= historyPagination.totalPages ? 'is-disabled' : '' %>" data-supplier-history-page href="<%= historyPageUrl(Math.min(historyPagination.totalPages, historyPagination.page + 1)) %>" aria-label="Trang sau" aria-disabled="<%= historyPagination.page >= historyPagination.totalPages %>">›</a>
+      <a class="supplier-page-link <%= historyPagination.page >= historyPagination.totalPages ? 'is-disabled' : '' %> kv-button-text" data-supplier-history-page href="<%= historyPageUrl(Math.min(historyPagination.totalPages, historyPagination.page + 1)) %>" aria-label="Trang sau" aria-disabled="<%= historyPagination.page >= historyPagination.totalPages %>">›</a>
     </div>
   </div>
 <% } %>

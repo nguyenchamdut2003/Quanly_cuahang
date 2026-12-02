@@ -6,54 +6,82 @@
   <title>Thiết lập giá</title>
   <link rel="stylesheet" href="/stylesheets/style.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/thiet-lap-gia.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
 </head>
-<body class="admin-body price-setup-body">
-  <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
+<body class="kv-store-list-ui kv-app-typography admin-body price-setup-body kv-ui-standard kv-ui-standard--responsive kv-price-setup-page">
+  <%- include('../partials/header', { activeMenu: activeMenu, user: user, skipResponsiveStylesheet: true }) %>
 
   <main class="admin-shell customer-page price-setup-main">
     <%- include('../partials/flash-message', { flash: flash }) %>
 
-    <form class="price-setup-shell" method="get" action="/hang-hoa/thiet-lap-gia" id="priceSetupFilterForm">
+    <form class="price-setup-shell kv-list-layout" method="get" action="/hang-hoa/thiet-lap-gia" id="priceSetupFilterForm">
       <input type="hidden" name="page" id="priceSetupPage" value="<%= filter.page %>">
 
-      <aside class="customer-filter price-setup-filter">
+      <header class="price-setup-page-head kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="price-setup-title kv-page-title">Thiết lập giá</h1>
+          <div class="price-setup-head-search">
+            <label class="customer-search price-setup-search-wide kv-list-search">
+              <span aria-hidden="true">⌕</span>
+              <input type="search" name="keyword" placeholder="Theo mã, tên hàng" value="<%= filter.keyword %>" autocomplete="off" class="kv-form-control kv-form-control--normal">
+              <span class="price-setup-barcode" title="Quét mã" aria-hidden="true">▥</span>
+            </label>
+          </div>
+          <div class="price-setup-head-actions">
+            <button type="button" class="btn btn-outline-kv js-open-bang-gia-modal kv-button-text">+ Bảng giá</button>
+            <button type="button" class="btn btn-light price-setup-btn-icon kv-button-text">
+              <span aria-hidden="true">↓</span> Xuất file
+            </button>
+          </div>
+        </header>
+<aside class="customer-filter price-setup-filter kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/hang-hoa/thiet-lap-gia">Xóa lọc</a>
+          </div>
+        </div>
         <section class="customer-filter-section price-setup-bg-filter">
           <div class="customer-filter-title-row">
-            <h4>Bảng giá</h4>
-            <button type="button" class="filter-link-btn js-open-bang-gia-modal">Tạo mới</button>
+            <h4 class="kv-form-label">Bảng giá</h4>
+            <button type="button" class="filter-link-btn js-open-bang-gia-modal kv-button-text">Tạo mới</button>
           </div>
           <div class="price-setup-bg-picker-wrap">
-            <button type="button" class="group-manage-trigger price-setup-bg-trigger" id="priceSetupBangGiaTrigger" aria-expanded="false" aria-haspopup="listbox">
+            <button type="button" class="group-manage-trigger price-setup-bg-trigger kv-button-text" id="priceSetupBangGiaTrigger" aria-expanded="false" aria-haspopup="listbox">
               <span id="priceSetupBangGiaTriggerLabel">Chọn bảng giá</span>
               <span aria-hidden="true">▾</span>
             </button>
             <div class="price-setup-bg-popover" id="priceSetupBangGiaPopover" role="dialog" aria-label="Chọn bảng giá">
               <div class="price-setup-bg-popover-head">
-                <span class="price-setup-bg-popover-title">Bảng giá</span>
-                <button type="button" class="filter-link-btn js-open-bang-gia-modal">Tạo mới</button>
+                <span class="price-setup-bg-popover-title kv-form-label">Bảng giá</span>
+                <button type="button" class="filter-link-btn js-open-bang-gia-modal kv-button-text">Tạo mới</button>
               </div>
               <label class="price-setup-bg-popover-search">
                 <span aria-hidden="true">⌕</span>
-                <input type="search" id="priceSetupBangGiaSearch" placeholder="Tìm kiếm" autocomplete="off">
+                <input type="search" id="priceSetupBangGiaSearch" placeholder="Tìm kiếm" autocomplete="off" class="kv-form-control kv-form-control--normal">
               </label>
               <div class="price-setup-bg-popover-list" id="priceSetupBangGiaCheckboxList">
                 <% var _bgSel = (filter.bangGiaIds || []).map(function(x) { return String(x); }); %>
                 <% (bangGiaList || []).forEach(function(bg) { %>
-                  <label class="price-setup-bg-item" data-name="<%= String(bg.ten_bang_gia || '').toLowerCase().replace(/"/g, '') %>">
+                  <label class="price-setup-bg-item kv-form-choice" data-name="<%= String(bg.ten_bang_gia || '').toLowerCase().replace(/"/g, '') %>">
                     <input type="checkbox" value="<%= bg._id %>" <%= _bgSel.indexOf(String(bg._id)) >= 0 ? 'checked' : '' %>>
-                    <span><%= bg.ten_bang_gia || '—' %></span>
+                    <span class="kv-object-name"><%= bg.ten_bang_gia || '—' %></span>
                   </label>
                 <% }) %>
               </div>
               <div class="price-setup-bg-popover-foot">
-                <button type="button" class="filter-link-btn" id="priceSetupBangGiaSelectAll">Chọn tất cả</button>
-                <button type="button" class="btn btn-primary btn-sm" id="priceSetupBangGiaApply">Áp dụng</button>
+                <button type="button" class="filter-link-btn kv-button-text" id="priceSetupBangGiaSelectAll">Chọn tất cả</button>
+                <button type="button" class="btn btn-primary btn-sm kv-button-text" id="priceSetupBangGiaApply">Áp dụng</button>
               </div>
             </div>
           </div>
           <div class="price-setup-tag-row" id="priceSetupBangGiaTags">
             <% (selectedBangGiaOrdered || []).forEach(function(bg) { %>
-              <span class="price-setup-tag">
+              <span class="price-setup-tag kv-table-text">
                 <%= bg.ten_bang_gia || '—' %>
                 <button type="button" class="price-setup-tag-remove js-remove-bang-gia-tag" data-bang-gia-id="<%= bg._id %>" aria-label="Gỡ <%= bg.ten_bang_gia || '' %>">×</button>
               </span>
@@ -66,13 +94,13 @@
 
         <section class="customer-filter-section">
           <div class="customer-filter-title-row">
-            <h4>Nhóm hàng</h4>
-            <button class="filter-link-btn" type="button" id="priceSetupGroupAddBtn">Tạo mới</button>
+            <h4 class="kv-form-label">Nhóm hàng</h4>
+            <button class="filter-link-btn kv-button-text" type="button" id="priceSetupGroupAddBtn">Tạo mới</button>
           </div>
           <% var selectedPriceSetupGroup = (groups || []).find(function(g) { return String(filter.groupId) === String(g._id); }); %>
           <div class="group-manage-wrapper" id="priceSetupGroupManage">
             <div class="group-manage-header">
-              <button class="group-manage-trigger" type="button" id="priceSetupGroupFilterTrigger">
+              <button class="group-manage-trigger kv-button-text" type="button" id="priceSetupGroupFilterTrigger">
                 <span id="priceSetupGroupFilterLabel"><%= selectedPriceSetupGroup ? selectedPriceSetupGroup.ten_nhom_hang : 'Chọn nhóm hàng' %></span>
                 <span>▾</span>
               </button>
@@ -80,14 +108,14 @@
             <input type="hidden" name="groupId" id="priceSetupGroupFilterValue" value="<%= filter.groupId === 'all' || !filter.groupId ? 'all' : filter.groupId %>">
             <div class="group-manage-dropdown" id="priceSetupGroupFilterDropdown">
               <div class="group-manage-item <%= (filter.groupId === 'all' || !filter.groupId) ? 'is-active' : '' %>" data-id="" data-value="all" data-name="Chọn nhóm hàng" data-desc="">
-                <button class="group-manage-option" type="button">Chọn nhóm hàng</button>
+                <button class="group-manage-option kv-button-text" type="button">Chọn nhóm hàng</button>
               </div>
               <% (groups || []).forEach(function(group) { %>
                 <div class="group-manage-item <%= String(filter.groupId) === String(group._id) ? 'is-active' : '' %>" data-id="<%= group._id %>" data-value="<%= group._id %>" data-name="<%= group.ten_nhom_hang || '---' %>" data-desc="<%= group.mo_ta || '' %>">
-                  <button class="group-manage-option" type="button"><%= group.ten_nhom_hang || '---' %></button>
+                  <button class="group-manage-option kv-button-text" type="button"><%= group.ten_nhom_hang || '---' %></button>
                   <div class="group-manage-actions">
-                    <button class="group-manage-action-edit" type="button">Sửa</button>
-                    <button class="group-manage-action-delete" type="button">Xóa</button>
+                    <button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>
+                    <button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>
                   </div>
                 </div>
               <% }) %>
@@ -96,8 +124,8 @@
         </section>
 
         <section class="customer-filter-section">
-          <h4>Tồn kho</h4>
-          <select name="stock" onchange="document.getElementById('priceSetupPage').value='1'; this.form.submit();">
+          <h4 class="kv-form-label">Tồn kho</h4>
+          <select name="stock" onchange="document.getElementById('priceSetupPage').value='1'; this.form.submit();" class="kv-form-control kv-form-control--normal">
             <option value="all" <%= filter.stock === 'all' ? 'selected' : '' %>>Tất cả</option>
             <option value="co_ton" <%= filter.stock === 'co_ton' ? 'selected' : '' %>>Còn hàng</option>
             <option value="het_hang" <%= filter.stock === 'het_hang' ? 'selected' : '' %>>Hết hàng</option>
@@ -105,14 +133,14 @@
         </section>
 
         <section class="customer-filter-section">
-          <h4>Giá bán</h4>
-          <select class="price-setup-select-placeholder" aria-label="Điều kiện giá">
+          <h4 class="kv-form-label">Giá bán</h4>
+          <select class="price-setup-select-placeholder kv-form-control kv-form-control--normal" aria-label="Điều kiện giá">
             <option>Chọn điều kiện</option>
             <option>Bằng</option>
             <option>Lớn hơn</option>
             <option>Nhỏ hơn</option>
           </select>
-          <select class="price-setup-select-placeholder" aria-label="Giá so sánh">
+          <select class="price-setup-select-placeholder kv-form-control kv-form-control--normal" aria-label="Giá so sánh">
             <option>Chọn giá so sánh</option>
             <option>Giá vốn</option>
             <option>Giá nhập cuối</option>
@@ -120,38 +148,23 @@
         </section>
 
         <section class="customer-filter-section">
-          <h4>Lọc nhanh</h4>
+          <h4 class="kv-form-label">Lọc nhanh</h4>
           <div class="customer-filter-actions">
-            <button class="btn btn-primary" type="submit">Áp dụng lọc</button>
-            <a class="btn btn-light" href="/hang-hoa/thiet-lap-gia">Xóa lọc</a>
+            <button class="btn btn-primary kv-button-text" type="submit">Áp dụng lọc</button>
+            <a class="btn btn-light kv-button-text" href="/hang-hoa/thiet-lap-gia">Xóa lọc</a>
           </div>
         </section>
       </aside>
 
       <div class="price-setup-workspace">
-        <header class="price-setup-page-head">
-          <h1 class="price-setup-title">Thiết lập giá</h1>
-          <div class="price-setup-head-search">
-            <label class="customer-search price-setup-search-wide">
-              <span aria-hidden="true">⌕</span>
-              <input type="search" name="keyword" placeholder="Theo mã, tên hàng" value="<%= filter.keyword %>" autocomplete="off">
-              <span class="price-setup-barcode" title="Quét mã" aria-hidden="true">▥</span>
-            </label>
-          </div>
-          <div class="price-setup-head-actions">
-            <button type="button" class="btn btn-outline-kv js-open-bang-gia-modal">+ Bảng giá</button>
-            <button type="button" class="btn btn-light price-setup-btn-icon">
-              <span aria-hidden="true">↓</span> Xuất file
-            </button>
-          </div>
-        </header>
+        
 
         <% var _tableColspan = 11; %>
         <% if (selectedBangGiaOrdered && selectedBangGiaOrdered.length > 1) { %>
-          <p class="price-setup-hint">Đang lưu giá theo lô/phân loại cho bảng giá: <strong><%= selectedBangGiaOrdered[0].ten_bang_gia || '—' %></strong>. Chọn một bảng giá để tránh nhầm lẫn.</p>
+          <p class="price-setup-hint kv-table-secondary kv-text-muted">Đang lưu giá theo lô/phân loại cho bảng giá: <strong class="kv-table-secondary"><%= selectedBangGiaOrdered[0].ten_bang_gia || '—' %></strong>. Chọn một bảng giá để tránh nhầm lẫn.</p>
         <% } %>
-        <div class="customer-table-wrap price-setup-table-card price-setup-table-card--wide">
-          <table class="admin-table customer-table price-setup-table">
+        <div class="customer-table-wrap price-setup-table-card price-setup-table-card--wide kv-list-table-scroll">
+          <table class="admin-table customer-table price-setup-table kv-table-text kv-table-text--standard">
             <thead>
               <tr>
                 <th scope="col">Mã hàng</th>
@@ -170,7 +183,7 @@
             <tbody>
               <% if (!priceLines || priceLines.length === 0) { %>
                 <tr>
-                  <td colspan="<%= _tableColspan %>" class="empty-cell">Chưa có dữ liệu hàng hóa phù hợp bộ lọc.</td>
+                  <td colspan="<%= _tableColspan %>" class="empty-cell kv-form-help kv-text-muted">Chưa có dữ liệu hàng hóa phù hợp bộ lọc.</td>
                 </tr>
               <% } %>
               <% (priceLines || []).forEach(function(row) {
@@ -180,27 +193,27 @@
                    var attrId = row.gia_tri_thuoc_tinh_id ? String(row.gia_tri_thuoc_tinh_id) : '';
               %>
                 <tr class="js-gia-ban-row" data-hang-hoa-id="<%= row.hang_hoa_id %>">
-                  <td><%- refLink('product', row, row.ma_hang || '---') %></td>
-                  <td><%= row.ten_hang || '—' %></td>
-                  <td><%= row.lo_label || '—' %></td>
-                  <td><%= row.ten_quy_cach || '—' %></td>
+                  <td class="kv-table-code"><%- refLink('product', row, row.ma_hang || '---') %></td>
+                  <td class="kv-object-name"><%= row.ten_hang || '—' %></td>
+                  <td class="kv-table-secondary kv-text-secondary"><%= row.lo_label || '—' %></td>
+                  <td class="kv-table-secondary kv-text-secondary"><%= row.ten_quy_cach || '—' %></td>
                   <td class="text-right"><%= Number(row.gia_von || 0).toLocaleString('vi-VN') %></td>
                   <td class="text-right"><%= giaNhapDisplay %></td>
                   <td class="text-right">
-                    <input class="price-setup-price-input js-gia-ban-field" type="number" min="0" step="1000" data-field="gia_co_dinh" value="<%= Number(row.gia_co_dinh || 0) %>">
+                    <input class="price-setup-price-input js-gia-ban-field kv-form-control kv-form-control--compact" type="number" min="0" step="1000" data-field="gia_co_dinh" value="<%= Number(row.gia_co_dinh || 0) %>">
                   </td>
                   <td class="text-right">
-                    <input class="price-setup-price-input js-gia-ban-field" type="number" min="0" step="1000" data-field="gia_thi_truong" value="<%= Number(row.gia_thi_truong || 0) %>">
+                    <input class="price-setup-price-input js-gia-ban-field kv-form-control kv-form-control--compact" type="number" min="0" step="1000" data-field="gia_thi_truong" value="<%= Number(row.gia_thi_truong || 0) %>">
                   </td>
                   <td>
-                    <select class="price-setup-select js-gia-ban-field" data-field="loai_ap_dung">
+                    <select class="price-setup-select js-gia-ban-field kv-form-control kv-form-control--compact" data-field="loai_ap_dung">
                       <option value="co_dinh" <%= row.loai_ap_dung === 'co_dinh' ? 'selected' : '' %>>Cố định</option>
                       <option value="thi_truong" <%= row.loai_ap_dung === 'thi_truong' ? 'selected' : '' %>>Thị trường</option>
                       <option value="ca_hai" <%= row.loai_ap_dung === 'ca_hai' ? 'selected' : '' %>>Cả hai</option>
                     </select>
                   </td>
                   <td>
-                    <select class="price-setup-select js-gia-ban-field" data-field="gia_mac_dinh">
+                    <select class="price-setup-select js-gia-ban-field kv-form-control kv-form-control--compact" data-field="gia_mac_dinh">
                       <option value="co_dinh" <%= row.gia_mac_dinh !== 'thi_truong' ? 'selected' : '' %>>Cố định</option>
                       <option value="thi_truong" <%= row.gia_mac_dinh === 'thi_truong' ? 'selected' : '' %>>Thị trường</option>
                     </select>
@@ -214,33 +227,33 @@
             </tbody>
           </table>
         </div>
-        <p class="price-setup-hint">Giá bảng giá cũ (<code>CTBangGia</code>) vẫn dùng khi chưa thiết lập giá theo lô/thuộc tính.</p>
+        <p class="price-setup-hint kv-table-secondary kv-text-muted">Giá bảng giá cũ (<code class="kv-table-secondary">CTBangGia</code>) vẫn dùng khi chưa thiết lập giá theo lô/thuộc tính.</p>
 
         <footer class="price-setup-footer">
-          <div class="price-setup-page-size">
+          <div class="price-setup-page-size kv-table-secondary kv-text-secondary">
             <span>Hiển thị 10 dòng/trang</span>
           </div>
           <nav class="price-setup-pagination" aria-label="Phân trang">
             <% if (pagination.page > 1) { %>
-              <a class="price-setup-page-link" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: 1 }) %>">Đầu</a>
-              <a class="price-setup-page-link" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.page - 1 }) %>">Trước</a>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: 1 }) %>">Đầu</a>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.page - 1 }) %>">Trước</a>
             <% } else { %>
-              <span class="price-setup-page-link is-disabled">Đầu</span>
-              <span class="price-setup-page-link is-disabled">Trước</span>
+              <span class="price-setup-page-link is-disabled kv-button-text">Đầu</span>
+              <span class="price-setup-page-link is-disabled kv-button-text">Trước</span>
             <% } %>
-            <span class="price-setup-page-current">
-              <input type="number" min="1" max="<%= pagination.totalPages %>" value="<%= pagination.page %>" class="price-setup-page-input" readonly aria-label="Trang hiện tại">
+            <span class="price-setup-page-current kv-button-text">
+              <input type="number" min="1" max="<%= pagination.totalPages %>" value="<%= pagination.page %>" class="price-setup-page-input kv-form-control kv-form-control--compact" readonly aria-label="Trang hiện tại">
               / <%= pagination.totalPages %>
             </span>
             <% if (pagination.page < pagination.totalPages) { %>
-              <a class="price-setup-page-link" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.page + 1 }) %>">Sau</a>
-              <a class="price-setup-page-link" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.totalPages }) %>">Cuối</a>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.page + 1 }) %>">Sau</a>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.totalPages }) %>">Cuối</a>
             <% } else { %>
-              <span class="price-setup-page-link is-disabled">Sau</span>
-              <span class="price-setup-page-link is-disabled">Cuối</span>
+              <span class="price-setup-page-link is-disabled kv-button-text">Sau</span>
+              <span class="price-setup-page-link is-disabled kv-button-text">Cuối</span>
             <% } %>
           </nav>
-          <div class="price-setup-count">
+          <div class="price-setup-count kv-table-secondary kv-text-secondary">
             <%= pagination.from %> - <%= pagination.to %> trong <%= pagination.total %> hàng hóa
           </div>
         </footer>
@@ -251,22 +264,22 @@
   <div id="priceSetupGroupModalOverlay" class="group-modal-overlay">
     <div class="group-modal">
       <div class="group-modal-header">
-        <h3 id="priceSetupGroupModalTitle">Sửa nhóm hàng</h3>
+        <h3 id="priceSetupGroupModalTitle" class="kv-modal-title">Sửa nhóm hàng</h3>
         <button type="button" class="group-modal-close" id="priceSetupGroupModalClose">×</button>
       </div>
       <div class="group-modal-body">
-        <label>
-          <span>Tên nhóm</span>
-          <input id="priceSetupGroupNameInput" type="text" placeholder="Nhập tên nhóm">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Tên nhóm</span>
+          <input id="priceSetupGroupNameInput" type="text" placeholder="Nhập tên nhóm" class="kv-form-control kv-form-control--normal">
         </label>
-        <label>
-          <span>Ghi chú</span>
-          <input id="priceSetupGroupDescInput" type="text" placeholder="Nhập ghi chú">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Ghi chú</span>
+          <input id="priceSetupGroupDescInput" type="text" placeholder="Nhập ghi chú" class="kv-form-control kv-form-control--normal">
         </label>
       </div>
       <div class="page-actions group-modal-footer">
-        <button class="btn btn-light btn-sm" type="button" id="priceSetupGroupModalCancel">Bỏ qua</button>
-        <button class="btn btn-primary btn-sm" type="button" id="priceSetupGroupModalSubmit">Lưu</button>
+        <button class="btn btn-light btn-sm kv-button-text" type="button" id="priceSetupGroupModalCancel">Bỏ qua</button>
+        <button class="btn btn-primary btn-sm kv-button-text" type="button" id="priceSetupGroupModalSubmit">Lưu</button>
       </div>
     </div>
   </div>
@@ -276,43 +289,43 @@
   <div class="bang-gia-modal-overlay" id="bangGiaModalOverlay" aria-hidden="true">
     <div class="bang-gia-modal" role="dialog" aria-modal="true" aria-labelledby="bangGiaModalTitle">
       <div class="bang-gia-modal-header">
-        <h2 id="bangGiaModalTitle" class="bang-gia-modal-title">Tạo bảng giá</h2>
+        <h2 id="bangGiaModalTitle" class="bang-gia-modal-title kv-modal-title">Tạo bảng giá</h2>
         <button type="button" class="bang-gia-modal-close" id="bangGiaModalClose" aria-label="Đóng">×</button>
       </div>
 
       <div class="bang-gia-modal-tabs">
-        <button type="button" class="bang-gia-tab is-active" data-tab="thong-tin">Thông tin</button>
+        <button type="button" class="bang-gia-tab is-active kv-tab-text" data-tab="thong-tin">Thông tin</button>
       </div>
 
       <form id="bangGiaCreateForm" class="bang-gia-modal-form">
         <div class="bang-gia-tab-panel is-active" data-panel="thong-tin">
           <div class="bang-gia-field">
-            <label class="bang-gia-label">Tên bảng giá <span class="bang-gia-required">*</span></label>
-            <input class="bang-gia-input" type="text" name="ten_bang_gia" placeholder="Nhập tên bảng giá" required autocomplete="off">
+            <label class="bang-gia-label kv-form-label">Tên bảng giá <span class="bang-gia-required">*</span></label>
+            <input class="bang-gia-input kv-form-control kv-form-control--normal" type="text" name="ten_bang_gia" placeholder="Nhập tên bảng giá" required autocomplete="off">
           </div>
 
           <details class="bang-gia-details" open>
-            <summary class="bang-gia-details-summary">
+            <summary class="bang-gia-details-summary kv-section-title">
               <span class="bang-gia-details-chevron" aria-hidden="true">▲</span>
               Hiệu lực
             </summary>
             <div class="bang-gia-details-body">
               <div class="bang-gia-field">
-                <label class="bang-gia-label-sub">Hiệu lực</label>
+                <label class="bang-gia-label-sub kv-form-label">Hiệu lực</label>
                 <div class="bang-gia-datetime-row">
-                  <input class="bang-gia-input bang-gia-datetime" type="datetime-local" name="ngay_bat_dau" value="<%= typeof defaultNgayBatDau !== 'undefined' ? defaultNgayBatDau : '' %>">
-                  <span class="bang-gia-datetime-sep">đến</span>
-                  <input class="bang-gia-input bang-gia-datetime" type="datetime-local" name="ngay_ket_thuc" value="<%= typeof defaultNgayKetThuc !== 'undefined' ? defaultNgayKetThuc : '' %>">
+                  <input class="bang-gia-input bang-gia-datetime kv-form-control kv-form-control--normal" type="datetime-local" name="ngay_bat_dau" value="<%= typeof defaultNgayBatDau !== 'undefined' ? defaultNgayBatDau : '' %>">
+                  <span class="bang-gia-datetime-sep kv-body-text kv-text-secondary">đến</span>
+                  <input class="bang-gia-input bang-gia-datetime kv-form-control kv-form-control--normal" type="datetime-local" name="ngay_ket_thuc" value="<%= typeof defaultNgayKetThuc !== 'undefined' ? defaultNgayKetThuc : '' %>">
                 </div>
               </div>
               <div class="bang-gia-field">
-                <label class="bang-gia-label-sub">Trạng thái</label>
+                <label class="bang-gia-label-sub kv-form-label">Trạng thái</label>
                 <div class="bang-gia-radio-row">
-                  <label class="bang-gia-radio">
+                  <label class="bang-gia-radio kv-form-choice">
                     <input type="radio" name="trang_thai" value="active" checked>
                     <span>Áp dụng</span>
                   </label>
-                  <label class="bang-gia-radio">
+                  <label class="bang-gia-radio kv-form-choice">
                     <input type="radio" name="trang_thai" value="draft">
                     <span>Chưa áp dụng</span>
                   </label>
@@ -322,15 +335,15 @@
           </details>
 
           <details class="bang-gia-details" open>
-            <summary class="bang-gia-details-summary">
+            <summary class="bang-gia-details-summary kv-section-title">
               <span class="bang-gia-details-chevron" aria-hidden="true">▲</span>
               Công thức giá
             </summary>
             <div class="bang-gia-details-body">
-              <p class="bang-gia-hint">Tạo công thức dựa trên giá vốn, giá nhập hoặc giá bán ở các bảng giá khác</p>
+              <p class="bang-gia-hint kv-table-secondary kv-text-muted">Tạo công thức dựa trên giá vốn, giá nhập hoặc giá bán ở các bảng giá khác</p>
               <div class="bang-gia-formula-row">
-                <span class="bang-gia-formula-label">Giá mới =</span>
-                <select class="bang-gia-select bang-gia-formula-select" name="nguon_co_so" id="bangGiaNguonCoSo">
+                <span class="bang-gia-formula-label kv-form-label">Giá mới =</span>
+                <select class="bang-gia-select bang-gia-formula-select kv-form-control kv-form-control--normal" name="nguon_co_so" id="bangGiaNguonCoSo">
                   <option value="">Chọn bảng giá</option>
                   <optgroup label="Theo giá hàng">
                     <option value="gia_von">Giá vốn</option>
@@ -345,14 +358,14 @@
                   <% } %>
                 </select>
                 <div class="bang-gia-step-btns">
-                  <button type="button" class="bang-gia-step-btn is-active" data-phep="cong" title="Cộng">+</button>
-                  <button type="button" class="bang-gia-step-btn" data-phep="tru" title="Trừ">−</button>
+                  <button type="button" class="bang-gia-step-btn is-active kv-button-text" data-phep="cong" title="Cộng">+</button>
+                  <button type="button" class="bang-gia-step-btn kv-button-text" data-phep="tru" title="Trừ">−</button>
                 </div>
                 <input type="hidden" name="phep_tinh" id="bangGiaPhepTinh" value="cong">
-                <input class="bang-gia-input bang-gia-formula-num" type="number" name="gia_tri_dieu_chinh" id="bangGiaGiaTri" min="0" step="1" value="0">
+                <input class="bang-gia-input bang-gia-formula-num kv-form-control kv-form-control--normal" type="number" name="gia_tri_dieu_chinh" id="bangGiaGiaTri" min="0" step="1" value="0">
                 <div class="bang-gia-unit-toggle" role="group" aria-label="Đơn vị điều chỉnh">
-                  <button type="button" class="bang-gia-unit-btn is-active" data-kieu="vnd">VNĐ</button>
-                  <button type="button" class="bang-gia-unit-btn" data-kieu="phan_tram">%</button>
+                  <button type="button" class="bang-gia-unit-btn is-active kv-button-text" data-kieu="vnd">VNĐ</button>
+                  <button type="button" class="bang-gia-unit-btn kv-button-text" data-kieu="phan_tram">%</button>
                 </div>
                 <input type="hidden" name="kieu_dieu_chinh" id="bangGiaKieuDieuChinh" value="vnd">
               </div>
@@ -361,12 +374,12 @@
         </div>
 
         <div class="bang-gia-tab-panel" data-panel="pham-vi" hidden>
-          <p class="bang-gia-scope-placeholder">Chọn cửa hàng, kênh bán và nhóm khách áp dụng bảng giá. Tính năng đang được hoàn thiện.</p>
+          <p class="bang-gia-scope-placeholder kv-body-text kv-text-muted">Chọn cửa hàng, kênh bán và nhóm khách áp dụng bảng giá. Tính năng đang được hoàn thiện.</p>
         </div>
 
         <div class="page-actions bang-gia-modal-footer">
-          <button type="button" class="btn btn-light bang-gia-btn-skip" id="bangGiaModalCancel">Bỏ qua</button>
-          <button type="submit" class="btn btn-primary bang-gia-btn-save">Lưu</button>
+          <button type="button" class="btn btn-light bang-gia-btn-skip kv-button-text" id="bangGiaModalCancel">Bỏ qua</button>
+          <button type="submit" class="btn btn-primary bang-gia-btn-save kv-button-text">Lưu</button>
         </div>
       </form>
     </div>
@@ -766,7 +779,7 @@
         var rows = [];
         rows.push(
           '<div class="group-manage-item ' + ((selectedValue === 'all' || !selectedValue) ? 'is-active' : '') + '" data-id="" data-value="all" data-name="Chọn nhóm hàng" data-desc="">' +
-            '<button class="group-manage-option" type="button">Chọn nhóm hàng</button>' +
+            '<button class="group-manage-option kv-button-text" type="button">Chọn nhóm hàng</button>' +
           '</div>'
         );
         list.forEach(function (group) {
@@ -774,10 +787,10 @@
           var isActive = id === String(selectedValue || '');
           rows.push(
             '<div class="group-manage-item ' + (isActive ? 'is-active' : '') + '" data-id="' + id + '" data-value="' + id + '" data-name="' + (group.ten_nhom_hang || '').replace(/"/g, '&quot;') + '" data-desc="' + (group.mo_ta || '').replace(/"/g, '&quot;') + '">' +
-              '<button class="group-manage-option" type="button">' + (group.ten_nhom_hang || '') + '</button>' +
+              '<button class="group-manage-option kv-button-text" type="button">' + (group.ten_nhom_hang || '') + '</button>' +
               '<div class="group-manage-actions">' +
-                '<button class="group-manage-action-edit" type="button">Sửa</button>' +
-                '<button class="group-manage-action-delete" type="button">Xóa</button>' +
+                '<button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>' +
+                '<button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>' +
               '</div>' +
             '</div>'
           );

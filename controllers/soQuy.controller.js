@@ -17,7 +17,7 @@ const {
 } = require('../models/kiot.model');
 const { BangLuong, TamUngNhanVien } = require('../models/chamcong.model');
 const { taoPhieuThuChi } = require('../services/soQuy.service');
-const { attachPurchaseReturnGroupTotals } = require('../services/receiptPrint.service');
+const { attachPurchaseReturnGroupTotals, scopedReceiptPopulate } = require('../services/receiptPrint.service');
 const {
     buildReceiptPaymentInfo,
     hasV2PaymentPayload
@@ -32,7 +32,7 @@ const {
     computeScopedTotals,
     attachScopedAmounts
 } = require('../services/cashbookListScope.service');
-const { resolveUserStoreId: resolveStoreId } = require('../utils/storeScope');
+const { resolveCurrentStoreId: resolveStoreId } = require('../utils/storeScope');
 
 function isObjectId(value) {
     return /^[0-9a-fA-F]{24}$/.test(String(value || ''));
@@ -240,36 +240,38 @@ async function attachMissingDocRefs(receipt) {
     if (!receipt || hasReceiptDocRef(receipt)) return receipt;
     const code = String(receipt.ma_chung_tu_goc || receipt.chung_tu_khac || '').trim();
     if (!code) return receipt;
+    const storeId = receipt.cua_hang_id && (receipt.cua_hang_id._id || receipt.cua_hang_id);
+    if (!isObjectId(storeId)) return receipt;
     if (/^HD/i.test(code) && !receipt.hoa_don_id) {
-        const row = await HoaDonBanHang.findOne({ ma_hoa_don: code })
+        const row = await HoaDonBanHang.findOne({ ma_hoa_don: code, cua_hang_id: storeId })
             .select('ma_hoa_don ngay_ban tong_tien thanh_toan trang_thai khach_hang_id')
             .populate({ path: 'khach_hang_id', select: 'ten_khach_hang ma_khach_hang' })
             .lean();
         if (row) receipt.hoa_don_id = row;
     } else if (/^PN/i.test(code) && !receipt.phieu_nhap_id) {
-        const row = await PhieuNhap.findOne({ ma_phieu_nhap: code })
+        const row = await PhieuNhap.findOne({ ma_phieu_nhap: code, cua_hang_id: storeId })
             .select('ma_phieu_nhap ngay_nhap tong_tien can_tra_ncc da_tra_ncc con_no_ncc trang_thai nha_cung_cap_id')
             .populate({ path: 'nha_cung_cap_id', select: 'ten_ncc ma_ncc' })
             .lean();
         if (row) receipt.phieu_nhap_id = row;
     } else if (/^DH/i.test(code) && !receipt.don_hang_id) {
-        const row = await DonHang.findOne({ ma_don_hang: code })
+        const row = await DonHang.findOne({ ma_don_hang: code, cua_hang_id: storeId })
             .select('ma_don_hang ngay_dat tong_tien tong_thanh_toan khach_can_tra khach_thanh_toan trang_thai khach_hang_id')
             .populate({ path: 'khach_hang_id', select: 'ten_khach_hang ma_khach_hang' })
             .lean();
         if (row) receipt.don_hang_id = row;
     } else if (/^NVC/i.test(code) && !receipt.nhap_vat_chua_id) {
-        const row = await NhapVatChua.findOne({ ma_nhap_vat_chua: code })
+        const row = await NhapVatChua.findOne({ ma_nhap_vat_chua: code, cua_hang_id: storeId })
             .select('ma_nhap_vat_chua tong_tien created_at doi_tuong_ten trang_thai')
             .lean();
         if (row) receipt.nhap_vat_chua_id = row;
     } else if (/^XVC/i.test(code) && !receipt.xuat_vat_chua_id) {
-        const row = await XuatVatChua.findOne({ ma_xuat_vat_chua: code })
+        const row = await XuatVatChua.findOne({ ma_xuat_vat_chua: code, cua_hang_id: storeId })
             .select('ma_xuat_vat_chua tong_tien created_at doi_tuong_ten trang_thai')
             .lean();
         if (row) receipt.xuat_vat_chua_id = row;
     } else if (isCustomerReturnDocCode(code) && !receipt.phieu_tra_hang_id) {
-        const row = await PhieuTraHang.findOne({ ma_phieu_tra: code })
+        const row = await PhieuTraHang.findOne({ ma_phieu_tra: code, cua_hang_id: storeId })
             .select('ma_phieu_tra ngay_tra tong_tien_tra can_tra_khach trang_thai khach_hang_id')
             .populate({ path: 'khach_hang_id', select: 'ten_khach_hang ma_khach_hang' })
             .lean();
@@ -277,6 +279,7 @@ async function attachMissingDocRefs(receipt) {
     } else if (isPayrollDocCode(code)) {
         const payrollCode = normalizePayrollDocCode(code);
         const row = await BangLuong.findOne({
+            cua_hang_id: storeId,
             $or: [
                 { ma_bang_luong: code },
                 { ma_bang_luong: payrollCode }
@@ -287,7 +290,7 @@ async function attachMissingDocRefs(receipt) {
             receipt._docLinkId = row._id;
         }
     } else if (isAdvanceDocCode(code)) {
-        const row = await TamUngNhanVien.findOne({ ma_tam_ung: code.toUpperCase() }).select('_id ma_tam_ung nhan_vien_id').lean();
+        const row = await TamUngNhanVien.findOne({ ma_tam_ung: code.toUpperCase(), cua_hang_id: storeId }).select('_id ma_tam_ung nhan_vien_id').lean();
         if (row) {
             receipt._docLinkType = 'advance';
             receipt._docLinkId = row._id;
@@ -452,19 +455,19 @@ exports.index = async (req, res, next) => {
                 .populate('so_quy_id')
                 .populate('chi_tiet_thanh_toan.so_quy_tien_mat_id', 'ten_so_quy loai_so_quy mac_dinh thong_tin_ngan_hang anh_so_quy trang_thai')
                 .populate('chi_tiet_thanh_toan.so_quy_chuyen_khoan_id', 'ten_so_quy loai_so_quy mac_dinh thong_tin_ngan_hang anh_so_quy trang_thai')
-                .populate('don_hang_id')
-                .populate('hoa_don_id')
-                .populate('phieu_nhap_id')
-                .populate('phieu_tra_hang_id')
-                .populate('phieu_tra_hang_nhap_id')
-                .populate('phieu_tra_tong_hop_id', 'ma_phieu_tra_tong_hop ngay_tra trang_thai nha_cung_cap_id')
-                .populate('allocations.phieu_tra_hang_nhap_id', 'ma_phieu_tra_nhap ngay_tra tong_tien_tra ncc_can_tra ncc_da_tra ncc_con_phai_tra trang_thai nha_cung_cap_id phieu_tra_tong_hop_id')
-                .populate('van_don_id')
-                .populate('nhap_vat_chua_id')
-                .populate('xuat_vat_chua_id')
-                .populate('allocations.phieu_nhap_id')
-                .populate('allocations.nhap_vat_chua_id')
-                .populate('allocations.hoa_don_id')
+                .populate(scopedReceiptPopulate('don_hang_id', storeId))
+                .populate(scopedReceiptPopulate('hoa_don_id', storeId))
+                .populate(scopedReceiptPopulate('phieu_nhap_id', storeId))
+                .populate(scopedReceiptPopulate('phieu_tra_hang_id', storeId))
+                .populate(scopedReceiptPopulate('phieu_tra_hang_nhap_id', storeId))
+                .populate(scopedReceiptPopulate({ path: 'phieu_tra_tong_hop_id', select: 'ma_phieu_tra_tong_hop ngay_tra trang_thai nha_cung_cap_id' }, storeId))
+                .populate(scopedReceiptPopulate({ path: 'allocations.phieu_tra_hang_nhap_id', select: 'ma_phieu_tra_nhap ngay_tra tong_tien_tra ncc_can_tra ncc_da_tra ncc_con_phai_tra trang_thai nha_cung_cap_id phieu_tra_tong_hop_id' }, storeId))
+                .populate(scopedReceiptPopulate('van_don_id', storeId))
+                .populate(scopedReceiptPopulate('nhap_vat_chua_id', storeId))
+                .populate(scopedReceiptPopulate('xuat_vat_chua_id', storeId))
+                .populate(scopedReceiptPopulate('allocations.phieu_nhap_id', storeId))
+                .populate(scopedReceiptPopulate('allocations.nhap_vat_chua_id', storeId))
+                .populate(scopedReceiptPopulate('allocations.hoa_don_id', storeId))
                 .sort({ ngay_lap: -1 }),
             SoQuy.find({ trang_thai: 'active',  }).sort({ ten_so_quy: 1 }),
             SoQuy.find({}).sort({ trang_thai: 1, ten_so_quy: 1 }),
@@ -523,9 +526,9 @@ exports.getExportCsv = async (req, res, next) => {
         const cashBookScope = resolveCashBookFilterScope(req.query);
         const cashBookMeta = await buildCashBookMeta(cashBookScope);
         const list = await PhieuThuChi.find(await buildFullFilter(req.query, storeId)).populate('so_quy_id')
-            .populate('phieu_tra_tong_hop_id', 'ma_phieu_tra_tong_hop')
-            .populate('phieu_tra_hang_nhap_id', 'ma_phieu_tra_nhap')
-            .populate('allocations.phieu_tra_hang_nhap_id', 'ma_phieu_tra_nhap').sort({ ngay_lap: -1 });
+            .populate(scopedReceiptPopulate({ path: 'phieu_tra_tong_hop_id', select: 'ma_phieu_tra_tong_hop' }, storeId))
+            .populate(scopedReceiptPopulate({ path: 'phieu_tra_hang_nhap_id', select: 'ma_phieu_tra_nhap' }, storeId))
+            .populate(scopedReceiptPopulate({ path: 'allocations.phieu_tra_hang_nhap_id', select: 'ma_phieu_tra_nhap' }, storeId)).sort({ ngay_lap: -1 });
         attachScopedAmounts(list, cashBookScope, cashBookMeta);
         const escape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
         const rows = [
@@ -581,7 +584,7 @@ exports.getRelatedDocuments = async (req, res, next) => {
             message: result.message || ''
         });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message || 'Không tải được chứng từ' });
+        return res.status(error.statusCode || error.status || 400).json({ success: false, message: error.message || 'Không tải được chứng từ' });
     }
 };
 
@@ -667,7 +670,7 @@ exports.getIdDetail = async (req, res, next) => {
         if (!storeId) return res.status(400).json({ success: false, message: 'Chưa chọn cửa hàng' });
         let query = PhieuThuChi.findOne({ _id: req.params.id, cua_hang_id: storeId });
         RECEIPT_DETAIL_POPULATES.forEach(spec => {
-            query = query.populate(spec);
+            query = query.populate(scopedReceiptPopulate(spec, storeId));
         });
         const receipt = await query.lean();
         if (!receipt) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu thu chi' });
@@ -688,7 +691,7 @@ exports.getIdDetail = async (req, res, next) => {
 
 exports.postAdd = async (req, res, next) => {
     try {
-        const storeId = await resolveStoreId(req);
+        const storeId = await resolveStoreId(req, { write: true });
         if (!storeId) return res.status(400).json({ success: false, message: 'Chưa chọn cửa hàng' });
 
         const body = req.body || {};

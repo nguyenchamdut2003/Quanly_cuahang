@@ -1,8 +1,10 @@
         <% var supplierAddressReturnQuery=filterQueryString || '' ; %>
+        <% var addressTypeHistory = typeof addressTypesAll !== 'undefined' ? addressTypesAll : typeof addressTypeManagement !== 'undefined' ? addressTypeManagement : addressTypes || []; %>
+        <% var addressDefaultInactive = addressTypeHistory.some(function(type) { return type.ma_loai === 'khac' && type.trang_thai === 'inactive'; }); %>
           <% var supplierAddressTotalProfit=(supplierAddresses || []).reduce(function(total, address) { return total +
             Number(address.loi_nhuan || 0); }, 0); %>
             <div class="warehouse-section">
-              <table class="admin-table warehouse-table supplier-address-table">
+              <table class="admin-table warehouse-table supplier-address-table kv-table-text">
                 <thead>
                   <tr>
                     <th>Tên người nhận</th>
@@ -11,7 +13,7 @@
                     <th>Phường/xã</th>
                     <th>Địa chỉ</th>
                     <th>Loại địa chỉ
-                      <button class="btn btn-light js-open-address-type-modal" type="button">+</button>
+                      <button class="btn btn-light js-open-address-type-modal kv-button-text" type="button">+</button>
                     </th>
                     <th>Lợi nhuận</th>
                     <th>Thao tác</th>
@@ -23,30 +25,30 @@
                       <td>
                         <input data-address-form="<%= supplierAddressAddFormId %>" name="returnQuery" type="hidden"
                           value="<%= supplierAddressReturnQuery %>">
-                        <input data-address-form="<%= supplierAddressAddFormId %>" name="ten_nguoi_nhan"
+                        <input class="kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressAddFormId %>" name="ten_nguoi_nhan"
                           placeholder="Tên người nhận">
                       </td>
-                      <td><input data-address-form="<%= supplierAddressAddFormId %>" name="sdt_nguoi_nhan"
+                      <td><input class="kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressAddFormId %>" name="sdt_nguoi_nhan"
                           placeholder="SĐT"></td>
                       <td>
-                        <select data-address-form="<%= supplierAddressAddFormId %>" class="js-ghn-province"
+                        <select data-address-form="<%= supplierAddressAddFormId %>" class="js-ghn-province kv-form-control kv-form-control--compact"
                           name="tinh_thanh" data-selected-name="">
                           <option value="">Chọn Tỉnh/Thành</option>
                         </select>
                       </td>
                       <td>
-                        <select data-address-form="<%= supplierAddressAddFormId %>" class="js-ghn-ward" name="phuong_xa"
+                        <select data-address-form="<%= supplierAddressAddFormId %>" class="js-ghn-ward kv-form-control kv-form-control--compact" name="phuong_xa"
                           data-selected-name="">
                           <option value="">Chọn Phường/Xã</option>
                         </select>
                       </td>
-                      <td><input data-address-form="<%= supplierAddressAddFormId %>" name="dia_chi_chi_tiet"
+                      <td><input class="kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressAddFormId %>" name="dia_chi_chi_tiet"
                           placeholder="Địa chỉ chi tiết"></td>
                       <td>
-                        <select class="js-address-type-select" data-address-form="<%= supplierAddressAddFormId %>"
+                        <select class="js-address-type-select kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressAddFormId %>"
                           name="loai_dia_chi">
-                          <option value="khac">Khác</option>
-                          <% (addressTypes || []).filter(function(type) { return type.ma_loai !=='khac' ;
+                          <% if (!addressDefaultInactive) { %><option value="khac">Khác</option><% } else { %><option value="">Chọn loại địa chỉ</option><% } %>
+                          <% (addressTypes || []).filter(function(type) { return type.ma_loai !=='khac' && type.trang_thai !== 'inactive';
                             }).forEach(function(type) { %>
                             <option value="<%= type.ma_loai %>">
                               <%= type.ten_loai %>
@@ -60,7 +62,7 @@
                         </strong>
                       </td>
                       <td class="warehouse-action-cell">
-                        <button class="btn btn-primary btn-sm js-supplier-address-submit" type="button"
+                        <button class="btn btn-primary btn-sm js-supplier-address-submit kv-button-text" type="button"
                           data-form-id="<%= supplierAddressAddFormId %>"
                           data-action="/nha-cung-cap/<%= selectedSupplier._id %>/dia-chi"
                           data-confirm="Bạn có muốn thêm địa chỉ mới không?">✨ Thêm</button>
@@ -79,13 +81,13 @@
                                   value="<%= supplierAddressReturnQuery %>">
                                 <input data-address-form="<%= supplierAddressFormId %>" name="mac_dinh" type="hidden"
                                   value="<%= address.mac_dinh ? 'true' : '' %>">
-                                <input data-address-form="<%= supplierAddressFormId %>" name="ten_nguoi_nhan"
+                                <input class="kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressFormId %>" name="ten_nguoi_nhan"
                                   value="<%= address.ten_nguoi_nhan || '' %>">
                               </td>
-                              <td><input data-address-form="<%= supplierAddressFormId %>" name="sdt_nguoi_nhan"
+                              <td><input class="kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressFormId %>" name="sdt_nguoi_nhan"
                                   value="<%= address.sdt_nguoi_nhan || '' %>"></td>
                               <td>
-                                <select data-address-form="<%= supplierAddressFormId %>" class="js-ghn-province"
+                                <select data-address-form="<%= supplierAddressFormId %>" class="js-ghn-province kv-form-control kv-form-control--compact"
                                   name="tinh_thanh" data-selected-name="<%= address.tinh_thanh || '' %>">
                                   <% if (address.tinh_thanh) { %>
                                     <option value="<%= address.tinh_thanh %>" selected>
@@ -97,7 +99,7 @@
                                 </select>
                               </td>
                               <td>
-                                <select data-address-form="<%= supplierAddressFormId %>" class="js-ghn-ward"
+                                <select data-address-form="<%= supplierAddressFormId %>" class="js-ghn-ward kv-form-control kv-form-control--compact"
                                   name="phuong_xa" data-selected-name="<%= address.phuong_xa || '' %>">
                                   <% if (address.phuong_xa) { %>
                                     <option value="<%= address.phuong_xa %>" selected>
@@ -108,20 +110,24 @@
                                       <% } %>
                                 </select>
                               </td>
-                              <td><input data-address-form="<%= supplierAddressFormId %>" name="dia_chi_chi_tiet"
+                              <td><input class="kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressFormId %>" name="dia_chi_chi_tiet"
                                   value="<%= address.dia_chi_chi_tiet || address.so_nha || address.dia_chi_day_du || '' %>">
                               </td>
                               <td>
-                                <select class="js-address-type-select" data-address-form="<%= supplierAddressFormId %>"
+                                <select class="js-address-type-select kv-form-control kv-form-control--compact" data-address-form="<%= supplierAddressFormId %>" data-address-type-original="<%= address.loai_dia_chi || '' %>"
                                   name="loai_dia_chi">
-                                  <option value="khac" <%=address.loai_dia_chi==='khac' ? 'selected' : '' %>>Khác
-                                  </option>
-                                  <% (addressTypes || []).filter(function(type) { return type.ma_loai !=='khac' ;
+                                  <% if (!address.loai_dia_chi) { %><option value="" selected>Chưa xác định</option><% } %>
+                                  <% if (!addressDefaultInactive || address.loai_dia_chi === 'khac') { %><option value="khac" <%= address.loai_dia_chi === 'khac' ? 'selected' : '' %>>Khác<%= addressDefaultInactive ? ' (Ngừng sử dụng)' : '' %></option><% } %>
+                                  <% (addressTypes || []).filter(function(type) { return type.ma_loai !=='khac' && type.trang_thai !== 'inactive';
                                     }).forEach(function(type) { %>
                                     <option value="<%= type.ma_loai %>" <%=address.loai_dia_chi===type.ma_loai
                                       ? 'selected' : '' %>><%= type.ten_loai %>
                                     </option>
                                     <% }) %>
+                                  <% if (address.loai_dia_chi && address.loai_dia_chi !== 'khac' && !(addressTypes || []).some(function(type) { return type.ma_loai === address.loai_dia_chi && type.trang_thai !== 'inactive'; })) { %>
+                                    <% var retainedAddressType = addressTypeHistory.find(function(type) { return type.ma_loai === address.loai_dia_chi; }); var retainedAddressTypeName = retainedAddressType && retainedAddressType.ten_loai || address.loai_dia_chi; %>
+                                    <option value="<%= address.loai_dia_chi %>" data-type-status="inactive" data-type-name="<%= retainedAddressTypeName %>" selected><%= retainedAddressTypeName %> (Ngừng sử dụng)</option>
+                                  <% } %>
                                 </select>
                               </td>
                               <td class="text-right">
@@ -132,13 +138,13 @@
                               </td>
                               <td class="warehouse-action-cell">
                                 <div class="warehouse-action-buttons">
-                                  <button class="btn btn-light btn-sm js-supplier-address-profit-toggle" type="button"
+                                  <button class="btn btn-light btn-sm js-supplier-address-profit-toggle kv-button-text" type="button"
                                     data-address-id="<%= address._id %>">Chi tiết</button>
-                                  <button class="btn btn-light btn-sm js-supplier-address-submit" type="button"
+                                  <button class="btn btn-light btn-sm js-supplier-address-submit kv-button-text" type="button"
                                     data-form-id="<%= supplierAddressFormId %>"
                                     data-action="/nha-cung-cap/dia-chi/<%= address._id %>/update"
                                     data-confirm="Bạn có muốn lưu chỉnh sửa địa chỉ này không?">Lưu</button>
-                                  <button class="btn btn-danger btn-sm js-supplier-address-delete address-delete-btn"
+                                  <button class="btn btn-danger btn-sm js-supplier-address-delete address-delete-btn kv-button-text"
                                     type="button" data-address-delete-action="1"
                                     data-return-query="<%= supplierAddressReturnQuery %>"
                                     data-action="/nha-cung-cap/dia-chi/<%= address._id %>/deactivate"
@@ -169,7 +175,7 @@
                                     <% if (!addressProfitDetails.length) { %>
                                       <div class="empty-cell">Chưa có dữ liệu bán hàng gắn với địa chỉ này.</div>
                                       <% } else { %>
-                                        <table class="admin-table supplier-address-profit-table">
+                                        <table class="admin-table supplier-address-profit-table kv-table-text">
                                           <thead>
                                             <tr>
                                               <th>Hóa đơn</th>

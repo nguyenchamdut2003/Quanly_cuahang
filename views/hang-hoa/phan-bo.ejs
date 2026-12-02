@@ -238,8 +238,9 @@
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body class="admin-body">
+<body class="kv-ui-standard kv-app-typography admin-body">
   <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
   <%- include('../partials/flash-message', { flash: flash }) %>
 

@@ -107,6 +107,7 @@ const {
     loadProductContractData,
     loadProductDetailById
 } = require('../helpers/common.helper');
+const { assertProductAccess } = require('../../../utils/productPermission');
 async function priceSetup(req, res, next) {
     try {
         var requestQuery = req?.query || {};
@@ -143,7 +144,7 @@ async function priceSetup(req, res, next) {
             return true;
         });
 
-        var groups = await loadProductGroups();
+        var groups = await loadProductGroups(undefined, { includeInactive: true });
         var groupMap = groups.reduce(function(map, group) {
             map[String(group._id)] = group.ten_nhom_hang || '';
             return map;
@@ -229,6 +230,7 @@ async function updateRetailPrice(req, res, next) {
 
         var giaRaw = Number(req?.body?.gia_co_dinh);
         var gia = Number.isFinite(giaRaw) && giaRaw >= 0 ? Math.floor(giaRaw) : 0;
+        await assertProductAccess(req, productId, { model: HangHoa });
 
         await HangHoa.findByIdAndUpdate(
             productId,
@@ -252,6 +254,7 @@ async function upsertGiaBanHangHoaPrice(req, res, next) {
     try {
         var body = req.body || {};
         var storeId = await resolveStoreId(req);
+        await assertProductAccess(req, body.hang_hoa_id, { model: HangHoa });
         var doc = await upsertGiaBanHangHoa({
             cua_hang_id: storeId,
             bang_gia_id: body.bang_gia_id,
@@ -296,6 +299,7 @@ async function updateCTBangGiaPrice(req, res, next) {
 
         var giaRaw = Number(req?.body?.gia_ban);
         var giaBan = Number.isFinite(giaRaw) && giaRaw >= 0 ? Math.floor(giaRaw) : 0;
+        await assertProductAccess(req, hangHoaId, { model: HangHoa });
 
         await CTBangGia.findOneAndUpdate(
             { bang_gia_id: bangGiaId, hang_hoa_id: hangHoaId },

@@ -10,7 +10,7 @@ const {
 } = require('../models/kiot.model');
 const { numberToVietnameseWords } = require('../utils/numberToVietnameseWords');
 const { summarizeReturnSources } = require('./purchaseReturnGroupList.service');
-const { resolveUserStoreId: resolveStoreId } = require('../utils/storeScope');
+const { resolveCurrentStoreId: resolveStoreId } = require('../utils/storeScope');
 
 const RECEIPT_PRINT_POPULATES = [
     { path: 'nguoi_tao_id', select: 'ho_ten email username' },
@@ -79,6 +79,18 @@ const RECEIPT_PRINT_POPULATES = [
         populate: { path: 'khach_hang_id', select: 'ten_khach_hang ma_khach_hang' }
     }
 ];
+
+const STORE_SCOPED_RECEIPT_SOURCES = new Set([
+    'hoa_don_id', 'don_hang_id', 'phieu_nhap_id', 'phieu_tra_hang_id', 'phieu_tra_hang_nhap_id',
+    'phieu_tra_tong_hop_id', 'phieu_nhap_tong_hop_id', 'van_don_id', 'nhap_vat_chua_id', 'xuat_vat_chua_id',
+    'allocations.phieu_nhap_id', 'allocations.phieu_tra_hang_nhap_id', 'allocations.nhap_vat_chua_id', 'allocations.hoa_don_id'
+]);
+
+function scopedReceiptPopulate(spec, storeId) {
+    const options = typeof spec === 'string' ? { path: spec } : { ...spec };
+    if (STORE_SCOPED_RECEIPT_SOURCES.has(options.path)) options.match = { ...options.match, cua_hang_id: storeId };
+    return options;
+}
 
 function isObjectId(value) {
     return /^[0-9a-fA-F]{24}$/.test(String(value || ''));
@@ -252,26 +264,28 @@ async function attachMissingDocRefs(receipt) {
     if (!receipt || hasReceiptDocRef(receipt)) return receipt;
     const code = String(receipt.ma_chung_tu_goc || '').trim();
     if (!code) return receipt;
+    const storeId = receipt.cua_hang_id && (receipt.cua_hang_id._id || receipt.cua_hang_id);
+    if (!isObjectId(storeId)) return receipt;
     if (/^HD/i.test(code) && !receipt.hoa_don_id) {
-        const row = await HoaDonBanHang.findOne({ ma_hoa_don: code })
+        const row = await HoaDonBanHang.findOne({ ma_hoa_don: code, cua_hang_id: storeId })
             .select('ma_hoa_don ngay_ban tong_tien thanh_toan trang_thai khach_hang_id')
             .populate({ path: 'khach_hang_id', select: 'ten_khach_hang ma_khach_hang' })
             .lean();
         if (row) receipt.hoa_don_id = row;
     } else if (/^PN/i.test(code) && !receipt.phieu_nhap_id) {
-        const row = await PhieuNhap.findOne({ ma_phieu_nhap: code, deleted_at: null })
+        const row = await PhieuNhap.findOne({ ma_phieu_nhap: code, cua_hang_id: storeId, deleted_at: null })
             .select('ma_phieu_nhap ngay_nhap tong_tien can_tra_ncc da_tra_ncc con_no_ncc trang_thai nha_cung_cap_id')
             .populate({ path: 'nha_cung_cap_id', select: 'ten_ncc ma_ncc' })
             .lean();
         if (row) receipt.phieu_nhap_id = row;
     } else if (/^DH/i.test(code) && !receipt.don_hang_id) {
-        const row = await DonHang.findOne({ ma_don_hang: code })
+        const row = await DonHang.findOne({ ma_don_hang: code, cua_hang_id: storeId })
             .select('ma_don_hang ngay_dat tong_tien tong_thanh_toan khach_can_tra khach_thanh_toan trang_thai khach_hang_id')
             .populate({ path: 'khach_hang_id', select: 'ten_khach_hang ma_khach_hang' })
             .lean();
         if (row) receipt.don_hang_id = row;
     } else if (/^TH(?![NG])/i.test(code) && !receipt.phieu_tra_hang_id) {
-        const row = await PhieuTraHang.findOne({ ma_phieu_tra: code, deleted_at: null })
+        const row = await PhieuTraHang.findOne({ ma_phieu_tra: code, cua_hang_id: storeId, deleted_at: null })
             .select('ma_phieu_tra ngay_tra tong_tien_tra can_tra_khach trang_thai khach_hang_id')
             .populate({ path: 'khach_hang_id', select: 'ten_khach_hang ma_khach_hang' })
             .lean();
@@ -575,7 +589,7 @@ async function loadReceiptForPrint(id, storeId) {
     if (!isObjectId(id) || !isObjectId(storeId)) return null;
     let query = PhieuThuChi.findOne({ _id: id, cua_hang_id: storeId });
     RECEIPT_PRINT_POPULATES.forEach(spec => {
-        query = query.populate(spec);
+        query = query.populate(scopedReceiptPopulate(spec, storeId));
     });
     const receipt = await query.lean();
     if (!receipt) return null;
@@ -678,6 +692,7 @@ function safePdfName(prefix, receipt) {
 
 module.exports = {
     RECEIPT_PRINT_POPULATES,
+    scopedReceiptPopulate,
     loadReceiptForPrint,
     attachMissingDocRefs,
     attachPurchaseReturnGroupTotals,

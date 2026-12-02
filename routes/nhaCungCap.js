@@ -1,7 +1,7 @@
 var express = require('express');
 var multer = require('multer');
 var router = express.Router();
-var { isAuthenticated } = require('../middlewares/auth.middleware');
+var { isAuthenticated, checkRole } = require('../middlewares/auth.middleware');
 var nhaCungCapController = require('../controllers/nhacungcapcontroller');
 
 var upload = multer({
@@ -25,18 +25,22 @@ router.get('/api/:id/detail', nhaCungCapController.apiSupplierDetail);
 router.get('/api/:id/purchase/:purchaseId/detail', nhaCungCapController.apiSupplierPurchaseDetail);
 router.get('/api/:id/tab/:tab(address|history|vat-chua|debt|xnb)', nhaCungCapController.apiSupplierDetailTab);
 router.get('/:id/export/:section', nhaCungCapController.exportSupplierDetail);
-router.post('/add', nhaCungCapController.add);
+var manageSuppliers = checkRole(['super_admin', 'admin']);
+router.post('/add', manageSuppliers, nhaCungCapController.add);
 router.post('/:id/pay-debt', nhaCungCapController.payDebt);
 router.post('/:id/discount-debt', nhaCungCapController.discountDebt);
-router.post('/:id/update', nhaCungCapController.update);
-router.post('/:id/delete', nhaCungCapController.remove);
-router.post('/delete-selected', nhaCungCapController.removeSelected);
+router.post('/:id/update', manageSuppliers, nhaCungCapController.update);
+router.post('/:id/delete', manageSuppliers, nhaCungCapController.remove);
+router.post('/delete-selected', manageSuppliers, nhaCungCapController.removeSelected);
 router.post('/groups/add', nhaCungCapController.addGroup);
 router.post('/groups/:groupId/update', nhaCungCapController.updateGroup);
 router.post('/groups/:groupId/delete', nhaCungCapController.removeGroup);
-router.post('/address-types/add', nhaCungCapController.addAddressType);
-router.post('/address-types/:typeId/update', nhaCungCapController.updateAddressType);
-router.post('/address-types/:typeId/delete', nhaCungCapController.removeAddressType);
+router.get('/address-types', manageSuppliers, nhaCungCapController.listAddressTypes);
+router.post('/address-types/add', manageSuppliers, nhaCungCapController.addAddressType);
+router.post('/address-types/:typeId/preview', manageSuppliers, nhaCungCapController.previewAddressType);
+router.post('/address-types/:typeId/update', manageSuppliers, nhaCungCapController.updateAddressType);
+router.post('/address-types/:typeId/delete', manageSuppliers, nhaCungCapController.removeAddressType);
+router.post('/address-types/:typeId/reactivate', manageSuppliers, nhaCungCapController.reactivateAddressType);
 router.get('/:id/dia-chi', nhaCungCapController.listAddresses);
 router.post('/:id/dia-chi', nhaCungCapController.addAddress);
 router.post('/dia-chi/:addressId/update', nhaCungCapController.updateAddress);

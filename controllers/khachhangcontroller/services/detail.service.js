@@ -103,7 +103,8 @@ async function loadCustomerAddressesTab(options) {
         khach_hang_id: selectedCustomer._id,
         trang_thai: 'active'
     }).sort({ created_at: -1 }).lean();
-    var addressTypes = await loadAddressTypes();
+    var addressTypesAll = await loadAddressTypes({ includeInactive: true });
+    var addressTypes = addressTypesAll.filter(function(type) { return type.trang_thai === 'active'; });
 
     return Object.assign(makeTabContext({
         selectedCustomer: selectedCustomer,
@@ -112,6 +113,7 @@ async function loadCustomerAddressesTab(options) {
     }), {
         customerAddresses: customerAddresses,
         addressTypes: addressTypes,
+        addressTypesAll: addressTypesAll,
         filterQueryString: buildFilterQueryString(filter)
     });
 }

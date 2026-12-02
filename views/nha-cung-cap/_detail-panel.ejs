@@ -1,13 +1,13 @@
-<div class="kv-detail-panel product-detail supplier-inline-detail">
+<div class="kv-detail-panel product-detail supplier-inline-detail kv-body-text">
   <div class="supplier-detail" data-supplier-detail>
     <div class="detail-tabs">
       <div class="detail-tab-list">
-        <button class="detail-tab is-active" type="button" data-detail-tab="info">Thông tin nhà cung cấp</button>
-        <button class="detail-tab" type="button" data-detail-tab="address">Danh sách địa chỉ</button>
-        <button class="detail-tab" type="button" data-detail-tab="history">Nhập/trả hàng hóa</button>
-        <button class="detail-tab" type="button" data-detail-tab="vat-chua">Nhập/trả vật chứa</button>
-        <button class="detail-tab" type="button" data-detail-tab="debt">Nợ cần trả nhà cung cấp</button>
-        <button class="detail-tab" type="button" data-detail-tab="xnb">Xuất dùng nội bộ</button>
+        <button class="detail-tab is-active kv-tab-text" type="button" data-detail-tab="info">Thông tin nhà cung cấp</button>
+        <button class="detail-tab kv-tab-text" type="button" data-detail-tab="address">Danh sách địa chỉ</button>
+        <button class="detail-tab kv-tab-text" type="button" data-detail-tab="history">Nhập/trả hàng hóa</button>
+        <button class="detail-tab kv-tab-text" type="button" data-detail-tab="vat-chua">Nhập/trả vật chứa</button>
+        <button class="detail-tab kv-tab-text" type="button" data-detail-tab="debt">Nợ cần trả nhà cung cấp</button>
+        <button class="detail-tab kv-tab-text" type="button" data-detail-tab="xnb">Xuất dùng nội bộ</button>
       </div>
     </div>
 
@@ -17,29 +17,29 @@
       </div>
 
       <div class="detail-pane" data-detail-pane="address" data-lazy-tab="address" data-lazy-tab-url="/nha-cung-cap/api/<%= selectedSupplier._id %>/tab/address">
-        <div class="empty-cell supplier-lazy-tab-placeholder">Chọn tab để tải danh sách địa chỉ.</div>
+        <div class="empty-cell supplier-lazy-tab-placeholder kv-form-help kv-text-muted">Chọn tab để tải danh sách địa chỉ.</div>
       </div>
 
       <div class="detail-pane" data-detail-pane="history" data-lazy-tab="history" data-lazy-tab-url="/nha-cung-cap/api/<%= selectedSupplier._id %>/tab/history">
-        <div class="empty-cell supplier-lazy-tab-placeholder">Chọn tab để tải nhập/trả hàng hóa.</div>
+        <div class="empty-cell supplier-lazy-tab-placeholder kv-form-help kv-text-muted">Chọn tab để tải nhập/trả hàng hóa.</div>
       </div>
 
       <div class="detail-pane" data-detail-pane="vat-chua" data-lazy-tab="vat-chua" data-lazy-tab-url="/nha-cung-cap/api/<%= selectedSupplier._id %>/tab/vat-chua">
-        <div class="empty-cell supplier-lazy-tab-placeholder">Chọn tab để tải nhập/trả vật chứa.</div>
+        <div class="empty-cell supplier-lazy-tab-placeholder kv-form-help kv-text-muted">Chọn tab để tải nhập/trả vật chứa.</div>
       </div>
 
       <div class="detail-pane" data-detail-pane="debt" data-lazy-tab="debt" data-lazy-tab-url="/nha-cung-cap/api/<%= selectedSupplier._id %>/tab/debt">
-        <div class="empty-cell supplier-lazy-tab-placeholder">Chọn tab để tải nợ cần trả nhà cung cấp.</div>
+        <div class="empty-cell supplier-lazy-tab-placeholder kv-form-help kv-text-muted">Chọn tab để tải nợ cần trả nhà cung cấp.</div>
       </div>
 
       <div class="detail-pane" data-detail-pane="xnb" data-lazy-tab="xnb" data-lazy-tab-url="/nha-cung-cap/api/<%= selectedSupplier._id %>/tab/xnb">
-        <div class="empty-cell supplier-lazy-tab-placeholder">Chọn tab để tải xuất dùng nội bộ.</div>
+        <div class="empty-cell supplier-lazy-tab-placeholder kv-form-help kv-text-muted">Chọn tab để tải xuất dùng nội bộ.</div>
       </div>
 
     </div>
 
     <form id="supplierInlineDel_<%= selectedSupplier._id %>" method="post"
-      action="/nha-cung-cap/<%= selectedSupplier._id %>/delete" style="display:none" aria-hidden="true"></form>
+      action="/nha-cung-cap/<%= selectedSupplier._id %>/delete" data-supplier-lifecycle-form style="display:none" aria-hidden="true"></form>
   </div>
 </div>
 <script>

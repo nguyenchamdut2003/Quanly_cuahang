@@ -27,7 +27,7 @@ async function loadPurchaseGroupNavigation(purchases, storeId) {
 async function loadSelectedSupplierBase(req, supplierId) {
     var storeId = await resolveStoreId(req);
     var sid = normalizeIdParam(supplierId);
-    if (!sid || !mongoose.Types.ObjectId.isValid(sid)) return null;
+    if (!sid || !mongoose.Types.ObjectId.isValid(sid) || !mongoose.Types.ObjectId.isValid(storeId)) return null;
 
     var selectedSupplier = await NhaCungCap.findById(sid).lean();
     if (!selectedSupplier) return null;
@@ -98,7 +98,7 @@ async function loadSupplierDetailShellRenderLocals(req, supplierId) {
 async function loadSupplierDetailRenderLocals(req, supplierId) {
     var storeId = await resolveStoreId(req);
     var sid = normalizeIdParam(supplierId);
-    if (!sid || !mongoose.Types.ObjectId.isValid(sid)) return null;
+    if (!sid || !mongoose.Types.ObjectId.isValid(sid) || !mongoose.Types.ObjectId.isValid(storeId)) return null;
 
     var selectedSupplier = await NhaCungCap.findById(sid).lean();
     if (!selectedSupplier) return null;
@@ -309,7 +309,8 @@ async function loadSupplierDetailRenderLocals(req, supplierId) {
     var supplierUnpaidPurchases = await loadSupplierPayableDocuments(selectedSupplier._id, storeId);
     var debtReconciliation = buildDebtReconciliation(sumInvoiceDebt(supplierUnpaidPurchases), selectedSupplier.tong_no);
     var cashBooks = await loadActiveCashBooks();
-    var addressTypes = await loadAddressTypes();
+    var addressTypesAll = await loadAddressTypes({ includeInactive: true });
+    var addressTypes = addressTypesAll.filter(function(type) { return type.trang_thai === 'active'; });
 
     return {
         selectedSupplier: selectedSupplier,
@@ -328,6 +329,7 @@ async function loadSupplierDetailRenderLocals(req, supplierId) {
         debtWarnDefaultDays: SUPPLIER_DEBT_WARN_DEFAULT_DAYS,
         currentUserName: getUserName(req?.user) || 'test',
         addressTypes: addressTypes,
+        addressTypesAll: addressTypesAll,
         filterQueryString: filterQueryString,
         formatDate: formatDate,
         mapNhapHangStatus: mapNhapHangStatus,
@@ -372,7 +374,8 @@ async function loadSupplierDetailTabRenderLocals(req, supplierId, tab) {
                 profit_detail_rows: Array.isArray(profit.detailRows) ? profit.detailRows : []
             });
         });
-        locals.addressTypes = await loadAddressTypes();
+        locals.addressTypesAll = await loadAddressTypes({ includeInactive: true });
+        locals.addressTypes = locals.addressTypesAll.filter(function(type) { return type.trang_thai === 'active'; });
         return locals;
     }
 

@@ -20,6 +20,9 @@ var { PhieuNhapTongHop } = require('../models/phieunhap.model');
 var { buildPurchaseManagementList, sumPurchaseListTotals } = require('../services/purchaseGroupList.service');
 var pdfService = require('../services/pdf.service');
 var { loadPurchasesLinkedVatChuaMap, loadPurchaseLinkedVatChuaLines, buildVatChuaEditState } = require('../services/vatChuaDetail.service');
+var { mutateProduct } = require('../services/productLifecycle.service');
+var { assertProductManagement, productAccessFilter, productError } = require('../utils/productPermission');
+var { validateProductGroupAssignment } = require('../services/productGroupWriteGuard.service');
 
 function disabledTrashOperation() {
   var error = new Error('Chức năng xóa/đưa vào thùng rác đã được tắt.');
@@ -939,11 +942,12 @@ exports.createPage = async function(req, res, next) {
     var storeId = await resolveStoreId(req, { optional: true });
     if (!storeId) return res.redirect('/cua-hang');
     var warehouses = await Kho.find(
-      storeId && mongoose.Types.ObjectId.isValid(storeId) ? { cua_hang_id: storeId } : {}
+      storeId && mongoose.Types.ObjectId.isValid(storeId) ? { cua_hang_id: storeId, trang_thai: 'active' } : { trang_thai: 'active' }
     )
       .sort({ ten_kho: 1, ma_kho: 1 })
       .lean();
-    if (warehouses.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)) {
+    if (warehouses.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)
+      && !await Kho.exists({ cua_hang_id: storeId })) {
       var suffix = String(Date.now()).slice(-5);
       var createdWarehouse = await Kho.create({
         cua_hang_id: storeId,
@@ -953,16 +957,10 @@ exports.createPage = async function(req, res, next) {
       warehouses = [createdWarehouse];
     }
 
-    var suppliers = await NhaCungCap.find(
-      storeId && mongoose.Types.ObjectId.isValid(storeId) ? { cua_hang_id: storeId } : {}
-    )
+    var suppliers = await NhaCungCap.find({ trang_thai: 'active',
+      $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] })
       .sort({ ten_ncc: 1, ma_ncc: 1 })
       .lean();
-    if (suppliers.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-      suppliers = await NhaCungCap.find({})
-        .sort({ ten_ncc: 1, ma_ncc: 1 })
-        .lean();
-    }
     var groups = await NhomHang.find(
       storeId && mongoose.Types.ObjectId.isValid(storeId) ? { cua_hang_id: storeId, trang_thai: 'active' } : { trang_thai: 'active' }
     )
@@ -1089,7 +1087,7 @@ exports.apiSupplierAddresses = async function(req, res, next) {
 
 exports.quickCreateProduct = async function(req, res, next) {
   try {
-    var storeId = await resolveStoreId(req);
+    var storeId = assertProductManagement(req);
     var body = req.body || {};
     var supplierId = String(body.nha_cung_cap_id || '').trim();
     if (!mongoose.Types.ObjectId.isValid(supplierId)) {
@@ -1103,6 +1101,7 @@ exports.quickCreateProduct = async function(req, res, next) {
 
     var donViTinhId = String(body.don_vi_tinh_id || '').trim();
     var nhomHangId = String(body.nhom_hang_id || '').trim();
+    if (nhomHangId) await validateProductGroupAssignment({ groupId: nhomHangId, storeId, isNew: true, connection: HangHoa.db });
     var loaiGia = String(body.loai_gia || 'thi_truong').trim();
     if (['thi_truong', 'co_dinh'].indexOf(loaiGia) < 0) loaiGia = 'thi_truong';
 
@@ -1125,19 +1124,23 @@ exports.quickCreateProduct = async function(req, res, next) {
     var created = await HangHoa.create(payload);
     var item = await HangHoa.findById(created._id)
       .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
-      .populate({ path: 'nhom_hang_id', select: 'ten_nhom' })
+      .populate({ path: 'nhom_hang_id', select: 'ten_nhom_hang ma_nhom_hang' })
       .lean();
     return res.json({ success: true, item: item });
   } catch (error) {
     if (error && error.code === 11000) {
       return res.status(400).json({ success: false, message: 'Mã hàng đã tồn tại' });
     }
+    if (error && (error.status || error.statusCode)) return res.status(error.status || error.statusCode).json({
+      success: false, code: error.code, message: error.message
+    });
     next(error);
   }
 };
 
 exports.quickUpdateProduct = async function(req, res, next) {
   try {
+    var storeId = assertProductManagement(req);
     var productId = String(req.params.id || '').trim();
     if (!mongoose.Types.ObjectId.isValid(productId)) {
       return res.status(400).json({ success: false, message: 'ID hàng hóa không hợp lệ' });
@@ -1149,36 +1152,52 @@ exports.quickUpdateProduct = async function(req, res, next) {
       gia_nhap_cuoi: Math.max(0, Number(body.gia_nhap_cuoi || 0)),
       loai_gia: ['thi_truong', 'co_dinh'].indexOf(String(body.loai_gia || '')) >= 0 ? String(body.loai_gia) : 'thi_truong',
       gia_co_dinh: Math.max(0, Number(body.gia_co_dinh || 0)),
-      quan_ly_theo_lo: Boolean(body.quan_ly_theo_lo),
-      trang_thai: ['active', 'inactive'].indexOf(String(body.trang_thai || '')) >= 0 ? String(body.trang_thai) : 'active'
+      quan_ly_theo_lo: Boolean(body.quan_ly_theo_lo)
     };
+    if (Object.prototype.hasOwnProperty.call(body, 'trang_thai')) {
+      if (['active', 'inactive'].indexOf(body.trang_thai) < 0) throw productError('Trạng thái hàng hóa không hợp lệ.', 400, 'product_invalid');
+      update.trang_thai = body.trang_thai;
+    }
     if (!update.ten_hang) return res.status(400).json({ success: false, message: 'Tên hàng là bắt buộc' });
 
     var donViTinhId = String(body.don_vi_tinh_id || '').trim();
     var nhomHangId = String(body.nhom_hang_id || '').trim();
     update.don_vi_tinh_id = mongoose.Types.ObjectId.isValid(donViTinhId) ? donViTinhId : undefined;
-    update.nhom_hang_id = mongoose.Types.ObjectId.isValid(nhomHangId) ? nhomHangId : undefined;
+    if (nhomHangId) update.nhom_hang_id = nhomHangId;
 
-    await HangHoa.updateOne({ _id: productId }, { $set: update });
-    var item = await HangHoa.findById(productId)
+    var result = await mutateProduct({ productId: productId, storeId: storeId, operation: 'update', payload: update,
+      beforeUpdate: async function({ product, payload, session }) {
+        if (Object.hasOwn(payload, 'nhom_hang_id')) await validateProductGroupAssignment({
+          groupId: payload.nhom_hang_id, previousGroupId: product.nhom_hang_id, storeId, connection: HangHoa.db, session
+        });
+      }
+    });
+    var item = await HangHoa.findOne(productAccessFilter(productId, storeId))
       .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
-      .populate({ path: 'nhom_hang_id', select: 'ten_nhom' })
+      .populate({ path: 'nhom_hang_id', select: 'ten_nhom_hang ma_nhom_hang' })
       .lean();
-    return res.json({ success: true, item: item });
+    return res.json({ success: true, item: item, action: result.action, message: result.message });
   } catch (error) {
+    if (error && (error.status || error.statusCode)) return res.status(error.status || error.statusCode).json({
+      success: false, code: error.code, message: error.message, reasons: error.reasons || error.blockers || []
+    });
     next(error);
   }
 };
 
 exports.inactiveProduct = async function(req, res, next) {
   try {
+    var storeId = assertProductManagement(req);
     var productId = String(req.params.id || '').trim();
     if (!mongoose.Types.ObjectId.isValid(productId)) {
       return res.status(400).json({ success: false, message: 'ID hàng hóa không hợp lệ' });
     }
-    await HangHoa.updateOne({ _id: productId }, { $set: { trang_thai: 'inactive' } });
-    return res.json({ success: true });
+    var result = await mutateProduct({ productId: productId, storeId: storeId, operation: 'update', payload: { trang_thai: 'inactive' } });
+    return res.json({ success: true, item: result.data, action: result.action, message: result.message });
   } catch (error) {
+    if (error && (error.status || error.statusCode)) return res.status(error.status || error.statusCode).json({
+      success: false, code: error.code, message: error.message, reasons: error.reasons || error.blockers || []
+    });
     next(error);
   }
 };
@@ -1283,6 +1302,7 @@ exports.createSubmit = async function(req, res, next) {
     session = await mongoose.startSession();
     await session.withTransaction(async function() {
       purchase = await purchaseService.createPurchase(Object.assign({}, req.body || {}, {
+        stock_request_key: req.body && req.body.stock_request_key || req.get && req.get('Idempotency-Key'),
         cua_hang_id: storeId,
         nguoi_tao_id: req.user && req.user._id ? req.user._id : undefined
       }), { session: session });
@@ -1714,7 +1734,9 @@ exports.save = async function(req, res, next) {
     var storeId = await resolveStoreId(req);
     if (!mongoose.Types.ObjectId.isValid(String(storeId || ''))) throw purchaseSourceEditError(400, 'Chưa chọn cửa hàng làm việc hợp lệ.');
     session = await mongoose.startSession();
-    await session.withTransaction(async function() {
+    await session.withTransaction(() => require('../services/productWriteGuard.service').withProductDocumentCorrection({
+      sourceType: 'phieu_nhap', sourceId: req.params.id, storeId: storeId, session: session
+    }, async function() {
     await acquirePurchaseGroupMutationLock(storeId, session);
     var loaded = await loadPurchaseWithItems(req.params.id, storeId, session);
     if (!loaded) throw purchaseSourceEditError(404, 'Không tìm thấy phiếu nhập');
@@ -1734,6 +1756,7 @@ exports.save = async function(req, res, next) {
     var supplierId = String(body.nha_cung_cap_id || oldTicket.nha_cung_cap_id?._id || oldTicket.nha_cung_cap_id || '').trim();
     if (!mongoose.Types.ObjectId.isValid(supplierId)) throw purchaseSourceEditError(400, 'Nhà cung cấp không hợp lệ.');
     var oldSupplierId = String(oldTicket.nha_cung_cap_id?._id || oldTicket.nha_cung_cap_id || '');
+    if (newKhoId !== oldKhoId || supplierId !== oldSupplierId) await require('../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'phieu_nhap', sourceId: loaded.ticket._id }, session);
     var activeGroup = await findActivePurchaseGroupForSource(loaded.ticket._id, storeId, { session: session });
     if (activeGroup && (newKhoId !== oldKhoId || supplierId !== oldSupplierId)) {
       throw purchaseSourceEditError(400, 'Không thể đổi nhà cung cấp hoặc kho của phiếu nguồn đang thuộc ' + activeGroup.ma_phieu_tong_hop + '. Vui lòng tách nhóm trước.');
@@ -1857,9 +1880,7 @@ exports.save = async function(req, res, next) {
         var oldQcItems = normalizeEditQuyCachItems(pair.oldRow.lot_info && pair.oldRow.lot_info.quy_cach_items);
         var nextQcItems = normalizeEditQuyCachItems(pair.next.lot_info && pair.next.lot_info.quy_cach_items);
         const warehouseStockService = require('../services/kho.service');
-        if (!lotId && (oldQcItems.length || nextQcItems.length || await TonKhoLoQuyCach.exists({
-          kho_id: oldKhoId, hang_hoa_id: productId, lo_hang_id: null
-        }).session(session))) {
+        if (!lotId) {
           const oldVariants = oldQcItems.length ? oldQcItems : [{ ten_quy_cach: 'Chưa phân loại',
             so_luong: Number(pair.oldRow.so_luong || 0), don_gia_nhap: Number(pair.oldRow.don_gia_nhap || 0) }];
           const nextVariants = nextQcItems.length ? nextQcItems : [{ ten_quy_cach: 'Chưa phân loại',
@@ -1869,6 +1890,12 @@ exports.save = async function(req, res, next) {
             const params = { cua_hang_id: storeId, kho_id: khoId, hang_hoa_id: productId, lo_hang_id: null,
               ten_quy_cach: name, sync_quy_cach: true, so_luong: Math.abs(deltaQty), gia_von: cost,
               nguoi_tao_id: req.user && req.user._id, loai_phieu: 'dieu_chinh', ma_phieu: oldTicket.ma_phieu_nhap,
+              fifo_source: { phieu_nhap_id: oldTicket._id, ct_phieu_nhap_id: pair.next._id,
+                allow_warehouse_correction: true,
+                source_key: 'receipt:' + pair.next._id + ':amend:' + new Date(oldTicket.updated_at || oldTicket.created_at).getTime() },
+              fifo_line_id: pair.next._id, fifo_document_type: 'phieu_nhap', fifo_document_id: oldTicket._id,
+              fifo_movement_key: ['purchase-edit', pair.next._id, new Date(oldTicket.updated_at || oldTicket.created_at).getTime(), khoId, name, Math.sign(deltaQty)].join(':'),
+              ...(deltaQty < 0 ? { fifo_restore_line_id: pair.next._id, fifo_require_original: true } : {}),
               ghi_chu: 'Sửa dòng phiếu nhập theo phân loại', session: session };
             if (deltaQty < 0) await warehouseStockService.truTonKho(params);
             else await warehouseStockService.congTonKho(params);
@@ -2085,7 +2112,7 @@ exports.save = async function(req, res, next) {
       }
     }
 
-    });
+    }));
     return res.json({ success: true, message: 'Đã lưu thông tin phiếu nhập' });
   } catch (error) {
     return res.status(Number(error && error.statusCode) || 400).json({ success: false, message: error && error.message || 'Không lưu được phiếu nhập.' });

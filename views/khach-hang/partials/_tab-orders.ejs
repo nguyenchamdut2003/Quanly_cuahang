@@ -14,7 +14,7 @@
     giao_du: 'Giao đủ'
   };
 %>
-<table class="admin-table warehouse-table customer-orders-table">
+<table class="admin-table warehouse-table customer-orders-table kv-table-text">
   <thead><tr><th>Mã đơn hàng</th><th>Ngày đặt</th><th>Tổng tiền hàng</th><th>Khách cần trả</th><th>Khách đã trả</th><th>Trạng thái đơn</th><th>Giao hàng</th><th>Thao tác</th></tr></thead>
   <tbody>
     <% if (!historyOrders.length) { %>
@@ -29,7 +29,7 @@
         <td><%= money(order.khach_thanh_toan || order.khach_da_tra || 0) %></td>
         <td><%= customerOrderStatusLabel[order.trang_thai] || order.trang_thai || '---' %></td>
         <td><%= customerDeliveryStatusLabel[order.trang_thai_giao_hang] || order.trang_thai_giao_hang || '---' %></td>
-        <td><a class="btn btn-light btn-sm" href="/don-hang?order=<%= order._id %>">Xem</a></td>
+        <td><a class="btn btn-light btn-sm kv-button-text" href="/don-hang?order=<%= order._id %>">Xem</a></td>
       </tr>
     <% }) %>
   </tbody>

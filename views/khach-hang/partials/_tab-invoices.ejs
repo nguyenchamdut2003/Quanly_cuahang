@@ -10,7 +10,7 @@
     unpaid: 'Chưa thanh toán'
   };
 %>
-<table class="admin-table warehouse-table customer-invoices-table">
+<table class="admin-table warehouse-table customer-invoices-table kv-table-text">
   <thead><tr><th>Mã hóa đơn</th><th>Ngày bán</th><th>Tổng tiền</th><th>Thanh toán</th><th>Trạng thái</th><th>Đơn hàng</th><th>Thao tác</th></tr></thead>
   <tbody>
     <% if (!historyInvoices.length) { %>
@@ -25,8 +25,8 @@
         <td><%= customerInvoiceStatusLabel[invoice.trang_thai] || invoice.trang_thai || '---' %></td>
         <td><%- invoice.don_hang_id ? refLink('order', invoice.don_hang_id, invoice.don_hang_id.ma_don_hang || '---') : '---' %></td>
         <td>
-          <a class="btn btn-light btn-sm" href="/don-hang/hoa-don">Xem</a>
-          <a class="btn btn-light btn-sm" href="/don-hang/tra-hang/create?invoice_id=<%= invoice._id %>">Trả hàng</a>
+          <a class="btn btn-light btn-sm kv-button-text" href="/don-hang/hoa-don">Xem</a>
+          <a class="btn btn-light btn-sm kv-button-text" href="/don-hang/tra-hang/create?invoice_id=<%= invoice._id %>">Trả hàng</a>
         </td>
       </tr>
     <% }) %>

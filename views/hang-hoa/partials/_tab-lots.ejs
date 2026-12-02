@@ -1,12 +1,12 @@
 <div class="lot-filter-bar" data-lot-filter>
-  <span>Tr&#7841;ng th&aacute;i l&ocirc;:</span>
+  <span class="kv-form-label">Tr&#7841;ng th&aacute;i l&ocirc;:</span>
   <div class="lot-filter-segment">
-    <button class="lot-filter-btn is-active" type="button" data-lot-filter-value="all">T&#7845;t c&#7843;</button>
-    <button class="lot-filter-btn" type="button" data-lot-filter-value="available">C&ograve;n h&agrave;ng</button>
-    <button class="lot-filter-btn" type="button" data-lot-filter-value="empty">H&#7871;t h&agrave;ng</button>
+    <button class="lot-filter-btn is-active kv-button-text" type="button" data-lot-filter-value="all">T&#7845;t c&#7843;</button>
+    <button class="lot-filter-btn kv-button-text" type="button" data-lot-filter-value="available">C&ograve;n h&agrave;ng</button>
+    <button class="lot-filter-btn kv-button-text" type="button" data-lot-filter-value="empty">H&#7871;t h&agrave;ng</button>
   </div>
 </div>
-<table class="admin-table product-inner-table">
+<table class="admin-table product-inner-table kv-table-text kv-table-text--standard">
   <thead>
     <tr>
       <th class="lot-col-expand"></th>
@@ -27,7 +27,7 @@
   </thead>
   <tbody>
     <% if (!selectedProductLots || selectedProductLots.length === 0) { %>
-      <tr><td colspan="14" class="empty-cell">Ch&#432;a c&oacute; t&#7891;n theo l&ocirc;.</td></tr>
+      <tr><td colspan="14" class="empty-cell kv-form-help kv-text-muted">Ch&#432;a c&oacute; t&#7891;n theo l&ocirc;.</td></tr>
     <% } %>
     <% (selectedProductLots || []).forEach(function(row) { %>
       <%
@@ -79,9 +79,9 @@
         <td><%= lot && lot.ten_lo ? lot.ten_lo : '---' %></td>
         <td>
           <% if (qcCount > 0) { %>
-            <span class="lot-qc-badge"><%= qcCount %> thu&#7897;c t&iacute;nh</span>
+            <span class="lot-qc-badge kv-table-text"><%= qcCount %> thu&#7897;c t&iacute;nh</span>
           <% } else { %>
-            <span class="muted-line">Ch&#432;a t&aacute;ch thu&#7897;c t&iacute;nh</span>
+            <span class="muted-line kv-table-secondary kv-text-secondary">Ch&#432;a t&aacute;ch thu&#7897;c t&iacute;nh</span>
           <% } %>
         </td>
         <td><%= row.kho_ten || '---' %></td>
@@ -89,7 +89,7 @@
         <td>
           <% if (expiryDate && !isNaN(expiryDate.getTime())) { %>
             <div><%= formatDate(lot.han_su_dung) %></div>
-            <span class="lot-expiry-badge <%= expiryClass %>"><%- expiryLabel %></span>
+            <span class="lot-expiry-badge <%= expiryClass %> kv-table-text"><%- expiryLabel %></span>
           <% } else { %>
             ---
           <% } %>
@@ -100,15 +100,15 @@
         <td class="text-right"><%= Number(row.ton_het_han || 0).toLocaleString('vi-VN') %></td>
         <td class="text-right"><%= costValue.toLocaleString('vi-VN') %></td>
         <td><%- purchaseDoc && purchaseDoc._id ? refLink('purchase', purchaseDoc, purchaseDoc.ma_phieu_nhap || '---') : '---' %></td>
-        <td><span class="lot-status-badge <%= statusValue === 'active' ? 'is-active' : (statusValue === 'het_hang' ? 'is-empty' : (statusValue === 'huy' ? 'is-cancelled' : '')) %>"><%- statusLabel %></span></td>
+        <td><span class="lot-status-badge <%= statusValue === 'active' ? 'is-active' : (statusValue === 'het_hang' ? 'is-empty' : (statusValue === 'huy' ? 'is-cancelled' : '')) %> kv-table-text"><%- statusLabel %></span></td>
       </tr>
       <% if (lotKey) { %>
         <tr class="lot-detail-row" data-lot-detail="<%= detailKey %>" hidden>
           <td colspan="14">
             <div class="lot-detail-panel">
-              <div class="lot-detail-panel-title">Thu&#7897;c t&iacute;nh trong l&ocirc;</div>
+              <div class="lot-detail-panel-title kv-section-title">Thu&#7897;c t&iacute;nh trong l&ocirc;</div>
               <% if (qcCount > 0) { %>
-                <table class="admin-table product-inner-table lot-detail-table">
+                <table class="admin-table product-inner-table lot-detail-table kv-table-text kv-table-text--standard">
                   <thead>
                     <tr>
                       <th>Thu&#7897;c t&iacute;nh</th>
@@ -133,7 +133,7 @@
                   </tbody>
                 </table>
               <% } else { %>
-                <p class="lot-detail-empty">L&ocirc; ch&#432;a c&oacute; b&#7843;n ghi t&#7891;n theo thu&#7897;c t&iacute;nh. T&#7891;n &#273;ang ghi nh&#7853;n &#7903; c&#7845;p l&ocirc;: <strong><%= remainQty.toLocaleString('vi-VN') %></strong>.</p>
+                <p class="lot-detail-empty kv-form-help kv-text-muted">L&ocirc; ch&#432;a c&oacute; b&#7843;n ghi t&#7891;n theo thu&#7897;c t&iacute;nh. T&#7891;n &#273;ang ghi nh&#7853;n &#7903; c&#7845;p l&ocirc;: <strong class="kv-table-secondary"><%= remainQty.toLocaleString('vi-VN') %></strong>.</p>
               <% } %>
             </div>
           </td>
@@ -141,7 +141,7 @@
       <% } %>
     <% }) %>
     <% if (selectedProductLots && selectedProductLots.length > 0) { %>
-      <tr class="lot-filter-empty-row" style="display: none;"><td colspan="14" class="empty-cell">Kh&ocirc;ng c&oacute; l&ocirc; ph&ugrave; h&#7907;p v&#7899;i b&#7897; l&#7885;c.</td></tr>
+      <tr class="lot-filter-empty-row" style="display: none;"><td colspan="14" class="empty-cell kv-form-help kv-text-muted">Kh&ocirc;ng c&oacute; l&ocirc; ph&ugrave; h&#7907;p v&#7899;i b&#7897; l&#7885;c.</td></tr>
     <% } %>
   </tbody>
 </table>

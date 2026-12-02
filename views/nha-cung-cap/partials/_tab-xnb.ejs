@@ -1,5 +1,5 @@
         <div class="supplier-pane-table-wrap table-wrap">
-          <table class="admin-table warehouse-table">
+          <table class="admin-table warehouse-table kv-table-text">
             <thead>
               <tr>
                 <th class="text-center">Mã xuất dùng nội bộ</th>
@@ -27,7 +27,7 @@
                       <tr>
                         <td class="text-center">
                           <% if (row._id) { %>
-                            <a class="table-code-link ref-link" href="/xuat-dung-noi-bo?open=<%= row._id %>">
+                            <a class="table-code-link ref-link kv-table-text" href="/xuat-dung-noi-bo?open=<%= row._id %>">
                               <%= row.ma_xuat_noi_bo || '--' %>
                             </a>
                             <% } else { %>
@@ -57,12 +57,12 @@
                         <td class="text-center">
                           <%= row.nguoi_tao || '--' %>
                         </td>
-                        <td class="text-center"><span class="<%= xnbStatusClass %>">
+                        <td class="text-center"><span class="<%= xnbStatusClass %> kv-table-text">
                             <%= mapXuatNoiBoStatus ? mapXuatNoiBoStatus(row.trang_thai) : (row.trang_thai || '--' ) %>
                           </span></td>
                         <td class="text-center">
                           <% if (row._id) { %>
-                            <a class="btn btn-light btn-sm" href="/chung-tu-kho/xuat-noi-bo/<%= row._id %>"
+                            <a class="btn btn-light btn-sm kv-button-text" href="/chung-tu-kho/xuat-noi-bo/<%= row._id %>"
                               target="_blank">Mở</a>
                             <% } else { %>
                               --

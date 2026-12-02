@@ -13,38 +13,38 @@
 %>
 <div class="customer-debt-toolbar">
   <div class="customer-debt-summary">
-    <span class="customer-debt-summary-label">Nợ hiện tại</span>
-    <strong class="customer-debt-summary-value"><%= money(currentDebt) %> VNĐ</strong>
+    <span class="customer-debt-summary-label kv-form-label">Nợ hiện tại</span>
+    <strong class="customer-debt-summary-value kv-body-text"><%= money(currentDebt) %> VNĐ</strong>
   </div>
   <div class="customer-debt-actions">
-    <button class="btn btn-light btn-sm js-open-customer-pay-modal" type="button"
+    <button class="btn btn-light btn-sm js-open-customer-pay-modal kv-button-text" type="button"
       data-modal-id="customerPayModal_<%= selectedCustomer._id %>">Thanh toán</button>
-    <button class="btn btn-light btn-sm js-open-customer-discount-modal" type="button"
+    <button class="btn btn-light btn-sm js-open-customer-discount-modal kv-button-text" type="button"
       data-modal-id="customerDiscountModal_<%= selectedCustomer._id %>">Chiết khấu thanh toán</button>
     <button
       type="button"
-      class="btn btn-primary btn-sm js-debt-export-trigger"
+      class="btn btn-primary btn-sm js-debt-export-trigger kv-button-text"
       data-export-kind="both"
       data-export-base="/khach-hang/<%= selectedCustomer._id %>/export/debt"
       data-extra-qs=""
     >Xuất công nợ</button>
     <button
       type="button"
-      class="btn btn-light btn-sm js-debt-export-trigger"
+      class="btn btn-light btn-sm js-debt-export-trigger kv-button-text"
       data-export-kind="quan-tri"
       data-export-base="/khach-hang/<%= selectedCustomer._id %>/export/debt"
       data-extra-qs=""
     >Quản trị</button>
     <button
       type="button"
-      class="btn btn-light btn-sm js-debt-export-trigger"
+      class="btn btn-light btn-sm js-debt-export-trigger kv-button-text"
       data-export-kind="doi-tac"
       data-export-base="/khach-hang/<%= selectedCustomer._id %>/export/debt"
       data-extra-qs=""
     >Gửi đối tác</button>
   </div>
 </div>
-<table class="admin-table warehouse-table">
+<table class="admin-table warehouse-table kv-table-text">
   <thead><tr><th class="text-center">Ngày</th><th class="text-center">Loại</th><th class="text-center">Số tiền</th><th class="text-center">Hóa đơn</th><th class="text-center">Đơn hàng</th><th class="text-center">Phiếu thu chi</th><th class="text-center">Ghi chú</th></tr></thead>
   <tbody>
     <% if (!historyDebts.length) { %>
@@ -69,11 +69,11 @@
   <div class="customer-pay-modal" role="dialog" aria-modal="true" aria-labelledby="customerPayTitle_<%= selectedCustomer._id %>">
     <div class="customer-pay-header">
       <div>
-        <h3 class="customer-pay-title" id="customerPayTitle_<%= selectedCustomer._id %>">Thanh toán</h3>
-        <div class="customer-pay-subtitle">
+        <h3 class="customer-pay-title kv-modal-title" id="customerPayTitle_<%= selectedCustomer._id %>">Thanh toán</h3>
+        <div class="customer-pay-subtitle kv-table-secondary kv-text-secondary">
           <span><%= selectedCustomer.ten_khach_hang || selectedCustomer.ma_khach_hang || 'Khách hàng' %></span>
           <span>·</span>
-          <span class="customer-pay-debt-badge">Nợ hiện tại: <%= money(currentDebt) %> VNĐ</span>
+          <span class="customer-pay-debt-badge kv-table-secondary kv-text-secondary">Nợ hiện tại: <%= money(currentDebt) %> VNĐ</span>
         </div>
       </div>
       <button class="customer-pay-close js-close-customer-pay-modal" type="button" aria-label="Đóng">×</button>
@@ -87,41 +87,41 @@
         <input type="hidden" name="payment_v2" value="1">
         <input type="hidden" name="chi_tiet_thanh_toan[tien_tra_khach]" value="0">
         <div class="customer-pay-grid">
-          <label class="customer-pay-field">
-            <span>Thời gian</span>
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Thời gian</span>
             <span class="customer-pay-input-wrap">
-              <input name="ngay_lap_display" type="text"
+              <input class="kv-form-control kv-form-control--normal" name="ngay_lap_display" type="text"
                 value="<%= new Date().toLocaleString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }) %>"
                 readonly>
               <span class="customer-pay-icons"><i class="fa-regular fa-calendar"></i><i class="fa-regular fa-clock"></i></span>
             </span>
           </label>
-          <label class="customer-pay-field">
-            <span>Người thu</span>
-            <select name="nguoi_thu_display" disabled>
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Người thu</span>
+            <select class="kv-form-control kv-form-control--normal" name="nguoi_thu_display" disabled>
               <option selected><%= currentUserName || '—' %></option>
             </select>
           </label>
-          <label class="customer-pay-field">
-            <span>Tiền mặt</span>
-            <input class="js-customer-pay-cash" name="chi_tiet_thanh_toan[tien_mat]" inputmode="numeric" autocomplete="off" value="" placeholder="Tiền mặt">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Tiền mặt</span>
+            <input class="js-customer-pay-cash kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[tien_mat]" inputmode="numeric" autocomplete="off" value="" placeholder="Tiền mặt">
           </label>
-          <label class="customer-pay-field">
-            <span>Sổ tiền mặt</span>
-            <select class="js-customer-pay-cash-book" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Sổ tiền mặt</span>
+            <select class="js-customer-pay-cash-book kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]">
               <option value="">— Chọn sổ tiền mặt —</option>
               <% (cashBooks || []).filter(function(cashBook) { return (cashBook.loai_so_quy || 'tien_mat') === 'tien_mat'; }).forEach(function(cashBook) { %>
                 <option value="<%= cashBook._id %>" <%= cashBook.mac_dinh ? 'selected' : '' %>><%= cashBook.ten_so_quy || 'Sổ tiền mặt' %></option>
               <% }) %>
             </select>
           </label>
-          <label class="customer-pay-field">
-            <span>Chuyển khoản</span>
-            <input class="js-customer-pay-transfer" name="chi_tiet_thanh_toan[chuyen_khoan]" inputmode="numeric" autocomplete="off" value="" placeholder="Chuyển khoản">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Chuyển khoản</span>
+            <input class="js-customer-pay-transfer kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[chuyen_khoan]" inputmode="numeric" autocomplete="off" value="" placeholder="Chuyển khoản">
           </label>
-          <label class="customer-pay-field">
-            <span>Tài khoản ngân hàng</span>
-            <select class="js-customer-pay-bank-book" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Tài khoản ngân hàng</span>
+            <select class="js-customer-pay-bank-book kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]">
               <option value="">— Chọn tài khoản chuyển khoản —</option>
               <% (cashBooks || []).filter(function(cashBook) { return cashBook.loai_so_quy === 'chuyen_khoan'; }).forEach(function(cashBook) { %>
                 <% var bankInfo = cashBook.thong_tin_ngan_hang || {}; %>
@@ -129,35 +129,35 @@
               <% }) %>
             </select>
           </label>
-          <label class="customer-pay-field">
-            <span>Tổng thanh toán</span>
-            <input class="js-customer-pay-amount" name="gia_tri" inputmode="numeric" autocomplete="off" value="" readonly>
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Tổng thanh toán</span>
+            <input class="js-customer-pay-amount kv-form-control kv-form-control--normal" name="gia_tri" inputmode="numeric" autocomplete="off" value="" readonly>
           </label>
-          <label class="customer-pay-field">
-            <span>Nợ còn</span>
-            <input class="customer-pay-readonly js-customer-pay-remaining" type="text" value="<%= money(currentDebt) %>" readonly>
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Nợ còn</span>
+            <input class="customer-pay-readonly js-customer-pay-remaining kv-form-control kv-form-control--normal" type="text" value="<%= money(currentDebt) %>" readonly>
           </label>
-          <label class="customer-pay-field customer-pay-field-full">
-            <span>Ghi chú</span>
-            <textarea name="ghi_chu" placeholder="Nhập ghi chú"></textarea>
+          <label class="customer-pay-field customer-pay-field-full kv-form-group">
+            <span class="kv-form-label">Ghi chú</span>
+            <textarea class="kv-form-control kv-form-control--textarea" name="ghi_chu" placeholder="Nhập ghi chú"></textarea>
           </label>
         </div>
-        <label class="customer-pay-check">
+        <label class="customer-pay-check kv-form-choice">
           <input type="checkbox" checked disabled>
-          <span>Phân bổ vào hóa đơn còn nợ</span>
+          <span class="kv-form-label">Phân bổ vào hóa đơn còn nợ</span>
         </label>
-        <label class="customer-pay-check">
+        <label class="customer-pay-check kv-form-choice">
           <input type="checkbox" name="enable_overpayment" class="js-customer-pay-allow-overpayment">
-          <span>Cho phép thu dư / ứng trước</span>
+          <span class="kv-form-label">Cho phép thu dư / ứng trước</span>
         </label>
         <% if (unpaidTotal !== currentDebt) { %>
-          <div class="customer-pay-reconcile-note">
+          <div class="customer-pay-reconcile-note kv-form-help kv-text-muted">
             Nợ theo hóa đơn: <strong><%= money(unpaidTotal) %></strong>.
             Nợ hiện tại theo sổ công nợ: <strong><%= money(currentDebt) %> VNĐ</strong>.
           </div>
         <% } %>
         <div class="customer-pay-table-wrap table-wrap">
-          <table class="admin-table warehouse-table">
+          <table class="admin-table warehouse-table kv-table-text">
             <thead>
               <tr>
                 <th>Mã chứng từ</th>
@@ -185,14 +185,14 @@
                 <tr class="js-customer-pay-row" data-debt="<%= invoiceDebt %>">
                   <td>
                     <%= invoice.ma_hoa_don || invoice.ma_chung_tu || '--' %>
-                    <div class="customer-muted-cell">Hóa đơn</div>
+                    <div class="customer-muted-cell kv-table-secondary kv-text-secondary">Hóa đơn</div>
                   </td>
                   <td><%= formatDate(invoice.ngay_chung_tu) %></td>
                   <td class="text-right"><%= money(invoice.gia_tri_phai_tra || 0) %></td>
                   <td class="text-right"><%= money(invoice.da_thanh_toan || 0) %></td>
                   <td class="text-right"><%= money(invoiceDebt) %></td>
                   <td class="text-right">
-                    <input class="customer-pay-row-input js-customer-pay-row-paid-input"
+                    <input class="customer-pay-row-input js-customer-pay-row-paid-input kv-form-control kv-form-control--compact"
                       inputmode="numeric" autocomplete="off" value="0"
                       data-doc-type="hoa_don"
                       data-doc-id="<%= invoice.doc_id || invoice._id %>"
@@ -225,9 +225,9 @@
     </div>
     <div class="customer-pay-footer">
       <button class="btn btn-light js-close-customer-pay-modal" type="button">Bỏ qua</button>
-      <button class="btn btn-light js-submit-customer-pay-modal" type="button" data-print="1"
+      <button class="btn btn-light js-submit-customer-pay-modal kv-button-text" type="button" data-print="1"
         data-form-id="customerPayForm_<%= selectedCustomer._id %>">Tạo phiếu thu & In</button>
-      <button class="btn btn-primary js-submit-customer-pay-modal" type="button"
+      <button class="btn btn-primary js-submit-customer-pay-modal kv-button-text" type="button"
         data-form-id="customerPayForm_<%= selectedCustomer._id %>">Tạo phiếu thu</button>
     </div>
   </div>
@@ -237,11 +237,11 @@
   <div class="customer-pay-modal" role="dialog" aria-modal="true" aria-labelledby="customerDiscountTitle_<%= selectedCustomer._id %>">
     <div class="customer-pay-header">
       <div>
-        <h3 class="customer-pay-title" id="customerDiscountTitle_<%= selectedCustomer._id %>">Chiết khấu thanh toán</h3>
-        <div class="customer-pay-subtitle">
+        <h3 class="customer-pay-title kv-modal-title" id="customerDiscountTitle_<%= selectedCustomer._id %>">Chiết khấu thanh toán</h3>
+        <div class="customer-pay-subtitle kv-table-secondary kv-text-secondary">
           <span><%= selectedCustomer.ten_khach_hang || selectedCustomer.ma_khach_hang || 'Khách hàng' %></span>
           <span>·</span>
-          <span class="customer-pay-debt-badge">Nợ hiện tại: <%= money(currentDebt) %> VNĐ</span>
+          <span class="customer-pay-debt-badge kv-table-secondary kv-text-secondary">Nợ hiện tại: <%= money(currentDebt) %> VNĐ</span>
         </div>
       </div>
       <button class="customer-pay-close js-close-customer-discount-modal" type="button" aria-label="Đóng">×</button>
@@ -253,41 +253,41 @@
         <input type="hidden" name="payment_v2" value="1">
         <input type="hidden" name="chi_tiet_thanh_toan[tien_tra_khach]" value="0">
         <div class="customer-pay-grid">
-          <label class="customer-pay-field">
-            <span>Thời gian</span>
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Thời gian</span>
             <span class="customer-pay-input-wrap">
-              <input name="ngay_giao_dich_display" type="text"
+              <input class="kv-form-control kv-form-control--normal" name="ngay_giao_dich_display" type="text"
                 value="<%= new Date().toLocaleString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }) %>"
                 readonly>
               <span class="customer-pay-icons"><i class="fa-regular fa-calendar"></i><i class="fa-regular fa-clock"></i></span>
             </span>
           </label>
-          <label class="customer-pay-field">
-            <span>Người thực hiện</span>
-            <select name="nguoi_thuc_hien_display" disabled>
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Người thực hiện</span>
+            <select class="kv-form-control kv-form-control--normal" name="nguoi_thuc_hien_display" disabled>
               <option selected><%= currentUserName || '—' %></option>
             </select>
           </label>
-          <label class="customer-pay-field">
-            <span>Tiền mặt</span>
-            <input class="js-customer-discount-cash" name="chi_tiet_thanh_toan[tien_mat]" inputmode="numeric" autocomplete="off" value="" placeholder="Tiền mặt">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Tiền mặt</span>
+            <input class="js-customer-discount-cash kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[tien_mat]" inputmode="numeric" autocomplete="off" value="" placeholder="Tiền mặt">
           </label>
-          <label class="customer-pay-field">
-            <span>Sổ tiền mặt</span>
-            <select class="js-customer-discount-cash-book" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Sổ tiền mặt</span>
+            <select class="js-customer-discount-cash-book kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]">
               <option value="">— Chọn sổ tiền mặt —</option>
               <% (cashBooks || []).filter(function(cashBook) { return (cashBook.loai_so_quy || 'tien_mat') === 'tien_mat'; }).forEach(function(cashBook) { %>
                 <option value="<%= cashBook._id %>" <%= cashBook.mac_dinh ? 'selected' : '' %>><%= cashBook.ten_so_quy || 'Sổ tiền mặt' %></option>
               <% }) %>
             </select>
           </label>
-          <label class="customer-pay-field">
-            <span>Chuyển khoản</span>
-            <input class="js-customer-discount-transfer" name="chi_tiet_thanh_toan[chuyen_khoan]" inputmode="numeric" autocomplete="off" value="" placeholder="Chuyển khoản">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Chuyển khoản</span>
+            <input class="js-customer-discount-transfer kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[chuyen_khoan]" inputmode="numeric" autocomplete="off" value="" placeholder="Chuyển khoản">
           </label>
-          <label class="customer-pay-field">
-            <span>Tài khoản ngân hàng</span>
-            <select class="js-customer-discount-bank-book" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]">
+          <label class="customer-pay-field kv-form-group">
+            <span class="kv-form-label">Tài khoản ngân hàng</span>
+            <select class="js-customer-discount-bank-book kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]">
               <option value="">— Chọn tài khoản chuyển khoản —</option>
               <% (cashBooks || []).filter(function(cashBook) { return cashBook.loai_so_quy === 'chuyen_khoan'; }).forEach(function(cashBook) { %>
                 <% var bankInfo = cashBook.thong_tin_ngan_hang || {}; %>
@@ -295,21 +295,21 @@
               <% }) %>
             </select>
           </label>
-          <label class="customer-pay-field customer-pay-field-full">
-            <span>Chiết khấu thanh toán</span>
-            <input class="js-customer-discount-amount" name="gia_tri" inputmode="numeric" autocomplete="off" value="" readonly>
-            <small class="customer-pay-remaining-hint">Còn nợ: <span class="js-customer-discount-remaining"><%= money(currentDebt) %></span></small>
+          <label class="customer-pay-field customer-pay-field-full kv-form-group">
+            <span class="kv-form-label">Chiết khấu thanh toán</span>
+            <input class="js-customer-discount-amount kv-form-control kv-form-control--normal" name="gia_tri" inputmode="numeric" autocomplete="off" value="" readonly>
+            <small class="customer-pay-remaining-hint kv-form-help kv-text-muted">Còn nợ: <span class="js-customer-discount-remaining"><%= money(currentDebt) %></span></small>
           </label>
-          <label class="customer-pay-field customer-pay-field-full">
-            <span>Ghi chú</span>
-            <textarea name="ghi_chu" placeholder="Nhập ghi chú"></textarea>
+          <label class="customer-pay-field customer-pay-field-full kv-form-group">
+            <span class="kv-form-label">Ghi chú</span>
+            <textarea class="kv-form-control kv-form-control--textarea" name="ghi_chu" placeholder="Nhập ghi chú"></textarea>
           </label>
         </div>
       </form>
     </div>
     <div class="customer-pay-footer">
       <button class="btn btn-light js-close-customer-discount-modal" type="button">Bỏ qua</button>
-      <button class="btn btn-primary js-submit-customer-discount-modal" type="button"
+      <button class="btn btn-primary js-submit-customer-discount-modal kv-button-text" type="button"
         data-form-id="customerDiscountForm_<%= selectedCustomer._id %>">Tạo phiếu</button>
     </div>
   </div>

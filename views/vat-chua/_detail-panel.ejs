@@ -8,14 +8,14 @@
   const safeCashDocuments = Array.isArray(locals.cashDocuments) ? locals.cashDocuments : (Array.isArray(locals.chiDocuments) ? locals.chiDocuments : []);
   const safeCashTotals = locals.cashTotals || safeCashDocuments.filter(doc => doc.is_valid !== false && !['cancelled', 'inactive'].includes(doc.trang_thai)).reduce((total, doc) => { total[doc.loai_phieu === 'thu' ? 'thu' : 'chi'] += Number(doc.gia_tri_lien_quan ?? doc.gia_tri ?? 0); return total; }, { thu: 0, chi: 0 });
 %>
-<div class="kv-detail-panel product-detail" data-vat-chua-id="<%= item._id %>">
+<div class="kv-detail-panel product-detail kv-body-text" data-vat-chua-id="<%= item._id %>">
   <div class="detail-tabs">
     <div class="detail-tab-list">
-      <button class="detail-tab is-active" type="button" data-detail-tab="info">Thông tin</button>
-      <button class="detail-tab" type="button" data-detail-tab="documents">Thủ công</button>
-      <button class="detail-tab" type="button" data-detail-tab="purchases">Nhập / Trả NCC</button>
-      <button class="detail-tab" type="button" data-detail-tab="sales">Đặt / Bán hàng</button>
-      <button class="detail-tab" type="button" data-detail-tab="payment-chi">Thu / Chi</button>
+      <button class="detail-tab is-active kv-tab-text" type="button" data-detail-tab="info">Thông tin</button>
+      <button class="detail-tab kv-tab-text" type="button" data-detail-tab="documents">Thủ công</button>
+      <button class="detail-tab kv-tab-text" type="button" data-detail-tab="purchases">Nhập / Trả NCC</button>
+      <button class="detail-tab kv-tab-text" type="button" data-detail-tab="sales">Đặt / Bán hàng</button>
+      <button class="detail-tab kv-tab-text" type="button" data-detail-tab="payment-chi">Thu / Chi</button>
     </div>
   </div>
 
@@ -24,32 +24,32 @@
       <div class="product-info-head">
         <div class="product-thumb">VC</div>
         <div>
-          <h2><%= item.ten_vat_chua || 'Vật chứa' %></h2>
-          <p><%= item.ma_vat_chua || '---' %></p>
+          <h2 class="kv-section-title"><%= item.ten_vat_chua || 'Vật chứa' %></h2>
+          <p class="kv-table-text kv-text-secondary"><%= item.ma_vat_chua || '---' %></p>
           <div class="tag-row">
             <% if (item.trang_thai === 'inactive') { %>
-              <span class="vc-status-tag is-inactive">Ngừng sử dụng</span>
+              <span class="vc-status-tag is-inactive kv-table-text">Ngừng sử dụng</span>
             <% } else { %>
-              <span class="vc-status-tag is-active">Đang sử dụng</span>
+              <span class="vc-status-tag is-active kv-table-text">Đang sử dụng</span>
             <% } %>
           </div>
         </div>
       </div>
       <div class="product-info-grid">
-        <div><span>Mã vật chứa</span><strong><%= item.ma_vat_chua || '---' %></strong></div>
-        <div><span>Tên vật chứa</span><strong><%= item.ten_vat_chua || '---' %></strong></div>
-        <div><span>Tồn kho</span><strong><%= Number(item.so_luong_ton || 0).toLocaleString('vi-VN') %></strong></div>
-        <div><span>Giá vốn</span><strong><%= Number(item.gia_von_trung_binh || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
-        <div><span>Phiếu nhập</span><strong><%= Number(nhapCount || 0).toLocaleString('vi-VN') %></strong></div>
-        <div><span>Phiếu xuất</span><strong><%= Number(xuatCount || 0).toLocaleString('vi-VN') %></strong></div>
-        <div><span>Phiếu thu / chi</span><strong><%= Number(locals.cashCount ?? safeCashDocuments.length).toLocaleString('vi-VN') %></strong></div>
-        <div><span>Thời gian tạo</span><strong><%= formatDate(item.created_at) %></strong></div>
+        <div><span class="kv-form-label">Mã vật chứa</span><strong class="kv-table-text"><%= item.ma_vat_chua || '---' %></strong></div>
+        <div><span class="kv-form-label">Tên vật chứa</span><strong class="kv-object-name"><%= item.ten_vat_chua || '---' %></strong></div>
+        <div><span class="kv-form-label">Tồn kho</span><strong class="kv-body-text"><%= Number(item.so_luong_ton || 0).toLocaleString('vi-VN') %></strong></div>
+        <div><span class="kv-form-label">Giá vốn</span><strong class="kv-body-text"><%= Number(item.gia_von_trung_binh || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
+        <div><span class="kv-form-label">Phiếu nhập</span><strong class="kv-body-text"><%= Number(nhapCount || 0).toLocaleString('vi-VN') %></strong></div>
+        <div><span class="kv-form-label">Phiếu xuất</span><strong class="kv-body-text"><%= Number(xuatCount || 0).toLocaleString('vi-VN') %></strong></div>
+        <div><span class="kv-form-label">Phiếu thu / chi</span><strong class="kv-body-text"><%= Number(locals.cashCount ?? safeCashDocuments.length).toLocaleString('vi-VN') %></strong></div>
+        <div><span class="kv-form-label">Thời gian tạo</span><strong class="kv-body-text"><%= formatDate(item.created_at) %></strong></div>
       </div>
     </section>
 
     <section class="detail-pane" data-detail-pane="documents">
       <div class="customer-table-wrap vc-documents-wrap">
-        <table class="admin-table customer-table vc-documents-table">
+        <table class="admin-table customer-table vc-documents-table kv-table-text kv-table-text--standard">
           <thead>
             <tr>
               <th>Thời gian</th>
@@ -69,7 +69,7 @@
           <tbody>
             <% if (safeManualDocuments.length === 0) { %>
               <tr>
-                <td colspan="12" class="empty-cell">Chưa có chứng từ thủ công hoặc điều chỉnh.</td>
+                <td colspan="12" class="empty-cell kv-form-help kv-text-muted">Chưa có chứng từ thủ công hoặc điều chỉnh.</td>
               </tr>
             <% } %>
             <% safeManualDocuments.forEach(function(doc) { %>
@@ -84,7 +84,7 @@
                 <td title="<%= formatDate(doc.created_at) %>"><%= formatDate(doc.created_at) %></td>
                 <td title="<%= doc.ma_chung_tu || '---' %>">
                   <% if (doc._id && (doc.doc_kind === 'nhap' || doc.doc_kind === 'xuat')) { %>
-                    <button type="button" class="table-code-link vc-doc-open-btn" data-vc-doc-open data-vc-doc-kind="<%= doc.doc_kind %>" data-vc-doc-id="<%= doc._id %>"><%= doc.ma_chung_tu || '---' %></button>
+                    <button type="button" class="table-code-link vc-doc-open-btn kv-table-code" data-vc-doc-open data-vc-doc-kind="<%= doc.doc_kind %>" data-vc-doc-id="<%= doc._id %>"><%= doc.ma_chung_tu || '---' %></button>
                   <% } else { %>
                     <strong><%= doc.ma_chung_tu || '---' %></strong>
                   <% } %>
@@ -92,14 +92,14 @@
                 <td title="<%= doc.loai_label || '---' %>"><%= doc.loai_label || '---' %></td>
                 <td title="<%= doc.doi_tuong_ten || '---' %>">
                   <% if (doc.supplier_href && doc.doi_tuong_ten) { %>
-                    <a class="table-code-link" href="<%= doc.supplier_href %>"><%= doc.doi_tuong_ten || '---' %></a>
+                    <a class="table-code-link kv-object-name" href="<%= doc.supplier_href %>"><%= doc.doi_tuong_ten || '---' %></a>
                   <% } else { %>
                     <%= doc.doi_tuong_ten || '---' %>
                   <% } %>
                 </td>
                 <td title="<%= doc.source_code || doc.source_type_label || '---' %>">
                   <% if (doc.source_href && doc.source_code) { %>
-                    <a class="table-code-link" href="<%= doc.source_href %>"><%= doc.source_code %></a>
+                    <a class="table-code-link kv-table-code" href="<%= doc.source_href %>"><%= doc.source_code %></a>
                   <% } else if (doc.source_code) { %>
                     <%= doc.source_code %>
                   <% } else { %>
@@ -119,9 +119,9 @@
                 </td>
                 <td>
                   <% if (doc.trang_thai === 'cancelled') { %>
-                    <span class="vc-status-tag is-inactive">Đã hủy</span>
+                    <span class="vc-status-tag is-inactive kv-table-text">Đã hủy</span>
                   <% } else { %>
-                    <span class="vc-status-tag is-active"><%= doc.trang_thai_label || 'Hợp lệ' %></span>
+                    <span class="vc-status-tag is-active kv-table-text"><%= doc.trang_thai_label || 'Hợp lệ' %></span>
                   <% } %>
                 </td>
                 <td class="vc-doc-actions-cell">
@@ -131,21 +131,21 @@
                         <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                       </button>
                       <div class="vc-doc-action-dropdown" role="menu">
-                        <button type="button" class="vc-doc-menu-item" data-vc-import-edit data-vc-import-id="<%= doc._id %>" role="menuitem">
+                        <button type="button" class="vc-doc-menu-item kv-button-text" data-vc-import-edit data-vc-import-id="<%= doc._id %>" role="menuitem">
                           <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
                           Sửa
                         </button>
                         <% if (doc.supplier_href) { %>
-                          <button type="button" class="vc-doc-menu-item" data-vc-import-pay data-vc-import-id="<%= doc._id %>" role="menuitem">
+                          <button type="button" class="vc-doc-menu-item kv-button-text" data-vc-import-pay data-vc-import-id="<%= doc._id %>" role="menuitem">
                             <i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i>
                             Thanh toán
                           </button>
                         <% } %>
-                        <button type="button" class="vc-doc-menu-item danger" data-vc-import-trash data-vc-import-id="<%= doc._id %>" data-vc-import-code="<%= doc.ma_chung_tu || '' %>" role="menuitem">
+                        <button type="button" class="vc-doc-menu-item danger kv-button-text" data-vc-import-trash data-vc-import-id="<%= doc._id %>" data-vc-import-code="<%= doc.ma_chung_tu || '' %>" role="menuitem">
                           <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
                           Xóa
                         </button>
-                        <button type="button" class="vc-doc-menu-item" data-vc-import-return data-vc-import-id="<%= doc._id %>" data-vc-id="<%= item._id %>" data-vc-import-code="<%= doc.ma_chung_tu || '' %>" data-vc-import-qty="<%= doc.so_luong || 0 %>" data-vc-import-price="<%= doc.gia_von || 0 %>" role="menuitem">
+                        <button type="button" class="vc-doc-menu-item kv-button-text" data-vc-import-return data-vc-import-id="<%= doc._id %>" data-vc-id="<%= item._id %>" data-vc-import-code="<%= doc.ma_chung_tu || '' %>" data-vc-import-qty="<%= doc.so_luong || 0 %>" data-vc-import-price="<%= doc.gia_von || 0 %>" role="menuitem">
                           <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
                           Trả vật chứa
                         </button>
@@ -157,11 +157,11 @@
                         <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                       </button>
                       <div class="vc-doc-action-dropdown" role="menu">
-                        <button type="button" class="vc-doc-menu-item" data-vc-export-edit data-vc-export-id="<%= doc._id %>" role="menuitem">
+                        <button type="button" class="vc-doc-menu-item kv-button-text" data-vc-export-edit data-vc-export-id="<%= doc._id %>" role="menuitem">
                           <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
                           Sửa
                         </button>
-                        <button type="button" class="vc-doc-menu-item danger" data-vc-export-delete data-vc-export-id="<%= doc._id %>" data-vc-export-code="<%= doc.ma_chung_tu || '' %>" role="menuitem">
+                        <button type="button" class="vc-doc-menu-item danger kv-button-text" data-vc-export-delete data-vc-export-id="<%= doc._id %>" data-vc-export-code="<%= doc.ma_chung_tu || '' %>" role="menuitem">
                           <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
                           Xóa
                         </button>
@@ -186,25 +186,25 @@
     </section>
     <section class="detail-pane" data-detail-pane="payment-chi">
       <div class="customer-table-wrap">
-        <table class="admin-table customer-table vc-cash-documents-table">
+        <table class="admin-table customer-table vc-cash-documents-table kv-table-text kv-table-text--standard">
           <thead><tr><th>Thời gian</th><th>Mã phiếu</th><th>Thu / Chi</th><th>Đối tượng</th><th>Chứng từ vật chứa</th><th>Chứng từ hàng hóa nguồn</th><th class="text-right">Giá trị</th><th>Phương thức</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
           <tbody>
-            <% if (!safeCashDocuments.length) { %><tr><td colspan="10" class="empty-cell">Chưa có phiếu thu/chi liên quan.</td></tr><% } %>
+            <% if (!safeCashDocuments.length) { %><tr><td colspan="10" class="empty-cell kv-form-help kv-text-muted">Chưa có phiếu thu/chi liên quan.</td></tr><% } %>
             <% safeCashDocuments.forEach(function(doc) { %>
               <tr data-vc-cash-document="<%= doc._id %>">
                 <td><%= formatDate(doc.created_at) %></td>
-                <td><a class="table-code-link" href="/so-quy/phieu-thu-chi/<%= doc._id %>" target="_blank" rel="noopener"><%= doc.ma_phieu || '---' %></a></td>
+                <td><a class="table-code-link kv-table-code" href="/so-quy/phieu-thu-chi/<%= doc._id %>" target="_blank" rel="noopener"><%= doc.ma_phieu || '---' %></a></td>
                 <td><strong><%= doc.loai_phieu === 'thu' ? 'Thu' : 'Chi' %></strong><br><%= doc.loai_thu_chi_label || '---' %></td>
                 <td><%= doc.doi_tuong_ten || '---' %></td>
                 <td><% (doc.linked_documents || [{ code: doc.linked_code, href: doc.linked_href }]).forEach(function(link) { %>
-                  <% if (link.href) { %><a class="table-code-link" href="<%= link.href %>"><%= link.code || 'Chứng từ vật chứa' %></a><br><% } else { %><%= link.code || '—' %><% } %>
+                  <% if (link.href) { %><a class="table-code-link kv-table-code" href="<%= link.href %>"><%= link.code || 'Chứng từ vật chứa' %></a><br><% } else { %><%= link.code || '—' %><% } %>
                 <% }) %></td>
-                <td><% if (!(doc.source_documents || []).length) { %>—<% } %><% (doc.source_documents || []).forEach(function(link) { %><a class="table-code-link" href="<%= link.href %>"><%= link.code %></a><br><% }) %></td>
+                <td><% if (!(doc.source_documents || []).length) { %>—<% } %><% (doc.source_documents || []).forEach(function(link) { %><a class="table-code-link kv-table-code" href="<%= link.href %>"><%= link.code %></a><br><% }) %></td>
                 <td class="text-right"><%= Number(doc.gia_tri_lien_quan ?? doc.gia_tri ?? 0).toLocaleString('vi-VN') %> VNĐ
-                  <% if (doc.gia_tri_lien_quan != null && Number(doc.gia_tri_lien_quan) !== Number(doc.gia_tri)) { %><br><small>Trong phiếu <%= Number(doc.gia_tri || 0).toLocaleString('vi-VN') %> VNĐ</small><% } %>
+                  <% if (doc.gia_tri_lien_quan != null && Number(doc.gia_tri_lien_quan) !== Number(doc.gia_tri)) { %><br><small class="kv-table-secondary kv-text-secondary">Trong phiếu <%= Number(doc.gia_tri || 0).toLocaleString('vi-VN') %> VNĐ</small><% } %>
                 </td>
                 <td><%= doc.phuong_thuc || '—' %></td>
-                <td><span class="vc-status-tag <%= doc.trang_thai === 'cancelled' ? 'is-inactive' : 'is-active' %>"><%= doc.trang_thai_label || (doc.trang_thai === 'cancelled' ? 'Đã hủy' : 'Đã thanh toán') %></span></td>
+                <td><span class="vc-status-tag <%= doc.trang_thai === 'cancelled' ? 'is-inactive' : 'is-active' %> kv-table-text"><%= doc.trang_thai_label || (doc.trang_thai === 'cancelled' ? 'Đã hủy' : 'Đã thanh toán') %></span></td>
                 <td><%= doc.ghi_chu || '—' %></td>
               </tr>
             <% }) %>

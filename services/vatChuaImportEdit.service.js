@@ -134,6 +134,7 @@ async function updateNhapVatChuaImport(id, data = {}, storeId, userId) {
       if (doc.trang_thai === 'cancelled') throw createHttpError(400, 'Phiếu nhập vật chứa đã hủy, không thể chỉnh sửa.');
       if (doc.source_type !== 'manual') throw createHttpError(400, 'Chỉ chỉnh sửa trực tiếp phiếu nhập vật chứa tạo thủ công tại màn Vật chứa.');
 
+      await require('./vatChuaIndependentReturn.service').assertSourceUnreturned(doc, 'nhap', session);
       const supplier = await NhaCungCap.findOne({
         _id: supplierId,
         trang_thai: 'active',

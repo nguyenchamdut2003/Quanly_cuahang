@@ -165,8 +165,9 @@
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body class="admin-body">
+<body class="kv-ui-standard kv-app-typography admin-body">
   <div id="appRoot">
     <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
     <%- include('../partials/flash-message', { flash: flash }) %>
@@ -1681,6 +1682,12 @@
       submitModeInput.value = mode;
       if (exportAfterCompleteInput) exportAfterCompleteInput.value = exportAfter ? '1' : '0';
       const form = document.getElementById('nhapHangCreateForm');
+      let stockRequestKey = form.querySelector('input[name="stock_request_key"]');
+      if (!stockRequestKey) {
+        stockRequestKey = document.createElement('input'); stockRequestKey.type = 'hidden'; stockRequestKey.name = 'stock_request_key';
+        stockRequestKey.value = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+        form.appendChild(stockRequestKey);
+      }
       const buttons = [document.getElementById('saveDraftBtn'), document.getElementById('completeBtn'), document.getElementById('exportConfirmNo'), document.getElementById('exportConfirmYes')].filter(Boolean);
       let didNavigate = false;
       const loadingShown = mode === 'completed'

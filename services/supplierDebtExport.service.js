@@ -112,7 +112,8 @@ function applyWorksheetFormat(worksheet, numericKeys) {
             if (!col?.number) return;
             const cell = row.getCell(col.number);
             if (cell.value !== '' && cell.value != null && typeof cell.value === 'number') {
-                cell.numFmt = '#,##0';
+                cell.numFmt = key === 'so_luong' && Number.isFinite(cell.value) && !Number.isInteger(cell.value)
+                    ? '#,##0.###############' : '#,##0';
             }
         });
     });

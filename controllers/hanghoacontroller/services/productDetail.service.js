@@ -107,6 +107,8 @@
     loadProductContractData,
     loadProductDetailById
 } = require('../helpers/common.helper');
+const { inspectProductUsage } = require('../../../services/productLifecycle.service');
+const { assertProductManagement } = require('../../../utils/productPermission');
 
 async function loadProductBasicDetailById(productId, req) {
     productId = normalizeIdParam(productId);
@@ -195,7 +197,18 @@ async function loadProductBasicDetailById(productId, req) {
         ? 'Tồn thực tế còn nhưng không đủ điều kiện giao (ngoài lô hết hạn).'
         : '';
 
-    return { item: item, formatDate: formatDate };
+    var canManageProductLifecycle = false;
+    try {
+        var lifecycleStoreId = assertProductManagement(req);
+        canManageProductLifecycle = true;
+        item.lifecycle = await inspectProductUsage({ productId: String(item._id), storeId: lifecycleStoreId });
+        // Avoid nesting a second full product copy in detail view locals.
+        delete item.lifecycle.product;
+    } catch (error) {
+        item.lifecycle = { action: 'blocked', canDeactivate: false, reasons: [],
+            message: error.status || error.statusCode ? error.message : 'Chưa kiểm tra được điều kiện Xóa / Ngừng kinh doanh. Vui lòng thử lại.' };
+    }
+    return { item: item, formatDate: formatDate, canManageProductLifecycle: canManageProductLifecycle };
 }
 
 async function apiProductDetail(req, res, next) {
@@ -212,12 +225,13 @@ async function apiProductDetail(req, res, next) {
 
 async function apiUpdateProductNotes(req, res, next) {
     try {
+        var managedStoreId = assertProductManagement(req);
         var productId = normalizeIdParam(req && req.params && req.params.id);
         if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
             return res.status(400).json({ success: false, message: 'Hàng hóa không hợp lệ.' });
         }
 
-        var storeId = await resolveStoreId(req);
+        var storeId = managedStoreId;
         var productQuery = { _id: productId };
         if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
             productQuery.$or = [

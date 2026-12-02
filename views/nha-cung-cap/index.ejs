@@ -7,1005 +7,125 @@
   <link rel="stylesheet" href="/stylesheets/style.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
   <link rel="stylesheet" href="/stylesheets/global-loading.css">
-  <style>
-    <%- include('partials/_purchase-inline-styles') %>
-    .detail-pane{display:none}
-    .detail-pane.is-active{display:block}
-    .text-right { text-align: right; }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      height: 24px;
-      padding: 0 10px;
-      border-radius: 5px;
-      font-size: 11px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .status-pill.is-active { background: #dcfce7; color: #166534; }
-    .status-pill.is-draft { background: #fef9c3; color: #854d0e; }
-    .status-pill.is-cancelled { background: #fee2e2; color: #991b1b; }
-    .filter-check-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: 8px 0;
-      font-size: 13px;
-      color: #344054;
-      cursor: pointer;
-      user-select: none;
-    }
-    .filter-check-row input { width: 15px; height: 15px; accent-color: #0070f4; cursor: pointer; }
-    .supplier-debt-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; position: relative; }
-    .supplier-debt-warn-btn {
-      border: 0;
-      background: transparent;
-      color: #dc6803;
-      font-size: 15px;
-      line-height: 1;
-      cursor: pointer;
-      padding: 0;
-      position: relative;
-      flex: 0 0 auto;
-    }
-    .supplier-debt-warn-btn:hover { color: #b54708; }
-    .supplier-debt-warn-tip {
-      display: none;
-      position: fixed;
-      z-index: 12000;
-      width: min(300px, calc(100vw - 24px));
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid #fecdca;
-      background: #fff7ed;
-      color: #7a2e0e;
-      font-size: 12px;
-      line-height: 1.45;
-      text-align: left;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, .18);
-      font-weight: 500;
-      white-space: normal;
-      pointer-events: none;
-    }
-    .supplier-debt-warn-tip.is-visible { display: block; }
-    .supplier-debt-warn-tip strong { color: #b42318; font-weight: 800; }
-    .supplier-partner-export-btn {
-      max-width: 150px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      display: inline-block;
-      vertical-align: middle;
-    }
-    .supplier-metrics-loading { color: #64748b; }
-    .supplier-metrics-error { color: #b42318; font-weight: 700; }
-    .supplier-money-positive { color: #047857; font-weight: 700; }
-    .supplier-money-negative { color: #dc2626; font-weight: 700; }
-    .supplier-list-panel {
-      overflow: visible;
-    }
-    .supplier-list-panel > .table-wrap {
-      overflow-x: auto;
-      overflow-y: visible;
-    }
-    .supplier-list-panel .store-table td,
-    .supplier-list-panel .store-table th {
-      overflow: visible;
-    }
-    .supplier-address-table{table-layout:fixed}
-    .supplier-address-table th:nth-child(1),
-    .supplier-address-table td:nth-child(1){width:150px;max-width:150px}
-    .supplier-address-table th:nth-child(2),
-    .supplier-address-table td:nth-child(2){width:120px;max-width:120px}
-    .supplier-address-table th:nth-child(3),
-    .supplier-address-table td:nth-child(3){width:170px;max-width:170px}
-    .supplier-address-table th:nth-child(4),
-    .supplier-address-table td:nth-child(4){width:180px;max-width:180px}
-    .supplier-address-table th:nth-child(6),
-    .supplier-address-table td:nth-child(6){width:140px;max-width:140px;white-space:nowrap}
-    .supplier-address-table th:nth-child(7),
-    .supplier-address-table td:nth-child(7){width:108px;max-width:108px}
-    .supplier-address-table th:nth-child(8),
-    .supplier-address-table td:nth-child(8){width:180px;max-width:180px;min-width:180px}
-    .supplier-address-table td:nth-child(8).warehouse-action-cell{padding-left:6px!important;padding-right:6px!important}
-    .supplier-address-table td:nth-child(8) .warehouse-action-buttons{gap:6px;justify-content:center;flex-wrap:nowrap}
-    .supplier-address-table .js-ghn-province,
-    .supplier-address-table .js-ghn-ward{width:100%;height:36px;border:1px solid #cfd8e3;border-radius:6px;background:#fff;padding:0 8px;font-size:13px}
-    .profit-positive{color:#047857}
-    .profit-negative{color:#b42318}
-    .supplier-address-profit-detail-row td{background:#f8fafc!important;padding:10px 12px!important}
-    .supplier-address-profit-detail{display:grid;gap:10px}
-    .supplier-address-profit-summary{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:#475467}
-    .supplier-address-profit-table{margin:0}
-    .supplier-address-profit-table th,.supplier-address-profit-table td{font-size:12px}
-    .filter-range-stack { display: grid; gap: 8px; margin-top: 8px; }
-    .filter-range-stack label span { display: block; font-size: 12px; color: #667085; margin-bottom: 4px; }
-    .filter-range-stack input {
-      width: 100%;
-      height: 31px;
-      border: 1px solid #cfd8e3;
-      border-radius: 7px;
-      padding: 0 10px;
-      font-size: 13px;
-    }
-    .supplier-debt-row-overdue td { background: #fff1f0 !important; color: #b42318; }
-    .supplier-debt-row-overdue td strong { color: #b42318; }
-    .supplier-debt-row-paid td { color: #667085; }
-    .supplier-debt-sort-check {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-right: 8px;
-      font-size: 12px;
-      color: #344054;
-      white-space: nowrap;
-      user-select: none;
-      cursor: pointer;
-    }
-    .supplier-debt-sort-check input { accent-color: #0070f4; }
-    .supplier-debt-actions { flex-wrap: wrap; }
-    .table-code-link {
-      color: #0070f4;
-      text-decoration: none;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .table-code-link:hover { text-decoration: underline; }
-    .history-type-icon { font-size: 14px; width: 16px; text-align: center; color: #2563eb; }
-    .history-type-icon--return { color: #ef4444; }
-    .history-amount { font-weight: 700; font-size: 14px; }
-    .history-amount.is-return { color: #ef4444; }
-    .history-creator { display: flex; align-items: center; gap: 6px; }
-    .history-creator-avatar {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #f1f5f9;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 700;
-      color: #64748b;
-      flex-shrink: 0;
-    }
-    .supplier-metric-readonly { font-size: 14px; font-weight: 700; color: #111827; }
-    .supplier-metric-hint { font-size: 11px; color: #64748b; margin-top: 2px; font-weight: 400; }
-    .supplier-create-modal { max-width: 760px; }
-    .supplier-create-form.modal-body { max-height: 70vh; overflow: auto; padding: 20px 24px; }
-    .supplier-readonly-input { background: transparent !important; border: none !important; cursor: default; }
-
-    .supplier-page .product-detail-row > td {
-      padding: 0 !important;
-      background: #f8fbff !important;
-      border: 1px solid #dbeafe !important;
-    }
-    .supplier-page tr.is-selected > td { background: #eff6ff; }
-
-    .supplier-detail {
-      border: 1px solid #dbeafe;
-      border-radius: 8px;
-      margin: 10px;
-      background: #fff;
-      overflow: hidden;
-    }
-    .supplier-detail-body { padding: 14px 16px 16px; }
-
-    .supplier-detail .detail-tabs {
-      padding: 0 14px;
-      min-height: 44px;
-      height: auto;
-      border-bottom: 1px solid #e2e8f0;
-      background: #f8fafc;
-    }
-    .supplier-detail .detail-tab-list { gap: 18px; flex-wrap: wrap; }
-    .supplier-detail .detail-tab {
-      height: 44px;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      border-radius: 0;
-      background: transparent;
-      color: #64748b;
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .supplier-detail .detail-tab.is-active {
-      color: #2563eb;
-      border-bottom-color: #2563eb;
-      background: transparent;
-      box-shadow: none;
-    }
-    .supplier-detail .detail-tab:hover:not(.is-active) {
-      color: #2563eb;
-      background: transparent;
-    }
-    .supplier-info-block {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 16px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .supplier-info-avatar {
-      width: 72px;
-      height: 72px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #eff6ff, #dbeafe);
-      color: #2563eb;
-      font-weight: 800;
-      font-size: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .supplier-info-main h2 {
-      margin: 0 0 4px;
-      font-size: 18px;
-      color: #0f172a;
-    }
-    .supplier-info-main p { margin: 0 0 8px; font-size: 13px; }
-    .supplier-info-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-
-    .supplier-detail-fields {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px 20px;
-      margin: 0;
-    }
-    .supplier-detail-field-full { grid-column: 1 / -1; }
-    .supplier-inline-edit-error {
-      margin-top: 16px;
-      padding: 10px 12px;
-      border: 1px solid #fecdca;
-      border-radius: 6px;
-      background: #fff1f0;
-      color: #b42318;
-      font-size: 13px;
-    }
-
-    .supplier-pane-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .supplier-import-wrap{position:relative;display:inline-flex}
-    .supplier-import-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:180px;display:none;z-index:20;border:1px solid #d0d5dd;border-radius:8px;background:#fff;box-shadow:0 14px 30px rgba(16,24,40,.15);overflow:hidden}
-    .supplier-import-menu.is-open{display:block}
-    .supplier-import-menu button,.supplier-import-menu a{display:block;width:100%;border:0;background:#fff;text-align:left;padding:10px 14px;font-size:13px;color:#111827;text-decoration:none;cursor:pointer}
-    .supplier-import-menu button:hover,.supplier-import-menu a:hover{background:#f8fafc}
-    .supplier-import-menu a + button{border-top:1px solid #f2f4f7}
-    .supplier-debt-toolbar { margin-bottom: 14px; }
-    .supplier-debt-summary {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-    }
-    .supplier-debt-summary-label {
-      font-size: 13px;
-      color: #64748b;
-      font-weight: 600;
-    }
-    .supplier-debt-summary-value {
-      font-size: 18px;
-      color: #dc2626;
-      font-weight: 800;
-    }
-    .supplier-debt-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: flex-end;
-    }
-
-    .supplier-pane-table-wrap {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      overflow: auto;
-      background: #fff;
-    }
-    .supplier-pane-table-wrap .admin-table { margin-bottom: 0; }
-    .supplier-pane-table-wrap thead th {
-      background: #f8fafc;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-    .supplier-pane-table-wrap .text-center {
-      text-align: center;
-    }
-    .supplier-pane-table-wrap .empty-cell {
-      padding: 32px 16px !important;
-      text-align: center;
-      color: #64748b;
-    }
-    .supplier-muted-cell { color: #475569; }
-    .supplier-history-filter { margin: 0 0 12px; justify-content: flex-start; }
-    .supplier-history-filter .form-control { width: auto; min-width: 150px; }
-    .supplier-history-filter input { flex: 1; }
-    .supplier-history-code { display: inline-flex; align-items: center; gap: 6px; }
-    .supplier-history-source-number { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; box-sizing: border-box; border: 1px solid currentColor; border-radius: 50%; color: #667085; font-size: 12px; font-weight: 600; line-height: 1; }
-    .supplier-purchase-history .lot-detail-row > td { padding: 12px 16px !important; }
-    .supplier-purchase-history .lot-detail-row .supplier-history-code { padding-left: 28px; }
-
-    .supplier-address-expand { background: #f8fafc !important; }
-    .supplier-address-expand-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px 16px;
-      padding: 14px 16px;
-    }
-    .supplier-address-expand-grid label {
-      display: block;
-      margin-bottom: 4px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #475569;
-    }
-    .supplier-address-expand-grid .span-2 { grid-column: span 2; }
-    .supplier-address-default-check {
-      display: flex;
-      align-items: center;
-    }
-    .supplier-address-default-check label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin: 0;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .supplier-detail-footer {
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 12px 18px;
-      border-top: 1px solid #e2e8f0;
-      background: #fbfdff;
-    }
-
-    .debt-period-modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 1200;
-      background: rgba(15, 23, 42, 0.45);
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .debt-period-modal-overlay.is-open { display: flex; }
-    .supplier-advance-link {
-      border: 0;
-      background: transparent;
-      padding: 0;
-      color: #2563eb;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-    .supplier-advance-link:hover { color: #1d4ed8; }
-    .supplier-advance-modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 1300;
-      background: rgba(15, 23, 42, 0.45);
-      align-items: flex-start;
-      justify-content: center;
-      padding: 24px 16px;
-      overflow: auto;
-    }
-    .supplier-advance-modal-overlay.is-open { display: flex; }
-    .supplier-advance-modal {
-      width: min(1100px, 100%);
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
-      overflow: hidden;
-      margin-top: 24px;
-    }
-    .supplier-advance-modal__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 16px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .supplier-advance-modal__header h3 { margin: 0; font-size: 16px; }
-    .supplier-advance-modal__close {
-      border: none;
-      background: transparent;
-      font-size: 22px;
-      line-height: 1;
-      cursor: pointer;
-      color: #64748b;
-    }
-    .supplier-advance-modal__body { padding: 16px; }
-    .supplier-advance-modal__toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-    .supplier-advance-modal__desc {
-      margin: 0;
-      color: #64748b;
-      font-size: 13px;
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-    .supplier-advance-modal__actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 0 0 auto;
-    }
-    .supplier-advance-modal__table-wrap {
-      overflow: auto;
-      max-height: min(520px, calc(100vh - 220px));
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-    }
-    .supplier-advance-modal__table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    .supplier-advance-modal__table th,
-    .supplier-advance-modal__table td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #eef2f7;
-      text-align: left;
-      white-space: nowrap;
-    }
-    .supplier-advance-modal__table th {
-      background: #f8fafc;
-      color: #475569;
-      font-weight: 700;
-      position: sticky;
-      top: 0;
-      z-index: 1;
-    }
-    .supplier-advance-modal__table td.num,
-    .supplier-advance-modal__table th.num { text-align: right; }
-    .supplier-advance-modal__table th.note,
-    .supplier-advance-modal__table td.note {
-      width: 180px;
-      max-width: 180px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .supplier-advance-modal__table th.actions,
-    .supplier-advance-modal__table td.actions {
-      width: 64px;
-      text-align: center;
-      overflow: visible;
-      white-space: normal;
-    }
-    .supplier-advance-action-menu {
-      position: relative;
-      display: inline-flex;
-      justify-content: center;
-      width: 100%;
-    }
-    .supplier-advance-more-btn {
-      width: 32px;
-      height: 32px;
-      border: 1px solid #cfd8e3;
-      background: #fff;
-      color: #344054;
-      border-radius: 6px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 18px;
-      line-height: 1;
-      padding: 0;
-    }
-    .supplier-advance-more-btn:hover,
-    .supplier-advance-action-menu.is-open .supplier-advance-more-btn {
-      border-color: #0070f4;
-      color: #006dff;
-      background: #eff6ff;
-    }
-    .supplier-advance-more-btn:disabled {
-      opacity: .45;
-      cursor: not-allowed;
-    }
-    .supplier-advance-action-dropdown {
-      position: fixed;
-      top: 0;
-      left: 0;
-      z-index: 1500;
-      display: none;
-      min-width: 168px;
-      padding: 6px;
-      border: 1px solid #d9e2ec;
-      border-radius: 7px;
-      background: #fff;
-      box-shadow: 0 12px 24px rgba(15, 23, 42, .16);
-    }
-    .supplier-advance-action-menu.is-open .supplier-advance-action-dropdown { display: block; }
-    .supplier-advance-menu-item {
-      width: 100%;
-      min-height: 34px;
-      border: 0;
-      border-radius: 5px;
-      background: transparent;
-      color: #1f2937;
-      padding: 0 9px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      font-weight: 700;
-      text-align: left;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .supplier-advance-menu-item:hover { background: #f1f5f9; color: #006dff; }
-    .supplier-advance-modal__empty {
-      padding: 28px 16px;
-      text-align: center;
-      color: #94a3b8;
-    }
-    .supplier-advance-modal__footer {
-      display: flex;
-      justify-content: flex-end;
-      padding: 12px 16px;
-      border-top: 1px solid #e2e8f0;
-      background: #f8fafc;
-    }
-    .supplier-advance-create-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 1400;
-      background: rgba(15, 23, 42, 0.45);
-      align-items: flex-start;
-      justify-content: center;
-      padding: 24px 16px;
-      overflow: auto;
-    }
-    .supplier-advance-create-overlay.is-open { display: flex; }
-    .supplier-advance-create-modal {
-      width: min(560px, 100%);
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
-      overflow: hidden;
-      margin-top: 40px;
-    }
-    .supplier-advance-create-modal__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 16px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .supplier-advance-create-modal__header h3 { margin: 0; font-size: 16px; }
-    .supplier-advance-create-modal__close {
-      border: none;
-      background: transparent;
-      font-size: 22px;
-      line-height: 1;
-      cursor: pointer;
-      color: #64748b;
-    }
-    .supplier-advance-create-modal__body {
-      padding: 16px;
-      display: grid;
-      gap: 12px;
-    }
-    .supplier-advance-create-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .supplier-advance-create-grid label {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 13px;
-      color: #475569;
-    }
-    .supplier-advance-create-grid label.full { grid-column: 1 / -1; }
-    .supplier-advance-create-grid input,
-    .supplier-advance-create-grid select,
-    .supplier-advance-create-grid textarea {
-      height: 36px;
-      border: 1px solid #cfd8e3;
-      border-radius: 6px;
-      padding: 0 10px;
-      font-size: 13px;
-    }
-    .supplier-advance-create-grid textarea {
-      height: 72px;
-      padding: 8px 10px;
-      resize: vertical;
-    }
-    .supplier-advance-create-modal__footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      padding: 12px 16px;
-      border-top: 1px solid #e2e8f0;
-      background: #f8fafc;
-    }
-    .supplier-advance-action-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 1450;
-      background: rgba(15, 23, 42, 0.45);
-      align-items: flex-start;
-      justify-content: center;
-      padding: 24px 16px;
-      overflow: auto;
-    }
-    .supplier-advance-action-overlay.is-open { display: flex; }
-    .supplier-advance-offset-modal {
-      width: min(980px, 100%);
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
-      overflow: hidden;
-      margin-top: 24px;
-    }
-    .supplier-advance-offset-body { padding: 16px; }
-    .supplier-advance-offset-hint {
-      margin: 12px 0 8px;
-      color: #64748b;
-      font-size: 12px;
-    }
-    .supplier-advance-offset-table-wrap {
-      max-height: min(360px, 45vh);
-      overflow: auto;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-    }
-    .supplier-advance-offset-table th,
-    .supplier-advance-offset-table td {
-      vertical-align: middle;
-      white-space: nowrap;
-    }
-    .supplier-advance-offset-table td.text-right {
-      font-variant-numeric: tabular-nums;
-    }
-    .supplier-advance-offset-code-cell {
-      min-width: 118px;
-    }
-    .supplier-advance-offset-code {
-      display: block;
-      font-weight: 700;
-      color: #111827;
-      line-height: 1.25;
-      letter-spacing: 0.01em;
-    }
-    .supplier-advance-offset-type {
-      display: block;
-      margin-top: 2px;
-      font-size: 11px;
-      font-weight: 500;
-      color: #94a3b8;
-      line-height: 1.2;
-    }
-    .supplier-advance-offset-form .supplier-advance-create-grid {
-      margin-bottom: 0;
-    }
-    #supplierAdvanceCreateAmount,
-    #supplierAdvanceOffsetAmount,
-    #supplierAdvanceOffsetRemain,
-    #supplierAdvanceRefundRemain,
-    #supplierAdvanceRefundAmount {
-      background: #f8fafc;
-      color: #0f172a;
-      font-weight: 700;
-      cursor: default;
-    }
-    @media (max-width: 640px) {
-      .supplier-advance-create-grid { grid-template-columns: 1fr; }
-    }
-    .debt-period-modal {
-      width: min(420px, 100%);
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
-      overflow: hidden;
-    }
-    .debt-period-modal__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 16px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .debt-period-modal__header h3 { margin: 0; font-size: 16px; }
-    .debt-period-modal__close {
-      border: none;
-      background: transparent;
-      font-size: 22px;
-      line-height: 1;
-      cursor: pointer;
-      color: #64748b;
-    }
-    .debt-period-modal__body { padding: 16px; display: grid; gap: 12px; }
-    .debt-period-option {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .debt-period-range {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      padding: 10px 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      background: #f8fafc;
-    }
-    .debt-period-field { display: grid; gap: 4px; font-size: 13px; }
-    .debt-period-field input[type="date"] {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 6px 8px;
-      font: inherit;
-    }
-    .debt-period-modal__footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      padding: 12px 16px;
-      border-top: 1px solid #e2e8f0;
-    }
-
-    .address-type-list{display:grid;gap:8px;max-height:280px;overflow:auto}
-    .address-type-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid #e2e8f0;border-radius:6px;padding:8px}
-    .address-type-row.is-default{background:#f8fafc}
-    .address-type-name{font-weight:700;color:#111827}
-    .address-type-code{font-size:11px;color:#64748b;margin-top:2px}
-    .address-type-form-panel{display:grid;gap:14px;align-self:start}
-    .address-type-actions{display:flex;gap:6px}
-    .address-type-badge{display:inline-flex;align-items:center;height:24px;border-radius:999px;background:#eaf2ff;color:#0058d4;font-size:11px;font-weight:800;padding:0 8px}
-    #addressTypeModalOverlay .group-modal{width:min(760px,calc(100vw - 96px));max-width:calc(100vw - 96px)}
-    #addressTypeModalOverlay .group-modal-body{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;gap:14px 18px}
-    #addressTypeModalOverlay .address-type-list{grid-row:span 2;max-height:420px}
-    #addressTypeModalOverlay .address-type-row{padding:12px}
-    #addressTypeModalOverlay .group-modal-footer{justify-content:space-between}
-    @media (max-width:900px){
-      #addressTypeModalOverlay .group-modal{width:min(520px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
-      #addressTypeModalOverlay .group-modal-body{grid-template-columns:1fr}
-      #addressTypeModalOverlay .address-type-list{grid-row:auto;max-height:280px}
-      .address-type-form-panel{gap:10px}
-      #addressTypeModalOverlay .group-modal-footer{justify-content:flex-end}
-    }
-
-    .supplier-pay-modal-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 2100;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: rgba(17, 24, 39, .54);
-    }
-    .supplier-pay-modal-overlay.is-open { display: flex; }
-    .supplier-pay-modal {
-      width: min(900px, calc(100vw - 48px));
-      max-height: calc(100vh - 48px);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 24px 70px rgba(15, 23, 42, .28);
-    }
-    .supplier-pay-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 18px 24px 10px;
-    }
-    .supplier-pay-title { margin: 0 0 4px; font-size: 18px; color: #111827; }
-    .supplier-pay-subtitle { display: flex; gap: 8px; align-items: center; color: #64748b; font-size: 12px; }
-    .supplier-pay-debt-badge { padding: 2px 7px; border-radius: 4px; background: #f1f5f9; color: #334155; font-weight: 700; }
-    .supplier-pay-close { border: 0; background: transparent; color: #4b5563; font-size: 30px; line-height: 1; cursor: pointer; }
-    .supplier-pay-body { padding: 0 24px 12px; overflow: auto; }
-    .supplier-pay-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; }
-    .supplier-pay-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #374151; }
-    .supplier-pay-field-full { grid-column: 1 / -1; }
-    .supplier-pay-input-wrap { position: relative; }
-    .supplier-pay-field input,
-    .supplier-pay-field select,
-    .supplier-pay-field textarea {
-      width: 100%;
-      min-height: 30px;
-      border: 1px solid #cfd8e3;
-      border-radius: 6px;
-      padding: 5px 12px;
-      font-size: 13px;
-      background: #fff;
-      outline: none;
-    }
-    .supplier-pay-field textarea { min-height: 48px; resize: vertical; }
-    .supplier-pay-field:has(select[name="phuong_thuc_thanh_toan"]),
-    .supplier-pay-field:has(select[name="so_quy_id"]) { display: none; }
-    .supplier-pay-field input:focus,
-    .supplier-pay-field select:focus,
-    .supplier-pay-field textarea:focus { border-color: #0070f4; box-shadow: 0 0 0 1px #0070f4; }
-    .supplier-pay-mismatch-alert { border: 1px solid #fde68a; background: #fffbeb; color: #92400e; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
-    .supplier-pay-mismatch-grid { display: grid; grid-template-columns: 160px 1fr; gap: 4px 12px; margin-top: 8px; color: #334155; }
-    .supplier-pay-mismatch-grid b { color: #111827; }
-    .supplier-pay-readonly { background: #f1f5f9 !important; text-align: right; color: #111827; }
-    .supplier-pay-icons { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; gap: 10px; color: #4b5563; }
-    .supplier-pay-check { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-weight: 500; color: #1f2937; font-size: 13px; }
-    .supplier-pay-check input { width: 14px; height: 14px; accent-color: #0070f4; }
-    .supplier-pay-reconcile-note { margin: 0 0 8px; color: #64748b; font-size: 12px; }
-    .supplier-pay-reconcile-note strong { color: #111827; }
-    .supplier-pay-table-wrap { border-top: 0; min-height: 150px; background: #fff; }
-    .supplier-pay-table-wrap table { min-width: 820px; }
-    .supplier-pay-table-wrap th { background: #f1f3f5 !important; height: 38px; color: #374151; font-size: 12px; }
-    .supplier-pay-table-wrap td { height: 40px; font-size: 13px; }
-    .supplier-pay-row-input { width: 88px; height: 22px; border: 1px solid #cfd8e3; border-radius: 6px; text-align: right; padding: 2px 8px; font-size: 13px; outline: none; }
-    .supplier-pay-row-input:focus { border-color: #0070f4; box-shadow: 0 0 0 1px #0070f4; }
-    .supplier-pay-total-row td { font-weight: 800; border-top: 1px solid #e5e7eb; }
-    .supplier-pay-unallocated-row td { border-bottom: 0; font-size: 13px; }
-    .supplier-pay-empty { display: grid; place-items: center; gap: 14px; min-height: 210px; color: #1f2937; font-weight: 700; }
-    .supplier-pay-empty-icon { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: #eff6ff; color: #1d7ff5; font-size: 42px; }
-    .supplier-pay-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      padding: 12px 24px;
-      border-top: 1px solid #e5e7eb;
-      background: #fff;
-    }
-    .supplier-pay-footer button:disabled { opacity: .5; cursor: not-allowed; }
-    .supplier-pagination {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 14px;
-      border-top: 1px solid #e5e7eb;
-      background: #fff;
-      color: #475467;
-      font-size: 14px;
-    }
-    .supplier-pagination__actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .supplier-page-link {
-      min-width: 32px;
-      height: 30px;
-      padding: 0 10px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #fff;
-      color: #0f172a;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-    }
-    .supplier-page-link.is-active {
-      border-color: #0070f4;
-      background: #0070f4;
-      color: #fff;
-    }
-    .supplier-page-link.is-disabled {
-      color: #94a3b8;
-      background: #f8fafc;
-      pointer-events: none;
-    }
-
-    @media (max-width: 1100px) {
-      .supplier-detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .supplier-address-expand-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-  </style>
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/nha-cung-cap.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
 </head>
-<body class="admin-body">
+<body class="kv-store-list-ui kv-app-typography admin-body kv-ui-standard kv-supplier-page">
   <div id="appRoot">
     <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
 
     <main class="admin-shell store-page supplier-page">
-    <%- include('../partials/flash-message', { flash: flash }) %>
+    <%
+      var supplierFlashCode = String((flash && (flash.error || flash.success)) || '');
+      var isSupplierLifecycleFlash = supplierFlashCode.indexOf('supplier_') === 0;
+      var isAddressTypeFlash = /^address_type_|^(missing|duplicate|default|created|updated|deleted)_address_type$/.test(supplierFlashCode);
+      var supplierLifecycleBatchResults = typeof supplierLifecycleResults !== 'undefined' && Array.isArray(supplierLifecycleResults) ? supplierLifecycleResults : [];
+      var supplierLifecycleBlockedResults = supplierLifecycleBatchResults.filter(function(result) { return result.action === 'blocked' || result.error || result.success === false; });
+    %>
+    <% if (isSupplierLifecycleFlash) { %>
+      <div class="flash-message <%= flash.error ? 'flash-error' : 'flash-success' %>" role="<%= flash.error ? 'alert' : 'status' %>" data-supplier-lifecycle-feedback><%= flash.message || 'Đã xử lý thao tác với nhà cung cấp.' %>
+        <% if (supplierFlashCode === 'supplier_bulk_processed') { %><p>Đã xóa: <%= Number(flash.deleted || 0) %>. Đã ngừng hoạt động: <%= Number(flash.deactivated || 0) %>. Bị chặn: <%= Number(flash.blocked || 0) %>.</p><% } %>
+      </div>
+    <% } else if (isAddressTypeFlash) { %>
+      <div class="flash-message <%= flash.error ? 'flash-error' : 'flash-success' %>" role="<%= flash.error ? 'alert' : 'status' %>" data-address-type-lifecycle-feedback><%= flash.message || (flash.error ? 'Không thể xử lý loại địa chỉ. Vui lòng kiểm tra loại đang được chọn.' : 'Đã xử lý loại địa chỉ.') %></div>
+    <% } else { %>
+      <%- include('../partials/flash-message', { flash: flash }) %>
+    <% } %>
+    <% if (supplierLifecycleBlockedResults.length) { %>
+      <div class="flash-message flash-error" role="alert" data-supplier-lifecycle-blocked-results>
+        <p>Nhà cung cấp chưa xử lý được:</p>
+        <ul><% supplierLifecycleBlockedResults.forEach(function(result) { %><li><strong><%= result.name || result.ten_ncc || result.supplierId || 'Nhà cung cấp' %>:</strong> <%= result.message || (result.reasons || []).map(function(reason) { return typeof reason === 'string' ? reason : reason.message; }).filter(Boolean).join(' ') || 'Chưa đủ điều kiện xử lý.' %></li><% }) %></ul>
+      </div>
+    <% } %>
     <% filterQueryString = filterQueryString || ''; %>
 
-    <div class="store-toolbar">
-      <h1>Nhà cung cấp</h1>
-      <div class="store-search">
+    <div class="store-toolbar kv-list-toolbar">
+      <h1 class="kv-page-title">Nhà cung cấp</h1>
+      <div class="store-search kv-list-search">
         <span>⌕</span>
-        <input type="search" placeholder="Theo mã, tên nhà cung cấp">
+        <input class="kv-form-control kv-form-control--normal" type="search" placeholder="Theo mã, tên nhà cung cấp">
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" type="button" id="openAddSupplierModal">+ Tạo mới</button>
+        <button class="btn btn-primary kv-button-text" type="button" id="openAddSupplierModal">+ Tạo mới</button>
         <div class="supplier-import-wrap">
-          <button class="btn btn-light" type="button" id="supplierImportToggle" aria-haspopup="true" aria-expanded="false">Thêm bằng file ▾</button>
+          <button class="btn btn-light kv-button-text" type="button" id="supplierImportToggle" aria-haspopup="true" aria-expanded="false">Thêm bằng file ▾</button>
           <div class="supplier-import-menu" id="supplierImportMenu" role="menu" aria-label="Thêm bằng file">
-            <a href="/nha-cung-cap/import/template.xlsx" role="menuitem">Lấy file mẫu</a>
-            <button type="button" id="supplierImportPickBtn" role="menuitem">Thêm</button>
+            <a class="kv-button-text" href="/nha-cung-cap/import/template.xlsx" role="menuitem">Lấy file mẫu</a>
+            <button class="kv-button-text" type="button" id="supplierImportPickBtn" role="menuitem">Thêm</button>
           </div>
         </div>
         <form id="supplierImportForm" method="post" action="/nha-cung-cap/import" enctype="multipart/form-data" hidden>
           <input type="file" name="file" id="supplierImportFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         </form>
-        <a class="btn btn-light" href="/nha-cung-cap/export.xlsx?<%= filterQueryString || '' %>">Xuất file</a>
-        <button class="btn btn-danger" type="submit" form="bulkDeleteSuppliersForm" onclick="return confirm('Xóa các nhà cung cấp đã chọn?')">Xóa đã chọn</button>
+        <a class="btn btn-light kv-button-text" href="/nha-cung-cap/export.xlsx?<%= filterQueryString || '' %>">Xuất file</a>
+        <button class="btn btn-danger kv-button-text" type="submit" form="bulkDeleteSuppliersForm" data-supplier-bulk-lifecycle>Xóa đã chọn</button>
       </div>
     </div>
 
     <div id="addSupplierModalOverlay" class="modal-overlay" data-auto-open="<%= formMode === 'create' ? '1' : '0' %>">
       <div class="modal-content customer-create-modal supplier-create-modal">
         <div class="modal-header">
-          <h3>Tạo nhà cung cấp</h3>
+          <h3 class="kv-modal-title">Tạo nhà cung cấp</h3>
           <button type="button" class="modal-close" id="addSupplierModalClose" aria-label="Đóng">×</button>
         </div>
         <form class="modal-body store-form-grid supplier-create-form" method="post" action="/nha-cung-cap/add" id="supplierCreateForm">
-          <label><span>Mã NCC</span><input name="ma_ncc" placeholder="Tự động nếu bỏ trống"></label>
-          <label><span>Tên nhà cung cấp *</span><input name="ten_ncc" placeholder="Nhập tên nhà cung cấp" required></label>
-          <label><span>Điện thoại</span><input name="sdt" placeholder="Nhập số điện thoại"></label>
-          <label><span>Email</span><input name="email" type="email" placeholder="email@example.com"></label>
-          <label><span>Tên công ty</span><input name="ten_cong_ty" placeholder="Nhập tên công ty"></label>
-          <label><span>Mã số thuế</span><input name="ma_so_thue" placeholder="Nhập mã số thuế"></label>
-          <label><span>Tổng nợ</span><strong class="supplier-metric-readonly">0</strong>
-            <span class="supplier-metric-hint"> — Tự động tính từ công nợ phiếu nhập</span>
+          <label class="kv-form-group"><span class="kv-form-label">Mã NCC</span><input class="kv-form-control kv-form-control--normal" name="ma_ncc" placeholder="Tự động nếu bỏ trống"></label>
+          <label class="kv-form-group"><span class="kv-form-label">Tên nhà cung cấp *</span><input class="kv-form-control kv-form-control--normal" name="ten_ncc" placeholder="Nhập tên nhà cung cấp" required></label>
+          <label class="kv-form-group"><span class="kv-form-label">Điện thoại</span><input class="kv-form-control kv-form-control--normal" name="sdt" placeholder="Nhập số điện thoại"></label>
+          <label class="kv-form-group"><span class="kv-form-label">Email</span><input class="kv-form-control kv-form-control--normal" name="email" type="email" placeholder="email@example.com"></label>
+          <label class="kv-form-group"><span class="kv-form-label">Tên công ty</span><input class="kv-form-control kv-form-control--normal" name="ten_cong_ty" placeholder="Nhập tên công ty"></label>
+          <label class="kv-form-group"><span class="kv-form-label">Mã số thuế</span><input class="kv-form-control kv-form-control--normal" name="ma_so_thue" placeholder="Nhập mã số thuế"></label>
+          <label class="kv-form-group"><span class="kv-form-label">Tổng nợ</span><strong class="supplier-metric-readonly kv-body-text">0</strong>
+            <span class="supplier-metric-hint kv-form-help kv-text-muted"> — Tự động tính từ công nợ phiếu nhập</span>
           </label>
-          <label><span>Tổng mua</span><strong class="supplier-metric-readonly">0</strong>
-            <span class="supplier-metric-hint"> — Tự động tính từ phiếu đã nhập hàng</span>
+          <label class="kv-form-group"><span class="kv-form-label">Tổng mua</span><strong class="supplier-metric-readonly kv-body-text">0</strong>
+            <span class="supplier-metric-hint kv-form-help kv-text-muted"> — Tự động tính từ phiếu đã nhập hàng</span>
           </label>
-          <label class="span-2"><span>Ghi chú</span><input name="ghi_chu" placeholder="Nhập ghi chú"></label>
-          <label><span>Trạng thái</span>
-            <select name="trang_thai">
+          <label class="span-2 kv-form-group"><span class="kv-form-label">Ghi chú</span><input class="kv-form-control kv-form-control--normal" name="ghi_chu" placeholder="Nhập ghi chú"></label>
+          <label class="kv-form-group"><span class="kv-form-label">Trạng thái</span>
+            <select class="kv-form-control kv-form-control--normal" name="trang_thai">
               <option value="active" selected>Đang hoạt động</option>
               <option value="inactive">Ngừng hoạt động</option>
             </select>
           </label>
         </form>
         <div class="page-actions modal-footer">
-          <button class="btn btn-light" type="button" id="addSupplierModalCancel">Bỏ qua</button>
-          <button class="btn btn-primary" type="submit" form="supplierCreateForm">Lưu</button>
+          <button class="btn btn-light kv-button-text" type="button" id="addSupplierModalCancel">Bỏ qua</button>
+          <button class="btn btn-primary kv-button-text" type="submit" form="supplierCreateForm">Lưu</button>
         </div>
       </div>
     </div>
 
-    <div class="store-layout">
-      <aside class="store-filter-panel">
-        <form method="get" action="/nha-cung-cap" class="store-filter-form">
+    <div class="store-layout kv-list-layout">
+      <aside class="store-filter-panel kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" form="supplierListFilterForm" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/nha-cung-cap">Xóa lọc</a>
+          </div>
+        </div>
+        <form method="get" action="/nha-cung-cap" id="supplierListFilterForm" class="store-filter-form">
           <section class="customer-filter-section">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Trạng thái nhà cung cấp</span>
+              <select class="kv-form-control kv-form-control--normal" name="status" onchange="this.form.submit()" aria-label="Lọc trạng thái nhà cung cấp">
+                <option value="all" <%= !filter.status || filter.status === 'all' ? 'selected' : '' %>>Tất cả trạng thái</option>
+                <option value="active" <%= filter.status === 'active' ? 'selected' : '' %>>Đang hoạt động</option>
+                <option value="inactive" <%= filter.status === 'inactive' ? 'selected' : '' %>>Ngừng hoạt động</option>
+              </select>
+            </label>
             <div class="customer-filter-title-row">
-              <h4>Nhóm nhà cung cấp</h4>
-              <button class="filter-link-btn" type="button" id="supplierGroupAddBtn">Tạo mới</button>
+              <h4 class="kv-form-label">Nhóm nhà cung cấp</h4>
+              <button class="filter-link-btn kv-button-text" type="button" id="supplierGroupAddBtn">Tạo mới</button>
             </div>
             <% var selectedSupplierGroup = (supplierGroups || []).find(function(group) { return filter.groupId === String(group._id); }); %>
             <div class="group-manage-wrapper" id="supplierGroupManageSidebar">
               <div class="group-manage-header">
-                <button class="group-manage-trigger" type="button" id="supplierGroupFilterTrigger">
+                <button class="group-manage-trigger kv-button-text" type="button" id="supplierGroupFilterTrigger">
                   <span id="supplierGroupFilterLabel"><%= selectedSupplierGroup ? selectedSupplierGroup.ten_nhom_ncc : 'Tất cả các nhóm' %></span>
                   <span>▾</span>
                 </button>
@@ -1013,50 +133,50 @@
               <input type="hidden" name="groupId" id="supplierGroupFilterValue" value="<%= filter.groupId || 'all' %>">
               <div class="group-manage-dropdown" id="supplierGroupFilterDropdown">
                 <div class="group-manage-item <%= (!filter.groupId || filter.groupId === 'all') ? 'is-active' : '' %>" data-id="" data-value="all" data-name="Tất cả các nhóm" data-desc="">
-                  <button class="group-manage-option" type="button">Tất cả các nhóm</button>
+                  <button class="group-manage-option kv-button-text" type="button">Tất cả các nhóm</button>
                 </div>
                 <% (supplierGroups || []).forEach(function(group) { %>
                   <div class="group-manage-item <%= filter.groupId === String(group._id) ? 'is-active' : '' %>" data-id="<%= group._id %>" data-value="<%= group._id %>" data-name="<%= group.ten_nhom_ncc || '---' %>" data-desc="<%= group.mo_ta || '' %>">
-                    <button class="group-manage-option" type="button"><%= group.ten_nhom_ncc || '---' %></button>
+                    <button class="group-manage-option kv-button-text" type="button"><%= group.ten_nhom_ncc || '---' %></button>
                     <div class="group-manage-actions">
-                      <button class="group-manage-action-edit" type="button">Sửa</button>
-                      <button class="group-manage-action-delete" type="button">Xóa</button>
+                      <button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>
+                      <button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>
                     </div>
                   </div>
                 <% }) %>
               </div>
             </div>
             <input type="hidden" name="debtDaySort" id="debtDaySortInput" value="<%= filter.debtDaySort || '' %>">
-            <h4 style="margin-top:16px">Sắp xếp theo ngày nợ</h4>
-            <label class="filter-check-row">
+            <h4 class="kv-form-label" style="margin-top:16px">Sắp xếp theo ngày nợ</h4>
+            <label class="filter-check-row kv-form-choice">
               <input type="checkbox" id="debtSortOldest" value="oldest" <%= filter.debtDaySort === 'oldest' ? 'checked' : '' %>>
               <span>Số ngày nợ xa nhất</span>
             </label>
-            <label class="filter-check-row">
+            <label class="filter-check-row kv-form-choice">
               <input type="checkbox" id="debtSortNewest" value="newest" <%= filter.debtDaySort === 'newest' ? 'checked' : '' %>>
               <span>Số ngày nợ gần nhất</span>
             </label>
-            <h4 style="margin-top:16px">Lọc cảnh báo nợ</h4>
-            <label class="filter-check-row">
+            <h4 class="kv-form-label" style="margin-top:16px">Lọc cảnh báo nợ</h4>
+            <label class="filter-check-row kv-form-choice">
               <input type="checkbox" name="warnOnly" value="1" id="warnOnlyCheckbox" <%= filter.warnOnly === '1' ? 'checked' : '' %>>
               <span>Chỉ hiện NCC có cảnh báo</span>
             </label>
             <div class="filter-range-stack">
-              <label>
-                <span>Quá số ngày</span>
-                <input type="number" min="0" step="1" name="warnMinDays" value="<%= filter.warnMinDays || debtWarnDefaultDays || 10 %>">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Quá số ngày</span>
+                <input class="kv-form-control kv-form-control--normal" type="number" min="0" step="1" name="warnMinDays" value="<%= filter.warnMinDays || debtWarnDefaultDays || 10 %>">
               </label>
-              <label>
-                <span>Quá số tiền (VNĐ)</span>
-                <input type="text" inputmode="numeric" class="js-vn-money-filter" name="warnMinAmount" value="<%= typeof formatFilterMoney === 'function' ? formatFilterMoney(filter.warnMinAmount) : (filter.warnMinAmount || '') %>" placeholder="Không giới hạn" autocomplete="off">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Quá số tiền (VNĐ)</span>
+                <input type="text" inputmode="numeric" class="js-vn-money-filter kv-form-control kv-form-control--normal" name="warnMinAmount" value="<%= typeof formatFilterMoney === 'function' ? formatFilterMoney(filter.warnMinAmount) : (filter.warnMinAmount || '') %>" placeholder="Không giới hạn" autocomplete="off">
               </label>
             </div>
           </section>
         </form>
       </aside>
 
-      <section class="store-table-panel supplier-list-panel">
-        <div class="table-wrap">
+      <section class="store-table-panel supplier-list-panel kv-list-content">
+        <div class="table-wrap kv-list-table-scroll">
           <form id="bulkDeleteSuppliersForm" method="post" action="/nha-cung-cap/delete-selected"></form>
           <%
             var supplierSummaryTotals = (suppliers || []).reduce(function(sum, s) {
@@ -1068,7 +188,7 @@
               return sum;
             }, { totalPurchase: 0, totalPaid: 0, totalDebt: 0, totalAdvance: 0, totalFinalDebt: 0 });
           %>
-          <table class="admin-table store-table" data-kv-master="nha-cung-cap">
+          <table class="admin-table store-table kv-table-text" data-kv-master="nha-cung-cap">
             <thead>
               <tr>
                 <th class="check-cell"><input id="selectAllSuppliers" type="checkbox" aria-label="Chọn tất cả"></th>
@@ -1078,7 +198,7 @@
             <tbody>
               <tr class="customer-summary-row">
                 <td class="check-cell"></td>
-                <td colspan="4" style="text-align: right; font-weight: bold; color: #1e293b;">Tổng cộng:</td>
+                <td colspan="4" style="text-align: right; color: #1e293b;">Tổng cộng:</td>
                 <td data-summary-field="tong-mua"><strong><%= Number(supplierSummaryTotals.totalPurchase || 0).toLocaleString('vi-VN') %></strong></td>
                 <td data-summary-field="da-thanh-toan"><strong><%= Number(supplierSummaryTotals.totalPaid || 0).toLocaleString('vi-VN') %></strong></td>
                 <td data-summary-field="tong-no"><strong class="<%= Number(supplierSummaryTotals.totalDebt || 0) > 0 ? 'supplier-money-positive' : (Number(supplierSummaryTotals.totalDebt || 0) < 0 ? 'supplier-money-negative' : '') %>"><%= Number(supplierSummaryTotals.totalDebt || 0).toLocaleString('vi-VN') %></strong></td>
@@ -1121,11 +241,11 @@
                           data-supplier-id="<%= supplier._id %>"
                           aria-label="Cảnh báo nợ quá hạn"
                         >⚠️
-                          <span class="supplier-debt-warn-tip">
-                            NCC có khoản nợ quá hạn <strong><%= Number(supplier.so_ngay_no_xa || 0).toLocaleString('vi-VN') %></strong> ngày.<br>
-                            Tổng nợ còn lại: <strong><%= Number(supplier.tong_no || 0).toLocaleString('vi-VN') %> VNĐ</strong>.<br>
+                          <span class="supplier-debt-warn-tip kv-form-help">
+                            NCC có khoản nợ quá hạn <strong class="kv-table-secondary"><%= Number(supplier.so_ngay_no_xa || 0).toLocaleString('vi-VN') %></strong> ngày.<br>
+                            Tổng nợ còn lại: <strong class="kv-table-secondary"><%= Number(supplier.tong_no || 0).toLocaleString('vi-VN') %> VNĐ</strong>.<br>
                             <% if (supplier.no_xa_nhat_ma_phieu) { %>
-                              Khoản nợ lâu nhất: <strong><%= supplier.no_xa_nhat_ma_phieu %></strong> (<%= Number(supplier.no_xa_nhat_tien || 0).toLocaleString('vi-VN') %> VNĐ).
+                              Khoản nợ lâu nhất: <strong class="kv-table-secondary"><%= supplier.no_xa_nhat_ma_phieu %></strong> (<%= Number(supplier.no_xa_nhat_tien || 0).toLocaleString('vi-VN') %> VNĐ).
                             <% } %>
                           </span>
                         </button>
@@ -1135,7 +255,7 @@
                   <td data-field="tam-ung" class="<%= supplier.metrics_pending ? 'supplier-metrics-loading' : '' %>">
                     <button
                       type="button"
-                      class="supplier-advance-link js-supplier-advance-link"
+                      class="supplier-advance-link js-supplier-advance-link kv-button-text"
                       data-supplier-id="<%= supplier._id %>"
                       data-supplier-code="<%= supplier.ma_ncc || '' %>"
                       data-supplier-name="<%= supplier.ten_ncc || '' %>"
@@ -1154,11 +274,11 @@
           <div class="supplier-pagination">
             <div>Hiển thị <strong><%= pagination.from %>-<%= pagination.to %></strong> / <strong><%= pagination.total %></strong> nhà cung cấp</div>
             <div class="supplier-pagination__actions" aria-label="Phân trang nhà cung cấp">
-              <a class="supplier-page-link <%= pagination.page <= 1 ? 'is-disabled' : '' %>" href="<%= buildSupplierPageUrl(Math.max(1, pagination.page - 1)) %>">‹</a>
+              <a class="supplier-page-link <%= pagination.page <= 1 ? 'is-disabled' : '' %> kv-button-text" href="<%= buildSupplierPageUrl(Math.max(1, pagination.page - 1)) %>">‹</a>
               <% for (var pageNumber = 1; pageNumber <= pagination.totalPages; pageNumber++) { %>
-                <a class="supplier-page-link <%= pageNumber === pagination.page ? 'is-active' : '' %>" href="<%= buildSupplierPageUrl(pageNumber) %>"><%= pageNumber %></a>
+                <a class="supplier-page-link <%= pageNumber === pagination.page ? 'is-active' : '' %> kv-button-text" href="<%= buildSupplierPageUrl(pageNumber) %>"><%= pageNumber %></a>
               <% } %>
-              <a class="supplier-page-link <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %>" href="<%= buildSupplierPageUrl(Math.min(pagination.totalPages, pagination.page + 1)) %>">›</a>
+              <a class="supplier-page-link <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %> kv-button-text" href="<%= buildSupplierPageUrl(Math.min(pagination.totalPages, pagination.page + 1)) %>">›</a>
             </div>
             <div>10 dòng/trang</div>
           </div>
@@ -1169,43 +289,43 @@
     <div id="supplierGroupModalOverlay" class="group-modal-overlay">
     <div class="group-modal">
       <div class="group-modal-header">
-        <h3 id="supplierGroupModalTitle">Sửa nhóm nhà cung cấp</h3>
+        <h3 class="kv-modal-title" id="supplierGroupModalTitle">Sửa nhóm nhà cung cấp</h3>
         <button type="button" class="group-modal-close" id="supplierGroupModalClose">×</button>
       </div>
       <div class="group-modal-body">
-        <label>
-          <span>Tên nhóm</span>
-          <input id="supplierGroupNameInput" type="text" placeholder="Nhập tên nhóm">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Tên nhóm</span>
+          <input class="kv-form-control kv-form-control--normal" id="supplierGroupNameInput" type="text" placeholder="Nhập tên nhóm">
         </label>
-        <label>
-          <span>Ghi chú</span>
-          <input id="supplierGroupDescInput" type="text" placeholder="Nhập ghi chú">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Ghi chú</span>
+          <input class="kv-form-control kv-form-control--normal" id="supplierGroupDescInput" type="text" placeholder="Nhập ghi chú">
         </label>
       </div>
       <div class="page-actions group-modal-footer">
-        <button class="btn btn-light btn-sm" type="button" id="supplierGroupModalCancel">Bỏ qua</button>
-        <button class="btn btn-primary btn-sm" type="button" id="supplierGroupModalSubmit">Lưu</button>
+        <button class="btn btn-light btn-sm kv-button-text" type="button" id="supplierGroupModalCancel">Bỏ qua</button>
+        <button class="btn btn-primary btn-sm kv-button-text" type="button" id="supplierGroupModalSubmit">Lưu</button>
       </div>
     </div>
   </div>
-    <%- include('../partials/address-type-modal', { addressTypeListId: 'addressTypeList' }) %>
-    <%- include('../partials/debt-period-export-modal') %>
+    <%- include('../partials/address-type-modal', { addressTypeListId: 'addressTypeList', useStandardForm: true }) %>
+    <%- include('../partials/debt-period-export-modal', { useStandardForm: true }) %>
 
     <div id="supplierAdvanceModalOverlay" class="supplier-advance-modal-overlay" aria-hidden="true">
       <div class="supplier-advance-modal" role="dialog" aria-modal="true" aria-labelledby="supplierAdvanceModalTitle">
         <div class="supplier-advance-modal__header">
-          <h3 id="supplierAdvanceModalTitle">Phiếu tạm ứng</h3>
+          <h3 class="kv-modal-title" id="supplierAdvanceModalTitle">Phiếu tạm ứng</h3>
           <button type="button" class="supplier-advance-modal__close" id="supplierAdvanceModalClose" aria-label="Đóng">×</button>
         </div>
         <div class="supplier-advance-modal__body">
           <div class="supplier-advance-modal__toolbar">
-            <p class="supplier-advance-modal__desc" id="supplierAdvanceModalDesc">Danh sách phiếu tạm ứng của nhà cung cấp.</p>
+            <p class="supplier-advance-modal__desc kv-form-help kv-text-muted" id="supplierAdvanceModalDesc">Danh sách phiếu tạm ứng của nhà cung cấp.</p>
             <div class="supplier-advance-modal__actions">
-              <button type="button" class="btn btn-primary" id="supplierAdvanceCreateBtn">+ Tạm ứng</button>
+              <button type="button" class="btn btn-primary kv-button-text" id="supplierAdvanceCreateBtn">+ Tạm ứng</button>
             </div>
           </div>
           <div class="supplier-advance-modal__table-wrap">
-            <table class="supplier-advance-modal__table">
+            <table class="supplier-advance-modal__table kv-table-text">
               <thead>
                 <tr>
                   <th>Mã phiếu</th>
@@ -1217,7 +337,7 @@
                   <th>Phương thức</th>
                   <th>Trạng thái</th>
                   <th class="note">Ghi chú</th>
-                  <th class="actions">Thao tác</th>
+                  <th class="actions kv-list-actions">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="supplierAdvanceModalRows">
@@ -1227,7 +347,7 @@
           </div>
         </div>
         <div class="supplier-advance-modal__footer">
-          <button type="button" class="btn" id="supplierAdvanceModalCancel">Đóng</button>
+          <button type="button" class="btn kv-button-text" id="supplierAdvanceModalCancel">Đóng</button>
         </div>
       </div>
     </div>
@@ -1235,50 +355,50 @@
     <div id="supplierAdvanceCreateOverlay" class="supplier-advance-create-overlay" aria-hidden="true">
       <div class="supplier-advance-create-modal" role="dialog" aria-modal="true" aria-labelledby="supplierAdvanceCreateTitle">
         <div class="supplier-advance-create-modal__header">
-          <h3 id="supplierAdvanceCreateTitle">Tạo phiếu tạm ứng</h3>
+          <h3 class="kv-modal-title" id="supplierAdvanceCreateTitle">Tạo phiếu tạm ứng</h3>
           <button type="button" class="supplier-advance-create-modal__close" id="supplierAdvanceCreateClose" aria-label="Đóng">×</button>
         </div>
         <form id="supplierAdvanceCreateForm" class="supplier-advance-create-modal__body">
           <input type="hidden" name="payment_v2" value="true">
-          <p class="supplier-advance-modal__desc" id="supplierAdvanceCreateDesc">Tạm ứng cho nhà cung cấp.</p>
+          <p class="supplier-advance-modal__desc kv-form-help kv-text-muted" id="supplierAdvanceCreateDesc">Tạm ứng cho nhà cung cấp.</p>
           <div class="supplier-advance-create-grid">
-            <label>
-              <span>Ngày lập</span>
-              <input type="datetime-local" name="ngay_lap" id="supplierAdvanceCreateDate" required>
+            <label class="kv-form-group">
+              <span class="kv-form-label">Ngày lập</span>
+              <input class="kv-form-control kv-form-control--normal" type="datetime-local" name="ngay_lap" id="supplierAdvanceCreateDate" required>
             </label>
-            <label>
-              <span>Số tiền tạm ứng</span>
-              <input type="text" inputmode="numeric" name="gia_tri" id="supplierAdvanceCreateAmount" placeholder="0" autocomplete="off" readonly>
+            <label class="kv-form-group">
+              <span class="kv-form-label">Số tiền tạm ứng</span>
+              <input class="kv-form-control kv-form-control--normal" type="text" inputmode="numeric" name="gia_tri" id="supplierAdvanceCreateAmount" placeholder="0" autocomplete="off" readonly>
             </label>
-            <label>
-              <span>Tiền mặt</span>
-              <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[tien_mat]" id="supplierAdvanceCreateCash" class="js-advance-money-input" placeholder="0" autocomplete="off">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Tiền mặt</span>
+              <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[tien_mat]" id="supplierAdvanceCreateCash" class="js-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
             </label>
-            <label>
-              <span>Sổ tiền mặt</span>
-              <select name="chi_tiet_thanh_toan[so_quy_tien_mat_id]" id="supplierAdvanceCreateCashBook">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Sổ tiền mặt</span>
+              <select class="kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]" id="supplierAdvanceCreateCashBook">
                 <option value="">Chọn sổ tiền mặt</option>
               </select>
             </label>
-            <label>
-              <span>Chuyển khoản</span>
-              <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[chuyen_khoan]" id="supplierAdvanceCreateTransfer" class="js-advance-money-input" placeholder="0" autocomplete="off">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Chuyển khoản</span>
+              <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[chuyen_khoan]" id="supplierAdvanceCreateTransfer" class="js-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
             </label>
-            <label>
-              <span>Sổ chuyển khoản</span>
-              <select name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]" id="supplierAdvanceCreateBankBook">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Sổ chuyển khoản</span>
+              <select class="kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]" id="supplierAdvanceCreateBankBook">
                 <option value="">Chọn sổ chuyển khoản</option>
               </select>
             </label>
-            <label class="full">
-              <span>Ghi chú</span>
-              <textarea name="ghi_chu" id="supplierAdvanceCreateNote" placeholder="Ghi chú tạm ứng"></textarea>
+            <label class="full kv-form-group">
+              <span class="kv-form-label">Ghi chú</span>
+              <textarea class="kv-form-control kv-form-control--textarea" name="ghi_chu" id="supplierAdvanceCreateNote" placeholder="Ghi chú tạm ứng"></textarea>
             </label>
           </div>
         </form>
         <div class="supplier-advance-create-modal__footer">
-          <button type="button" class="btn" id="supplierAdvanceCreateCancel">Bỏ qua</button>
-          <button type="button" class="btn btn-primary" id="supplierAdvanceCreateSubmit">Lưu tạm ứng</button>
+          <button type="button" class="btn kv-button-text" id="supplierAdvanceCreateCancel">Bỏ qua</button>
+          <button type="button" class="btn btn-primary kv-button-text" id="supplierAdvanceCreateSubmit">Lưu tạm ứng</button>
         </div>
       </div>
     </div>
@@ -1287,8 +407,8 @@
       <div class="supplier-advance-offset-modal" role="dialog" aria-modal="true" aria-labelledby="supplierAdvanceOffsetTitle">
         <div class="supplier-advance-create-modal__header">
           <div>
-            <h3 id="supplierAdvanceOffsetTitle">Cấn trừ tạm ứng</h3>
-            <p class="supplier-advance-modal__desc" id="supplierAdvanceOffsetDesc" style="margin-top:4px">Cấn trừ vào phiếu nhập.</p>
+            <h3 class="kv-modal-title" id="supplierAdvanceOffsetTitle">Cấn trừ tạm ứng</h3>
+            <p class="supplier-advance-modal__desc kv-form-help kv-text-muted" id="supplierAdvanceOffsetDesc" style="margin-top:4px">Cấn trừ vào phiếu nhập.</p>
           </div>
           <button type="button" class="supplier-advance-create-modal__close" id="supplierAdvanceOffsetClose" aria-label="Đóng">×</button>
         </div>
@@ -1296,50 +416,50 @@
           <input type="hidden" id="supplierAdvanceOffsetAllocationsJson" value="[]">
           <div class="supplier-advance-offset-body">
             <div class="supplier-advance-create-grid">
-              <label>
-                <span>Phiếu tạm ứng</span>
-                <input type="text" id="supplierAdvanceOffsetCode" readonly>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Phiếu tạm ứng</span>
+                <input class="kv-form-control kv-form-control--normal" type="text" id="supplierAdvanceOffsetCode" readonly>
               </label>
-              <label>
-                <span>Còn lại tạm ứng</span>
-                <input type="text" id="supplierAdvanceOffsetRemain" readonly>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Còn lại tạm ứng</span>
+                <input class="kv-form-control kv-form-control--normal" type="text" id="supplierAdvanceOffsetRemain" readonly>
               </label>
-              <label>
-                <span>Ngày lập</span>
-                <input type="datetime-local" id="supplierAdvanceOffsetDate">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Ngày lập</span>
+                <input class="kv-form-control kv-form-control--normal" type="datetime-local" id="supplierAdvanceOffsetDate">
               </label>
-              <label>
-                <span>Số tiền cấn trừ</span>
-                <input type="text" inputmode="numeric" id="supplierAdvanceOffsetAmount" placeholder="0" autocomplete="off" readonly>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Số tiền cấn trừ</span>
+                <input class="kv-form-control kv-form-control--normal" type="text" inputmode="numeric" id="supplierAdvanceOffsetAmount" placeholder="0" autocomplete="off" readonly>
               </label>
-              <label>
-                <span>Tiền mặt</span>
-                <input type="text" inputmode="numeric" id="supplierAdvanceOffsetCash" class="js-advance-money-input" placeholder="0" autocomplete="off">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Tiền mặt</span>
+                <input type="text" inputmode="numeric" id="supplierAdvanceOffsetCash" class="js-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
               </label>
-              <label>
-                <span>Sổ tiền mặt</span>
-                <select id="supplierAdvanceOffsetCashBook">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Sổ tiền mặt</span>
+                <select class="kv-form-control kv-form-control--normal" id="supplierAdvanceOffsetCashBook">
                   <option value="">Chọn sổ tiền mặt</option>
                 </select>
               </label>
-              <label>
-                <span>Chuyển khoản</span>
-                <input type="text" inputmode="numeric" id="supplierAdvanceOffsetTransfer" class="js-advance-money-input" placeholder="0" autocomplete="off">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Chuyển khoản</span>
+                <input type="text" inputmode="numeric" id="supplierAdvanceOffsetTransfer" class="js-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
               </label>
-              <label>
-                <span>Sổ chuyển khoản</span>
-                <select id="supplierAdvanceOffsetBankBook">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Sổ chuyển khoản</span>
+                <select class="kv-form-control kv-form-control--normal" id="supplierAdvanceOffsetBankBook">
                   <option value="">Chọn sổ chuyển khoản</option>
                 </select>
               </label>
-              <label class="full">
-                <span>Ghi chú</span>
-                <textarea id="supplierAdvanceOffsetNote" placeholder="Ghi chú cấn trừ"></textarea>
+              <label class="full kv-form-group">
+                <span class="kv-form-label">Ghi chú</span>
+                <textarea class="kv-form-control kv-form-control--textarea" id="supplierAdvanceOffsetNote" placeholder="Ghi chú cấn trừ"></textarea>
               </label>
             </div>
-            <p class="supplier-advance-offset-hint">Số tiền sẽ tự phân bổ vào các phiếu nhập gần nhất. Có thể sửa số tiền từng phiếu.</p>
-            <div class="supplier-pay-table-wrap table-wrap supplier-advance-offset-table-wrap">
-              <table class="admin-table warehouse-table supplier-advance-offset-table">
+            <p class="supplier-advance-offset-hint kv-form-help kv-text-muted">Số tiền sẽ tự phân bổ vào các phiếu nhập gần nhất. Có thể sửa số tiền từng phiếu.</p>
+            <div class="supplier-pay-table-wrap table-wrap supplier-advance-offset-table-wrap kv-list-table-scroll">
+              <table class="admin-table warehouse-table supplier-advance-offset-table kv-table-text">
                 <thead>
                   <tr>
                     <th>Mã chứng từ</th>
@@ -1354,7 +474,7 @@
                 <tbody id="supplierAdvanceOffsetRows">
                   <tr>
                     <td colspan="7">
-                      <div class="supplier-pay-empty">
+                      <div class="supplier-pay-empty kv-body-text">
                         <span>Đang tải phiếu nhập...</span>
                       </div>
                     </td>
@@ -1378,8 +498,8 @@
           </div>
         </form>
         <div class="supplier-advance-create-modal__footer">
-          <button type="button" class="btn" id="supplierAdvanceOffsetCancel">Bỏ qua</button>
-          <button type="button" class="btn btn-primary" id="supplierAdvanceOffsetSubmit">Lưu cấn trừ</button>
+          <button type="button" class="btn kv-button-text" id="supplierAdvanceOffsetCancel">Bỏ qua</button>
+          <button type="button" class="btn btn-primary kv-button-text" id="supplierAdvanceOffsetSubmit">Lưu cấn trừ</button>
         </div>
       </div>
     </div>
@@ -1387,65 +507,67 @@
     <div id="supplierAdvanceRefundOverlay" class="supplier-advance-action-overlay" aria-hidden="true">
       <div class="supplier-advance-create-modal" role="dialog" aria-modal="true" aria-labelledby="supplierAdvanceRefundTitle">
         <div class="supplier-advance-create-modal__header">
-          <h3 id="supplierAdvanceRefundTitle">Hoàn tiền tạm ứng</h3>
+          <h3 class="kv-modal-title" id="supplierAdvanceRefundTitle">Hoàn tiền tạm ứng</h3>
           <button type="button" class="supplier-advance-create-modal__close" id="supplierAdvanceRefundClose" aria-label="Đóng">×</button>
         </div>
         <form id="supplierAdvanceRefundForm" class="supplier-advance-create-modal__body">
           <input type="hidden" name="payment_v2" value="true">
-          <p class="supplier-advance-modal__desc" id="supplierAdvanceRefundDesc">Tạo phiếu thu hoàn tạm ứng.</p>
+          <p class="supplier-advance-modal__desc kv-form-help kv-text-muted" id="supplierAdvanceRefundDesc">Tạo phiếu thu hoàn tạm ứng.</p>
           <div class="supplier-advance-create-grid">
-            <label>
-              <span>Phiếu tạm ứng</span>
-              <input type="text" id="supplierAdvanceRefundCode" readonly>
+            <label class="kv-form-group">
+              <span class="kv-form-label">Phiếu tạm ứng</span>
+              <input class="kv-form-control kv-form-control--normal" type="text" id="supplierAdvanceRefundCode" readonly>
             </label>
-            <label>
-              <span>Còn lại</span>
-              <input type="text" id="supplierAdvanceRefundRemain" readonly>
+            <label class="kv-form-group">
+              <span class="kv-form-label">Còn lại</span>
+              <input class="kv-form-control kv-form-control--normal" type="text" id="supplierAdvanceRefundRemain" readonly>
             </label>
-            <label>
-              <span>Ngày lập</span>
-              <input type="datetime-local" id="supplierAdvanceRefundDate" required>
+            <label class="kv-form-group">
+              <span class="kv-form-label">Ngày lập</span>
+              <input class="kv-form-control kv-form-control--normal" type="datetime-local" id="supplierAdvanceRefundDate" required>
             </label>
-            <label>
-              <span>Số tiền hoàn</span>
-              <input type="text" inputmode="numeric" id="supplierAdvanceRefundAmount" placeholder="0" autocomplete="off" readonly>
+            <label class="kv-form-group">
+              <span class="kv-form-label">Số tiền hoàn</span>
+              <input class="kv-form-control kv-form-control--normal" type="text" inputmode="numeric" id="supplierAdvanceRefundAmount" placeholder="0" autocomplete="off" readonly>
             </label>
-            <label>
-              <span>Tiền mặt</span>
-              <input type="text" inputmode="numeric" id="supplierAdvanceRefundCash" class="js-advance-money-input" placeholder="0" autocomplete="off">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Tiền mặt</span>
+              <input type="text" inputmode="numeric" id="supplierAdvanceRefundCash" class="js-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
             </label>
-            <label>
-              <span>Sổ tiền mặt</span>
-              <select id="supplierAdvanceRefundCashBook">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Sổ tiền mặt</span>
+              <select class="kv-form-control kv-form-control--normal" id="supplierAdvanceRefundCashBook">
                 <option value="">Chọn sổ tiền mặt</option>
               </select>
             </label>
-            <label>
-              <span>Chuyển khoản</span>
-              <input type="text" inputmode="numeric" id="supplierAdvanceRefundTransfer" class="js-advance-money-input" placeholder="0" autocomplete="off">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Chuyển khoản</span>
+              <input type="text" inputmode="numeric" id="supplierAdvanceRefundTransfer" class="js-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
             </label>
-            <label>
-              <span>Sổ chuyển khoản</span>
-              <select id="supplierAdvanceRefundBankBook">
+            <label class="kv-form-group">
+              <span class="kv-form-label">Sổ chuyển khoản</span>
+              <select class="kv-form-control kv-form-control--normal" id="supplierAdvanceRefundBankBook">
                 <option value="">Chọn sổ chuyển khoản</option>
               </select>
             </label>
-            <label class="full">
-              <span>Ghi chú</span>
-              <textarea id="supplierAdvanceRefundNote" placeholder="Ghi chú hoàn tiền"></textarea>
+            <label class="full kv-form-group">
+              <span class="kv-form-label">Ghi chú</span>
+              <textarea class="kv-form-control kv-form-control--textarea" id="supplierAdvanceRefundNote" placeholder="Ghi chú hoàn tiền"></textarea>
             </label>
           </div>
         </form>
         <div class="supplier-advance-create-modal__footer">
-          <button type="button" class="btn" id="supplierAdvanceRefundCancel">Bỏ qua</button>
-          <button type="button" class="btn btn-primary" id="supplierAdvanceRefundSubmit">Lưu hoàn tiền</button>
+          <button type="button" class="btn kv-button-text" id="supplierAdvanceRefundCancel">Bỏ qua</button>
+          <button type="button" class="btn btn-primary kv-button-text" id="supplierAdvanceRefundSubmit">Lưu hoàn tiền</button>
         </div>
       </div>
     </div>
   </div>
   <%- include('../partials/global-loading') %>
   <script id="supplierGroupsSeed" type="application/json"><%- JSON.stringify(supplierGroups || []) %></script>
-  <script id="addressTypesSeed" type="application/json"><%- JSON.stringify(addressTypes || []) %></script>
+  <script id="addressTypesSeed" type="application/json"><%- JSON.stringify(addressTypes || []).replace(/</g, '\\u003c') %></script>
+  <script id="addressTypeManagementSeed" type="application/json"><%- JSON.stringify(typeof addressTypeManagement !== 'undefined' ? addressTypeManagement : []).replace(/</g, '\\u003c') %></script>
+  <script id="addressTypesAllSeed" type="application/json"><%- JSON.stringify(typeof addressTypesAll !== 'undefined' ? addressTypesAll : []).replace(/</g, '\\u003c') %></script>
   <script src="/javascripts/global-loading.js"></script>
   <script src="/js/debt-period-export.js"></script>
   <script src="/js/kv-inline-detail.js"></script>
@@ -1521,7 +643,32 @@
       });
 
       document.addEventListener('submit', function(event) {
+        if (event.target.id === 'bulkDeleteSuppliersForm') {
+          var selectedCount = document.querySelectorAll('.supplier-checkbox:checked').length;
+          if (!selectedCount) {
+            event.preventDefault();
+            alert('Vui lòng chọn ít nhất một nhà cung cấp.');
+            return;
+          }
+          if (!confirm('Xử lý ' + selectedCount + ' nhà cung cấp đã chọn? Nhà cung cấp chưa từng sử dụng sẽ bị xóa vĩnh viễn; nhà cung cấp đã có lịch sử và hoàn tất nghĩa vụ sẽ được ngừng hoạt động. Nhà cung cấp còn nghĩa vụ sẽ được giữ nguyên và hiển thị lý do.')) event.preventDefault();
+          return;
+        }
+        if (event.target.hasAttribute('data-supplier-lifecycle-form')) {
+          var lifecycleButton = document.querySelector('[data-supplier-lifecycle-action][form="' + event.target.id + '"]');
+          if (!lifecycleButton || lifecycleButton.disabled || !confirm(lifecycleButton.getAttribute('data-confirm') || '')) event.preventDefault();
+          return;
+        }
         if (!event.target.classList.contains('supplier-inline-edit-form')) return;
+        var statusSelect = event.target.querySelector('select[data-supplier-original-status]');
+        if (statusSelect && !statusSelect.disabled && statusSelect.value !== statusSelect.getAttribute('data-supplier-original-status')) {
+          var confirmation = statusSelect.value === 'inactive'
+            ? 'Bạn có chắc muốn ngừng hoạt động nhà cung cấp này? Toàn bộ chứng từ và lịch sử được giữ nguyên. Hệ thống sẽ kiểm tra nghĩa vụ của tất cả cửa hàng liên quan trước khi thực hiện.'
+            : 'Bạn có chắc muốn kích hoạt lại nhà cung cấp này?';
+          if (!confirm(confirmation)) {
+            event.preventDefault();
+            return;
+          }
+        }
         showSupplierEditError(event.target, null);
         if (window.showGlobalLoading && window.showGlobalLoading('Đang lưu thông tin nhà cung cấp...') === false) {
           event.preventDefault();
@@ -1703,13 +850,13 @@
         button.className = 'supplier-debt-warn-btn js-supplier-debt-warn';
         button.setAttribute('data-supplier-id', metric.id || row.dataset.supplierId || '');
         button.setAttribute('aria-label', 'Cảnh báo nợ quá hạn');
-        button.innerHTML = '&#9888;<span class="supplier-debt-warn-tip">NCC có khoản nợ quá hạn <strong>' +
+        button.innerHTML = '&#9888;<span class="supplier-debt-warn-tip kv-form-help">NCC có khoản nợ quá hạn <strong class="kv-table-secondary">' +
           formatSupplierMoney(metric.so_ngay_no_xa || 0) +
-          '</strong> ngày.<br>Tổng nợ còn lại: <strong>' +
+          '</strong> ngày.<br>Tổng nợ còn lại: <strong class="kv-table-secondary">' +
           formatSupplierMoney(metric.tong_no || 0) +
           ' VNĐ</strong>.' +
           (metric.no_xa_nhat_ma_phieu
-            ? '<br>Khoản nợ lâu nhất: <strong>' + escapeHtml(metric.no_xa_nhat_ma_phieu) + '</strong> (' + formatSupplierMoney(metric.no_xa_nhat_tien || 0) + ' VNĐ).'
+            ? '<br>Khoản nợ lâu nhất: <strong class="kv-table-secondary">' + escapeHtml(metric.no_xa_nhat_ma_phieu) + '</strong> (' + formatSupplierMoney(metric.no_xa_nhat_tien || 0) + ' VNĐ).'
             : '') +
           '</span>';
         wrap.appendChild(button);
@@ -1957,11 +1104,11 @@
               ? ('<div class="supplier-advance-action-menu">' +
                   '<button type="button" class="supplier-advance-more-btn" data-advance-menu-toggle aria-label="Thao tác" aria-expanded="false">⋯</button>' +
                   '<div class="supplier-advance-action-dropdown" role="menu">' +
-                    '<button type="button" class="supplier-advance-menu-item js-advance-offset" role="menuitem"' +
+                    '<button type="button" class="supplier-advance-menu-item js-advance-offset kv-button-text" role="menuitem"' +
                       ' data-advance-id="' + escapeAdvanceHtml(row.id) + '"' +
                       ' data-advance-code="' + escapeAdvanceHtml(row.ma_phieu || '') + '"' +
                       ' data-advance-remain="' + escapeAdvanceHtml(remain) + '">Cấn trừ</button>' +
-                    '<button type="button" class="supplier-advance-menu-item js-advance-refund" role="menuitem"' +
+                    '<button type="button" class="supplier-advance-menu-item js-advance-refund kv-button-text" role="menuitem"' +
                       ' data-advance-id="' + escapeAdvanceHtml(row.id) + '"' +
                       ' data-advance-code="' + escapeAdvanceHtml(row.ma_phieu || '') + '"' +
                       ' data-advance-remain="' + escapeAdvanceHtml(remain) + '">Hoàn tiền</button>' +
@@ -1978,7 +1125,7 @@
               '<td>' + escapeAdvanceHtml(row.phuong_thuc_text || '---') + '</td>' +
               '<td>' + escapeAdvanceHtml(row.trang_thai_text || '---') + '</td>' +
               '<td class="note" title="' + escapeAdvanceHtml(note) + '">' + escapeAdvanceHtml(note) + '</td>' +
-              '<td class="actions">' + actions + '</td>' +
+              '<td class="actions kv-list-actions">' + actions + '</td>' +
             '</tr>';
           }).join('');
         }
@@ -2214,7 +1361,7 @@
         function renderOffsetPurchaseRows(rows) {
           if (!offsetRowsEl) return;
           if (!rows || !rows.length) {
-            offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="supplier-pay-empty"><span>Không có phiếu nhập còn nợ</span></div></td></tr>';
+            offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="supplier-pay-empty kv-body-text"><span>Không có phiếu nhập còn nợ</span></div></td></tr>';
             if (offsetFootEl) offsetFootEl.style.display = 'none';
             return;
           }
@@ -2222,15 +1369,15 @@
             var debt = Math.max(0, Number(item.con_no || 0));
             return '<tr class="js-advance-offset-row" data-debt="' + escapeAdvanceHtml(debt) + '">' +
               '<td class="supplier-advance-offset-code-cell">' +
-                '<span class="supplier-advance-offset-code">' + escapeAdvanceHtml(item.ma_phieu_nhap || '---') + '</span>' +
-                '<span class="supplier-advance-offset-type">Phiếu nhập</span>' +
+                '<span class="supplier-advance-offset-code kv-table-text">' + escapeAdvanceHtml(item.ma_phieu_nhap || '---') + '</span>' +
+                '<span class="supplier-advance-offset-type kv-table-secondary kv-text-secondary">Phiếu nhập</span>' +
               '</td>' +
               '<td>' + escapeAdvanceHtml(formatOffsetDateTime(item.ngay_nhap)) + '</td>' +
               '<td class="text-right">' + formatSupplierMoney(item.can_tra_ncc) + '</td>' +
               '<td class="text-right">' + formatSupplierMoney(item.da_tra_ncc) + '</td>' +
               '<td class="text-right">' + formatSupplierMoney(debt) + '</td>' +
               '<td class="text-right">' +
-                '<input class="supplier-pay-row-input js-advance-offset-row-paid" inputmode="numeric" autocomplete="off" value="0"' +
+                '<input class="supplier-pay-row-input js-advance-offset-row-paid kv-form-control kv-form-control--compact" inputmode="numeric" autocomplete="off" value="0"' +
                   ' data-purchase-id="' + escapeAdvanceHtml(item.id) + '"' +
                   ' data-purchase-code="' + escapeAdvanceHtml(item.ma_phieu_nhap || '') + '"' +
                   ' data-debt="' + escapeAdvanceHtml(debt) + '">' +
@@ -2264,7 +1411,7 @@
           if (offsetCashBook) offsetCashBook.disabled = true;
           if (offsetBankBook) offsetBankBook.disabled = true;
           if (offsetRowsEl) {
-            offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="supplier-pay-empty"><span>Đang tải phiếu nhập...</span></div></td></tr>';
+            offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="supplier-pay-empty kv-body-text"><span>Đang tải phiếu nhập...</span></div></td></tr>';
           }
           if (offsetFootEl) offsetFootEl.style.display = 'none';
           if (offsetOverlay) {
@@ -2305,7 +1452,7 @@
             })
             .catch(function(error) {
               if (offsetRowsEl) {
-                offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="supplier-pay-empty"><span>' +
+                offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="supplier-pay-empty kv-body-text"><span>' +
                   escapeAdvanceHtml(error.message || 'Không tải được phiếu nhập') +
                   '</span></div></td></tr>';
               }
@@ -2711,7 +1858,7 @@
           if (!url) return;
           pane.removeAttribute('data-lazy-loaded');
           pane.setAttribute('data-lazy-loading', '1');
-          pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder">Đang tải dữ liệu...</div>';
+          pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder kv-body-text kv-text-muted">Đang tải dữ liệu...</div>';
           var requestUrl = new URL(url, window.location.origin);
           new URLSearchParams(window.location.search).forEach(function(value, key) {
             if (!requestUrl.searchParams.has(key)) requestUrl.searchParams.append(key, value);
@@ -2733,7 +1880,7 @@
               applySupplierDebtRowWarnings(pane);
             })
             .catch(function(err) {
-              pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder">Không tải được dữ liệu. Vui lòng thử lại.</div>';
+              pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder kv-body-text kv-text-muted">Không tải được dữ liệu. Vui lòng thử lại.</div>';
               console.warn('[SUPPLIER_LAZY_TAB]', err && err.message ? err.message : err);
             })
             .finally(function() {
@@ -3266,7 +2413,7 @@
         var rows = [];
         rows.push(
           '<div class="group-manage-item ' + ((selectedValue === 'all' || !selectedValue) ? 'is-active' : '') + '" data-id="" data-value="all" data-name="Tất cả các nhóm" data-desc="">' +
-            '<button class="group-manage-option" type="button">Tất cả các nhóm</button>' +
+            '<button class="group-manage-option kv-button-text" type="button">Tất cả các nhóm</button>' +
           '</div>'
         );
         groups.forEach(function(group) {
@@ -3274,10 +2421,10 @@
           var isActive = id === String(selectedValue || '');
           rows.push(
             '<div class="group-manage-item ' + (isActive ? 'is-active' : '') + '" data-id="' + id + '" data-value="' + id + '" data-name="' + (group.ten_nhom_ncc || '').replace(/"/g, '&quot;') + '" data-desc="' + (group.mo_ta || '').replace(/"/g, '&quot;') + '">' +
-              '<button class="group-manage-option" type="button">' + (group.ten_nhom_ncc || '') + '</button>' +
+              '<button class="group-manage-option kv-button-text" type="button">' + (group.ten_nhom_ncc || '') + '</button>' +
               '<div class="group-manage-actions">' +
-                '<button class="group-manage-action-edit" type="button">Sửa</button>' +
-                '<button class="group-manage-action-delete" type="button">Xóa</button>' +
+                '<button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>' +
+                '<button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>' +
               '</div>' +
             '</div>'
           );
@@ -3506,7 +2653,7 @@
 
         var wrapper = document.createElement('div');
         wrapper.className = 'address-combobox';
-        wrapper.innerHTML = '<input class="address-combobox-input" type="text" autocomplete="off"><button class="address-combobox-toggle" type="button" aria-label="Mở danh sách">▾</button><div class="address-combobox-menu"></div>';
+        wrapper.innerHTML = '<input class="address-combobox-input kv-form-control" type="text" autocomplete="off"><button class="address-combobox-toggle" type="button" aria-label="Mở danh sách">▾</button><div class="address-combobox-menu"></div>';
         select.parentNode.insertBefore(wrapper, select.nextSibling);
 
         var input = wrapper.querySelector('.address-combobox-input');
@@ -3530,7 +2677,7 @@
           }).slice(0, 80);
           menu.innerHTML = rows.length
             ? rows.map(function(option) {
-              return '<button type="button" class="address-combobox-option" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>';
+              return '<button type="button" class="address-combobox-option kv-button-text" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>';
             }).join('')
             : '<div class="address-combobox-empty">Không có dữ liệu phù hợp</div>';
         }
@@ -3650,182 +2797,12 @@
         });
       }
 
-      function isDefaultAddressTypeCode(value) {
-        return String(value || '').toLowerCase() === 'khac';
-      }
-
-      function setAddressTypeFormMode(mode, item) {
-        addressTypeMode = mode === 'edit' ? 'edit' : 'add';
-        activeAddressTypeItem = item || null;
-        if (addressTypeModalTitle) addressTypeModalTitle.textContent = addressTypeMode === 'edit' ? 'Sửa loại địa chỉ' : 'Thêm loại địa chỉ';
-        if (addressTypeModalSubmit) addressTypeModalSubmit.textContent = addressTypeMode === 'edit' ? 'Lưu' : 'Thêm';
-        if (addressTypeNameInput) addressTypeNameInput.value = activeAddressTypeItem ? (activeAddressTypeItem.getAttribute('data-name') || '') : '';
-        if (addressTypeCodeInput) {
-          addressTypeCodeInput.value = activeAddressTypeItem ? (activeAddressTypeItem.getAttribute('data-code') || '') : '';
-          if (addressTypeMode === 'edit') {
-            addressTypeCodeInput.setAttribute('disabled', 'disabled');
-          } else {
-            addressTypeCodeInput.removeAttribute('disabled');
-          }
-        }
-        if (addressTypeNameInput) addressTypeNameInput.focus();
-      }
-
-      function renderAddressTypeSelects(selectedCode) {
-        var types = window.__addressTypes || [];
-        document.querySelectorAll('.js-address-type-select').forEach(function(select) {
-          var current = selectedCode || select.value || 'khac';
-          var html = '<option value="khac">Khác</option>';
-          types.forEach(function(type) {
-            if (isDefaultAddressTypeCode(type.ma_loai)) return;
-            html += '<option value="' + escapeHtml(type.ma_loai || '') + '">' + escapeHtml(type.ten_loai || '') + '</option>';
-          });
-          select.innerHTML = html;
-          select.value = types.some(function(type) { return String(type.ma_loai) === String(current); }) || current === 'khac'
-            ? current
-            : 'khac';
-        });
-      }
-
+      var addressTypeManager = window.createAddressTypeLifecycleManager({ basePath: '/nha-cung-cap/address-types', listId: 'addressTypeList', canManage: <%- JSON.stringify(typeof canManageAddressTypes !== 'undefined' ? canManageAddressTypes : Boolean(user && user.trang_thai === 'active' && ['admin', 'super_admin'].includes(user.vai_tro))) %> });
+      function renderAddressTypeSelects(selectedCode) { addressTypeManager.renderSelects(selectedCode); }
       function syncAddressTypesFromDetail(root) {
-        var scope = root || document;
-        if (!Array.isArray(window.__addressTypes)) window.__addressTypes = [];
-        var known = {};
-        (window.__addressTypes || []).forEach(function(type) {
-          known[String(type.ma_loai || '')] = true;
-        });
-        scope.querySelectorAll('.js-address-type-select option').forEach(function(option) {
-          var code = String(option.value || '').trim();
-          if (!code || known[code]) return;
-          known[code] = true;
-          window.__addressTypes.push({
-            _id: '',
-            ma_loai: code,
-            ten_loai: option.textContent || code
-          });
-        });
+        if (!addressTypeManager) return;
+        addressTypeManager.sync(root); addressTypeManager.renderSelects(null, root);
       }
-
-      function bindAddressTypeRows() {
-        if (!addressTypeList) return;
-        Array.prototype.slice.call(addressTypeList.querySelectorAll('.address-type-row')).forEach(function(row) {
-          var editBtn = row.querySelector('.js-address-type-edit');
-          var deleteBtn = row.querySelector('.js-address-type-delete');
-          if (editBtn) {
-            editBtn.addEventListener('click', function() {
-              if (isDefaultAddressTypeCode(row.getAttribute('data-code'))) {
-                alert('Không thể sửa loại địa chỉ mặc định.');
-                return;
-              }
-              setAddressTypeFormMode('edit', row);
-            });
-          }
-          if (deleteBtn) {
-            deleteBtn.addEventListener('click', function() {
-              var id = row.getAttribute('data-id') || '';
-              if (isDefaultAddressTypeCode(row.getAttribute('data-code'))) {
-                alert('Không thể xóa loại địa chỉ mặc định.');
-                return;
-              }
-              if (!id) return;
-              if (!confirm('Xóa loại địa chỉ này? Các địa chỉ đang dùng sẽ chuyển về Khác.')) return;
-              requestAddressTypes('/nha-cung-cap/address-types/' + id + '/delete', {}, 'khac');
-            });
-          }
-        });
-      }
-
-      function renderAddressTypeList() {
-        if (!addressTypeList) return;
-        var types = window.__addressTypes || [];
-        if (!types.length) {
-          addressTypeList.innerHTML = '<div class="empty-cell">Chưa có loại địa chỉ.</div>';
-          return;
-        }
-        addressTypeList.innerHTML = types.map(function(type) {
-          var isDefault = isDefaultAddressTypeCode(type.ma_loai);
-          return '<div class="address-type-row' + (isDefault ? ' is-default' : '') + '" data-id="' + escapeHtml(type._id || '') + '" data-code="' + escapeHtml(type.ma_loai || '') + '" data-name="' + escapeHtml(type.ten_loai || '') + '">' +
-            '<div><div class="address-type-name">' + escapeHtml(type.ten_loai || '') + '</div><div class="address-type-code">' + escapeHtml(type.ma_loai || '') + '</div></div>' +
-            '<div class="address-type-actions">' +
-              (isDefault ? '<span class="address-type-badge">Mặc định</span>' : '<button class="btn btn-light btn-sm js-address-type-edit" type="button">Sửa</button><button class="btn btn-danger btn-sm js-address-type-delete" type="button">Xóa</button>') +
-            '</div>' +
-          '</div>';
-        }).join('');
-        bindAddressTypeRows();
-      }
-
-      function openAddressTypeModal() {
-        renderAddressTypeList();
-        if (addressTypeModalOverlay) addressTypeModalOverlay.classList.add('is-open');
-        setAddressTypeFormMode('add', null);
-      }
-
-      function closeAddressTypeModal() {
-        if (addressTypeModalOverlay) addressTypeModalOverlay.classList.remove('is-open');
-      }
-
-      function requestAddressTypes(url, payload, selectedCode) {
-        var formBody = Object.keys(payload).map(function(key) {
-          return encodeURIComponent(key) + '=' + encodeURIComponent(payload[key]);
-        }).join('&');
-
-        fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-            'X-Requested-With': 'XMLHttpRequest',
-            'Accept': 'application/json'
-          },
-          body: formBody
-        })
-          .then(function(response) {
-            return response.json().catch(function() {
-              return { success: false, message: 'Server không trả về JSON hợp lệ.' };
-            });
-          })
-          .then(function(data) {
-            if (!data || !data.success) {
-              alert((data && data.message) || 'Không thể xử lý loại địa chỉ.');
-              return;
-            }
-            if (Array.isArray(data.addressTypes)) window.__addressTypes = data.addressTypes;
-            renderAddressTypeList();
-            renderAddressTypeSelects(data.selectedCode || selectedCode || '');
-            setAddressTypeFormMode('add', null);
-          })
-          .catch(function(error) {
-            alert((error && error.message) || 'Có lỗi khi xử lý loại địa chỉ.');
-          });
-      }
-
-      document.addEventListener('click', function(ev) {
-        if (!ev.target.closest('.js-open-address-type-modal')) return;
-        ev.preventDefault();
-        openAddressTypeModal();
-      });
-      if (addressTypeModalClose) addressTypeModalClose.addEventListener('click', closeAddressTypeModal);
-      if (addressTypeModalCancel) addressTypeModalCancel.addEventListener('click', closeAddressTypeModal);
-      if (addressTypeModalSubmit) {
-        addressTypeModalSubmit.addEventListener('click', function() {
-          if (!addressTypeNameInput || !addressTypeNameInput.value.trim()) {
-            alert('Vui lòng nhập tên loại địa chỉ.');
-            return;
-          }
-          if (addressTypeMode === 'edit') {
-            var typeId = activeAddressTypeItem ? activeAddressTypeItem.getAttribute('data-id') : '';
-            if (!typeId) return alert('Vui lòng chọn loại địa chỉ cần sửa.');
-            requestAddressTypes('/nha-cung-cap/address-types/' + typeId + '/update', {
-              ten_loai: addressTypeNameInput.value.trim()
-            }, activeAddressTypeItem.getAttribute('data-code') || '');
-            return;
-          }
-          requestAddressTypes('/nha-cung-cap/address-types/add', {
-            ten_loai: addressTypeNameInput.value.trim(),
-            ma_loai: addressTypeCodeInput && addressTypeCodeInput.value ? addressTypeCodeInput.value.trim() : ''
-          }, '');
-        });
-      }
-      renderAddressTypeSelects();
       initGhnAddressSelects(document);
 
       function submitSupplierAddressForm(action, formId, confirmMessage) {

@@ -176,8 +176,9 @@
       }
     }
   </style>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body>
+<body class="kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
   <main class="page">
     <div class="bar"><h1>Đối tác giao hàng</h1><div class="bar-actions"><button class="btn primary" onclick="openModal()"><i class="fa-solid fa-plus"></i> Đối tác</button><a class="btn" href="/doi-tac-giao-hang/export.xlsx"><i class="fa-solid fa-file-export"></i> Xuất file</a><button type="button" class="btn partner-delete-btn" onclick="deactivateSelectedPartners(event)"><i class="fa-regular fa-trash-can"></i> Xóa</button></div></div>

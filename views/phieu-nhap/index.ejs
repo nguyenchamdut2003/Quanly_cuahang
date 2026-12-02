@@ -55,13 +55,37 @@
     .po-footer select{height:24px;border:1px solid #cfd8e3;border-radius:8px;background:#fff;padding:0 22px 0 8px;font-size:12px}
     @media(max-width:1100px){.po-shell{padding:12px;grid-template-columns:220px minmax(0,1fr)}}
   </style>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
 </head>
-<body>
+<body class="kv-store-list-ui kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
   <form id="poFilterForm" method="GET" action="/phieu-nhap" class="po-page">
-    <div class="po-shell">
-      <aside class="po-sidebar">
-        <h1 class="po-title">Nhập hàng</h1>
+    <div class="po-toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Phiếu nhập</h1>
+          <div class="po-search kv-list-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu nhập">
+            <button type="submit"><i class="fa-solid fa-sliders"></i></button>
+          </div>
+          <div class="toolbar-actions">
+            <a class="kv-btn primary" href="/phieu-nhap/create"><i class="fa-solid fa-plus"></i> Nhập hàng</a>
+            <a class="kv-btn" href="/phieu-nhap/export.csv"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></a>
+            <button type="button" class="tool-icon"><i class="fa-solid fa-list"></i></button>
+            <button type="button" class="tool-icon"><i class="fa-solid fa-gear"></i></button>
+            <button type="button" class="tool-icon"><i class="fa-regular fa-circle-question"></i></button>
+          </div>
+        </div>
+
+    <div class="po-shell kv-list-layout">
+      <aside class="po-sidebar kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/phieu-nhap">Xóa lọc</a>
+          </div>
+        </div>
         <div class="filter-block">
           <div class="filter-title">Trạng thái</div>
           <label class="check-line"><input type="checkbox" name="trang_thai" value="draft" <%= !selectedStatuses.length || selectedStatuses.includes('draft') ? 'checked' : '' %> onchange="this.form.submit()"> Phiếu tạm</label>
@@ -84,23 +108,10 @@
         </div>
       </aside>
 
-      <main class="po-main">
-        <div class="po-toolbar">
-          <div class="po-search">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu nhập">
-            <button type="submit"><i class="fa-solid fa-sliders"></i></button>
-          </div>
-          <div class="toolbar-actions">
-            <a class="kv-btn primary" href="/phieu-nhap/create"><i class="fa-solid fa-plus"></i> Nhập hàng</a>
-            <a class="kv-btn" href="/phieu-nhap/export.csv"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></a>
-            <button type="button" class="tool-icon"><i class="fa-solid fa-list"></i></button>
-            <button type="button" class="tool-icon"><i class="fa-solid fa-gear"></i></button>
-            <button type="button" class="tool-icon"><i class="fa-regular fa-circle-question"></i></button>
-          </div>
-        </div>
+      <main class="po-main kv-list-content">
+        
 
-        <div class="po-table-wrap">
+        <div class="po-table-wrap kv-list-table-scroll">
           <table class="po-table">
             <thead>
               <tr>

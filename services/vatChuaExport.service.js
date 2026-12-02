@@ -172,6 +172,7 @@ async function createXuatVatChuaAndDecreaseStock(options = {}, session) {
     throw new Error('Thiếu thông tin xuất vật chứa');
   }
   const existing = linked ? await loadLinkedMovement(XuatVatChua, { ...options, storeId, vatChuaId, qty }, 'xuat', session) : null;
+  const returnAllocations = linked ? await require('./vatChuaIndependentReturn.service').allocateGoodsReturn({ ...options, storeId, vatChuaId, qty }, 'xuat', existing, session) : undefined;
 
   const vatChua = await withSessionQuery(
     VatChua.findOne({
@@ -201,6 +202,7 @@ async function createXuatVatChuaAndDecreaseStock(options = {}, session) {
   const maXuat = existing ? existing.ma_xuat_vat_chua : await makeXuatVatChuaCode(storeId, session);
   const values = {
     ma_xuat_vat_chua: maXuat,
+    return_allocations: returnAllocations,
     loai_xuat: options.loaiXuat || 'ban_hang',
     doi_tuong_type: options.doiTuongType || 'none',
     doi_tuong_id: options.doiTuongId || undefined,
@@ -536,6 +538,7 @@ async function updateManualXuatVatChua(id, data = {}, storeId) {
       }
 
       const partner = await resolvePartnerForManualExport(store, customerId, supplierId, session);
+      await require('./vatChuaIndependentReturn.service').assertSourceUnreturned(doc, 'xuat', session);
       const vatChua = await withSessionQuery(
         VatChua.findOne({ _id: vatChuaId, cua_hang_id: store, trang_thai: 'active' }),
         session
@@ -647,6 +650,7 @@ async function cancelManualXuatVatChua(id, storeId) {
         throw createHttpError(400, 'Chỉ xóa phiếu xuất thủ công cho khách hàng hoặc nhà cung cấp.');
       }
 
+      await require('./vatChuaIndependentReturn.service').assertSourceUnreturned(doc, 'xuat', session);
       const items = Array.isArray(doc.items) ? doc.items : [];
       for (const item of items) {
         const vatChuaId = cleanId(item.vat_chua_id);

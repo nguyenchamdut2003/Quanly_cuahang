@@ -6,188 +6,28 @@
     <title>Kiểm kho mới</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel='stylesheet' href='/stylesheets/style.css' />
+    <link rel="stylesheet" href="/stylesheets/responsive.css">
     <link rel="stylesheet" href="/stylesheets/global-loading.css">
-    <style>
-      .kiemkho-container {
-        display: grid;
-        grid-template-columns: 1fr 350px;
-        gap: 20px;
-        padding: 20px;
-        background-color: #f0f2f5;
-        min-height: calc(100vh - 100px);
-      }
-      .left-panel, .right-panel {
-        background: #fff;
-        border-radius: 8px;
-        padding: 20px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-      }
-      .search-box {
-        position: relative;
-        margin-bottom: 20px;
-      }
-      .search-box input {
-        width: 100%;
-        padding: 12px 40px;
-        border: 1px solid #ddd;
-        border-radius: 6px;
-      }
-      .search-box i {
-        position: absolute;
-        left: 15px;
-        top: 15px;
-        color: #999;
-      }
-      .kk-table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      .kk-table th {
-        background: #f8f9fa;
-        padding: 10px;
-        text-align: left;
-        border-bottom: 2px solid #eee;
-      }
-      .kk-table td {
-        padding: 12px 10px;
-        border-bottom: 1px solid #eee;
-      }
-      .input-thuc-te {
-        width: 80px;
-        padding: 6px;
-        border: 1px solid #ddd;
-        border-radius: 4px;
-        text-align: right;
-        background: #fffbe6;
-      }
-      .lech-positive { color: #52c41a; font-weight: bold; }
-      .lech-negative { color: #ff4d4f; font-weight: bold; }
-      .search-results {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        background: #fff;
-        border: 1px solid #ddd;
-        z-index: 1000;
-        max-height: 250px;
-        overflow-y: auto;
-        display: none;
-      }
-      .search-item {
-        padding: 10px 15px;
-        cursor: pointer;
-        border-bottom: 1px solid #f0f0f0;
-      }
-      .search-item:hover { background: #e6f7ff; }
-      .btn-finish {
-        width: 100%;
-        padding: 15px;
-        background: #52c41a;
-        color: #fff;
-        border: none;
-        border-radius: 6px;
-        font-size: 16px;
-        font-weight: bold;
-        cursor: pointer;
-        margin-top: 20px;
-      }
-      .btn-finish:disabled {
-        opacity: 0.75;
-        cursor: wait;
-      }
-      .btn-print-ton {
-        width: 100%;
-        padding: 12px;
-        background: #fff;
-        color: #1677ff;
-        border: 1px solid #1677ff;
-        border-radius: 6px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        margin-top: 14px;
-      }
-      .btn-print-ton:hover { background: #e6f4ff; }
-      .btn-print-gia-tri {
-        width: 100%;
-        padding: 12px;
-        background: #fff;
-        color: #389e0d;
-        border: 1px solid #389e0d;
-        border-radius: 6px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        margin-top: 10px;
-      }
-      .btn-print-gia-tri:hover { background: #f6ffed; }
-      .kk-groups { display: flex; flex-direction: column; gap: 14px; }
-      .kk-product-group { margin-bottom: 4px; }
-      .lot-group-title {
-        font-size: 14px;
-        font-weight: 800;
-        color: #111827;
-        margin: 0 0 8px;
-      }
-      .lot-group-title:first-child { margin-top: 0; }
-      .grouped-lot-table { margin-bottom: 10px; }
-      .grouped-lot-table th,
-      .grouped-lot-table td { vertical-align: middle; }
-      .grouped-lot-table .lot-cell {
-        width: 140px;
-        max-width: 180px;
-        color: #111827;
-        font-weight: 700;
-        vertical-align: top;
-      }
-      .grouped-lot-table .attr-cell { min-width: 100px; }
-      .kk-empty {
-        text-align: center;
-        color: #777;
-        padding: 40px 16px;
-        border: 1px dashed #ddd;
-        border-radius: 6px;
-      }
-      .kk-list-loading {
-        min-height: 128px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        color: #666;
-        border: 1px dashed #ddd;
-        border-radius: 6px;
-        padding: 40px 16px;
-      }
-      .kk-list-loading i {
-        color: #1677ff;
-        font-size: 18px;
-      }
-      .kk-date-input {
-        width: 150px;
-        padding: 6px 8px;
-        border: 1px solid #ddd;
-        border-radius: 6px;
-        font-size: 14px;
-      }
-    </style>
+    <link rel="stylesheet" href="/stylesheets/typography.css">
+    <link rel="stylesheet" href="/stylesheets/form-standard.css">
+    <link rel="stylesheet" href="/stylesheets/pages/kiem-kho.css">
     <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
 </head>
-  <body>
-    <%- include('../partials/header') %>
+  <body class="kv-app-typography kv-ui-standard kv-ui-standard--responsive kv-stocktake-page kv-stocktake-create">
+    <%- include('../partials/header', { skipResponsiveStylesheet: true }) %>
 
     <div id="appRoot">
     <div class="kiemkho-container">
       <div class="left-panel">
         <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 20px;">
           <a href="/kiem-kho" style="color: #666;"><i class="fa-solid fa-arrow-left"></i></a>
-          <h2 style="margin: 0;">Kiểm kho</h2>
+          <h2 class="kv-page-title" style="margin: 0;">Kiểm kho</h2>
         </div>
 
         <div class="search-box">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="text" id="kkSearch" placeholder="Tìm hàng hóa theo mã hoặc tên...">
+          <input type="text" id="kkSearch" class="kv-form-control kv-form-control--normal" placeholder="Tìm hàng hóa theo mã hoặc tên...">
           <div id="kkResults" class="search-results"></div>
         </div>
 
@@ -197,52 +37,52 @@
       </div>
 
       <div class="right-panel">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
-          <span><strong>Người tạo:</strong> <%= user.ho_ten %></span>
-          <input id="ngayKiem" class="kk-date-input" type="datetime-local" value="<%= todayValue %>">
+        <div class="kk-create-meta">
+          <span class="kv-body-text"><strong class="kv-form-label">Người tạo:</strong> <%= user.ho_ten %></span>
+          <input id="ngayKiem" class="kk-date-input kv-form-control kv-form-control--normal" type="datetime-local" value="<%= todayValue %>">
         </div>
 
-        <div class="form-group">
-          <label>Cửa hàng kiểm</label>
-          <select id="storeId" class="form-control" style="width: 100%; padding: 8px; margin-top: 5px;">
+        <div class="form-group kv-form-group">
+          <label class="kv-form-label">Cửa hàng kiểm</label>
+          <select id="storeId" class="form-control kv-form-control kv-form-control--normal">
             <% stores.forEach(s => { %>
               <option value="<%= s._id %>"><%= s.ten_cua_hang %></option>
             <% }) %>
           </select>
         </div>
 
-        <div class="form-group" style="margin-top: 15px;">
-          <label>Kho kiểm</label>
-          <select id="khoId" class="form-control" style="width: 100%; padding: 8px; margin-top: 5px;" disabled>
+        <div class="form-group kv-form-group" style="margin-top: 15px;">
+          <label class="kv-form-label">Kho kiểm</label>
+          <select id="khoId" class="form-control kv-form-control kv-form-control--normal" disabled>
             <option value="">Vui lòng chọn cửa hàng trước</option>
           </select>
         </div>
 
-        <div class="form-group" style="margin-top: 15px;">
-          <label>Ghi chú</label>
-          <textarea id="ghiChu" style="width: 100%; padding: 8px; margin-top: 5px; height: 80px;"></textarea>
+        <div class="form-group kv-form-group" style="margin-top: 15px;">
+          <label class="kv-form-label">Ghi chú</label>
+          <textarea id="ghiChu" class="kv-form-control kv-form-control--textarea" style="--kv-control-textarea-min-height: 80px;"></textarea>
         </div>
 
-        <div style="margin-top: 30px; border-top: 1px dashed #ddd; padding-top: 20px;">
+        <div class="kv-body-text" style="margin-top: 30px; border-top: 1px dashed #ddd; padding-top: 20px;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
             <span>Tổng SL thực tế:</span>
-            <span id="totalThucTe" style="font-weight: bold;">0</span>
+            <span id="totalThucTe" class="kv-table-text">0</span>
           </div>
           <div style="display: flex; justify-content: space-between;">
             <span>Tổng lệch:</span>
-            <span id="totalLech" style="font-weight: bold;">0</span>
+            <span id="totalLech" class="kv-table-text">0</span>
           </div>
         </div>
 
-        <button type="button" class="btn-print-ton" onclick="printTonHeThong()">
+        <button type="button" class="btn-print-ton kv-button-text" onclick="printTonHeThong()">
           <i class="fa-solid fa-print"></i> In phiếu số lượng hiện tại (tồn hệ thống)
         </button>
 
-        <button type="button" class="btn-print-gia-tri" onclick="printGiaTriKho()">
+        <button type="button" class="btn-print-gia-tri kv-button-text" onclick="printGiaTriKho()">
           <i class="fa-solid fa-print"></i> In phiếu giá trị kho
         </button>
 
-        <button class="btn-finish" onclick="saveKiemKho()">
+        <button class="btn-finish kv-button-text" onclick="saveKiemKho()">
           <i class="fa-solid fa-check-double"></i> HOÀN THÀNH
         </button>
       </div>
@@ -264,6 +104,7 @@
       })();
       const copyFromError = <%- JSON.stringify(copyFromError || '') %>;
       let kkItems = [];
+      const stockRequestKey = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'stocktake-' + Date.now() + '-' + Math.random().toString(36).slice(2);
 
       const searchInput = document.getElementById('kkSearch');
       const resultsDiv = document.getElementById('kkResults');
@@ -460,11 +301,11 @@
         ).slice(0, 30);
 
         resultsDiv.innerHTML = filtered.map(item => `
-          <div class="search-item" onclick="focusKKItem('${item.key}')">
-            <span>${item.ten_hang} (${item.ma_hang})${formatLotName(item) ? ' - Lô ' + formatLotName(item) : ''}${item.ten_quy_cach ? ' - ' + item.ten_quy_cach : ''}</span>
-            <span style="float: right; color: #999;">Tồn: ${item.ton_kho_he_thong}</span>
+          <div class="search-item kv-body-text" onclick="focusKKItem('${item.key}')">
+            <span class="kv-object-name">${item.ten_hang} (${item.ma_hang})${formatLotName(item) ? ' - Lô ' + formatLotName(item) : ''}${item.ten_quy_cach ? ' - ' + item.ten_quy_cach : ''}</span>
+            <span class="kv-table-secondary kv-text-secondary" style="float: right;">Tồn: ${item.ton_kho_he_thong}</span>
           </div>
-        `).join('') || '<div class="search-item"><span>Không có hàng phù hợp</span></div>';
+        `).join('') || '<div class="search-item kv-form-help kv-text-muted"><span>Không có hàng phù hợp</span></div>';
         resultsDiv.style.display = 'block';
       }
 
@@ -481,7 +322,7 @@
 
       function renderKKLoading() {
         const body = document.getElementById('kkBody');
-        body.innerHTML = '<div class="kk-list-loading" role="status" aria-live="polite"><i class="fa-solid fa-spinner fa-spin"></i><span>Đang tải danh sách mặt hàng...</span></div>';
+        body.innerHTML = '<div class="kk-list-loading kv-form-help kv-text-muted" role="status" aria-live="polite"><i class="fa-solid fa-spinner fa-spin"></i><span>Đang tải danh sách mặt hàng...</span></div>';
         document.getElementById('totalThucTe').innerText = 0;
         document.getElementById('totalLech').innerText = 0;
       }
@@ -493,7 +334,7 @@
         let stt = 0;
 
         if (!kkItems.length) {
-          body.innerHTML = '<div class="kk-empty">Chọn kho để tải hàng hóa đang có tồn.</div>';
+          body.innerHTML = '<div class="kk-empty kv-form-help kv-text-muted">Chọn kho để tải hàng hóa đang có tồn.</div>';
           document.getElementById('totalThucTe').innerText = 0;
           document.getElementById('totalLech').innerText = 0;
           return;
@@ -510,12 +351,12 @@
           const dvt = productGroup.don_vi_tinh ? ' (' + escapeHtml(productGroup.don_vi_tinh) + ')' : '';
 
           html += '<div class="kk-product-group">';
-          html += '<div class="lot-group-title">' + (titleParts || '--') + dvt + '</div>';
+          html += '<div class="lot-group-title kv-object-name">' + (titleParts || '--') + dvt + '</div>';
 
           productGroup.lotGroups.forEach(lotGroup => {
             const rowCount = lotGroup.items.length;
             html += `
-              <table class="kk-table grouped-lot-table">
+              <table class="kk-table grouped-lot-table kv-table-text kv-table-text--standard">
                 <thead>
                   <tr>
                     <th width="40">STT</th>
@@ -547,9 +388,9 @@
               }
               html += '<td class="attr-cell">' + escapeHtml(item.ten_quy_cach || '--') + '</td>';
               html += '<td style="text-align: right;">' + item.ton_kho_he_thong + '</td>';
-              html += '<td style="text-align: right;"><input type="number" min="0" step="0.000001" inputmode="decimal" class="input-thuc-te" value="' + item.so_luong_thuc_te + '" onchange="updateTT(\'' + keyAttr + '\', this.value)"></td>';
+              html += '<td style="text-align: right;"><input type="number" min="0" step="0.000001" inputmode="decimal" class="input-thuc-te kv-form-control kv-form-control--compact" value="' + item.so_luong_thuc_te + '" onchange="updateTT(\'' + keyAttr + '\', this.value)"></td>';
               html += '<td style="text-align: right;" class="' + lechClass + '">' + lechText + '</td>';
-              html += '<td><input class="input-thuc-te" style="width: 100%; text-align: left;" value="' + escapeHtml(item.nguyen_nhan_lech || '') + '" placeholder="' + escapeHtml(reasonPlaceholder) + '" onchange="updateReason(\'' + keyAttr + '\', this.value)"></td>';
+              html += '<td><input class="input-thuc-te kv-form-control kv-form-control--compact" style="width: 100%; text-align: left;" value="' + escapeHtml(item.nguyen_nhan_lech || '') + '" placeholder="' + escapeHtml(reasonPlaceholder) + '" onchange="updateReason(\'' + keyAttr + '\', this.value)"></td>';
               html += '</tr>';
             });
 
@@ -655,6 +496,7 @@
         if (missingReason) return alert('Vui lòng nhập nguyên nhân lệch cho hàng hóa có chênh lệch.');
 
         const data = {
+          stock_request_key: stockRequestKey,
           cua_hang_id: document.getElementById('storeId').value,
           kho_id: document.getElementById('khoId').value,
           ngay_kiem: document.getElementById('ngayKiem').value,

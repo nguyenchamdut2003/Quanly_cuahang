@@ -16,6 +16,7 @@ var { buildReceiptPaymentInfo, extractPaymentDetail } = require('../services/pay
 var { loadVatChuaDetailContext, loadVatChuaDocumentDetail } = require('../services/vatChuaDetail.service');
 var { loadNhapVatChuaForEdit, updateNhapVatChuaImport } = require('../services/vatChuaImportEdit.service');
 var { payNhapVatChuaImport } = require('../services/vatChuaPayment.service');
+var { loadManualImportList, buildManualImportQuery } = require('../services/vatChuaImportList.service');
 var { loadXuatVatChuaForEdit, updateXuatVatChuaReturn } = require('../services/vatChuaReturnEdit.service');
 
 function disabledTrashOperation() {
@@ -239,6 +240,11 @@ async function resolveOpenDetailVatChuaId(storeId, docIdRaw, docKind) {
 exports.index = async function(req, res, next) {
   try {
     var requestQuery = req?.query || {};
+    if (requestQuery.mode === 'nhap') {
+      var importQuery = new URLSearchParams({ mode: 'nhap' });
+      if (requestQuery.error) importQuery.set('error', String(requestQuery.error));
+      return res.redirect('/vat-chua/nhap?' + importQuery.toString());
+    }
     var filter = normalizeFilterQuery(requestQuery);
     var storeId = await resolveStoreId(req);
     if (!storeId) {
@@ -345,6 +351,26 @@ exports.index = async function(req, res, next) {
   }
 };
 
+exports.importIndex = async function(req, res, next) {
+  try {
+    var storeId = await resolveStoreId(req);
+    var requestQuery = req.query || {};
+    var list = await loadManualImportList(storeId, requestQuery);
+    var openId = normalizeObjectId(requestQuery.nhap_vat_chua);
+    if (openId && storeId) {
+      var exists = await NhapVatChua.exists(Object.assign(buildManualImportQuery(storeId), { _id: openId })).setOptions({ strictQuery: false });
+      if (!exists) openId = '';
+    } else openId = '';
+    var formData = await Promise.all([loadSuppliersForStore(storeId), loadActiveVatChuaForStore(storeId)]);
+    return res.render('vat-chua/nhap', Object.assign({}, list, {
+      pageTitle: 'Nhập vật chứa', activeMenu: 'nhap-vat-chua', user: req.user,
+      flash: requestQuery, missingStore: !storeId, formatDate: formatDate,
+      formMode: requestQuery.mode === 'nhap' ? 'nhap' : '',
+      suppliers: formData[0], activeVatChuaList: formData[1], openImportDocumentId: openId
+    }));
+  } catch (error) { next(error); }
+};
+
 exports.add = async function(req, res, next) {
   try {
     var storeId = await resolveStoreId(req);
@@ -428,7 +454,7 @@ exports.apiDocumentDetail = async function(req, res, next) {
 exports.importStock = async function(req, res, next) {
   try {
     var storeId = await resolveStoreId(req);
-    if (!storeId) return res.redirect('/vat-chua?mode=nhap&error=missing_store');
+    if (!storeId) return res.redirect('/vat-chua/nhap?mode=nhap&error=missing_store');
 
     var body = req && req.body ? req.body : {};
     await importDirectVatChuaFromSupplier(Object.assign({}, body, {
@@ -437,10 +463,10 @@ exports.importStock = async function(req, res, next) {
       userId: req.user && req.user._id
     });
 
-    res.redirect('/vat-chua?success=imported');
+    res.redirect('/vat-chua/nhap?success=imported');
   } catch (error) {
     var message = error && error.message ? error.message : 'import_failed';
-    return res.redirect('/vat-chua?mode=nhap&error=' + encodeURIComponent(message));
+    return res.redirect('/vat-chua/nhap?mode=nhap&error=' + encodeURIComponent(message));
   }
 };
 
@@ -630,6 +656,12 @@ exports.apiImportReturn = async function(req, res, next) {
     var session = await mongoose.startSession();
     try {
       await session.withTransaction(async function() {
+        await NhapVatChua.updateOne({ _id: doc._id, cua_hang_id: storeId, trang_thai: 'active' }, { $inc: { return_revision: 1 } }, { session: session });
+        if (doc.doi_tuong_type === 'nha_cung_cap') {
+          var balances = await require('../services/vatChuaIndependentReturn.service').loadBalances({ direction: 'supplier', storeId: storeId, partyId: doc.doi_tuong_id }, session);
+          var balance = balances.rows.find(function(row) { return row.movement_id === String(doc._id) && row.vat_chua_id === String(vatChuaId); });
+          if (!balance || !balance.reconciled || qty > balance.remaining) throw new Error('Số lượng trả vượt số còn lại hoặc nguồn chưa đối chiếu được.');
+        }
         xuatDoc = await createXuatVatChuaAndDecreaseStock({
           storeId: storeId,
           vatChuaId: vatChuaId,

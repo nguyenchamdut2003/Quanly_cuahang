@@ -303,14 +303,31 @@
   </style>
   <script type="application/json" id="phongBansSeed"><%- JSON.stringify(phongBans || []) %></script>
   <script type="application/json" id="chucDanhsSeed"><%- JSON.stringify(chucDanhs || []) %></script>
+  <%- include('../../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
 </head>
-<body class="admin-body employee-page">
-  <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
+<body class="kv-store-list-ui kv-ui-standard kv-app-typography admin-body employee-page">
+  <%- include('../../partials/header', { activeMenu: activeMenu, user: user }) %>
   <main class="admin-shell">
-    <%- include('../partials/flash-message', { flash: flash }) %>
-    <div class="employee-shell">
-      <aside class="customer-filter">
-        <h2>Nhân viên</h2>
+    <%- include('../../partials/flash-message', { flash: flash }) %>
+    <div class="employee-toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Nhân viên</h1>
+          <div class="employee-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" id="nvKeyword" placeholder="Tìm theo mã, tên nhân viên" value="<%= filter.keyword || '' %>">
+          </div>
+          <button type="button" class="btn btn-primary" id="nvAddBtn">+ Nhân viên</button>
+        </div>
+
+    <div class="employee-shell kv-list-layout">
+      <aside class="customer-filter kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" form="nvFilterForm" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/nhan-vien">Xóa lọc</a>
+          </div>
+        </div>
         <form method="get" action="/nhan-vien" id="nvFilterForm">
           <section class="customer-filter-section">
             <h4>Trạng thái nhân viên</h4>
@@ -361,15 +378,8 @@
         </form>
       </aside>
 
-      <section class="employee-main">
-        <div class="employee-toolbar">
-          <h1>Danh sách nhân viên</h1>
-          <div class="employee-search">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="search" id="nvKeyword" placeholder="Tìm theo mã, tên nhân viên" value="<%= filter.keyword || '' %>">
-          </div>
-          <button type="button" class="btn btn-primary" id="nvAddBtn">+ Nhân viên</button>
-        </div>
+      <section class="employee-main kv-list-content">
+        
         <div class="employee-table-wrap">
           <table class="employee-table">
             <thead>

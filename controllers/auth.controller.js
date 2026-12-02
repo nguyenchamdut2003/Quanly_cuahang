@@ -223,6 +223,9 @@ exports.postCurrentStore = async function(req, res, next) {
     if (typeof req.isAuthenticated !== 'function' || !req.isAuthenticated() || !req.user) {
       return res.redirect('/login?error=login_required');
     }
+    if (req.user.trang_thai !== 'active') {
+      return res.status(403).send('Tài khoản đã bị khóa hoặc ngừng hoạt động.');
+    }
     if (!['super_admin', 'admin'].includes(req.user.vai_tro)) {
       return res.redirect('/cho-phan-quyen');
     }
@@ -233,9 +236,11 @@ exports.postCurrentStore = async function(req, res, next) {
     }
 
     var store = await CuaHang.findOne({ _id: storeId, trang_thai: 'active' }).lean();
-    if (!store) {
+    if (!store || store.deleted_at) {
       return res.status(400).redirect('/?error=invalid_store');
     }
+
+    storeId = String(store._id);
 
     await NguoiDung.findByIdAndUpdate(req.user._id, { cua_hang_id: storeId }, { new: false });
 

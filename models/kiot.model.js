@@ -370,6 +370,9 @@ const HangHoaSchema = new Schema({
     type: String
   },
 
+  // Stable lifecycle boundary for source-bound historical returns/corrections.
+  ngung_kinh_doanh_at: { type: Date },
+
   trang_thai: {
     type: String,
     enum: ['active', 'inactive'],
@@ -2672,6 +2675,33 @@ XuatVatChuaSchema.index(
   { cua_hang_id: 1, trang_thai: 1 },
   { name: 'idx_xuat_vat_chua_status' }
 );
+
+// Return allocations refer to actual stock movements, never planned order quantities.
+const VatChuaReturnAllocationSchema = new Schema({
+  movement_id: { type: ObjectId, required: true },
+  vat_chua_id: { type: ObjectId, ref: 'VatChua', required: true },
+  so_luong: { type: Number, required: true, min: 1 },
+  source_type: String, source_id: ObjectId, source_code: String,
+  kho_id: { type: ObjectId, ref: 'Kho' }
+}, { _id: false });
+for (const schema of [NhapVatChuaSchema, XuatVatChuaSchema]) {
+  schema.path('source_type').enumValues.push('independent_return');
+  schema.add({
+    return_allocations: { type: [VatChuaReturnAllocationSchema], default: undefined },
+    return_request_key: String, return_payload_hash: String,
+    deleted_at: { type: Date, default: null },
+    trang_thai_du_lieu: { type: String, enum: ['active', 'inactive'], default: 'active' },
+    return_revision: { type: Number, default: 0 },
+    kho_id: { type: ObjectId, ref: 'Kho' },
+    nguoi_tao_id: { type: ObjectId, ref: 'NguoiDung' },
+    ngay_thuc_hien: Date, ngay_huy: Date, ly_do_huy: String,
+    nguoi_huy_id: ObjectId, phieu_thu_chi_id: { type: ObjectId, ref: 'PhieuThuChi' }
+  });
+  schema.index({ cua_hang_id: 1, return_request_key: 1 }, { unique: true,
+    partialFilterExpression: { return_request_key: { $type: 'string' } } });
+  schema.index({ cua_hang_id: 1, 'return_allocations.movement_id': 1 });
+}
+VatChuaSchema.add({ return_revision: { type: Number, default: 0 } });
 
 // Register models
 const CuaHang = mongoose.models.CuaHang || mongoose.model("CuaHang", CuaHangSchema);

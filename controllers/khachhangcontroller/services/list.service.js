@@ -33,7 +33,8 @@ async function loadCustomerListPage(options) {
     var currentDebtRange = makeRangeFilter(filter.currentDebtFrom, filter.currentDebtTo);
 
     var customerGroups = await loadCustomerGroups();
-    var addressTypes = await loadAddressTypes();
+    var addressTypeManagement = await loadAddressTypes({ includeInactive: true, withUsage: true });
+    var addressTypes = addressTypeManagement.filter(function(type) { return type.trang_thai === 'active'; });
     var groupMap = customerGroups.reduce(function(map, group) {
         map[String(group._id)] = group.ten_nhom || '---';
         return map;
@@ -99,6 +100,10 @@ async function loadCustomerListPage(options) {
         customers: pageCustomers,
         customerGroups: customerGroups,
         addressTypes: addressTypes,
+        addressTypeManagement: addressTypeManagement,
+        addressTypesAll: addressTypeManagement,
+        canManageAddressTypes: Boolean(options.user && options.user.trang_thai === 'active' && ['super_admin', 'admin'].includes(options.user.vai_tro)
+            && !(options.req && options.req.storeHistory)),
         summaryTotals: summaryTotals,
         formMode: requestQuery.mode === 'create' ? 'create' : '',
         formatDate: formatDate,

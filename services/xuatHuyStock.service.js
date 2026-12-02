@@ -34,8 +34,15 @@ async function lotHasQuyCachStock(khoId, hangHoaId, loHangId) {
   return count > 0;
 }
 
-function disposalStockInput(ticket, row, userId, reverse) {
+function disposalStockInput(ticket, row, userId, reverse, session) {
+  if (!row._id) throw new Error('Dòng xuất hủy cần được lưu trước khi cập nhật tồn.');
+  const originalKey = 'disposal:' + row._id;
   return {
+    cua_hang_id: ticket.cua_hang_id,
+    session,
+    fifo_line_id: String(row._id),
+    fifo_movement_key: reverse ? 'cancel:' + originalKey : originalKey,
+    ...(reverse ? { fifo_restore_key: originalKey, fifo_restore_line_id: String(row._id), fifo_require_original: false } : {}),
     kho_id: toObjectId(ticket.kho_id, 'kho_id'),
     hang_hoa_id: toObjectId(row.hang_hoa_id, 'hang_hoa_id'),
     lo_hang_id: row.lo_hang_id || null,
@@ -53,12 +60,12 @@ function disposalStockInput(ticket, row, userId, reverse) {
   };
 }
 
-async function applyXuatHuyLine(ticket, row, userId) {
-  return truTonKho(disposalStockInput(ticket, row, userId, false));
+async function applyXuatHuyLine(ticket, row, userId, session) {
+  return truTonKho(disposalStockInput(ticket, row, userId, false, session));
 }
 
-async function reverseXuatHuyLine(ticket, row, userId) {
-  return congTonKho(disposalStockInput(ticket, row, userId, true));
+async function reverseXuatHuyLine(ticket, row, userId, session) {
+  return congTonKho(disposalStockInput(ticket, row, userId, true, session));
 }
 
 async function loadQuyCachTonForLot(khoId, hangHoaId, loHangId) {

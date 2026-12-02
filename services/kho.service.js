@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const { lockWarehouseForWrite } = require('./warehouseWriteGuard.service');
+const { lockProductForStockMovement, withProductStockMovement } = require('./productWriteGuard.service');
 const {
   Kho,
   HangHoa,
@@ -252,10 +254,12 @@ async function lockStockScope(params) {
   if (!params.session) throw new Error('Cập nhật tồn kho cần transaction.');
   const khoId = toObjectId(params.kho_id, 'kho_id');
   const hangHoaId = toObjectId(params.hang_hoa_id, 'hang_hoa_id');
-  const warehouse = await getWarehouse(khoId, params.session);
+  const warehouse = await lockWarehouseForWrite({ warehouseId: khoId, storeId: params.cua_hang_id, session: params.session, connection: Kho.db });
   if (params.cua_hang_id && stockRef(warehouse.cua_hang_id) !== stockRef(params.cua_hang_id)) {
     throw new Error('Kho không thuộc cửa hàng đang làm việc.');
   }
+  await lockProductForStockMovement({ productId: hangHoaId, storeId: warehouse.cua_hang_id,
+    warehouseId: khoId, session: params.session, connection: HangHoa.db, params });
   return TonKho.findOneAndUpdate({ kho_id: khoId, hang_hoa_id: hangHoaId }, {
     $inc: { __v: 1 },
     $setOnInsert: { cua_hang_id: warehouse.cua_hang_id, kho_id: khoId, hang_hoa_id: hangHoaId, so_luong: 0 }
@@ -322,6 +326,7 @@ async function ensureQuyCachStock(params) {
 
 async function mutateNoLotQuyCach(params, direction) {
   if (!params.session) return withStockTransaction(params, nested => mutateNoLotQuyCach(nested, direction));
+  await lockStockScope(params);
   const state = await ensureQuyCachStock({ ...params, lo_hang_id: null, allow_negative: direction > 0 || params.allow_negative });
   const name = await resolveTenQuyCachFromParams(params) || UNCLASSIFIED;
   const qty = normalizeQuantity(params.so_luong);
@@ -649,7 +654,7 @@ async function truTonKhoQuyCach(params, inventory, quantity) {
   return finalizeTruTonKho(refreshed || inventory, allocations);
 }
 
-async function congTonKho(params) {
+async function congTonKhoPhysical(params) {
   if (!params.session) return withStockTransaction(params, congTonKho);
   const session = params.session;
   await lockStockScope(params);
@@ -756,7 +761,7 @@ async function congTonKho(params) {
   return inventory;
 }
 
-async function truTonKho(params) {
+async function truTonKhoPhysical(params) {
   if (!params.session) return withStockTransaction(params, truTonKho);
   const session = params.session;
   await lockStockScope(params);
@@ -933,6 +938,42 @@ async function truTonKho(params) {
   return finalizeTruTonKho(inventory, allocations);
 }
 
+// Attribution and physical quantities share the existing transaction and lock.
+async function writeWithFifo(params, direction) {
+  if (!params.session) return withStockTransaction(params, nested => writeWithFifo(nested, direction));
+  await lockStockScope(params);
+  const product = await withSessionQuery(HangHoa.findById(params.hang_hoa_id).select('quan_ly_theo_lo gia_von'), params.session).lean();
+  const physical = direction > 0 ? congTonKhoPhysical : truTonKhoPhysical;
+  if (product && product.quan_ly_theo_lo) return physical(params);
+  const fifo = require('./fifoSource.service');
+  const tenQuyCach = await resolveTenQuyCachFromParams(params) || UNCLASSIFIED;
+  const input = { ...params, ten_quy_cach: tenQuyCach, so_luong: normalizeQuantity(params.so_luong) };
+  const existing = await fifo.findMovement(input, direction);
+  if (existing) {
+    if (existing.metadata && existing.metadata.quantity != null && (Math.abs(existing.metadata.quantity - input.so_luong) > STOCK_EPSILON
+      || existing.metadata.variant !== tenQuyCach || existing.metadata.direction !== direction)) throw new Error('Mã yêu cầu tồn kho đã dùng với nội dung khác.');
+    const inventory = await withSessionQuery(TonKho.findOne({ kho_id: params.kho_id, hang_hoa_id: params.hang_hoa_id }), params.session);
+    return direction > 0 ? inventory : finalizeTruTonKho(inventory);
+  }
+  const variantStock = await withSessionQuery(TonKhoLoQuyCach.findOne({ kho_id: params.kho_id, hang_hoa_id: params.hang_hoa_id,
+    lo_hang_id: null, $or: [{ ten_quy_cach: tenQuyCach }, { ten_thuoc_tinh: tenQuyCach }] }), params.session).lean();
+  input.fifo_unit_cost = Number(variantStock ? variantStock.gia_von : product && product.gia_von || 0);
+  const movement = await fifo.applyMovement(input, direction);
+  const physicalParams = { ...params, so_luong: input.so_luong };
+  if (direction > 0 && (params.fifo_restore_key || params.fifo_restore_line_id)) {
+    // Restore the value actually deducted by the current costing method.
+    // Receipt-source prices never participate in cost calculation.
+    const restoredCost = movement && movement.metadata && movement.metadata.restore_unit_cost;
+    physicalParams.gia_von = restoredCost != null ? restoredCost : params.gia_von != null ? params.gia_von : input.fifo_unit_cost;
+  }
+  const result = await physical(physicalParams);
+  const reconciliation = await fifo.reconcileScope(input);
+  if (!reconciliation.reconciled) throw new Error('Phân bổ FIFO không khớp biến động tồn kho. Giao dịch đã được hoàn tác.');
+  return result;
+}
+async function congTonKho(params) { return writeWithFifo(params, 1); }
+async function truTonKho(params) { return writeWithFifo(params, -1); }
+
 async function layTonKhoTheoKho(kho_id) {
   const khoId = toObjectId(kho_id, 'kho_id');
 
@@ -957,9 +998,15 @@ module.exports = {
   UNCLASSIFIED,
   lockStockScope,
   ensureQuyCachStock,
-  dieuChinhTonQuyCach,
-  congTonKho,
-  truTonKho,
+  dieuChinhTonQuyCach: (params, direction) => withProductStockMovement(params, async () => {
+    if (![1, -1].includes(direction)) throw new Error('Chiều điều chỉnh tồn không hợp lệ.');
+    if (params.lo_hang_id) return dieuChinhTonQuyCach(params, direction);
+    const result = await (direction > 0 ? congTonKho : truTonKho)({ ...params, sync_quy_cach: true });
+    const inventory = result.inventory || result;
+    return { inventory, lotTotal: Number(inventory.so_luong), productTotal: Number(inventory.so_luong) };
+  }),
+  congTonKho: params => withProductStockMovement(params, () => congTonKho(params)),
+  truTonKho: params => withProductStockMovement(params, () => truTonKho(params)),
   ghiLichSuKho,
   syncTonKhoSauQuyCach,
   lotHasQuyCachStock,

@@ -7,7 +7,7 @@
     cancelled: 'Đã hủy'
   };
 %>
-<table class="admin-table warehouse-table customer-returns-table">
+<table class="admin-table warehouse-table customer-returns-table kv-table-text">
   <thead><tr><th>Mã phiếu trả</th><th>Ngày trả</th><th>Hóa đơn gốc</th><th>Tổng tiền trả</th><th>Trạng thái</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
   <tbody>
     <% if (!historyReturns.length) { %>
@@ -21,7 +21,7 @@
         <td><%= money(ret.can_tra_khach || ret.tong_tien_tra || 0) %></td>
         <td><%= customerReturnStatusLabel[ret.trang_thai] || ret.trang_thai || '---' %></td>
         <td><%= ret.ghi_chu || '---' %></td>
-        <td><a class="btn btn-light btn-sm" href="/don-hang/tra-hang?customer=<%= selectedCustomer._id %>">Xem</a></td>
+        <td><a class="btn btn-light btn-sm kv-button-text" href="/don-hang/tra-hang?customer=<%= selectedCustomer._id %>">Xem</a></td>
       </tr>
     <% }) %>
   </tbody>

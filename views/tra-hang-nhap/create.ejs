@@ -80,8 +80,9 @@
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body class="admin-body">
+<body class="kv-ui-standard kv-app-typography admin-body">
   <div id="appRoot">
   <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
   <main class="create-page">
@@ -223,6 +224,7 @@
     const initialPurchaseGroupReturn = <%- JSON.stringify(groupReturnContext).replace(/</g, '\\u003c') %>;
     let purchaseGroupReturn = null;
     let groupReturnRequestKey = '';
+    const stockRequestKey = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
     let purchaseListSequence = 0;
     let purchaseDetailSequence = 0;
     let loadingPurchaseDetail = false;
@@ -833,6 +835,7 @@
         delete payload.items_json;
         delete payload.phieu_nhap_id;
       }
+      payload.stock_request_key = stockRequestKey;
       const loadingMessage = mode === 'completed' ? 'Đang hoàn thành phiếu trả hàng nhập...' : 'Đang lưu tạm phiếu trả hàng nhập...';
       const loadingShown = window.showGlobalLoading && window.showGlobalLoading(loadingMessage);
       if (loadingShown === false) return;

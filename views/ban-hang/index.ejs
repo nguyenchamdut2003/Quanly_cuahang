@@ -282,8 +282,9 @@
         font-weight: bold;
       }
     </style>
-  </head>
-  <body>
+    <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+</head>
+  <body class="kv-ui-standard kv-app-typography">
     <%- include('../partials/header') %>
 
     <div class="pos-container">

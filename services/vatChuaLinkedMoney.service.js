@@ -88,6 +88,7 @@ async function loadLinkedCash(doc, kind, session, includeCancelled = false) {
     .setOptions({ strictQuery: false }), session).lean();
 }
 async function assertLinkedCashCanChange(doc, kind, session) {
+  await require('./vatChuaIndependentReturn.service').assertSourceUnreturned(doc, kind, session);
   if ((await loadLinkedCash(doc, kind, session)).length) {
     throw new Error('Vật chứa đã phát sinh Thu chi. Vui lòng xử lý điều chỉnh/hủy phiếu thu chi theo nghiệp vụ trước khi đổi hoặc hủy chứng từ vật chứa.');
   }
@@ -233,5 +234,5 @@ async function createLinkedContainerReceipt(doc, kind, options = {}, session) {
   return taoPhieuThuChi(payload, { session });
 }
 
-module.exports = { LINKED_SOURCES, money, parseLinkedMoney, linkedOptions, inTransaction, operationKey,
+module.exports = { LINKED_SOURCES, money, parseLinkedMoney, linkedOptions, inTransaction, operationKey, validateLinkedPayment,
   loadLinkedMovement, loadLinkedCash, assertLinkedCashCanChange, assertLinkedContainerChange, createLinkedContainerReceipt };

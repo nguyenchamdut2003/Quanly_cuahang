@@ -1,6 +1,6 @@
 var express = require('express');
 var router = express.Router();
-var { isAuthenticated } = require('../middlewares/auth.middleware');
+var { isAuthenticated, checkRole } = require('../middlewares/auth.middleware');
 var hangHoaController = require('../controllers/hanghoacontroller');
 var phanLoaiHangController = require('../controllers/phanLoaiHang.controller');
 
@@ -35,13 +35,17 @@ router.post('/thiet-lap-gia/ct-bang-gia', hangHoaController.updateCTBangGiaPrice
 router.post('/thiet-lap-gia/gia-ban-hang-hoa', hangHoaController.upsertGiaBanHangHoaPrice);
 router.post('/thiet-lap-gia/:id/retail-price', hangHoaController.updateRetailPrice);
 router.post('/bang-gia/add', hangHoaController.addBangGia);
-router.post('/add', hangHoaController.add);
-router.post('/:id/update', hangHoaController.update);
-router.post('/:id/delete', hangHoaController.remove);
-router.post('/delete-selected', hangHoaController.removeSelected);
-router.post('/groups/add', hangHoaController.addGroup);
-router.post('/groups/:groupId/update', hangHoaController.updateGroup);
-router.post('/groups/:groupId/delete', hangHoaController.removeGroup);
+router.post('/add', checkRole(['super_admin', 'admin']), hangHoaController.add);
+router.post('/deletion-preview', checkRole(['super_admin', 'admin']), hangHoaController.deletionPreview);
+router.post('/:id/update', checkRole(['super_admin', 'admin']), hangHoaController.update);
+router.post('/:id/delete', checkRole(['super_admin', 'admin']), hangHoaController.remove);
+router.post('/delete-selected', checkRole(['super_admin', 'admin']), hangHoaController.removeSelected);
+router.get('/groups', hangHoaController.listGroups);
+router.get('/groups/:groupId/deletion-preview', hangHoaController.groupDeletionPreview);
+router.post('/groups/add', checkRole(['super_admin', 'admin']), hangHoaController.addGroup);
+router.post('/groups/:groupId/update', checkRole(['super_admin', 'admin']), hangHoaController.updateGroup);
+router.post('/groups/:groupId/delete', checkRole(['super_admin', 'admin']), hangHoaController.removeGroup);
+router.post('/groups/:groupId/reactivate', checkRole(['super_admin', 'admin']), hangHoaController.reactivateGroup);
 router.post('/units/add', hangHoaController.addUnit);
 router.post('/units/:unitId/update', hangHoaController.updateUnit);
 router.post('/units/:unitId/delete', hangHoaController.removeUnit);

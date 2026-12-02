@@ -150,8 +150,7 @@
     .po-search-group{display:flex;align-items:center;gap:8px;flex:1 1 450px;max-width:700px}
     .po-search{position:relative;flex:1;min-width:220px}
     .po-search input{width:100%;height:31px;border:1px solid #cfd8e3;border-radius:7px;padding:0 38px 0 12px;font-size:13px;outline:none}
-    .po-sort-label{font-size:12px;font-weight:800;color:#344054;white-space:nowrap}
-    .po-sort-select{height:31px;width:190px;border:1px solid #cfd8e3;border-radius:7px;background:#fff;color:#111827;padding:0 10px;font-size:13px;outline:none}
+    .po-sort-select{width:100%;height:42px;border:1px solid #cfd8e3;border-radius:7px;background:#fff;color:#111827;padding:0 10px;font-size:14px;outline:none}
     .toolbar-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
     .toolbar-actions .kv-btn{white-space:nowrap}
     .kv-btn{height:31px;border:1px solid #cfd8e3;background:#fff;border-radius:6px;padding:0 12px;color:#111827;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:7px;cursor:pointer;text-decoration:none}
@@ -305,7 +304,6 @@
       .po-toolbar{flex-direction:column;align-items:stretch;gap:10px}
       .po-search-group{flex:none;flex-direction:column;align-items:stretch;max-width:none!important;width:100%;gap:8px}
       .po-search{min-width:0!important;width:100%}
-      .po-sort-label{margin-top:2px}
       .po-sort-select{width:100%!important;max-width:none}
       .toolbar-actions{width:100%;flex-wrap:wrap;justify-content:flex-start;gap:8px}
       .toolbar-actions .kv-btn{flex:1 1 calc(50% - 4px);min-width:0;justify-content:center}
@@ -365,19 +363,99 @@
     .purchase-trash-foot .kv-btn{display:inline-flex!important;align-items:center;justify-content:center;min-width:74px;visibility:visible!important;opacity:1!important}
     .purchase-trash-foot .kv-btn.danger{background:#d92d20;color:#fff;border-color:#d92d20}
     .purchase-trash-loading{text-align:center;padding:28px 12px;color:#667085;font-size:13px}
+    /* Nhap hang: align the toolbar and list canvas with the Cua hang reference. */
+    .po-page .po-shell {
+      padding: 0;
+      gap: 12px;
+    }
+    .po-page .po-toolbar .po-search-group {
+      width: 100%;
+      max-width: none;
+      min-width: 0;
+      flex: initial;
+    }
+    .po-page .po-toolbar .po-search {
+      width: 100%;
+      min-width: 0;
+    }
+    .po-page .po-toolbar .po-search input[name="q"] {
+      display: block;
+      width: 100%;
+      height: 44px;
+      box-sizing: border-box;
+      padding: 0 14px;
+      font-size: 15px;
+    }
+    .po-page .po-toolbar .toolbar-actions {
+      margin-left: 0;
+      gap: 8px;
+    }
+    .po-page .po-toolbar .toolbar-actions .kv-btn {
+      height: 42px;
+      min-height: 42px;
+      box-sizing: border-box;
+      padding: 0 14px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 7px;
+    }
+    .po-page .po-sidebar .po-sort-block .filter-title {
+      display: block;
+      margin-bottom: 10px;
+    }
+    .po-page .po-sidebar .po-sort-block .po-sort-select {
+      display: block;
+      width: 100%;
+      height: 42px;
+      max-width: 100%;
+      font-size: 14px;
+    }
+    @media (max-width: 1400px) {
+      .po-page .po-toolbar .toolbar-actions {
+        justify-content: flex-start;
+      }
+    }
+    @media (max-width: 900px) {
+      .po-page .po-shell {
+        padding: 0 !important;
+      }
+    }
   </style>
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
 </head>
-<body class="admin-body">
+<body class="kv-store-list-ui kv-ui-standard kv-app-typography admin-body">
   <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
 
   <form id="poFilterForm" method="GET" action="/nhap-hang" class="po-page">
     <input type="hidden" name="page" id="poPageInput" value="<%= safePagination.page %>">
-    <div class="po-shell">
-      <aside class="po-sidebar">
-        <h1 class="po-title">Nhập hàng</h1>
+    <div class="po-toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Nhập hàng</h1>
+          <div class="po-search-group">
+            <div class="po-search kv-list-search">
+              <input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu nhập" aria-label="Tìm theo mã phiếu nhập">
+            </div>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="kv-btn" id="openPurchaseMergeModal">Gộp phiếu</button>
+            <button class="kv-btn" type="button">Xuất file ▾</button>
+            <button type="button" class="kv-btn danger purchase-delete-btn" id="openPurchaseTrashModal"><i class="fa-solid fa-trash-can"></i> Xóa</button>
+            <a class="kv-btn primary" href="/nhap-hang/create">+ Nhập hàng</a>
+          </div>
+        </div>
+
+    <div class="po-shell kv-list-layout">
+      <aside class="po-sidebar kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/nhap-hang">Xóa lọc</a>
+          </div>
+        </div>
         <div class="filter-block">
           <div class="filter-title">Loại chứng từ</div>
           <select class="filter-control" name="view_mode" aria-label="Loại chứng từ nhập hàng" onchange="submitPoFilters()">
@@ -400,6 +478,16 @@
             <% }) %>
           </select>
         </div>
+        <div class="filter-block po-sort-block">
+          <label class="filter-title" for="poDebtSortSelect">Sắp xếp công nợ</label>
+          <select class="filter-control po-sort-select" id="poDebtSortSelect" name="sort" aria-label="Sắp xếp công nợ" onchange="submitPoFilters()">
+            <option value="newest" <%= safeFilters.sort === 'newest' ? 'selected' : '' %>>Mới nhất</option>
+            <option value="oldest" <%= safeFilters.sort === 'oldest' ? 'selected' : '' %>>Cũ nhất</option>
+            <option value="debt_high" <%= safeFilters.sort === 'debt_high' ? 'selected' : '' %>>Nợ NCC cao nhất</option>
+            <option value="debt_low" <%= safeFilters.sort === 'debt_low' ? 'selected' : '' %>>Nợ NCC thấp nhất</option>
+            <option value="oldest_debt" <%= safeFilters.sort === 'oldest_debt' ? 'selected' : '' %>>Nợ xa nhất</option>
+          </select>
+        </div>
         <div class="filter-block">
           <div class="filter-title">Lọc cảnh báo nợ</div>
           <label class="filter-check-row">
@@ -419,35 +507,15 @@
         </div>
       </aside>
 
-      <main class="po-main">
-        <div class="po-toolbar">
-          <div class="po-search-group">
-            <div class="po-search">
-              <input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu nhập">
-            </div>
-            <span class="po-sort-label">Sắp xếp công nợ</span>
-            <select class="po-sort-select" name="sort" aria-label="Sắp xếp công nợ" onchange="submitPoFilters()">
-              <option value="newest" <%= safeFilters.sort === 'newest' ? 'selected' : '' %>>Mới nhất</option>
-              <option value="oldest" <%= safeFilters.sort === 'oldest' ? 'selected' : '' %>>Cũ nhất</option>
-              <option value="debt_high" <%= safeFilters.sort === 'debt_high' ? 'selected' : '' %>>Nợ NCC cao nhất</option>
-              <option value="debt_low" <%= safeFilters.sort === 'debt_low' ? 'selected' : '' %>>Nợ NCC thấp nhất</option>
-              <option value="oldest_debt" <%= safeFilters.sort === 'oldest_debt' ? 'selected' : '' %>>Nợ xa nhất</option>
-            </select>
-          </div>
-          <div class="toolbar-actions">
-            <button type="button" class="kv-btn" id="openPurchaseMergeModal">Gộp phiếu</button>
-            <button class="kv-btn" type="button">Xuất file ▾</button>
-            <button type="button" class="kv-btn danger purchase-delete-btn" id="openPurchaseTrashModal"><i class="fa-solid fa-trash-can"></i> Xóa</button>
-            <a class="kv-btn primary" href="/nhap-hang/create">+ Nhập hàng</a>
-          </div>
-        </div>
+      <main class="po-main kv-list-content">
+        
 
         <% if (locals.historicalPurchaseGroup) { %>
           <section class="detail-card" aria-label="Lịch sử phiếu tổng hợp đã tách">
             <%- include('_group-detail', { group: locals.historicalPurchaseGroup, fmt: fmt, fmtMoney: fmtMoney, formatDate: formatDate, statusBadge: statusBadge, statusLabel: statusLabel, lotLabel: lotLabel, detailGroups: detailGroups, detailRowsForGroup: detailRowsForGroup, refLink: refLink }) %>
           </section>
         <% } %>
-        <div class="po-table-wrap">
+        <div class="po-table-wrap kv-list-table-scroll">
           <table class="po-table">
             <thead>
               <tr>

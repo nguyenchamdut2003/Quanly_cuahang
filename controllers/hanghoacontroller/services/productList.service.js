@@ -109,6 +109,7 @@ const {
 } = require('../helpers/common.helper');
 
 const PRODUCT_PAGE_SIZE = 10;
+const { assertProductManagement } = require('../../../utils/productPermission');
 
 async function index(req, res, next) {
     try {
@@ -122,7 +123,9 @@ async function index(req, res, next) {
         }
         var filter = normalizeFilterQuery(requestQuery);
         var dateRange = getDateRange(filter);
+        var storeId = await resolveStoreId(req);
         var productQuery = {};
+        if (storeId && mongoose.isObjectIdOrHexString(storeId)) productQuery.$and = [{ $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] }];
 
         if (filter.groupId !== 'all') productQuery.nhom_hang_id = filter.groupId;
         if (filter.supplierId !== 'all') productQuery.nha_cung_cap_id = filter.supplierId;
@@ -159,7 +162,7 @@ async function index(req, res, next) {
                 .filter(function(item) { return !!item.quan_ly_theo_lo; })
                 .map(function(item) { return item._id; });
             inventoryMap = await measureAsync('hangHoa.index.loadInventoryForStockFilter', function() {
-                return loadActiveInventoryTotalsByProductId(stockFilterProductIds, lotManagedProductIds);
+                return loadActiveInventoryTotalsByProductId(stockFilterProductIds, lotManagedProductIds, storeId);
             });
             products = products.filter(function(item) {
                 var qty = Number(inventoryMap[String(item._id)] || 0);
@@ -191,16 +194,10 @@ async function index(req, res, next) {
             });
         }
 
-        var storeId = await measureAsync('hangHoa.index.resolveStoreId', function() {
-            return resolveStoreId(req);
-        });
         var groups = [];
         var suppliers = [];
         var units = [];
         if (stockRange) {
-            groups = await measureAsync('hangHoa.index.loadGroupsForStockFilter', function() {
-                return loadProductGroups(storeId);
-            });
             suppliers = await measureAsync('hangHoa.index.loadSuppliersForStockFilter', function() {
                 return NhaCungCap.find({}).sort({ ten_ncc: 1 }).lean();
             });
@@ -208,6 +205,8 @@ async function index(req, res, next) {
                 return loadUnitOptions();
             });
         }
+        var groupManagement = await loadProductGroups(storeId, { includeInactive: true, withUsage: true });
+        groups = groupManagement;
         var groupMap = groups.reduce(function(map, group) {
             map[String(group._id)] = group.ten_nhom_hang || '---';
             return map;
@@ -241,14 +240,22 @@ async function index(req, res, next) {
             return BangGia.find({ trang_thai: 'active' }).sort({ ten_bang_gia: 1 }).lean();
         });
 
+        var canManageProductLifecycle = false;
+        try { assertProductManagement(req); canManageProductLifecycle = true; } catch (_) { /* Read-only context. */ }
+        var lifecycleResults = req.session && req.session.productLifecycleResults || [];
+        if (req.session) delete req.session.productLifecycleResults;
         var locals = {
             pageTitle: 'Hàng hóa',
             activeMenu: 'hang-hoa',
             user: req.user,
             flash: requestQuery,
+            productLifecycleResults: lifecycleResults,
+            canManageProductLifecycle: canManageProductLifecycle,
+            canManageProductGroups: canManageProductLifecycle && !req.storeHistory,
             bangGiaList: bangGiaList,
             products: products,
             groups: groups,
+            groupManagement: groupManagement,
             units: units,
             suppliers: suppliers,
             filter: filter,
@@ -295,11 +302,11 @@ async function tableMetrics(req, res, next) {
             .map(function(id) { return new mongoose.Types.ObjectId(id); });
         if (!ids.length) return res.json({ success: true, metrics: {} });
 
-        var products = await HangHoa.find({ _id: { $in: ids } }).select('_id quan_ly_theo_lo gia_von').lean();
+        var storeId = await resolveStoreId(req);
+        var products = await HangHoa.find({ _id: { $in: ids }, $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] }).select('_id quan_ly_theo_lo gia_von').lean();
         var lotManagedProductIds = products
             .filter(function(item) { return !!item.quan_ly_theo_lo; })
             .map(function(item) { return item._id; });
-        var storeId = await resolveStoreId(req);
         var inventoryMap = await loadActiveInventoryTotalsByProductId(products.map(function(item) { return item._id; }), lotManagedProductIds, storeId);
         var priceMaps = await buildProductListPriceMaps(products.map(function(item) { return item._id; }));
         var metrics = {};
@@ -320,12 +327,13 @@ async function tableMetrics(req, res, next) {
 async function filterOptions(req, res, next) {
     try {
         var storeId = await resolveStoreId(req);
-        var groups = await loadProductGroups(storeId);
+        var managementGroups = await loadProductGroups(storeId, { includeInactive: true, withUsage: true });
         var suppliers = await NhaCungCap.find({}).sort({ ten_ncc: 1 }).lean();
         var units = await loadUnitOptions();
         res.json({
             success: true,
-            groups: groups,
+            groups: managementGroups.filter(function(group) { return group.trang_thai === 'active'; }),
+            managementGroups: managementGroups,
             suppliers: suppliers,
             units: units
         });

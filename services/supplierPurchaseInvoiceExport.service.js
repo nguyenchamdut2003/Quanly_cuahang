@@ -181,7 +181,7 @@ function applyWorksheetFormat(worksheet) {
             if (!col?.number) return;
             const cell = row.getCell(col.number);
             if (cell.value !== '' && cell.value != null && typeof cell.value === 'number') {
-                cell.numFmt = '#,##0';
+                cell.numFmt = key === 'so_luong' && !Number.isInteger(cell.value) ? '#,##0.###############' : '#,##0';
             }
         });
     });
@@ -235,16 +235,25 @@ async function buildSupplierPurchaseInvoiceExportPack(supplier, storeId) {
     }, {});
     const phieuIds = phieuList.map((row) => row._id);
 
-    const detailRows = await CTPhieuNhap.find({ phieu_nhap_id: { $in: phieuIds } })
+    const detailQuery = CTPhieuNhap.find({ phieu_nhap_id: { $in: phieuIds } })
         .populate({ path: 'hang_hoa_id', select: 'ma_hang ten_hang' })
         .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
-        .populate({ path: 'lo_hang_id', select: 'ten_lo ma_lo' })
-        .populate({
+        .populate({ path: 'lo_hang_id', select: 'ten_lo ma_lo' });
+    // Optional legacy attribute catalogs are not registered in every app
+    // version. Keep the saved lot/spec data usable without inventing models.
+    const attributeModel = CTPhieuNhap.db && CTPhieuNhap.db.models.GiaTriThuocTinh;
+    if (attributeModel) {
+        const attributePopulate = {
             path: 'gia_tri_thuoc_tinh_id',
-            select: 'ten_gia_tri ma_gia_tri',
-            populate: { path: 'thuoc_tinh_id', select: 'ten_thuoc_tinh ma_thuoc_tinh' }
-        })
-        .lean();
+            select: 'ten_gia_tri ma_gia_tri'
+        };
+        const groupRef = attributeModel.schema.path('thuoc_tinh_id')?.options.ref;
+        if (typeof groupRef === 'string' && CTPhieuNhap.db.models[groupRef]) {
+            attributePopulate.populate = { path: 'thuoc_tinh_id', select: 'ten_thuoc_tinh ma_thuoc_tinh' };
+        }
+        detailQuery.populate(attributePopulate);
+    }
+    const detailRows = await detailQuery.lean();
 
     const orderIndex = phieuIds.reduce((acc, id, index) => {
         acc[String(id)] = index;

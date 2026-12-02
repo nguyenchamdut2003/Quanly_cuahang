@@ -1,348 +1,18 @@
-<style>
-  .customer-advance-modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 1300;
-    background: rgba(15, 23, 42, 0.45);
-    align-items: flex-start;
-    justify-content: center;
-    padding: 24px 16px;
-    overflow: auto;
-  }
-  .customer-advance-modal-overlay.is-open { display: flex; }
-  .customer-advance-modal {
-    width: min(1100px, 100%);
-    background: #fff;
-    border-radius: 10px;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
-    overflow: hidden;
-    margin-top: 24px;
-  }
-  .customer-advance-modal__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 16px;
-    border-bottom: 1px solid #e2e8f0;
-  }
-  .customer-advance-modal__header h3 { margin: 0; font-size: 16px; }
-  .customer-advance-modal__close {
-    border: none;
-    background: transparent;
-    font-size: 22px;
-    line-height: 1;
-    cursor: pointer;
-    color: #64748b;
-  }
-  .customer-advance-modal__body { padding: 16px; }
-  .customer-advance-modal__toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-  }
-  .customer-advance-modal__desc {
-    margin: 0;
-    color: #64748b;
-    font-size: 13px;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .customer-advance-modal__actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 0 0 auto;
-  }
-  .customer-advance-modal__table-wrap {
-    overflow: auto;
-    max-height: min(520px, calc(100vh - 220px));
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-  }
-  .customer-advance-modal__table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .customer-advance-modal__table th,
-  .customer-advance-modal__table td {
-    padding: 10px 12px;
-    border-bottom: 1px solid #eef2f7;
-    text-align: left;
-    white-space: nowrap;
-  }
-  .customer-advance-modal__table th {
-    background: #f8fafc;
-    color: #475569;
-    font-weight: 700;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-  }
-  .customer-advance-modal__table td.num,
-  .customer-advance-modal__table th.num { text-align: right; }
-  .customer-advance-modal__table th.note,
-  .customer-advance-modal__table td.note {
-    width: 180px;
-    max-width: 180px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .customer-advance-modal__table th.actions,
-  .customer-advance-modal__table td.actions {
-    width: 64px;
-    text-align: center;
-    overflow: visible;
-    white-space: normal;
-  }
-  .customer-advance-action-menu {
-    position: relative;
-    display: inline-flex;
-    justify-content: center;
-    width: 100%;
-  }
-  .customer-advance-more-btn {
-    width: 32px;
-    height: 32px;
-    border: 1px solid #cfd8e3;
-    background: #fff;
-    color: #344054;
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    font-size: 18px;
-    line-height: 1;
-    padding: 0;
-  }
-  .customer-advance-more-btn:hover,
-  .customer-advance-action-menu.is-open .customer-advance-more-btn {
-    border-color: #0070f4;
-    color: #006dff;
-    background: #eff6ff;
-  }
-  .customer-advance-more-btn:disabled {
-    opacity: .45;
-    cursor: not-allowed;
-  }
-  .customer-advance-action-dropdown {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1500;
-    display: none;
-    min-width: 168px;
-    padding: 6px;
-    border: 1px solid #d9e2ec;
-    border-radius: 7px;
-    background: #fff;
-    box-shadow: 0 12px 24px rgba(15, 23, 42, .16);
-  }
-  .customer-advance-action-menu.is-open .customer-advance-action-dropdown { display: block; }
-  .customer-advance-menu-item {
-    width: 100%;
-    min-height: 34px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: #1f2937;
-    padding: 0 9px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 700;
-    text-align: left;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .customer-advance-menu-item:hover { background: #f1f5f9; color: #006dff; }
-  .customer-advance-modal__empty {
-    padding: 28px 16px;
-    text-align: center;
-    color: #94a3b8;
-  }
-  .customer-advance-modal__footer {
-    display: flex;
-    justify-content: flex-end;
-    padding: 12px 16px;
-    border-top: 1px solid #e2e8f0;
-    background: #f8fafc;
-  }
-  .customer-advance-create-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 1400;
-    background: rgba(15, 23, 42, 0.45);
-    align-items: flex-start;
-    justify-content: center;
-    padding: 24px 16px;
-    overflow: auto;
-  }
-  .customer-advance-create-overlay.is-open { display: flex; }
-  .customer-advance-create-modal {
-    width: min(560px, 100%);
-    background: #fff;
-    border-radius: 10px;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
-    overflow: hidden;
-    margin-top: 40px;
-  }
-  .customer-advance-create-modal__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 16px;
-    border-bottom: 1px solid #e2e8f0;
-  }
-  .customer-advance-create-modal__header h3 { margin: 0; font-size: 16px; }
-  .customer-advance-create-modal__close {
-    border: none;
-    background: transparent;
-    font-size: 22px;
-    line-height: 1;
-    cursor: pointer;
-    color: #64748b;
-  }
-  .customer-advance-create-modal__body {
-    padding: 16px;
-    display: grid;
-    gap: 12px;
-  }
-  .customer-advance-create-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .customer-advance-create-grid label {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 13px;
-    color: #475569;
-  }
-  .customer-advance-create-grid label.full { grid-column: 1 / -1; }
-  .customer-advance-create-grid input,
-  .customer-advance-create-grid select,
-  .customer-advance-create-grid textarea {
-    height: 36px;
-    border: 1px solid #cfd8e3;
-    border-radius: 6px;
-    padding: 0 10px;
-    font-size: 13px;
-  }
-  .customer-advance-create-grid textarea {
-    height: 72px;
-    padding: 8px 10px;
-    resize: vertical;
-  }
-  .customer-advance-create-modal__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    padding: 12px 16px;
-    border-top: 1px solid #e2e8f0;
-    background: #f8fafc;
-  }
-  .customer-advance-action-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 1450;
-    background: rgba(15, 23, 42, 0.45);
-    align-items: flex-start;
-    justify-content: center;
-    padding: 24px 16px;
-    overflow: auto;
-  }
-  .customer-advance-action-overlay.is-open { display: flex; }
-  .customer-advance-offset-modal {
-    width: min(980px, 100%);
-    background: #fff;
-    border-radius: 10px;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
-    overflow: hidden;
-    margin-top: 24px;
-  }
-  .customer-advance-offset-body { padding: 16px; }
-  .customer-advance-offset-hint {
-    margin: 12px 0 8px;
-    color: #64748b;
-    font-size: 12px;
-  }
-  .customer-advance-offset-table-wrap {
-    max-height: min(360px, 45vh);
-    overflow: auto;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-  }
-  .customer-advance-offset-table th,
-  .customer-advance-offset-table td {
-    vertical-align: middle;
-    white-space: nowrap;
-  }
-  .customer-advance-offset-table td.text-right {
-    font-variant-numeric: tabular-nums;
-  }
-  .customer-advance-offset-code-cell {
-    min-width: 118px;
-  }
-  .customer-advance-offset-code {
-    display: block;
-    font-weight: 700;
-    color: #111827;
-    line-height: 1.25;
-    letter-spacing: 0.01em;
-  }
-  .customer-advance-offset-type {
-    display: block;
-    margin-top: 2px;
-    font-size: 11px;
-    font-weight: 500;
-    color: #94a3b8;
-    line-height: 1.2;
-  }
-  .customer-advance-offset-form .customer-advance-create-grid {
-    margin-bottom: 0;
-  }
-  #customerAdvanceCreateAmount,
-  #customerAdvanceOffsetAmount,
-  #customerAdvanceOffsetRemain,
-  #customerAdvanceRefundRemain,
-  #customerAdvanceRefundAmount {
-    background: #f8fafc;
-    color: #0f172a;
-    font-weight: 700;
-    cursor: default;
-  }
-  @media (max-width: 640px) {
-    .customer-advance-create-grid { grid-template-columns: 1fr; }
-  }
-</style>
-
 <div id="customerAdvanceModalOverlay" class="customer-advance-modal-overlay" aria-hidden="true">
   <div class="customer-advance-modal" role="dialog" aria-modal="true" aria-labelledby="customerAdvanceModalTitle">
     <div class="customer-advance-modal__header">
-      <h3 id="customerAdvanceModalTitle">Phiếu tạm ứng</h3>
+      <h3 class="kv-modal-title" id="customerAdvanceModalTitle">Phiếu tạm ứng</h3>
       <button type="button" class="customer-advance-modal__close" id="customerAdvanceModalClose" aria-label="Đóng">×</button>
     </div>
     <div class="customer-advance-modal__body">
       <div class="customer-advance-modal__toolbar">
-        <p class="customer-advance-modal__desc" id="customerAdvanceModalDesc">Danh sách phiếu tạm ứng của khách hàng.</p>
+        <p class="customer-advance-modal__desc kv-form-help kv-text-muted" id="customerAdvanceModalDesc">Danh sách phiếu tạm ứng của khách hàng.</p>
         <div class="customer-advance-modal__actions">
-          <button type="button" class="btn btn-primary" id="customerAdvanceCreateBtn">+ Tạm ứng</button>
+          <button type="button" class="btn btn-primary kv-button-text" id="customerAdvanceCreateBtn">+ Tạm ứng</button>
         </div>
       </div>
       <div class="customer-advance-modal__table-wrap">
-        <table class="customer-advance-modal__table">
+        <table class="customer-advance-modal__table kv-table-text">
           <thead>
             <tr>
               <th>Mã phiếu</th>
@@ -364,7 +34,7 @@
       </div>
     </div>
     <div class="customer-advance-modal__footer">
-      <button type="button" class="btn" id="customerAdvanceModalCancel">Đóng</button>
+      <button type="button" class="btn kv-button-text" id="customerAdvanceModalCancel">Đóng</button>
     </div>
   </div>
 </div>
@@ -372,50 +42,50 @@
 <div id="customerAdvanceCreateOverlay" class="customer-advance-create-overlay" aria-hidden="true">
   <div class="customer-advance-create-modal" role="dialog" aria-modal="true" aria-labelledby="customerAdvanceCreateTitle">
     <div class="customer-advance-create-modal__header">
-      <h3 id="customerAdvanceCreateTitle">Tạo phiếu tạm ứng</h3>
+      <h3 class="kv-modal-title" id="customerAdvanceCreateTitle">Tạo phiếu tạm ứng</h3>
       <button type="button" class="customer-advance-create-modal__close" id="customerAdvanceCreateClose" aria-label="Đóng">×</button>
     </div>
     <form id="customerAdvanceCreateForm" class="customer-advance-create-modal__body">
       <input type="hidden" name="payment_v2" value="true">
-      <p class="customer-advance-modal__desc" id="customerAdvanceCreateDesc">Tạm ứng từ khách hàng.</p>
+      <p class="customer-advance-modal__desc kv-form-help kv-text-muted" id="customerAdvanceCreateDesc">Tạm ứng từ khách hàng.</p>
       <div class="customer-advance-create-grid">
-        <label>
-          <span>Ngày lập</span>
-          <input type="datetime-local" name="ngay_lap" id="customerAdvanceCreateDate" required>
+        <label class="kv-form-group">
+          <span class="kv-form-label">Ngày lập</span>
+          <input class="kv-form-control kv-form-control--normal" type="datetime-local" name="ngay_lap" id="customerAdvanceCreateDate" required>
         </label>
-        <label>
-          <span>Số tiền tạm ứng</span>
-          <input type="text" inputmode="numeric" name="gia_tri" id="customerAdvanceCreateAmount" placeholder="0" autocomplete="off" readonly>
+        <label class="kv-form-group">
+          <span class="kv-form-label">Số tiền tạm ứng</span>
+          <input class="kv-form-control kv-form-control--normal" type="text" inputmode="numeric" name="gia_tri" id="customerAdvanceCreateAmount" placeholder="0" autocomplete="off" readonly>
         </label>
-        <label>
-          <span>Tiền mặt</span>
-          <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[tien_mat]" id="customerAdvanceCreateCash" class="js-customer-advance-money-input" placeholder="0" autocomplete="off">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Tiền mặt</span>
+          <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[tien_mat]" id="customerAdvanceCreateCash" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
         </label>
-        <label>
-          <span>Sổ tiền mặt</span>
-          <select name="chi_tiet_thanh_toan[so_quy_tien_mat_id]" id="customerAdvanceCreateCashBook">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Sổ tiền mặt</span>
+          <select class="kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]" id="customerAdvanceCreateCashBook">
             <option value="">Chọn sổ tiền mặt</option>
           </select>
         </label>
-        <label>
-          <span>Chuyển khoản</span>
-          <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[chuyen_khoan]" id="customerAdvanceCreateTransfer" class="js-customer-advance-money-input" placeholder="0" autocomplete="off">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Chuyển khoản</span>
+          <input type="text" inputmode="numeric" name="chi_tiet_thanh_toan[chuyen_khoan]" id="customerAdvanceCreateTransfer" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
         </label>
-        <label>
-          <span>Sổ chuyển khoản</span>
-          <select name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]" id="customerAdvanceCreateBankBook">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Sổ chuyển khoản</span>
+          <select class="kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]" id="customerAdvanceCreateBankBook">
             <option value="">Chọn sổ chuyển khoản</option>
           </select>
         </label>
-        <label class="full">
-          <span>Ghi chú</span>
-          <textarea name="ghi_chu" id="customerAdvanceCreateNote" placeholder="Ghi chú tạm ứng"></textarea>
+        <label class="full kv-form-group">
+          <span class="kv-form-label">Ghi chú</span>
+          <textarea class="kv-form-control kv-form-control--textarea" name="ghi_chu" id="customerAdvanceCreateNote" placeholder="Ghi chú tạm ứng"></textarea>
         </label>
       </div>
     </form>
     <div class="customer-advance-create-modal__footer">
-      <button type="button" class="btn" id="customerAdvanceCreateCancel">Bỏ qua</button>
-      <button type="button" class="btn btn-primary" id="customerAdvanceCreateSubmit">Lưu tạm ứng</button>
+      <button type="button" class="btn kv-button-text" id="customerAdvanceCreateCancel">Bỏ qua</button>
+      <button type="button" class="btn btn-primary kv-button-text" id="customerAdvanceCreateSubmit">Lưu tạm ứng</button>
     </div>
   </div>
 </div>
@@ -424,8 +94,8 @@
   <div class="customer-advance-offset-modal" role="dialog" aria-modal="true" aria-labelledby="customerAdvanceOffsetTitle">
     <div class="customer-advance-create-modal__header">
       <div>
-        <h3 id="customerAdvanceOffsetTitle">Cấn trừ tạm ứng</h3>
-        <p class="customer-advance-modal__desc" id="customerAdvanceOffsetDesc" style="margin-top:4px">Cấn trừ vào hóa đơn.</p>
+        <h3 class="kv-modal-title" id="customerAdvanceOffsetTitle">Cấn trừ tạm ứng</h3>
+        <p class="customer-advance-modal__desc kv-form-help kv-text-muted" id="customerAdvanceOffsetDesc" style="margin-top:4px">Cấn trừ vào hóa đơn.</p>
       </div>
       <button type="button" class="customer-advance-create-modal__close" id="customerAdvanceOffsetClose" aria-label="Đóng">×</button>
     </div>
@@ -433,50 +103,50 @@
       <input type="hidden" id="customerAdvanceOffsetAllocationsJson" value="[]">
       <div class="customer-advance-offset-body">
         <div class="customer-advance-create-grid">
-          <label>
-            <span>Phiếu tạm ứng</span>
-            <input type="text" id="customerAdvanceOffsetCode" readonly>
+          <label class="kv-form-group">
+            <span class="kv-form-label">Phiếu tạm ứng</span>
+            <input class="kv-form-control kv-form-control--normal" type="text" id="customerAdvanceOffsetCode" readonly>
           </label>
-          <label>
-            <span>Còn lại tạm ứng</span>
-            <input type="text" id="customerAdvanceOffsetRemain" readonly>
+          <label class="kv-form-group">
+            <span class="kv-form-label">Còn lại tạm ứng</span>
+            <input class="kv-form-control kv-form-control--normal" type="text" id="customerAdvanceOffsetRemain" readonly>
           </label>
-          <label>
-            <span>Ngày lập</span>
-            <input type="datetime-local" id="customerAdvanceOffsetDate">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Ngày lập</span>
+            <input class="kv-form-control kv-form-control--normal" type="datetime-local" id="customerAdvanceOffsetDate">
           </label>
-          <label>
-            <span>Số tiền cấn trừ</span>
-            <input type="text" inputmode="numeric" id="customerAdvanceOffsetAmount" placeholder="0" autocomplete="off" readonly>
+          <label class="kv-form-group">
+            <span class="kv-form-label">Số tiền cấn trừ</span>
+            <input class="kv-form-control kv-form-control--normal" type="text" inputmode="numeric" id="customerAdvanceOffsetAmount" placeholder="0" autocomplete="off" readonly>
           </label>
-          <label>
-            <span>Tiền mặt</span>
-            <input type="text" inputmode="numeric" id="customerAdvanceOffsetCash" class="js-customer-advance-money-input" placeholder="0" autocomplete="off">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Tiền mặt</span>
+            <input type="text" inputmode="numeric" id="customerAdvanceOffsetCash" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
           </label>
-          <label>
-            <span>Sổ tiền mặt</span>
-            <select id="customerAdvanceOffsetCashBook">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Sổ tiền mặt</span>
+            <select class="kv-form-control kv-form-control--normal" id="customerAdvanceOffsetCashBook">
               <option value="">Chọn sổ tiền mặt</option>
             </select>
           </label>
-          <label>
-            <span>Chuyển khoản</span>
-            <input type="text" inputmode="numeric" id="customerAdvanceOffsetTransfer" class="js-customer-advance-money-input" placeholder="0" autocomplete="off">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Chuyển khoản</span>
+            <input type="text" inputmode="numeric" id="customerAdvanceOffsetTransfer" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
           </label>
-          <label>
-            <span>Sổ chuyển khoản</span>
-            <select id="customerAdvanceOffsetBankBook">
+          <label class="kv-form-group">
+            <span class="kv-form-label">Sổ chuyển khoản</span>
+            <select class="kv-form-control kv-form-control--normal" id="customerAdvanceOffsetBankBook">
               <option value="">Chọn sổ chuyển khoản</option>
             </select>
           </label>
-          <label class="full">
-            <span>Ghi chú</span>
-            <textarea id="customerAdvanceOffsetNote" placeholder="Ghi chú cấn trừ"></textarea>
+          <label class="full kv-form-group">
+            <span class="kv-form-label">Ghi chú</span>
+            <textarea class="kv-form-control kv-form-control--textarea" id="customerAdvanceOffsetNote" placeholder="Ghi chú cấn trừ"></textarea>
           </label>
         </div>
-        <p class="customer-advance-offset-hint">Số tiền sẽ tự phân bổ vào các hóa đơn gần nhất. Có thể sửa số tiền từng hóa đơn.</p>
+        <p class="customer-advance-offset-hint kv-form-help kv-text-muted">Số tiền sẽ tự phân bổ vào các hóa đơn gần nhất. Có thể sửa số tiền từng hóa đơn.</p>
         <div class="customer-pay-table-wrap table-wrap customer-advance-offset-table-wrap">
-          <table class="admin-table warehouse-table customer-advance-offset-table">
+          <table class="admin-table warehouse-table customer-advance-offset-table kv-table-text">
             <thead>
               <tr>
                 <th>Mã hóa đơn</th>
@@ -515,8 +185,8 @@
       </div>
     </form>
     <div class="customer-advance-create-modal__footer">
-      <button type="button" class="btn" id="customerAdvanceOffsetCancel">Bỏ qua</button>
-      <button type="button" class="btn btn-primary" id="customerAdvanceOffsetSubmit">Lưu cấn trừ</button>
+      <button type="button" class="btn kv-button-text" id="customerAdvanceOffsetCancel">Bỏ qua</button>
+      <button type="button" class="btn btn-primary kv-button-text" id="customerAdvanceOffsetSubmit">Lưu cấn trừ</button>
     </div>
   </div>
 </div>
@@ -524,58 +194,58 @@
 <div id="customerAdvanceRefundOverlay" class="customer-advance-action-overlay" aria-hidden="true">
   <div class="customer-advance-create-modal" role="dialog" aria-modal="true" aria-labelledby="customerAdvanceRefundTitle">
     <div class="customer-advance-create-modal__header">
-      <h3 id="customerAdvanceRefundTitle">Hoàn tiền tạm ứng</h3>
+      <h3 class="kv-modal-title" id="customerAdvanceRefundTitle">Hoàn tiền tạm ứng</h3>
       <button type="button" class="customer-advance-create-modal__close" id="customerAdvanceRefundClose" aria-label="Đóng">×</button>
     </div>
     <form id="customerAdvanceRefundForm" class="customer-advance-create-modal__body">
       <input type="hidden" name="payment_v2" value="true">
-      <p class="customer-advance-modal__desc" id="customerAdvanceRefundDesc">Tạo phiếu chi hoàn tạm ứng.</p>
+      <p class="customer-advance-modal__desc kv-form-help kv-text-muted" id="customerAdvanceRefundDesc">Tạo phiếu chi hoàn tạm ứng.</p>
       <div class="customer-advance-create-grid">
-        <label>
-          <span>Phiếu tạm ứng</span>
-          <input type="text" id="customerAdvanceRefundCode" readonly>
+        <label class="kv-form-group">
+          <span class="kv-form-label">Phiếu tạm ứng</span>
+          <input class="kv-form-control kv-form-control--normal" type="text" id="customerAdvanceRefundCode" readonly>
         </label>
-        <label>
-          <span>Còn lại</span>
-          <input type="text" id="customerAdvanceRefundRemain" readonly>
+        <label class="kv-form-group">
+          <span class="kv-form-label">Còn lại</span>
+          <input class="kv-form-control kv-form-control--normal" type="text" id="customerAdvanceRefundRemain" readonly>
         </label>
-        <label>
-          <span>Ngày lập</span>
-          <input type="datetime-local" id="customerAdvanceRefundDate" required>
+        <label class="kv-form-group">
+          <span class="kv-form-label">Ngày lập</span>
+          <input class="kv-form-control kv-form-control--normal" type="datetime-local" id="customerAdvanceRefundDate" required>
         </label>
-        <label>
-          <span>Số tiền hoàn</span>
-          <input type="text" inputmode="numeric" id="customerAdvanceRefundAmount" placeholder="0" autocomplete="off" readonly>
+        <label class="kv-form-group">
+          <span class="kv-form-label">Số tiền hoàn</span>
+          <input class="kv-form-control kv-form-control--normal" type="text" inputmode="numeric" id="customerAdvanceRefundAmount" placeholder="0" autocomplete="off" readonly>
         </label>
-        <label>
-          <span>Tiền mặt</span>
-          <input type="text" inputmode="numeric" id="customerAdvanceRefundCash" class="js-customer-advance-money-input" placeholder="0" autocomplete="off">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Tiền mặt</span>
+          <input type="text" inputmode="numeric" id="customerAdvanceRefundCash" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
         </label>
-        <label>
-          <span>Sổ tiền mặt</span>
-          <select id="customerAdvanceRefundCashBook">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Sổ tiền mặt</span>
+          <select class="kv-form-control kv-form-control--normal" id="customerAdvanceRefundCashBook">
             <option value="">Chọn sổ tiền mặt</option>
           </select>
         </label>
-        <label>
-          <span>Chuyển khoản</span>
-          <input type="text" inputmode="numeric" id="customerAdvanceRefundTransfer" class="js-customer-advance-money-input" placeholder="0" autocomplete="off">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Chuyển khoản</span>
+          <input type="text" inputmode="numeric" id="customerAdvanceRefundTransfer" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
         </label>
-        <label>
-          <span>Sổ chuyển khoản</span>
-          <select id="customerAdvanceRefundBankBook">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Sổ chuyển khoản</span>
+          <select class="kv-form-control kv-form-control--normal" id="customerAdvanceRefundBankBook">
             <option value="">Chọn sổ chuyển khoản</option>
           </select>
         </label>
-        <label class="full">
-          <span>Ghi chú</span>
-          <textarea id="customerAdvanceRefundNote" placeholder="Ghi chú hoàn tiền"></textarea>
+        <label class="full kv-form-group">
+          <span class="kv-form-label">Ghi chú</span>
+          <textarea class="kv-form-control kv-form-control--textarea" id="customerAdvanceRefundNote" placeholder="Ghi chú hoàn tiền"></textarea>
         </label>
       </div>
     </form>
     <div class="customer-advance-create-modal__footer">
-      <button type="button" class="btn" id="customerAdvanceRefundCancel">Bỏ qua</button>
-      <button type="button" class="btn btn-primary" id="customerAdvanceRefundSubmit">Lưu hoàn tiền</button>
+      <button type="button" class="btn kv-button-text" id="customerAdvanceRefundCancel">Bỏ qua</button>
+      <button type="button" class="btn btn-primary kv-button-text" id="customerAdvanceRefundSubmit">Lưu hoàn tiền</button>
     </div>
   </div>
 </div>
@@ -789,11 +459,11 @@
           ? ('<div class="customer-advance-action-menu">' +
               '<button type="button" class="customer-advance-more-btn" data-customer-advance-menu-toggle aria-label="Thao tác" aria-expanded="false">⋯</button>' +
               '<div class="customer-advance-action-dropdown" role="menu">' +
-                '<button type="button" class="customer-advance-menu-item js-customer-advance-offset" role="menuitem"' +
+                '<button type="button" class="customer-advance-menu-item js-customer-advance-offset kv-button-text" role="menuitem"' +
                   ' data-advance-id="' + escapeAdvanceHtml(row.id) + '"' +
                   ' data-advance-code="' + escapeAdvanceHtml(row.ma_phieu || '') + '"' +
                   ' data-advance-remain="' + escapeAdvanceHtml(remain) + '">Cấn trừ</button>' +
-                '<button type="button" class="customer-advance-menu-item js-customer-advance-refund" role="menuitem"' +
+                '<button type="button" class="customer-advance-menu-item js-customer-advance-refund kv-button-text" role="menuitem"' +
                   ' data-advance-id="' + escapeAdvanceHtml(row.id) + '"' +
                   ' data-advance-code="' + escapeAdvanceHtml(row.ma_phieu || '') + '"' +
                   ' data-advance-remain="' + escapeAdvanceHtml(remain) + '">Hoàn tiền</button>' +
@@ -1043,15 +713,15 @@
         var debt = Math.max(0, Number(item.con_no || 0));
         return '<tr class="js-customer-advance-offset-row" data-debt="' + escapeAdvanceHtml(debt) + '">' +
           '<td class="customer-advance-offset-code-cell">' +
-            '<span class="customer-advance-offset-code">' + escapeAdvanceHtml(item.ma_hoa_don || '---') + '</span>' +
-            '<span class="customer-advance-offset-type">Hóa đơn</span>' +
+            '<span class="customer-advance-offset-code kv-table-text">' + escapeAdvanceHtml(item.ma_hoa_don || '---') + '</span>' +
+            '<span class="customer-advance-offset-type kv-table-secondary kv-text-secondary">Hóa đơn</span>' +
           '</td>' +
           '<td>' + escapeAdvanceHtml(formatOffsetDateTime(item.ngay_ban)) + '</td>' +
           '<td class="text-right">' + formatMoney(item.can_tra) + '</td>' +
           '<td class="text-right">' + formatMoney(item.da_tra) + '</td>' +
           '<td class="text-right">' + formatMoney(debt) + '</td>' +
           '<td class="text-right">' +
-            '<input class="customer-pay-row-input js-customer-advance-offset-row-paid" inputmode="numeric" autocomplete="off" value="0"' +
+            '<input class="customer-pay-row-input js-customer-advance-offset-row-paid kv-form-control kv-form-control--compact" inputmode="numeric" autocomplete="off" value="0"' +
               ' data-invoice-id="' + escapeAdvanceHtml(item.id) + '"' +
               ' data-invoice-code="' + escapeAdvanceHtml(item.ma_hoa_don || '') + '"' +
               ' data-debt="' + escapeAdvanceHtml(debt) + '">' +

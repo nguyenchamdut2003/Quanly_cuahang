@@ -1,5 +1,7 @@
 <header class="kv-header">
+  <% if (!locals.skipResponsiveStylesheet) { %>
   <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <% } %>
   <meta charset="UTF-8">
   <!-- Top Bar -->
   <div class="kv-topbar">
@@ -40,6 +42,10 @@
                   <input type="hidden" name="returnTo" value="<%= locals.originalUrl || '' %>">
                   <div class="header-store-label">Cửa hàng đang làm việc</div>
                   <select name="cua_hang_id" class="header-store-select" aria-label="Chọn cửa hàng làm việc" onchange="this.form.submit()">
+                    <% if (!store) { %><option value="" selected disabled>Chọn cửa hàng làm việc</option><% } %>
+                    <% if (locals.historyStore) { %>
+                      <option selected disabled><%= locals.historyStore.ten_cua_hang %> — Lịch sử (chỉ đọc)</option>
+                    <% } %>
                     <% stores.forEach(function(item) {
                       const selected = store && String(store._id) === String(item._id);
                       const label = (item.ten_cua_hang || item.ma_cua_hang || item._id) + (item.ma_cua_hang && item.ten_cua_hang ? (' — ' + item.ma_cua_hang) : '');
@@ -49,6 +55,10 @@
                   </select>
                 </form>
               <% } %>
+                <% if (locals.historyStore) { %>
+                  <p class="kv-form-help">Đang xem lịch sử cửa hàng Ngừng hoạt động. Chỉ cho phép xem/in/xuất dữ liệu.</p>
+                  <form method="post" action="/cua-hang/history/exit"><button class="btn btn-light btn-sm" type="submit">Thoát xem lịch sử</button></form>
+                <% } %>
               <% if (store?.ma_cua_hang) { %>
                 <small>Mã cửa hàng: <%= store.ma_cua_hang %></small>
               <% } %>
@@ -168,6 +178,8 @@
         <div class="nav-mega-menu">
           <div class="nav-mega-col">
             <a href="/vat-chua" class="nav-mega-item">Vật chứa hàng hóa</a>
+            <a href="/vat-chua/nhap" class="nav-mega-item">Nhập vật chứa</a>
+            <a href="/vat-chua/xuat" class="nav-mega-item">Xuất vật chứa</a>
           </div>
           <div class="nav-mega-col">
             <a href="/hang-hoa" class="nav-mega-item">Danh sách hàng hóa</a>
@@ -238,6 +250,19 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', function () {
+    function isLifecycleDeleteControl(el) {
+      const form = el.tagName === 'FORM' ? el : el.form;
+      if (!form || String(form.getAttribute('method') || '').toUpperCase() !== 'POST') return false;
+      const path = new URL(form.getAttribute('action') || '', location.href).pathname;
+      return /^\/cua-hang\/[a-f0-9]{24}\/delete\/?$/i.test(path)
+        || /^\/cua-hang\/[a-f0-9]{24}\/warehouse\/[a-f0-9]{24}\/delete\/?$/i.test(path)
+        || /^\/nha-cung-cap\/[a-f0-9]{24}\/delete\/?$/i.test(path)
+        || /^\/nha-cung-cap\/delete-selected\/?$/i.test(path)
+        || /^\/hang-hoa\/[a-f0-9]{24}\/delete\/?$/i.test(path)
+        || /^\/hang-hoa\/delete-selected\/?$/i.test(path)
+        || /^\/hang-hoa\/groups\/[a-f0-9]{24}\/delete\/?$/i.test(path)
+        || /^\/(khach-hang|nha-cung-cap)\/address-types\/[a-f0-9]{24}\/delete\/?$/i.test(path);
+    }
     function disableDeleteAndTrashUi(root) {
       const scope = root && root.querySelectorAll ? root : document;
       const selector = [
@@ -267,6 +292,7 @@
         '.address-type-action-delete'
       ].join(',');
       scope.querySelectorAll(selector).forEach(function(el) {
+        if (isLifecycleDeleteControl(el)) return;
         if (el.closest && el.closest('#resetDataModal')) return;
         if (el.tagName === 'FORM') {
           el.querySelectorAll('button,input[type="submit"]').forEach(function(btn) {
@@ -278,6 +304,7 @@
       });
 
       scope.querySelectorAll('button,a').forEach(function(el) {
+        if (isLifecycleDeleteControl(el)) return;
         if (el.closest && el.closest('#resetDataModal')) return;
         const text = String(el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
         const destructiveText = [
@@ -524,3 +551,4 @@
     });
   });
 </script>
+<script src="/javascripts/vat-chua-independent-return.js" defer></script>

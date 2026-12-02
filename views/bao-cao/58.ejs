@@ -249,8 +249,9 @@
       .viewer-panel.active{display:flex!important}
     }
   </style>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body>
+<body class="kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
 
   <div class="page">

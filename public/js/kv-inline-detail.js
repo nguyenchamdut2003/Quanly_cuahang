@@ -81,12 +81,24 @@
 
     function renderNoteView(viewEl, text, emptyLabel) {
       if (!viewEl) return;
-      var value = String(text || '').trim();
-      if (!value) {
-        viewEl.innerHTML = '<p class="product-note-empty">' + escapeHtml(emptyLabel) + '</p>';
+      var value = String(text == null ? '' : text);
+      if (!value.trim()) {
+        viewEl.innerHTML = '<p class="product-note-empty kv-form-help kv-text-muted">' + escapeHtml(emptyLabel) + '</p>';
         return;
       }
-      viewEl.innerHTML = '<div class="product-note-text">' + escapeHtml(value) + '</div>';
+      viewEl.innerHTML = '<div class="product-note-text kv-body-text">' + escapeHtml(value) + '</div>';
+    }
+
+    function syncProductNoteData(data) {
+      productRoot.querySelectorAll('[data-product]').forEach(function(element) {
+        var product;
+        try { product = JSON.parse(element.getAttribute('data-product')); }
+        catch (_error) { return; }
+        if (!product || typeof product !== 'object') return;
+        product.mo_ta = String(data.mo_ta == null ? '' : data.mo_ta);
+        product.ghi_chu_dat_hang = String(data.ghi_chu_dat_hang == null ? '' : data.ghi_chu_dat_hang);
+        element.setAttribute('data-product', JSON.stringify(product));
+      });
     }
 
     function openModal() {
@@ -137,6 +149,7 @@
           var data = json.data || {};
           renderNoteView(viewMoTa, data.mo_ta, 'Chưa có mô tả');
           renderNoteView(viewGhiChu, data.ghi_chu_dat_hang, 'Chưa có ghi chú');
+          syncProductNoteData(data);
           if (statusEl) statusEl.textContent = '';
           closeModal();
         } catch (err) {
@@ -238,7 +251,7 @@
       if (!body || !foot) return;
       var rows = data && data.rows || [];
       if (!rows.length) {
-        body.innerHTML = '<tr><td colspan="11" class="empty-cell">Chưa có dữ liệu xuất bán theo lô này.</td></tr>';
+        body.innerHTML = '<tr><td colspan="11" class="empty-cell kv-form-help kv-text-muted">Chưa có dữ liệu xuất bán theo lô này.</td></tr>';
         foot.style.display = 'none';
         return;
       }
@@ -255,7 +268,7 @@
         var warn = r.thieu_gia_nhap ? ' <span class="stock-warning-text" title="Chưa có dòng nhập">*</span>' : '';
         return '<tr>' +
           '<td>' + dateFmt(r.ngay_nhap) + '</td>' +
-          '<td>' + escapeHtml(r.ten_hang || '---') + '</td>' +
+          '<td class="kv-object-name">' + escapeHtml(r.ten_hang || '---') + '</td>' +
           '<td>' + escapeHtml(r.lo_hien_thi || '---') + warn + '</td>' +
           '<td class="lot-profit-spec-cell">' + escapeHtml(r.ten_quy_cach || '---') + '</td>' +
           '<td class="text-right">' + money(r.so_luong_nhap) + '</td>' +
@@ -280,7 +293,7 @@
       if (!body || !foot) return;
       var rows = data && data.rows || [];
       if (!rows.length) {
-        body.innerHTML = '<tr><td colspan="12" class="empty-cell">Ch&#432;a c&oacute; d&#7919; li&#7879;u xu&#7845;t b&aacute;n theo l&ocirc; n&agrave;y.</td></tr>';
+        body.innerHTML = '<tr><td colspan="12" class="empty-cell kv-form-help kv-text-muted">Ch&#432;a c&oacute; d&#7919; li&#7879;u xu&#7845;t b&aacute;n theo l&ocirc; n&agrave;y.</td></tr>';
         foot.style.display = 'none';
         return;
       }
@@ -336,8 +349,8 @@
         if (hasDetails) {
           details = '<tr class="lot-detail-row lot-profit-detail-row" data-lot-profit-detail="' + group.key + '" hidden>' +
             '<td colspan="12"><div class="lot-detail-panel">' +
-            '<div class="lot-detail-panel-title">Chi ti&#7871;t l&ocirc;</div>' +
-            '<table class="admin-table product-inner-table lot-detail-table"><thead><tr>' +
+            '<div class="lot-detail-panel-title kv-section-title">Chi ti&#7871;t l&ocirc;</div>' +
+            '<table class="admin-table product-inner-table lot-detail-table kv-table-text kv-table-text--standard"><thead><tr>' +
             '<th>Thu&#7897;c t&iacute;nh</th><th class="text-right">S&#7889; l&#432;&#7907;ng nh&#7853;p</th><th class="text-right">&#272;G nh&#7853;p</th>' +
             '<th class="text-right">T&#7893;ng gi&aacute; v&#7889;n</th><th class="text-right">SL xu&#7845;t</th><th class="text-right">&#272;G xu&#7845;t BQ</th>' +
             '<th class="text-right">T&#7893;ng doanh thu</th><th class="text-right">L&#7907;i nhu&#7853;n</th>' +
@@ -359,7 +372,7 @@
         return '<tr>' +
           '<td class="lot-col-expand">' + (hasDetails ? '<button type="button" class="lot-expand-btn" data-lot-profit-expand="' + group.key + '" aria-expanded="false" aria-label="Xem chi ti&#7871;t l&ocirc;" title="Chi ti&#7871;t l&ocirc;">+</button>' : '') + '</td>' +
           '<td>' + dateFmt(r.ngay_nhap) + '</td>' +
-          '<td>' + escapeHtml(r.ten_hang || '---') + '</td>' +
+          '<td class="kv-object-name">' + escapeHtml(r.ten_hang || '---') + '</td>' +
           '<td>' + escapeHtml(r.lo_hien_thi || '---') + warn + '</td>' +
           '<td class="lot-profit-spec-cell">' + (hasDetails ? escapeHtml(group.rows.length + ' thuộc tính') : escapeHtml(r.ten_quy_cach || '---')) + '</td>' +
           '<td class="text-right">' + money(r.so_luong_nhap) + '</td>' +
@@ -422,7 +435,7 @@
       } catch (err) {
         if (status) status.textContent = err.message || 'Lỗi tải báo cáo';
         var body = pane.querySelector('[data-lot-profit-body]');
-        if (body) body.innerHTML = '<tr><td colspan="11" class="empty-cell">' + escapeHtml(err.message || 'Lỗi tải báo cáo') + '</td></tr>';
+        if (body) body.innerHTML = '<tr><td colspan="11" class="empty-cell kv-form-help kv-text-muted">' + escapeHtml(err.message || 'Lỗi tải báo cáo') + '</td></tr>';
       }
     }
 

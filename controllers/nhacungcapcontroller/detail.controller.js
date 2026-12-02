@@ -7,6 +7,7 @@ const { resolveStoreId } = require('../../utils/storeScope');
 const { getPurchaseSourceDetail } = require('../../services/purchaseGroupQuery.service');
 const { loadPurchaseLinkedVatChuaLines } = require('../../services/vatChuaDetail.service');
 const { createPurchaseDetailViewHelpers } = require('../../utils/purchaseDetailView');
+const { inspectSupplierUsage } = require('../../services/supplierLifecycle.service');
 
 exports.apiSupplierPurchaseDetail = async function(req, res, next) {
   try {
@@ -37,6 +38,10 @@ exports.apiSupplierDetail = async function(req, res, next) {
     if (!ctx) {
       return res.status(404).type('html').send('<div class="kv-detail-panel product-detail kv-detail-error"><p>Không tìm thấy nhà cung cấp.</p></div>');
     }
+    const storeId = await resolveStoreId(req);
+    ctx.selectedSupplier.lifecycle = await inspectSupplierUsage({ supplierId: ctx.selectedSupplier._id, storeId });
+    delete ctx.selectedSupplier.lifecycle.supplier;
+    ctx.canManageSupplierLifecycle = Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && ['super_admin', 'admin'].includes(req.user.vai_tro));
     res.set('Cache-Control', 'no-store');
     res.render('nha-cung-cap/_detail-panel', ctx);
   } catch (err) {

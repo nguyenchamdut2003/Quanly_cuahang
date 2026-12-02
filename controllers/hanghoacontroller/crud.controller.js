@@ -16,4 +16,8 @@ exports.removeSelected = function(req, res, next) {
     return service.removeSelected(req, res, next);
 };
 
+exports.deletionPreview = function(req, res, next) {
+    return service.deletionPreview(req, res, next);
+};
+
 

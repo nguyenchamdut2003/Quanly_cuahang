@@ -5,10 +5,10 @@ const {
   XuatVatChua,
   PhieuThuChi,
   PhieuNhap, PhieuNhapTongHop, PhieuTraHangNhap, PhieuTraHangTongHop,
-  DonHang, HoaDonBanHang, PhieuTraHang
+  DonHang, HoaDonBanHang, PhieuTraHang, Kho, NguoiDung
 } = require('../models/kiot.model');
 const { loadAverageCostByVatChuaIds } = require('./vatChuaImport.service');
-const { buildNhapVatChuaReceiptFilter, loadNhapVatChuaReturnTotals } = require('./vatChuaPaymentTotals.service');
+const { buildNhapVatChuaReceiptFilter, loadNhapVatChuaPaymentTotals, loadNhapVatChuaReturnTotals } = require('./vatChuaPaymentTotals.service');
 
 function cleanId(value) {
   const id = String(value || '').trim();
@@ -38,6 +38,7 @@ const LOAI_XUAT_LABEL = {
 };
 
 const SOURCE_TYPE_LABEL = {
+  independent_return: 'Trả vật chứa độc lập',
   phieu_nhap: 'Phiếu nhập hàng',
   don_hang: 'Đơn hàng',
   hoa_don: 'Hóa đơn',
@@ -70,6 +71,7 @@ function buildSourceHref(sourceType, sourceId, loaiXuat, sourceCode) {
 
 function resolveNhapLoaiLabel(row) {
   if (!row) return '---';
+  if (row.source_type === 'independent_return') return row.ma_nhap_vat_chua ? 'Nhận vật chứa khách trả độc lập' : 'Trả vật chứa cho NCC độc lập';
   if (row.source_type === 'tra_hang_ban' || row.loai_nhap === 'doi_tra_hang' || row.loai_nhap === 'khach_tra_lai') {
     return LOAI_DOI_TRA_HANG_LABEL;
   }
@@ -78,6 +80,7 @@ function resolveNhapLoaiLabel(row) {
 
 function resolveXuatLoaiLabel(row) {
   if (!row) return '---';
+  if (row.source_type === 'independent_return') return row.ma_nhap_vat_chua ? 'Nhận vật chứa khách trả độc lập' : 'Trả vật chứa cho NCC độc lập';
   if (row.source_type === 'tra_hang_ban' || row.loai_xuat === 'doi_tra_hang') {
     return LOAI_DOI_TRA_HANG_LABEL;
   }
@@ -141,7 +144,7 @@ function mapMovement(row, kind, vatChuaId, receipts, returnedMap) {
   const linkedReceipts = receipts.filter(receipt => receiptAmountForDocument(receipt, row, kind, true) > 0);
   const paid = linkedReceipts.reduce((sum, receipt) => sum + receiptAmountForDocument(receipt, row, kind), 0);
   const returned = money(returnedMap && returnedMap.get(refId(row._id)));
-  const manual = !row.source_type || !['phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(row.source_type);
+  const manual = row.source_type !== 'independent_return' && (!row.source_type || !['phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(row.source_type));
   const tradeTotal = values.reduce((sum, value) => sum + value.thanh_tien_giao_dich, 0);
   const costTotal = lines.reduce((sum, line) => sum + money(line.thanh_tien), 0) || money(row.tong_tien);
   const samePrice = values.every(value => value.don_gia_giao_dich === (values[0] || {}).don_gia_giao_dich);
@@ -149,6 +152,7 @@ function mapMovement(row, kind, vatChuaId, receipts, returnedMap) {
   const sourceHref = row.source_type === 'manual' && row.source_id && row.loai_xuat === 'tra_hang_nhap'
     ? documentHref('nhap', row.source_id) : buildSourceHref(row.source_type, row.source_id, row.loai_xuat || row.loai_nhap, row.source_code);
   return {
+    return_allocations: (row.return_allocations || []).filter(a => refId(a.vat_chua_id) === refId(vatChuaId)),
     _id: row._id, doc_kind: kind, doc_kind_label: kind === 'nhap' ? 'Nhập' : 'Xuất',
     doc_href: documentHref(kind, row._id), ma_chung_tu: row.ma_nhap_vat_chua || row.ma_xuat_vat_chua || '---',
     loai: kind === 'nhap' ? row.loai_nhap : row.loai_xuat,
@@ -158,7 +162,7 @@ function mapMovement(row, kind, vatChuaId, receipts, returnedMap) {
     partner_href: row.doi_tuong_id ? (row.doi_tuong_type === 'nha_cung_cap' ? '/nha-cung-cap?supplier=' : '/khach-hang?customer=') + encodeURIComponent(refId(row.doi_tuong_id)) : '',
     source_type: row.source_type || '', source_id: refId(row.source_id), source_type_label: SOURCE_TYPE_LABEL[row.source_type] || row.source_type || 'Thủ công',
     don_hang_id: refId(row.don_hang_id), hoa_don_id: refId(row.hoa_don_id),
-    source_code: row.source_code || '', source_href: sourceHref, source_links: sourceHref ? [{ code: row.source_code || SOURCE_TYPE_LABEL[row.source_type] || 'Chứng từ nguồn', href: sourceHref }] : [],
+    source_code: row.source_code || '', source_href: sourceHref, source_links: row.source_type === 'independent_return' ? (row.return_allocations || []).map(a => ({ code: a.source_code, href: a.source_type === 'manual' ? documentHref(kind === 'nhap' ? 'xuat' : 'nhap', a.movement_id) : buildSourceHref(a.source_type, a.source_id) })) : sourceHref ? [{ code: row.source_code || SOURCE_TYPE_LABEL[row.source_type] || 'Chứng từ nguồn', href: sourceHref }] : [],
     vat_chua_id: refId(first.vat_chua_id), ma_vat_chua: first.ma_vat_chua || '', ten_vat_chua: first.ten_vat_chua || '',
     so_luong: qty, so_luong_co_dau: kind === 'nhap' ? qty : -qty,
     gia_von: money(first.gia_von), thanh_tien: costTotal,
@@ -173,7 +177,7 @@ function mapMovement(row, kind, vatChuaId, receipts, returnedMap) {
     chi_tiet_thanh_toan: editState.chi_tiet_thanh_toan,
     has_cash_transactions: editState.has_cash_transactions, locked: editState.locked,
     trang_thai: row.trang_thai || 'active', trang_thai_label: row.trang_thai === 'cancelled' ? 'Đã hủy' : 'Hợp lệ',
-    created_at: row.created_at, ghi_chu: row.ghi_chu || ''
+    created_at: row.ngay_thuc_hien || row.created_at, ghi_chu: row.ghi_chu || ''
   };
 }
 async function findScopedRows(model, filter, select) {
@@ -249,6 +253,18 @@ async function attachSourceTraces(documents, store) {
     else if (doc.source_type === 'tra_hang_ban') total.so_luong_da_nhan_lai += Math.abs(doc.so_luong);
     comparisons.set(doc.sales_root_id, total);
   });
+  const exportsById = new Map(documents.filter(d => d.doc_kind === 'xuat').map(d => [refId(d._id), d]));
+  for (const doc of documents.filter(d => d.source_type === 'independent_return' && d.doc_kind === 'nhap' && d.trang_thai !== 'cancelled')) {
+    const roots = new Set();
+    for (const allocation of doc.return_allocations || []) {
+      const source = exportsById.get(refId(allocation.movement_id));
+      if (!source || !source.sales_root_id) continue;
+      roots.add(source.sales_root_id);
+      const comparison = comparisons.get(source.sales_root_id);
+      if (comparison) comparison.so_luong_da_nhan_lai += Number(allocation.so_luong || 0);
+    }
+    if (roots.size === 1) doc.sales_root_id = [...roots][0];
+  }
   documents.forEach(doc => { const totals = comparisons.get(doc.sales_root_id); if (totals) Object.assign(doc, totals, { chenh_lech: totals.so_luong_da_xuat - totals.so_luong_da_nhan_lai }); });
 }
 function mapCashDocuments(receipts, movements, rawById) {
@@ -302,9 +318,9 @@ async function loadVatChuaDetailContext(vatChuaId, storeId) {
   }
   documents.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
   await attachSourceTraces(documents, store);
-  const manualDocuments = documents.filter(doc => !['phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type));
-  const purchaseDocuments = documents.filter(doc => ['phieu_nhap', 'phieu_tra_hang_nhap'].includes(doc.source_type));
-  const salesDocuments = documents.filter(doc => ['don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type));
+  const manualDocuments = documents.filter(doc => !['independent_return', 'phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type));
+  const purchaseDocuments = documents.filter(doc => ['phieu_nhap', 'phieu_tra_hang_nhap'].includes(doc.source_type) || doc.source_type === 'independent_return' && doc.doc_kind === 'xuat');
+  const salesDocuments = documents.filter(doc => ['don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type) || doc.source_type === 'independent_return' && doc.doc_kind === 'nhap');
   const cashDocuments = mapCashDocuments(receiptRows, documents, rawById);
   const cashTotals = cashDocuments.filter(doc => doc.is_valid).reduce((totals, doc) => {
     totals[doc.loai_phieu === 'thu' ? 'thu' : 'chi'] += doc.gia_tri_lien_quan;
@@ -325,7 +341,21 @@ async function loadVatChuaDocumentDetail(kind, docId, storeId) {
   const receipts = await PhieuThuChi.find({ cua_hang_id: store, deleted_at: null, trang_thai_du_lieu: { $ne: 'inactive' },
     $or: [{ [field]: doc._id }, { ['allocations.' + field]: doc._id }, { ma_chung_tu_goc: doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua }] })
     .setOptions({ strictQuery: false }).sort({ ngay_lap: -1 }).lean();
-  return { kind, kind_label: kind === 'nhap' ? 'Phiếu nhập vật chứa' : 'Phiếu xuất vật chứa',
+  const [warehouse, actor] = await Promise.all([
+    doc.kho_id ? Kho.findOne({ _id: doc.kho_id, cua_hang_id: store }).select('ten_kho ma_kho').lean() : null,
+    doc.nguoi_tao_id ? NguoiDung.findById(doc.nguoi_tao_id).select('ho_ten email').lean() : null
+  ]);
+  const manualImport = kind === 'nhap' && doc.source_type === 'manual' && doc.loai_nhap === 'mua_moi' && doc.doi_tuong_type === 'nha_cung_cap';
+  const [paidMap, returnedMap] = manualImport ? await Promise.all([
+    loadNhapVatChuaPaymentTotals([doc], { storeId: store }),
+    loadNhapVatChuaReturnTotals([doc], { storeId: store })
+  ]) : [new Map(), new Map()];
+  const paidAmount = Number(paidMap.get(refId(doc._id)) || 0);
+  const returnedAmount = Number(returnedMap.get(refId(doc._id)) || 0);
+  return { document_id: refId(doc._id), kind, kind_label: kind === 'nhap' ? 'Phiếu nhập vật chứa' : 'Phiếu xuất vật chứa',
+    is_manual_import: manualImport, can_manage_import: manualImport && doc.trang_thai === 'active',
+    paid_amount: paidAmount, returned_amount: returnedAmount,
+    remaining_amount: doc.trang_thai === 'cancelled' ? 0 : Math.max(0, money(doc.tong_tien) - paidAmount - returnedAmount),
     ma_chung_tu: doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua || '---',
     loai_label: kind === 'nhap' ? resolveNhapLoaiLabel(doc) : resolveXuatLoaiLabel(doc),
     doi_tuong_ten: doc.doi_tuong_ten || '---', source_type: doc.source_type || '', source_type_label: SOURCE_TYPE_LABEL[doc.source_type] || doc.source_type || '---',
@@ -335,7 +365,11 @@ async function loadVatChuaDocumentDetail(kind, docId, storeId) {
     ghi_nhan_thu_chi: doc.ghi_nhan_thu_chi === true,
     thuc_thu_chi: receipts.reduce((sum, receipt) => sum + receiptAmountForDocument(receipt, doc, kind), 0),
     trang_thai: doc.trang_thai || 'active', trang_thai_label: doc.trang_thai === 'cancelled' ? 'Đã hủy' : 'Hợp lệ',
-    created_at: doc.created_at, ghi_chu: doc.ghi_chu || '',
+    return_allocations: (doc.return_allocations || []).map(a => ({ ...a, source_href: a.source_type === 'manual' ? documentHref(kind === 'nhap' ? 'xuat' : 'nhap', a.movement_id) : buildSourceHref(a.source_type, a.source_id) })),
+    kho_id: doc.kho_id, kho_ten: warehouse && (warehouse.ten_kho || warehouse.ma_kho) || '', nguoi_tao_ten: actor && (actor.ho_ten || actor.email) || '',
+    nguoi_tao_id: doc.nguoi_tao_id, ngay_thuc_hien: doc.ngay_thuc_hien,
+    doi_tuong_id: refId(doc.doi_tuong_id), return_direction: kind === 'nhap' ? 'customer' : 'supplier',
+    created_at: doc.ngay_thuc_hien || doc.created_at, ghi_chu: doc.ghi_chu || '',
     items: (doc.items || []).map(line => ({ ...line, ...transactionLine(line, doc) })) };
 }
 

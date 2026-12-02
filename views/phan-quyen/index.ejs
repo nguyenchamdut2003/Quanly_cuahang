@@ -25,8 +25,9 @@
         .permission-table { min-width: 720px; }
       }
     </style>
-  </head>
-  <body class="admin-body">
+    <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+</head>
+  <body class="kv-ui-standard kv-app-typography admin-body">
     <%- include('../partials/header') %>
     <main class="permission-page">
       <% if (success) { %>

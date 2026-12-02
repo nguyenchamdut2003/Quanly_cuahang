@@ -1,25 +1,212 @@
+<% var kvAddressTypeStandard = typeof useStandardForm !== 'undefined' && useStandardForm; %>
 <div id="addressTypeModalOverlay" class="group-modal-overlay">
   <div class="group-modal">
     <div class="group-modal-header">
-      <h3 id="addressTypeModalTitle">Thêm loại địa chỉ</h3>
+      <h3 id="addressTypeModalTitle" class="<%= kvAddressTypeStandard ? 'kv-modal-title' : '' %>">Quản lý loại địa chỉ</h3>
       <button type="button" class="group-modal-close" id="addressTypeModalClose">×</button>
     </div>
+    <p id="addressTypeFeedback" class="kv-body-text" role="status" aria-live="polite" hidden></p>
     <div class="group-modal-body">
       <div class="address-type-list" id="<%= addressTypeListId || 'addressTypeList' %>"></div>
       <div class="address-type-form-panel">
-        <label>
-          <span>Tên loại địa chỉ</span>
-          <input id="addressTypeNameInput" type="text" placeholder="Nhập tên loại địa chỉ">
+        <label class="<%= kvAddressTypeStandard ? 'kv-form-group' : '' %>">
+          <span class="<%= kvAddressTypeStandard ? 'kv-form-label' : '' %>">Tên loại địa chỉ</span>
+          <input id="addressTypeNameInput" class="<%= kvAddressTypeStandard ? 'kv-form-control kv-form-control--normal' : '' %>" type="text" placeholder="Nhập tên loại địa chỉ">
         </label>
-        <label>
-          <span>Mã loại (không bắt buộc)</span>
-          <input id="addressTypeCodeInput" type="text" placeholder="VD: nha_rieng">
+        <label class="<%= kvAddressTypeStandard ? 'kv-form-group' : '' %>">
+          <span class="<%= kvAddressTypeStandard ? 'kv-form-label' : '' %>">Mã loại (không bắt buộc)</span>
+          <input id="addressTypeCodeInput" class="<%= kvAddressTypeStandard ? 'kv-form-control kv-form-control--normal' : '' %>" type="text" placeholder="VD: nha_rieng">
         </label>
       </div>
     </div>
     <div class="page-actions group-modal-footer">
-      <button class="btn btn-light btn-sm" type="button" id="addressTypeModalCancel">Bỏ qua</button>
-      <button class="btn btn-primary btn-sm" type="button" id="addressTypeModalSubmit">Thêm</button>
+      <button class="btn btn-light btn-sm<%= kvAddressTypeStandard ? ' kv-button-text' : '' %>" type="button" id="addressTypeModalCancel">Bỏ qua</button>
+      <button class="btn btn-primary btn-sm<%= kvAddressTypeStandard ? ' kv-button-text' : '' %>" type="button" id="addressTypeModalSubmit">Thêm</button>
     </div>
   </div>
 </div>
+<script>
+  window.createAddressTypeLifecycleManager = function(config) {
+    var list = document.getElementById(config.listId);
+    var overlay = document.getElementById('addressTypeModalOverlay');
+    var title = document.getElementById('addressTypeModalTitle');
+    var nameInput = document.getElementById('addressTypeNameInput');
+    var codeInput = document.getElementById('addressTypeCodeInput');
+    var submit = document.getElementById('addressTypeModalSubmit');
+    var feedback = document.getElementById('addressTypeFeedback');
+    var dropdown = document.getElementById('addressTypeDropdown');
+    var createValue = document.getElementById('addressTypeValue');
+    var createLabel = document.getElementById('addressTypeSelectedLabel');
+    var editing = null, busy = false, refreshing = false, canManage = config.canManage === true;
+    function seed(id) {
+      var node = document.getElementById(id);
+      try { return node ? JSON.parse(node.textContent || '[]') : []; } catch (_) { return []; }
+    }
+    function escape(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+      });
+    }
+    function isDefault(type) { return String(type.ma_loai || '').toLowerCase() === 'khac'; }
+    function allTypes() { return window.__addressTypeManagement || []; }
+    function activeTypes() { return (window.__addressTypes || []).filter(function(type) { return type.trang_thai !== 'inactive'; }); }
+    function showMessage(message, error) {
+      if (!feedback) return;
+      feedback.textContent = message || '';
+      feedback.hidden = !message;
+      feedback.setAttribute('role', error ? 'alert' : 'status');
+    }
+    function mode(type) {
+      editing = type || null;
+      if (title) title.textContent = editing ? 'Sửa loại địa chỉ' : 'Quản lý loại địa chỉ';
+      if (submit) submit.textContent = editing ? 'Lưu' : 'Thêm';
+      if (nameInput) nameInput.value = editing ? editing.ten_loai || '' : '';
+      if (codeInput) { codeInput.value = editing ? editing.ma_loai || '' : ''; codeInput.disabled = !canManage || Boolean(editing); }
+    }
+    function sync(root) {
+      (root || document).querySelectorAll('.js-address-type-select').forEach(function(select) {
+        var original = select.getAttribute('data-address-type-original');
+        if (original == null || original === '') return;
+        var option = Array.prototype.find.call(select.options, function(item) { return item.value === original; });
+        if (option) select.setAttribute('data-address-type-label', option.getAttribute('data-type-name') || option.textContent.replace(/\s*\(Ngừng sử dụng\)\s*$/, ''));
+      });
+    }
+    function renderSelects(selectedCode, root) {
+      var active = activeTypes();
+      var defaultAllowed = !allTypes().some(isDefault) || active.some(isDefault);
+      (root || document).querySelectorAll('.js-address-type-select').forEach(function(select) {
+        var original = select.getAttribute('data-address-type-original');
+        var current = select.value;
+        if (!current && original == null) current = 'khac';
+        if (original == null && selectedCode) current = selectedCode;
+        var selected = active.find(function(type) { return type.ma_loai === current; });
+        if (!selected && (current !== 'khac' || !defaultAllowed) && current !== original) current = original == null ? (defaultAllowed ? 'khac' : '') : original;
+        var retained = original && current === original && !active.some(function(type) { return type.ma_loai === original; })
+          ? allTypes().find(function(type) { return type.ma_loai === original; }) || { ma_loai: original, ten_loai: select.getAttribute('data-address-type-label') || original } : null;
+        var html = original === '' ? '<option value="">Chưa xác định</option>' : !defaultAllowed ? '<option value="">Chọn loại địa chỉ</option>' : '';
+        if (defaultAllowed) html += '<option value="khac">Khác</option>';
+        active.forEach(function(type) {
+          if (!isDefault(type)) html += '<option value="' + escape(type.ma_loai) + '">' + escape(type.ten_loai || type.ma_loai) + '</option>';
+        });
+        if (retained && (!isDefault(retained) || !defaultAllowed)) html += '<option value="' + escape(retained.ma_loai) + '" data-type-status="inactive" data-type-name="' + escape(retained.ten_loai) + '">' + escape(retained.ten_loai || retained.ma_loai) + ' (Ngừng sử dụng)</option>';
+        select.innerHTML = html;
+        select.value = current;
+      });
+    }
+    function renderCreateDropdown(selectedId, selectedCode) {
+      if (!dropdown || !createValue || !createLabel) return;
+      var types = activeTypes();
+      var selected = types.find(function(type) { return selectedId && String(type._id) === String(selectedId); })
+        || types.find(function(type) { return type.ma_loai === (selectedCode || createValue.value); })
+        || types.find(isDefault) || types[0];
+      dropdown.innerHTML = types.map(function(type) {
+        return '<div class="address-type-item' + (selected && type.ma_loai === selected.ma_loai ? ' is-active' : '') + '" data-id="' + escape(type._id) + '" data-value="' + escape(type.ma_loai) + '" data-name="' + escape(type.ten_loai) + '"><button class="address-type-option kv-button-text" type="button">' + escape(type.ten_loai) + '</button></div>';
+      }).join('');
+      createValue.value = selected ? selected.ma_loai : '';
+      createLabel.textContent = selected ? selected.ten_loai : 'Chọn loại địa chỉ';
+    }
+    function renderList() {
+      if (!list) return;
+      list.innerHTML = allTypes().map(function(type) {
+        var usage = type.usage || {}, total = Number(usage.total || 0), inactive = type.trang_thai === 'inactive';
+        var protectedType = isDefault(type), typeId = String(type._id || type.addressTypeId || '');
+        var formId = 'addressTypeLifecycleDelete_' + typeId;
+        var actions = protectedType ? (inactive && typeId ? '<button class="btn btn-primary btn-sm kv-button-text" type="button" data-address-type-reactivate="' + escape(typeId) + '">Kích hoạt lại</button>' : '') : '<button class="btn btn-light btn-sm kv-button-text" type="button" data-address-type-edit="' + escape(typeId) + '">Sửa</button>';
+        if (!protectedType && typeId) {
+          if (inactive) actions += '<button class="btn btn-primary btn-sm kv-button-text" type="button" data-address-type-reactivate="' + escape(typeId) + '">Kích hoạt lại</button>';
+          if (!inactive || total === 0) actions += '<form id="' + escape(formId) + '" method="post" action="' + config.basePath + '/' + encodeURIComponent(typeId) + '/delete" hidden></form><button class="btn btn-danger btn-sm kv-button-text" type="button" form="' + escape(formId) + '" data-address-type-delete="' + escape(typeId) + '">' + (total ? 'Ngừng sử dụng' : 'Xóa') + '</button>';
+        }
+        return '<div class="address-type-row' + (protectedType ? ' is-default' : '') + '" data-id="' + escape(typeId) + '" data-code="' + escape(type.ma_loai) + '"><div><div class="address-type-name kv-body-text">' + escape(type.ten_loai) + '</div><div class="address-type-code kv-table-secondary kv-text-secondary">' + escape(type.ma_loai) + '</div><div class="kv-table-secondary">' + (protectedType ? '—' : Number(usage.customers || 0) + ' địa chỉ KH · ' + Number(usage.suppliers || 0) + ' địa chỉ NCC') + '</div><div class="kv-table-secondary">' + (protectedType ? 'Mặc định' + (inactive ? ' · Ngừng sử dụng' : '') : inactive ? 'Ngừng sử dụng' : 'Hoạt động') + '</div></div><div class="address-type-actions">' + (protectedType ? '<span class="address-type-badge kv-table-secondary">Mặc định</span>' : '') + actions + '</div></div>';
+      }).join('') || '<div class="empty-cell">Chưa có loại địa chỉ.</div>';
+      list.querySelectorAll('button').forEach(function(button) { button.disabled = busy || refreshing || !canManage; });
+    }
+    function apply(data, selectedCode) {
+      if (Array.isArray(data.addressTypeManagement)) window.__addressTypeManagement = data.addressTypeManagement;
+      else if (Array.isArray(data.addressTypesAll)) window.__addressTypeManagement = data.addressTypesAll;
+      if (Array.isArray(data.addressTypes)) window.__addressTypes = data.addressTypes;
+      else window.__addressTypes = allTypes().filter(function(type) { return type.trang_thai !== 'inactive'; });
+      renderList(); sync(document); renderSelects(selectedCode); renderCreateDropdown(data.selectedId, selectedCode);
+    }
+    async function fetchData(url, payload) {
+      var response = await fetch(url, { method: payload === undefined ? 'GET' : 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        ...(payload === undefined ? {} : { body: new URLSearchParams(payload).toString() }) });
+      var data = await response.json();
+      if (!response.ok || !data || data.success === false) throw new Error(data && data.message || 'Không thể xử lý loại địa chỉ.');
+      return data;
+    }
+    async function request(url, payload, selectedCode) {
+      if (busy || !canManage) return;
+      busy = true; if (submit) submit.disabled = true; renderList();
+      try {
+        var data = await fetchData(url, payload);
+        apply(data, selectedCode || (url.slice(-4) === '/add' ? data.selectedCode : ''));
+        mode(null); showMessage(data.message || 'Đã cập nhật loại địa chỉ.');
+        return data;
+      } catch (error) { showMessage(error.message, true); return null; }
+      finally { busy = false; if (submit) submit.disabled = !canManage; renderList(); }
+    }
+    async function refresh() {
+      refreshing = true; if (list) list.setAttribute('data-loading', 'true'); renderList();
+      try { apply(await fetchData(config.basePath)); } catch (error) { showMessage(error.message, true); }
+      finally { refreshing = false; if (list) list.removeAttribute('data-loading'); renderList(); }
+    }
+    function open() { if (overlay) overlay.classList.add('is-open'); mode(null); showMessage(''); renderList(); refresh(); }
+    function close() { if (!busy && overlay) overlay.classList.remove('is-open'); }
+    window.__addressTypes = seed('addressTypesSeed').filter(function(type) { return type.trang_thai !== 'inactive'; });
+    window.__addressTypeManagement = seed('addressTypeManagementSeed');
+    if (!allTypes().length) window.__addressTypeManagement = seed('addressTypesAllSeed');
+    if (!allTypes().length) window.__addressTypeManagement = window.__addressTypes.slice();
+    if (list) list.addEventListener('click', async function(event) {
+      var button = event.target.closest('button'); if (!button || busy || refreshing || !canManage) return;
+      var editId = button.getAttribute('data-address-type-edit');
+      var reactivateId = button.getAttribute('data-address-type-reactivate');
+      var deleteId = button.getAttribute('data-address-type-delete');
+      var typeId = editId || reactivateId || deleteId;
+      var type = allTypes().find(function(row) { return String(row._id || row.addressTypeId) === typeId; });
+      if (!type || isDefault(type) && !reactivateId) return;
+      if (editId) { mode(type); if (nameInput) nameInput.focus(); return; }
+      if (reactivateId) {
+        if (confirm('Kích hoạt lại loại địa chỉ "' + type.ten_loai + '"?')) await request(config.basePath + '/' + encodeURIComponent(typeId) + '/reactivate', {});
+        return;
+      }
+      if (!deleteId) return;
+      button.disabled = true;
+      try {
+        var preview = await fetchData(config.basePath + '/' + encodeURIComponent(typeId) + '/preview', {});
+        var usage = preview.usage || {}, name = preview.name || preview.ten_loai || type.ten_loai;
+        if (!['delete', 'deactivate'].includes(preview.action)) throw new Error(preview.message || 'Không thể xóa hoặc ngừng sử dụng loại địa chỉ này.');
+        var message = preview.action === 'delete' ? 'Xóa vĩnh viễn loại địa chỉ "' + name + '" chưa được sử dụng? Thao tác này không thể hoàn tác.'
+          : 'Ngừng sử dụng loại địa chỉ "' + name + '" đang được dùng tại ' + Number(usage.customers || 0) + ' địa chỉ khách hàng và ' + Number(usage.suppliers || 0) + ' địa chỉ nhà cung cấp? Toàn bộ địa chỉ cũ được giữ nguyên loại và dữ liệu.';
+        if (confirm(message)) await request(config.basePath + '/' + encodeURIComponent(typeId) + '/delete', {});
+      } catch (error) { showMessage(error.message, true); }
+      finally { button.disabled = false; }
+    });
+    if (submit) submit.addEventListener('click', function() {
+      if (!canManage || busy) return;
+      var name = nameInput && nameInput.value.trim();
+      if (!name) { showMessage('Vui lòng nhập tên loại địa chỉ.', true); return; }
+      request(config.basePath + (editing ? '/' + encodeURIComponent(editing._id || editing.addressTypeId) + '/update' : '/add'),
+        editing ? { ten_loai: name } : { ten_loai: name, ma_loai: codeInput && codeInput.value.trim() || '' });
+    });
+    document.addEventListener('click', function(event) {
+      if (event.target.closest('.js-open-address-type-modal') || event.target.closest('#addressTypeAddBtn')) { event.preventDefault(); open(); }
+      if (event.target.closest('#addressTypeModalClose') || event.target.closest('#addressTypeModalCancel')) close();
+      var option = event.target.closest('#addressTypeDropdown .address-type-option');
+      if (option) { var row = option.closest('[data-value]'); renderCreateDropdown(row.getAttribute('data-id')); dropdown.classList.remove('is-open'); }
+    });
+    var observer = new MutationObserver(function(changes) {
+      changes.forEach(function(change) { change.addedNodes.forEach(function(node) {
+        if (node.nodeType !== 1 || !node.querySelectorAll) return;
+        if (node.matches('.js-address-type-select')) { sync(node.parentElement); renderSelects(null, node.parentElement); }
+        else if (node.querySelector('.js-address-type-select')) { sync(node); renderSelects(null, node); }
+      }); });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    apply({}); mode(null);
+    if (submit) submit.disabled = !canManage;
+    if (nameInput) nameInput.disabled = !canManage;
+    if (codeInput) codeInput.disabled = !canManage;
+    return { open: open, close: close, renderSelects: renderSelects, renderCreateDropdown: renderCreateDropdown, sync: sync, request: request, refresh: refresh };
+  };
+</script>

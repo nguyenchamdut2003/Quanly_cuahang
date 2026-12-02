@@ -1,7 +1,7 @@
 <%
   var totals = customerVatChuaTotals || { so_luong: 0, tong_tien: 0 };
 %>
-<table class="admin-table warehouse-table">
+<table class="admin-table warehouse-table kv-table-text">
   <thead>
     <tr>
       <th class="text-center">Mã phiếu</th>
@@ -10,13 +10,13 @@
       <th class="text-center">
         Số lượng
         <% if ((customerVatChuaHistory || []).length > 0) { %>
-          <div class="supplier-column-total <%= totals.so_luong < 0 ? 'is-return' : '' %>"><%= Number(totals.so_luong || 0).toLocaleString('vi-VN') %></div>
+          <div class="supplier-column-total <%= totals.so_luong < 0 ? 'is-return' : '' %> kv-table-text"><%= Number(totals.so_luong || 0).toLocaleString('vi-VN') %></div>
         <% } %>
       </th>
       <th class="text-center">
         Tổng tiền
         <% if ((customerVatChuaHistory || []).length > 0) { %>
-          <div class="supplier-column-total <%= totals.tong_tien < 0 ? 'is-return' : '' %>"><%= Number(totals.tong_tien || 0).toLocaleString('vi-VN') %> VNĐ</div>
+          <div class="supplier-column-total <%= totals.tong_tien < 0 ? 'is-return' : '' %> kv-table-text"><%= Number(totals.tong_tien || 0).toLocaleString('vi-VN') %> VNĐ</div>
         <% } %>
       </th>
       <th class="text-center">Trạng thái</th>
@@ -41,7 +41,7 @@
       %>
       <tr>
         <td class="text-center">
-          <a href="<%= vatChuaHref %>" class="table-code-link ref-link">
+          <a href="<%= vatChuaHref %>" class="table-code-link ref-link kv-table-text">
             <% if (!isReturnVatChua) { %>
               <i class="fa-solid fa-file-import history-type-icon" title="Nhập vật chứa"></i>
             <% } else { %>
@@ -50,7 +50,7 @@
             <%= row.ma_phieu || '--' %>
           </a>
         </td>
-        <td class="supplier-muted-cell text-center"><%= formatDate(row.thoi_gian) %></td>
+        <td class="supplier-muted-cell text-center kv-table-secondary kv-text-secondary"><%= formatDate(row.thoi_gian) %></td>
         <td class="text-center">
           <div class="history-creator">
             <span class="history-creator-avatar"><%= (row.nguoi_tao || 'U').charAt(0).toUpperCase() %></span>
@@ -58,18 +58,19 @@
           </div>
         </td>
         <td class="text-center">
-          <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %>">
+          <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %> kv-table-text">
             <%= isReturnVatChua ? '-' : '' %><%= Number(row.so_luong || 0).toLocaleString('vi-VN') %>
           </span>
         </td>
         <td class="text-center">
-          <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %>">
+          <span class="history-amount <%= isReturnVatChua ? 'is-return' : '' %> kv-table-text">
             <%= isReturnVatChua ? '-' : '' %><%= Number(row.tong_cong || 0).toLocaleString('vi-VN') %> VNĐ
           </span>
         </td>
-        <td class="text-center"><span class="<%= vatChuaStatusClass %>"><%= vatChuaTypeLabel %></span></td>
+        <td class="text-center"><span class="<%= vatChuaStatusClass %> kv-table-text"><%= vatChuaTypeLabel %></span></td>
       </tr>
     <% }) %>
   </tbody>
 </table>
 <%- include('_tab-pagination', { pagination: pagination, baseUrl: baseUrl }) %>
+<div data-vc-return-panel data-direction="customer" data-party-id="<%= selectedCustomer._id %>"></div>

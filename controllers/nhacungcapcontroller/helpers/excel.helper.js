@@ -1,7 +1,9 @@
-const { mongoose, ExcelJS, NhaCungCap, PhieuNhap, PhieuTraHangNhap, CongNoNhaCungCap, DiaChiNhaCungCap, LoaiDiaChiKhachHang, Counter, nhaCungCapImportService, normalizeAddress, formatDate, getUserName, normalizeAddressTypeCode } = require('./common.helper');
+const { mongoose, ExcelJS, NhaCungCap, PhieuNhap, PhieuTraHangNhap, CongNoNhaCungCap, DiaChiNhaCungCap, LoaiDiaChiKhachHang, Counter, nhaCungCapImportService, normalizeAddress, formatDate, getUserName, normalizeAddressTypeCode, buildSupplierHangHoaExportPack, buildSupplierPurchaseInvoiceExportPack } = require('./common.helper');
+const addressTypeLifecycle = require('../../../services/addressTypeLifecycle.service');
 const { getDateRange } = require('./filter.helper');
 const { isVisibleSupplierDebtRow, getDebtDocumentInfo, getSupplierDebtAmountInfo, getLegacySupplierDebtDelta, getDebtDisplayDate, sortDebtLedgerAsc, resolveSupplierDaThanhToan } = require('./debt.helper');
-const { mapNhapHangStatus, mapTraHangStatus, mapSupplierPurchaseHistoryType } = require('./detail.helper');
+const { mapNhapHangStatus, mapTraHangStatus, mapSupplierPurchaseHistoryType, loadSupplierInternalExportHistory, mapXuatNoiBoStatus } = require('./detail.helper');
+const { aggregateSupplierPurchaseTotals, applySupplierTotalsFromMap } = require('./metrics.helper');
 
 var SUPPLIER_EXPORT_COLUMNS = [
     { header: 'Mã NCC', key: 'ma_ncc' },
@@ -68,7 +70,7 @@ function applySupplierWorksheetFormat(worksheet) {
     worksheet.views = [{ state: 'frozen', ySplit: 1 }];
     worksheet.eachRow(function(row, rowNumber) {
         if (rowNumber === 1) return;
-        row.eachCell(function(cell) {
+        row.eachCell(function(cell, columnNumber) {
             cell.border = {
                 top: { style: 'thin', color: { argb: 'FFE5E7EB' } },
                 bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } },
@@ -76,6 +78,10 @@ function applySupplierWorksheetFormat(worksheet) {
                 right: { style: 'thin', color: { argb: 'FFE5E7EB' } }
             };
             cell.alignment = { vertical: 'middle' };
+            if (worksheet.getColumn(columnNumber).key === 'tong_so_luong'
+                && typeof cell.value === 'number' && !Number.isInteger(cell.value)) {
+                cell.numFmt = '#,##0.###############';
+            }
         });
     });
     worksheet.columns.forEach(function(column) {
@@ -165,6 +171,11 @@ async function exportSupplierDetailWorkbook(section, supplier, storeId) {
             nha_cung_cap_id: supplier._id,
             trang_thai: 'active'
         }).sort({ created_at: -1 }).lean();
+        var addressTypeRows = await addressTypeLifecycle.loadAddressTypes({ includeInactive: true });
+        var addressTypeNames = addressTypeRows.reduce(function(map, type) {
+            map[type.ma_loai] = type.ten_loai;
+            return map;
+        }, {});
         addrList.forEach(function(a) {
             wsA.addRow({
                 ma_dia_chi: a.ma_dia_chi || '',
@@ -174,7 +185,7 @@ async function exportSupplierDetailWorkbook(section, supplier, storeId) {
                 dia_chi_chi_tiet: a.dia_chi_chi_tiet || '',
                 phuong_xa: a.phuong_xa || '',
                 tinh_thanh: a.tinh_thanh || '',
-                loai_dia_chi: a.loai_dia_chi || '',
+                loai_dia_chi: addressTypeNames[a.loai_dia_chi] || a.loai_dia_chi || '',
                 mac_dinh: a.mac_dinh ? 'Có' : 'Không',
                 ghi_chu: a.ghi_chu || '',
                 tao_luc: formatExportDate(a.created_at)
@@ -247,6 +258,7 @@ async function exportSupplierDetailWorkbook(section, supplier, storeId) {
             { header: 'Mã xuất nội bộ', key: 'ma_xuat_noi_bo', width: 18 },
             { header: 'Loại xuất', key: 'loai_xuat', width: 22 },
             { header: 'Kho', key: 'kho', width: 18 },
+            { header: 'Tên hàng hóa', key: 'ten_hang_hoa', width: 32 },
             { header: 'Tổng SL', key: 'tong_so_luong', style: { numFmt: '#,##0' } },
             { header: 'Tổng giá trị', key: 'tong_gia_tri', style: { numFmt: '#,##0' } },
             { header: 'Ngày xuất', key: 'ngay_xuat', width: 20 },
@@ -261,6 +273,7 @@ async function exportSupplierDetailWorkbook(section, supplier, storeId) {
                 ma_xuat_noi_bo: row.ma_xuat_noi_bo || '',
                 loai_xuat: row.loai_xuat || '',
                 kho: row.kho || '',
+                ten_hang_hoa: row.ten_hang_hoa || '',
                 tong_so_luong: Number(row.tong_so_luong || 0),
                 tong_gia_tri: Number(row.tong_gia_tri || 0),
                 ngay_xuat: formatExportDate(row.thoi_gian),
@@ -322,42 +335,12 @@ async function buildSupplierImportAddressTypeState() {
         if (type.ten_loai) state.lookup[normalizeImportLookupText(type.ten_loai)] = type;
     });
 
-    if (!state.lookup[normalizeImportLookupText('khac')] && !state.lookup[normalizeImportLookupText('Khác')]) {
-        var created = await LoaiDiaChiKhachHang.create({ ma_loai: 'khac', ten_loai: 'Khác', trang_thai: 'active' });
-        var type = created.toObject ? created.toObject() : created;
-        state.codes.khac = true;
-        state.lookup[normalizeImportLookupText('khac')] = type;
-        state.lookup[normalizeImportLookupText('Khác')] = type;
-    }
-
     return state;
 }
 
-async function resolveSupplierImportAddressType(text, state) {
-    state = state || { lookup: {}, codes: {} };
-    var raw = String(text || '').trim();
-    var key = normalizeImportLookupText(raw || 'Khác');
-    if (state.lookup[key]) return state.lookup[key].ma_loai;
-
-    var tenLoai = raw || 'Khác';
-    var baseCode = normalizeAddressTypeCode(tenLoai);
-    var code = baseCode;
-    var index = 2;
-    while (state.codes[code] || await LoaiDiaChiKhachHang.exists({ ma_loai: code })) {
-        code = baseCode + '_' + index;
-        index += 1;
-    }
-
-    var created = await LoaiDiaChiKhachHang.create({
-        ma_loai: code,
-        ten_loai: tenLoai,
-        trang_thai: 'active'
-    });
-    var type = created.toObject ? created.toObject() : created;
-    state.codes[code] = true;
-    state.lookup[normalizeImportLookupText(code)] = type;
-    state.lookup[normalizeImportLookupText(tenLoai)] = type;
-    return code;
+async function resolveSupplierImportAddressType(text, state, options) {
+    void state;
+    return addressTypeLifecycle.resolveImportAddressType(text, options || {});
 }
 
 module.exports = {

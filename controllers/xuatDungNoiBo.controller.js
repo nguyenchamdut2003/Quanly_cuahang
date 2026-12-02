@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { beginStockRequest, finishStockRequest } = require('../services/stockRequest.service');
 const ExcelJS = require('exceljs');
 const {
     PhieuXuatNoiBo,
@@ -19,6 +20,11 @@ const { cancelXuatVatChuaBySource, createXuatVatChuaAndDecreaseStock } = require
 const { loadAverageCostByVatChuaIds } = require('../services/vatChuaImport.service');
 const { resolveStoreId } = require('../utils/storeScope');
 
+async function withInternalStockTransaction(work) {
+    const session = await PhieuXuatNoiBo.db.startSession();
+    try { let result; await session.withTransaction(async () => { result = await work(session); }); return result; }
+    finally { await session.endSession(); }
+}
 
 
 async function makeXnbCode() {
@@ -833,11 +839,12 @@ exports.postAdd = async (req, res, next) => {
         }
 
         const finalStatus = trang_thai === 'completed' ? 'completed' : (trang_thai === 'cancelled' ? 'cancelled' : 'draft');
-        try {
-            normalizedVatChuaItems = await normalizeVatChuaXnbItems(req.body?.vat_chua_items, effectiveStoreId || kho.cua_hang_id);
-        } catch (error) {
-            return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Dữ liệu vật chứa không hợp lệ' });
-        }
+        const phieu = await withInternalStockTransaction(async session => {
+        const request = { storeId: effectiveStoreId || kho.cua_hang_id, operation: 'internal:create',
+            key: req.body.stock_request_key || req.body.request_key || (req.get && req.get('Idempotency-Key')), payload: req.body, session };
+        const previous = await beginStockRequest(request);
+        if (previous.replay) return PhieuXuatNoiBo.findById(previous.documentId).session(session);
+        normalizedVatChuaItems = await normalizeVatChuaXnbItems(req.body?.vat_chua_items, effectiveStoreId || kho.cua_hang_id);
         let tongGiaTri = 0;
         let tongSoLuong = 0;
         const normalizedItems = [];
@@ -852,23 +859,24 @@ exports.postAdd = async (req, res, next) => {
                     const soLuong = Number(qc.so_luong) || 0;
                     const tenQuyCach = String(qc.ten_quy_cach || qc.ten_thuoc_tinh || '').trim();
                     const loHangId = qc.lo_hang_id || item.lo_hang_id || null;
-                    if (soLuong <= 0 || !tenQuyCach || !loHangId) continue;
+                    if (soLuong <= 0 || !tenQuyCach) continue;
+                    if (product.quan_ly_theo_lo && !loHangId) throw new Error('Hàng quản lý lô cần chọn lô để xuất.');
 
                     const qcStock = await TonKhoLoQuyCach.findOne({
                         kho_id,
                         hang_hoa_id: product._id,
-                        lo_hang_id: loHangId,
+                        lo_hang_id: loHangId || null,
                         $or: [{ ten_quy_cach: tenQuyCach }, { ten_thuoc_tinh: tenQuyCach }]
                     }).lean();
                     if (!qcStock || Number(qcStock.so_luong || 0) < soLuong) {
-                        return res.status(400).json({ success: false, message: 'Số lượng xuất vượt tồn kho của phân loại' });
+                        throw new Error('Số lượng xuất vượt tồn kho của phân loại');
                     }
 
                     const giaVon = Number(qcStock.gia_von || qcStock.don_gia_nhap || product.gia_von || 0);
                     const thanhTien = soLuong * giaVon;
                     tongSoLuong += soLuong;
                     tongGiaTri += thanhTien;
-                    normalizedItems.push({ product, loHangId, tenQuyCach, soLuong, giaVon, thanhTien });
+                    normalizedItems.push({ product, loHangId: loHangId || null, tenQuyCach, soLuong, giaVon, thanhTien });
                 }
                 continue;
             }
@@ -880,11 +888,12 @@ exports.postAdd = async (req, res, next) => {
             const thanhTien = soLuong * giaVon;
             tongSoLuong += soLuong;
             tongGiaTri += thanhTien;
-            normalizedItems.push({ product, loHangId: item.lo_hang_id || null, tenQuyCach: '', soLuong, giaVon, thanhTien });
+            normalizedItems.push({ product, loHangId: item.lo_hang_id || null,
+                tenQuyCach: String(item.ten_quy_cach || item.ten_thuoc_tinh || '').trim(), soLuong, giaVon, thanhTien });
         }
 
         if (!normalizedItems.length && !normalizedVatChuaItems.length) {
-            return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 hàng hóa hoặc vật chứa' });
+            throw new Error('Vui lòng chọn ít nhất 1 hàng hóa hoặc vật chứa');
         }
 
         normalizedVatChuaItems.forEach(function(item) {
@@ -893,7 +902,7 @@ exports.postAdd = async (req, res, next) => {
         });
 
         const ma_xuat_noi_bo = await makeXnbCode();
-        const phieu = await PhieuXuatNoiBo.create({
+        const [created] = await PhieuXuatNoiBo.create([{
             ma_xuat_noi_bo,
             ngay_xuat: ngayXuat,
             loai_xuat: loai_xuat || 'xuat_dung_noi_bo',
@@ -909,22 +918,26 @@ exports.postAdd = async (req, res, next) => {
             trang_thai: finalStatus,
             trang_thai_du_lieu: 'active',
             ghi_chu: ghi_chu || ''
-        });
+        }], { session });
 
         for (const item of normalizedItems) {
-            await CTXuatNoiBo.create({
-                phieu_xuat_id: phieu._id,
+            const [line] = await CTXuatNoiBo.create([{
+                phieu_xuat_id: created._id,
                 hang_hoa_id: item.product._id,
                 lo_hang_id: item.loHangId,
                 ten_quy_cach: item.tenQuyCach || '',
                 so_luong: item.soLuong,
                 gia_von: item.giaVon,
                 thanh_tien: item.thanhTien
-            });
+            }], { session });
 
             if (finalStatus === 'completed') {
                 try {
                     await truTonKho({
+                        session,
+                        cua_hang_id: created.cua_hang_id,
+                        fifo_line_id: String(line._id),
+                        fifo_movement_key: 'internal:' + line._id,
                         kho_id: kho._id,
                         hang_hoa_id: item.product._id,
                         lo_hang_id: item.loHangId,
@@ -938,11 +951,11 @@ exports.postAdd = async (req, res, next) => {
                         ngay: ngayXuat,
                         ghi_chu: ghi_chu || 'Xuat dung noi bo'
                     });
-                } catch (_) {
-                    return res.status(400).json({ success: false, message: 'Không đủ tồn kho để xuất' });
+                } catch (error) {
+                    throw new Error(error.message || 'Không đủ tồn kho để xuất');
                 }
 
-                await HangHoa.findByIdAndUpdate(item.product._id, { $inc: { ton_kho: -item.soLuong } });
+                await HangHoa.findByIdAndUpdate(item.product._id, { $inc: { ton_kho: -item.soLuong } }, { session });
             }
         }
 
@@ -950,27 +963,30 @@ exports.postAdd = async (req, res, next) => {
             for (const item of normalizedVatChuaItems) {
                 try {
                     await createXuatVatChuaAndDecreaseStock({
-                        storeId: phieu.cua_hang_id,
+                        storeId: created.cua_hang_id,
                         vatChuaId: item.vat_chua_id,
                         qty: item.so_luong,
                         loaiXuat: 'su_dung_noi_bo',
                         doiTuongType: finalReceiverType === 'nha_cung_cap' ? 'nha_cung_cap' : (finalReceiverType === 'khach_hang' ? 'khach_hang' : 'khac'),
                         doiTuongTen: finalReceiverName,
                         sourceType: 'xuat_noi_bo',
-                        sourceId: phieu._id,
+                        sourceId: created._id,
                         sourceCode: ma_xuat_noi_bo,
                         ghiChu: ghi_chu || 'Xuất vật chứa dùng nội bộ'
-                    });
+                    }, session);
                 } catch (error) {
-                    return res.status(400).json({ success: false, message: error.message || 'Không đủ tồn vật chứa để xuất' });
+                    throw new Error(error.message || 'Không đủ tồn vật chứa để xuất');
                 }
             }
         }
+        await finishStockRequest({ ...request, documentId: created._id });
+        return created;
+        });
 
         return res.json({
             success: true,
             message: finalStatus === 'completed' ? 'Đã hoàn thành phiếu xuất' : 'Đã lưu phiếu',
-            ma_xuat_noi_bo,
+            ma_xuat_noi_bo: phieu.ma_xuat_noi_bo,
             id: phieu._id,
             print_url: '/chung-tu-kho/xuat-noi-bo/' + phieu._id
         });
@@ -979,21 +995,28 @@ exports.postAdd = async (req, res, next) => {
     }
 };
 
-async function cancelXnbTicket(ticketId, userId) {
+async function cancelXnbTicket(ticketId, userId, session) {
+    if (!session) return withInternalStockTransaction(activeSession => cancelXnbTicket(ticketId, userId, activeSession));
     if (!mongoose.Types.ObjectId.isValid(String(ticketId || ''))) {
         return { skipped: true };
     }
-    const ticket = await PhieuXuatNoiBo.findOne({ _id: ticketId, trang_thai_du_lieu: 'active' });
+    const ticket = await PhieuXuatNoiBo.findOne({ _id: ticketId, trang_thai_du_lieu: 'active' }).session(session);
     if (!ticket) {
         return { skipped: true };
     }
 
     if (ticket.trang_thai === 'completed') {
-        const details = await CTXuatNoiBo.find({ phieu_xuat_id: ticket._id }).lean();
+        const details = await CTXuatNoiBo.find({ phieu_xuat_id: ticket._id }).session(session).lean();
         for (const item of details) {
             const qty = Number(item.so_luong || 0);
             if (qty <= 0 || !item.hang_hoa_id) continue;
             await congTonKho({
+                session,
+                cua_hang_id: ticket.cua_hang_id,
+                fifo_line_id: String(item._id),
+                fifo_movement_key: 'cancel:internal:' + item._id,
+                fifo_restore_key: 'internal:' + item._id,
+                fifo_restore_line_id: String(item._id),
                 kho_id: ticket.kho_id,
                 hang_hoa_id: item.hang_hoa_id,
                 lo_hang_id: item.lo_hang_id || null,
@@ -1004,16 +1027,17 @@ async function cancelXnbTicket(ticketId, userId) {
                 nguoi_tao_id: userId,
                 loai_phieu: 'xuat_noi_bo',
                 ma_phieu: ticket.ma_xuat_noi_bo,
+                product_source_operation: 'rollback',
                 ghi_chu: 'Huy xuat dung noi bo ' + (ticket.ma_xuat_noi_bo || '')
             });
-            await HangHoa.findByIdAndUpdate(item.hang_hoa_id, { $inc: { ton_kho: qty } });
+            await HangHoa.findByIdAndUpdate(item.hang_hoa_id, { $inc: { ton_kho: qty } }, { session });
         }
 
-        await cancelXuatVatChuaBySource(ticket.cua_hang_id, 'xuat_noi_bo', ticket._id);
+        await cancelXuatVatChuaBySource(ticket.cua_hang_id, 'xuat_noi_bo', ticket._id, session);
     }
 
     ticket.trang_thai_du_lieu = 'inactive';
-    await ticket.save();
+    await ticket.save({ session });
     return { skipped: false };
 }
 

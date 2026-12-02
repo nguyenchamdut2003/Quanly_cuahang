@@ -39,8 +39,9 @@
         box-shadow: 0 4px 15px rgba(0,0,0,0.05);
       }
     </style>
-  </head>
-  <body>
+    <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+</head>
+  <body class="kv-ui-standard kv-app-typography">
     <%- include('../partials/header') %>
 
     <div class="report-container">

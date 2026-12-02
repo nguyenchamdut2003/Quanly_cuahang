@@ -1,6 +1,23 @@
 const mongoose = require('mongoose');
 const { CuaHang, Kho } = require('../../models/kiot.model');
 const { formatDate, enrichWarehouseRow } = require('./helpers/common.helper');
+const { inspectWarehouseUsage } = require('../../services/warehouseLifecycle.service');
+const { assertWarehouseManagement } = require('../../utils/warehousePermission');
+const { inspectStoreUsage } = require('../../services/storeLifecycle.service');
+
+async function enrichWarehouseLifecycle(req, storeId, warehouse) {
+    const row = enrichWarehouseRow(warehouse);
+    row.lifecycle = await inspectWarehouseUsage({ warehouseId: row._id, storeId });
+    // Return plain inspection data, not another copy of the warehouse document.
+    delete row.lifecycle.warehouse;
+    try {
+        assertWarehouseManagement(req, String(storeId));
+    } catch (error) {
+        row.lifecycle = { ...row.lifecycle, canRemove: false, action: 'blocked',
+            blockers: [{ code: error.code, message: error.message }], message: error.message };
+    }
+    return row;
+}
 
 function ok(res, data) {
     return res.json(Object.assign({ success: true }, data || {}));
@@ -77,6 +94,9 @@ exports.detail = async function(req, res, next) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy cửa hàng' });
         }
 
+        store.lifecycle = await inspectStoreUsage({ storeId });
+        delete store.lifecycle.store;
+
         var warehouses = await Kho.find({ cua_hang_id: store._id })
             .select('ma_kho ten_kho dia_chi dia_chi_chi_tiet dia_chi_day_du phuong_xa tinh_thanh trang_thai created_at updated_at')
             .sort({ created_at: 1, ma_kho: 1 })
@@ -84,7 +104,8 @@ exports.detail = async function(req, res, next) {
 
         var html = await renderDetail(res, 'cua-hang/_detail-panel', {
             selectedStore: store,
-            warehouses: warehouses.map(enrichWarehouseRow),
+            canManageStoreLifecycle: req.user && req.user.vai_tro === 'super_admin' && req.user.trang_thai === 'active',
+            warehouses: await Promise.all(warehouses.map(function(row) { return enrichWarehouseLifecycle(req, store._id, row); })),
             formatDate: formatDate
         });
         return ok(res, {
@@ -127,7 +148,8 @@ exports.warehouses = async function(req, res, next) {
             .select('ma_kho ten_kho dia_chi dia_chi_chi_tiet dia_chi_day_du phuong_xa tinh_thanh trang_thai created_at updated_at')
             .sort({ created_at: 1, ma_kho: 1 })
             .lean();
-        var items = warehouses.map(enrichWarehouseRow).map(function(warehouse) {
+        var enriched = await Promise.all(warehouses.map(function(row) { return enrichWarehouseLifecycle(req, store._id, row); }));
+        var items = enriched.map(function(warehouse) {
             return {
                 _id: String(warehouse._id),
                 ma_kho: warehouse.ma_kho || '',
@@ -138,6 +160,7 @@ exports.warehouses = async function(req, res, next) {
                 phuong_xa: warehouse.phuong_xa || '',
                 tinh_thanh: warehouse.tinh_thanh || '',
                 trang_thai: warehouse.trang_thai || 'active',
+                lifecycle: warehouse.lifecycle,
                 created_at: warehouse.created_at || null,
                 created_at_text: formatDate(warehouse.created_at)
             };

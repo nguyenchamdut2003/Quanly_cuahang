@@ -154,14 +154,34 @@
   </style>
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+  <link rel="stylesheet" href="/stylesheets/order-lists-standard.css" media="screen">
 </head>
-<body>
+<body class="kv-store-list-ui kv-order-list-page kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
   <form id="filterForm" class="order-page" method="GET" action="/don-hang">
     <input type="hidden" name="page" id="orderPageInput" value="<%= safePagination.page %>">
-    <div class="order-shell">
-      <aside class="sidebar">
-        <h1 class="title">Đặt hàng</h1>
+    <div class="toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Đặt hàng</h1>
+          <div class="search kv-list-search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu đặt"><button type="submit"><i class="fa-solid fa-sliders"></i></button></div>
+          <div class="actions kv-list-actions">
+            <a class="btn primary" href="/don-hang/create"><i class="fa-solid fa-plus"></i> Đặt hàng</a>
+            <button type="button" class="btn" id="openOrderMergeModal"><i class="fa-regular fa-copy"></i> Gộp đơn</button>
+            <button type="button" class="btn" id="openOrderExportModal"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></button>
+            <button type="button" class="btn order-delete-btn" id="openOrderTrashModal"><i class="fa-regular fa-trash-can"></i> Xóa</button>
+          </div>
+        </div>
+
+    <div class="order-shell kv-list-layout">
+      <aside class="sidebar kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/don-hang">Xóa lọc</a>
+          </div>
+        </div>
         <div class="filter-block">
           <div class="filter-title">Thời gian</div>
           <label class="radio-line"><input type="radio" name="time_type" value="this_month" <%= safeFilters.time_type !== 'custom' ? 'checked' : '' %> onchange="submitOrderFilters()"><span class="radio-pill">Tháng này <i class="fa-solid fa-chevron-right"></i></span></label>
@@ -185,17 +205,10 @@
         <datalist id="userList"><% safeUsers.forEach(u => { %><option value="<%= u.ho_ten || u.username %>"></option><% }) %></datalist>
         <button type="submit" class="btn primary" style="width:100%;justify-content:center">Lọc</button>
       </aside>
-      <main class="main">
-        <div class="toolbar">
-          <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu đặt"><button type="submit"><i class="fa-solid fa-sliders"></i></button></div>
-          <div class="actions">
-            <a class="btn primary" href="/don-hang/create"><i class="fa-solid fa-plus"></i> Đặt hàng</a>
-            <button type="button" class="btn" id="openOrderMergeModal"><i class="fa-regular fa-copy"></i> Gộp đơn</button>
-            <button type="button" class="btn" id="openOrderExportModal"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></button>
-            <button type="button" class="btn order-delete-btn" id="openOrderTrashModal"><i class="fa-regular fa-trash-can"></i> Xóa</button>
-          </div>
-        </div>
-        <div class="table-wrap">
+      <main class="main kv-list-content">
+        
+        <div class="kv-order-table-card">
+          <div class="table-wrap kv-list-table-scroll">
           <table class="table">
             <thead><tr><th class="check-col"><input class="row-check" type="checkbox"></th><th class="star-col"><i class="fa-regular fa-star"></i></th><th>Mã đặt hàng</th><th>Thời gian</th><th>Mã KH</th><th>Khách hàng</th><th class="num">Khách cần trả</th><th class="num">Khách đã trả</th><th>Trạng thái</th><th>Giao hàng</th></tr></thead>
             <tbody>
@@ -230,6 +243,7 @@
             <% } %>
           </nav>
           <span><%= safePagination.from %> - <%= safePagination.to %> trong <%= safePagination.total %> đơn</span>
+        </div>
         </div>
       </main>
     </div>
@@ -963,6 +977,7 @@
           <textarea class="note js-shipment-note" data-order-id="${order._id}" placeholder="Ghi chú giao...">${escapeHtml(shipment?.ghi_chu || '')}</textarea>
         </div>
         ${renderOrderVatChuaBox(vatChuaLines, order, items)}
+        <div data-vc-return-panel data-direction="customer" data-source-type="don_hang" data-source-id="${escapeHtml(order._id)}"></div>
         <table class="items-table"><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Lô</th><th class="num">SL đặt</th><th class="num">SL xác nhận</th><th class="num">SL đã giao</th><th class="num">SL còn thiếu</th><th>Trạng thái giao</th><th>Thuộc tính</th><th class="num">Giảm giá</th><th class="num">Giá bán</th><th class="num">Thành tiền</th></tr></thead><tbody>${itemRows}</tbody></table>
         ${paymentHistoryBox}
         <div class="detail-bottom">

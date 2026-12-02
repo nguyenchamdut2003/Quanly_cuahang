@@ -6,6 +6,13 @@
     "node": ">=20.19.0"
   },
   "scripts": {
+    "test:fifo": "node --test tests/fifo/reconciliation.test.js tests/fifo/classification-context.test.js && node --no-warnings tests/fifo/smoke-fifo-integration.js",
+    "test:fifo:integration": "node --no-warnings tests/fifo/smoke-fifo-integration.js",
+    "fifo:reconcile": "node scripts/reconcile-fifo.js",
+    "test:product-groups": "node scripts/test-product-groups.js",
+    "test:repairs": "node scripts/test-repairs.js",
+    "test:lifecycle": "node scripts/test-lifecycle.js",
+    "test:lifecycle:integration": "node tests/lifecycle/smoke-warehouse-lifecycle-integration.js",
     "start": "node ./bin/www",
     "seed:bulk": "node seed_bulk_activity.js",
     "migrate:ton-kho:kho": "node scripts/migrate-ton-kho-to-kho.js",
@@ -28,6 +35,8 @@
     "test:supplier-pay-debt-v2": "node scripts/local-tests/smoke-supplier-pay-debt-v2.js",
     "test:return-import-payment-v2": "node scripts/local-tests/smoke-return-import-payment-v2.js",
     "test:so-quy-v2-ncc-full": "node scripts/local-tests/smoke-so-quy-v2-ncc-full.js",
+    "test:vat-chua-returns": "node --no-warnings tests/vat-chua/independent-return.integration.js",
+    "test:vat-chua-imports": "node --no-warnings tests/vat-chua/manual-import.integration.js",
     "test:vat-chua-schema": "node scripts/smoke-vat-chua-schema.js"
   },
   "dependencies": {

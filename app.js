@@ -8,6 +8,7 @@ var session = require('express-session');
 var passport = require('./config/passport');
 var { CuaHang } = require('./models/kiot.model');
 var { dbWriteRequestContext } = require('./utils/dbWriteLogger');
+var { createStoreHistoryMiddleware, isStoreHistoryControl } = require('./middlewares/storeHistory.middleware');
 
 var healthRouter = require('./routes/health');
 var indexRouter = require('./routes/index');
@@ -60,6 +61,16 @@ function isDisabledDeleteOrTrashRequest(req) {
   var method = String(req.method || 'GET').toUpperCase();
   var requestPath = String(req.path || '').toLowerCase();
   if (requestPath === '/system/reset-data') return false;
+  if (method === 'POST' && /^\/hang-hoa\/groups\/[a-f0-9]{24}\/delete\/?$/.test(requestPath)) return false;
+  if (method === 'POST' && /^\/(khach-hang|nha-cung-cap)\/address-types\/[a-f0-9]{24}\/delete\/?$/.test(requestPath)) return false;
+  if (method === 'POST' && /^\/hang-hoa\/[a-f0-9]{24}\/delete\/?$/.test(requestPath)) return false;
+  if (method === 'POST' && /^\/hang-hoa\/delete-selected\/?$/.test(requestPath)) return false;
+  if (method === 'POST' && /^\/nha-cung-cap\/[a-f0-9]{24}\/delete\/?$/.test(requestPath)) return false;
+  if (method === 'POST' && /^\/nha-cung-cap\/delete-selected\/?$/.test(requestPath)) return false;
+  if (method === 'POST' && /^\/cua-hang\/[a-f0-9]{24}\/delete\/?$/.test(requestPath)) return false;
+  // Warehouse lifecycle endpoints enforce authorization and dependencies in a transaction.
+  if (method === 'POST' && /^\/cua-hang\/[a-f0-9]{24}\/warehouse\/[a-f0-9]{24}\/delete\/?$/.test(requestPath)) return false;
+  if (method === 'DELETE' && /^\/api\/kho\/[a-f0-9]{24}\/?$/.test(requestPath)) return false;
   if (method === 'DELETE' && /^\/chamcongmoi\/api\/bang-luong\/[^/]+$/.test(requestPath)) return false;
   if (requestPath === '/thung-rac' || requestPath.indexOf('/thung-rac/') === 0) return true;
   if (method === 'DELETE') return true;
@@ -208,22 +219,25 @@ app.use(function(req, res, next) {
   next();
 });
 
+app.use(createStoreHistoryMiddleware(CuaHang));
+
 app.use(async (req, res, next) => {
   res.locals.user = req.user || null;
   res.locals.forcePasswordChange = !!(req.user && req.user.must_change_password);
   res.locals.currentStore = null;
+  req.currentStore = null;
   res.locals.availableStores = [];
 
   if (!req.user) {
     return next();
   }
 
-  if (!isHeaderStoreDataRequired(req)) {
+  if (!isHeaderStoreDataRequired(req) && !req.storeHistory) {
     return next();
   }
 
   try {
-    const stores = await CuaHang.find({
+    const stores = (await CuaHang.find({
       trang_thai: 'active',
       $or: [
         { deleted_at: null },
@@ -231,17 +245,34 @@ app.use(async (req, res, next) => {
       ]
     })
       .sort({ ma_cua_hang: 1, created_at: 1 })
-      .lean();
+      .lean()).filter(function(store) { return !store.deleted_at; });
     res.locals.availableStores = stores;
+
+    if (req.storeHistory) {
+      res.locals.currentStore = res.locals.historyStore;
+      req.currentStore = res.locals.currentStore;
+      return next();
+    }
 
     const activeIds = new Set(stores.map(function(s) { return String(s._id); }));
     const uid = req.user.cua_hang_id ? String(req.user.cua_hang_id._id || req.user.cua_hang_id) : '';
-    const sid = req.session && req.session.cua_hang_id ? String(req.session.cua_hang_id) : '';
+    const sessionStore = req.session && req.session.cua_hang_id;
+    const sid = sessionStore ? String(sessionStore._id || sessionStore).trim() : '';
+    const isCashbookRequest = /^\/(?:api\/)?so-quy(?:\/|$)/i.test(String(req.path || ''));
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isStoreHistoryControl(req)
+      && ((sid && !activeIds.has(sid)) || (!sid && uid && !activeIds.has(uid)))) {
+      if (req.session) delete req.session.cua_hang_id;
+      req.user.cua_hang_id = null;
+      return res.status(409).json({ success: false, code: 'STORE_UNAVAILABLE', message: 'Cửa hàng đang chọn đã ngừng hoạt động hoặc không còn tồn tại. Vui lòng chọn cửa hàng đang hoạt động trước khi ghi dữ liệu.' });
+    }
 
     var selectedId = '';
-    if (uid && activeIds.has(uid)) selectedId = uid;
-    else if (sid && activeIds.has(sid)) selectedId = sid;
-    else if (stores.length) selectedId = String(stores[0]._id);
+    // An explicit selection belongs to this session; the account value is its
+    // fallback after login. Cashbook requests must never silently pick a
+    // different store when the selected one disappeared or became inactive.
+    if (sid && activeIds.has(sid)) selectedId = sid;
+    else if (uid && activeIds.has(uid) && (!isCashbookRequest || !sid)) selectedId = uid;
+    else if (!isCashbookRequest && stores.length) selectedId = String(stores[0]._id);
 
     // The header and business controllers must share the same active store,
     // including the default chosen after creating/importing stores or a reset.
@@ -254,6 +285,7 @@ app.use(async (req, res, next) => {
     res.locals.currentStore = selectedId
       ? stores.find(function(s) { return String(s._id) === selectedId; }) || null
       : null;
+    req.currentStore = res.locals.currentStore;
     next();
   } catch (error) {
     next(error);
@@ -280,6 +312,7 @@ app.use('/profile', profileRouter);
 app.use('/phan-quyen-tai-khoan', accountPermissionRouter);
 app.use('/cua-hang', cuaHangRouter);
 app.use('/hang-hoa', hangHoaRouter);
+app.use('/vat-chua/xuat', require('./routes/vatChuaXuat'));
 app.use('/vat-chua', vatChuaRouter);
 app.use('/nha-cung-cap', nhaCungCapRouter);
 app.use('/nhap-hang', nhapHangRouter);

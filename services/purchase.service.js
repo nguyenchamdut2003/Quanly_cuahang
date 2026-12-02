@@ -460,6 +460,11 @@ async function applyNonLotPurchaseStock(purchase, row, direction, options = {}) 
       so_luong: stockQuantity(line.so_luong, { allowZero: false }), gia_von: line.gia_von,
       nguoi_tao_id: options.userId, loai_phieu: direction < 0 ? 'dieu_chinh' : 'nhap_hang',
       ma_phieu: purchase.ma_phieu_nhap, ngay: purchase.ngay_nhap || new Date(),
+      fifo_source: { phieu_nhap_id: purchase._id, ct_phieu_nhap_id: row._id },
+      fifo_document_type: 'phieu_nhap', fifo_document_id: purchase._id, fifo_line_id: row._id,
+      fifo_movement_key: ['purchase', row._id, direction < 0 ? 'reverse' : options.fifo_restore ? 'restore' : 'complete',
+        options.fifo_restore || direction < 0 ? new Date(purchase.updated_at || purchase.created_at).getTime() : '', line.ten_quy_cach].join(':'),
+      ...(direction < 0 ? { fifo_restore_line_id: row._id, fifo_require_original: true } : {}),
       ghi_chu: direction < 0 ? 'Hoàn tác phiếu nhập' : 'Nhập hàng', session: options.session };
     const result = direction < 0 ? await truTonKho(data) : await congTonKho(data);
     inventory = result.inventory || result;
@@ -482,9 +487,7 @@ async function applyCompletedEffects(purchase, rows, options = {}) {
     let updatedStock = null;
     let variantHistoryWritten = false;
 
-    if (!row.lo_hang_id && (quyCachItems.length || await withSessionQuery(TonKhoLoQuyCach.exists({
-      kho_id: purchase.kho_id, hang_hoa_id: row.hang_hoa_id, lo_hang_id: null
-    }), session))) {
+    if (!row.lo_hang_id) {
       updatedStock = await applyNonLotPurchaseStock(purchase, row, 1, options);
       variantHistoryWritten = true;
     } else if (row.lo_hang_id && quyCachItems.length) {
@@ -715,10 +718,8 @@ async function adjustCompletedPurchaseEffects(purchase, rows, direction, options
       if (!stock || Number(stock.so_luong || 0) < qty) throw new Error('Tồn kho không đủ để hoàn tác phiếu nhập');
     }
 
-    if (!row.lo_hang_id && (quyCachItems.length || await withSessionQuery(TonKhoLoQuyCach.exists({
-      kho_id: purchase.kho_id, hang_hoa_id: row.hang_hoa_id, lo_hang_id: null
-    }), session))) {
-      updated = await applyNonLotPurchaseStock(purchase, row, direction, options);
+    if (!row.lo_hang_id) {
+      updated = await applyNonLotPurchaseStock(purchase, row, direction, { ...options, fifo_restore: direction > 0 });
       variantHistoryWritten = true;
     } else if (row.lo_hang_id && quyCachItems.length) {
       for (const qc of quyCachItems) {
@@ -830,7 +831,9 @@ async function adjustCompletedPurchaseEffects(purchase, rows, direction, options
 }
 
 async function rollbackCompletedPurchaseEffects(purchase, rows, options = {}) {
-  await adjustCompletedPurchaseEffects(purchase, rows, -1, options);
+  return require('./productWriteGuard.service').withProductDocumentCorrection({ sourceType: 'phieu_nhap',
+    sourceId: purchase._id, storeId: purchase.cua_hang_id, session: options.session },
+  () => adjustCompletedPurchaseEffects(purchase, rows, -1, options));
 }
 
 async function restoreCompletedPurchaseEffects(purchase, rows, options = {}) {
@@ -839,6 +842,11 @@ async function restoreCompletedPurchaseEffects(purchase, rows, options = {}) {
 
 async function createPurchase(data = {}, options = {}) {
   const session = options.session || data.session;
+  if (!session) {
+    const ownSession = await mongoose.startSession();
+    try { let result; await ownSession.withTransaction(async () => { result = await createPurchase(data, { ...options, session: ownSession }); }); return result; }
+    finally { await ownSession.endSession(); }
+  }
   const storeId = cleanId(data.cua_hang_id);
   const khoId = cleanId(data.kho_id);
   if (!storeId) throw new Error('Cửa hàng không hợp lệ');
@@ -861,6 +869,11 @@ async function createPurchase(data = {}, options = {}) {
     }
   }
 
+  const stockRequest = { storeId, operation: 'create_purchase', key: data.stock_request_key || data.idempotency_key,
+    payload: data, session };
+  const requests = require('./stockRequest.service');
+  const priorRequest = await requests.beginStockRequest(stockRequest);
+  if (priorRequest.replay) return withSessionQuery(PhieuNhap.findById(priorRequest.documentId), session);
   const items = normalizeItems(data.items_json ?? data.items);
   if (!items.length) throw new Error('Vui lòng chọn hàng hóa');
 
@@ -1008,6 +1021,8 @@ async function createPurchase(data = {}, options = {}) {
     );
   }
 
+  await requests.finishStockRequest({ ...stockRequest, documentId: purchase._id,
+    result: { success: true, purchase_id: String(purchase._id) } });
   return purchase;
 }
 

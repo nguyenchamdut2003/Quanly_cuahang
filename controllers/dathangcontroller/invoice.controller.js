@@ -1,3 +1,5 @@
+const { syncInvoiceReservations, adjustOrderDelivery, stockRequestParams, assertNoSalesReturns } = require('../../services/salesFifo.service');
+const { beginStockRequest, finishStockRequest, lookupStockRequest } = require('../../services/stockRequest.service');
 const {
     DonHang,
     CTDonHang,
@@ -492,6 +494,9 @@ exports.createInvoice = async function(req, res, next) {
         if (!sessionStoreId) {
             return res.status(400).json({ success: false, message: 'Chưa chọn cửa hàng làm việc. Vui lòng chọn cửa hàng ở menu trên.' });
         }
+        const stockRequest = stockRequestParams(req, sessionStoreId, 'create_invoice');
+        const replayRequest = await lookupStockRequest(stockRequest);
+        if (replayRequest.replay) return res.json(replayRequest.result);
         const rawContainerRequestKey = String(req.body?.vat_chua_request_key || '').trim();
         if (rawContainerRequestKey.length > 120) return res.status(400).json({ success: false, message: 'Mã yêu cầu vật chứa không hợp lệ.' });
         const replayCandidate = rawContainerRequestKey ? await HoaDonBanHang.findOne({ cua_hang_id: sessionStoreId,
@@ -701,6 +706,8 @@ exports.createInvoice = async function(req, res, next) {
         session = await mongoose.startSession();
         let committedData;
         await session.withTransaction(async () => {
+        const request = await beginStockRequest({ ...stockRequest, session });
+        if (request.replay) { committedData = request.result; return; }
         if (containerRequestKey) {
             await Counter.updateOne({ _id: 'container-invoice:' + finalStoreId }, { $inc: { seq: 1 } }, { upsert: true, session });
             const previous = await HoaDonBanHang.findOne({ cua_hang_id: finalStoreId,
@@ -753,6 +760,7 @@ exports.createInvoice = async function(req, res, next) {
         let stockAppliedLines = [];
         try {
             stockAppliedLines = await deductStockForInvoiceLines({
+                hoa_don_id: invoice._id,
                 kho_id: finalKhoId,
                 ma_hoa_don,
                 lineRefs: invoiceLineRefs,
@@ -880,6 +888,7 @@ exports.createInvoice = async function(req, res, next) {
         }
 
         committedData = { success: true, message: 'mã tạo hóa đơn', ma_hoa_don, id: invoice._id, data: { invoice, shipment } };
+        await finishStockRequest({ ...stockRequest, session, documentId: invoice._id, result: committedData });
         });
         res.json(committedData);
     } catch (error) {
@@ -1004,7 +1013,8 @@ exports.postHoaDonIdSave = async (req, res, next) => {
         if (!sessionStoreId) return res.status(403).json({ success: false, message: 'Chưa chọn cửa hàng làm việc.' });
         session = await mongoose.startSession();
         const result = await session.withTransaction(async () => {
-            const invoice = await HoaDonBanHang.findOne({ _id: req.params.id, cua_hang_id: sessionStoreId, trang_thai_du_lieu: 'active' }).session(session);
+            const invoice = await HoaDonBanHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: sessionStoreId,
+                trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session, timestamps: false });
             if (!invoice) throw Object.assign(new Error('Không tìm thấy hóa đơn'), { statusCode: 404 });
             if (normalizeInvoiceStatus(invoice.trang_thai) === 'cancelled') {
                 throw Object.assign(new Error('Hóa đơn đã hủy, không thể lưu'), { statusCode: 400 });
@@ -1013,6 +1023,7 @@ exports.postHoaDonIdSave = async (req, res, next) => {
             const body = req.body || {};
             const parsedVatChua = parseVatChuaImportInput(body);
             assertVatChuaImportInput(parsedVatChua);
+            if ((body.khach_hang_id !== undefined && String(body.khach_hang_id || '') !== String(invoice.khach_hang_id || '')) || (body.kho_id && String(body.kho_id) !== String(invoice.kho_id || ''))) await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId: sessionStoreId, sourceType: 'hoa_don', sourceId: invoice._id }, session);
             const hasVatChuaInput = Object.keys(body).some(key => key.startsWith('vat_chua_'));
             if (hasVatChuaInput) await require('../../services/vatChuaLinkedMoney.service').assertLinkedContainerChange({
                 storeId: sessionStoreId, sourceType: 'hoa_don', sourceId: invoice._id,
@@ -1045,6 +1056,9 @@ exports.postHoaDonIdSave = async (req, res, next) => {
             if (!normalizedRows.length) {
                 throw Object.assign(new Error('Hóa đơn cần có ít nhất một dòng hàng'), { statusCode: 400 });
             }
+            if (normalizedRows.some(({ oldRow, next }) => Number(oldRow.so_luong) !== Number(next.so_luong))) {
+                await assertNoSalesReturns(invoice._id, session);
+            }
 
             const khoId = invoice.kho_id;
             const maPhieu = invoice.ma_hoa_don || String(invoice._id);
@@ -1062,12 +1076,35 @@ exports.postHoaDonIdSave = async (req, res, next) => {
                     const newQty = Number(next.so_luong || 0);
                     if (oldQty === newQty) continue;
                     try {
+                        if (!oldRow.lo_hang_id && !(oldRow.lot_allocations || []).length) {
+                            const revision = new Date(invoice.updated_at || invoice.created_at || 0).getTime();
+                            if (newQty < oldQty) {
+                                await restoreStockLine(khoId, { ...oldRow, so_luong: oldQty - newQty }, { ...stockOpts,
+                                    fifo_movement_key: `sale-edit-restore:${oldRow._id}:${revision}` });
+                            } else {
+                                await truTonKho({
+                                    ...stockOpts, kho_id: khoId, hang_hoa_id: oldRow.hang_hoa_id,
+                                    ten_quy_cach: oldRow.ten_quy_cach || oldRow.ten_thuoc_tinh || '',
+                                    gia_tri_thuoc_tinh_id: oldRow.gia_tri_thuoc_tinh_id || undefined,
+                                    sync_quy_cach: Boolean(oldRow.gia_tri_thuoc_tinh_id || oldRow.ten_quy_cach || oldRow.ten_thuoc_tinh),
+                                    so_luong: newQty - oldQty,
+                                    fifo_movement_key: `sale:${oldRow._id}:edit:${revision}`,
+                                    fifo_document_type: 'hoa_don', fifo_document_id: invoice._id, fifo_line_id: oldRow._id,
+                                    fifo_reservation_owner: invoice.don_hang_id ? `order:${invoice.don_hang_id}` : undefined,
+                                    fifo_reservation_line_id: oldRow.ct_don_hang_id
+                                });
+                            }
+                            continue;
+                        }
                         if (oldQty > 0) {
-                            await restoreStockLine(khoId, oldRow, stockOpts);
+                            await restoreStockLine(khoId, oldRow, { ...stockOpts,
+                                fifo_movement_key: `sale-edit-restore:${oldRow._id}:${new Date(invoice.updated_at || invoice.created_at || 0).getTime()}` });
                         }
                         let lotPatch = { lo_hang_id: null, lot_allocations: [] };
                         if (newQty > 0) {
                             const stockResult = await truTonKho({
+                                fifo_movement_key: `sale:${oldRow._id}:edit:${new Date(invoice.updated_at || invoice.created_at || 0).getTime()}`,
+                                fifo_document_type: 'hoa_don', fifo_document_id: invoice._id, fifo_line_id: oldRow._id,
                                 kho_id: khoId,
                                 hang_hoa_id: oldRow.hang_hoa_id,
                                 lo_hang_id: oldRow.lo_hang_id || undefined,
@@ -1076,7 +1113,7 @@ exports.postHoaDonIdSave = async (req, res, next) => {
                                 sync_quy_cach: Boolean(oldRow.gia_tri_thuoc_tinh_id || oldRow.ten_quy_cach || oldRow.ten_thuoc_tinh),
                                 so_luong: newQty,
                                 nguoi_tao_id: req.user?._id,
-                                loai_phieu: 'ban_hang',
+                                loai_phieu: 'dieu_chinh_ban_hang',
                                 ma_phieu: maPhieu,
                                 ghi_chu: `Dieu chinh HD ${maPhieu}`,
                                 session
@@ -1202,6 +1239,10 @@ exports.postHoaDonIdSave = async (req, res, next) => {
                 }
                 await CTHoaDonBanHang.updateOne({ _id: next._id }, { $set: updateSet }, { session });
             }
+            await syncInvoiceReservations(invoice, { session });
+            if (invoice.da_tru_ton_kho) await adjustOrderDelivery(invoice, normalizedRows.map(({ oldRow, next }) => ({
+                line: oldRow, delta: Number(next.so_luong) - Number(oldRow.so_luong)
+            })), { session });
 
             const storeId = invoice.cua_hang_id;
             const orderId = invoice.don_hang_id || null;
@@ -1239,19 +1280,40 @@ exports.postHoaDonIdSave = async (req, res, next) => {
 
 
 exports.postHoaDonIdDuplicate = async (req, res, next) => {
+    let session;
     try {
-        const sourceInvoice = await HoaDonBanHang.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' }).lean();
+        const storeId = await resolveStoreId(req);
+        const stockRequest = stockRequestParams(req, storeId, `copy_invoice:${req.params.id}`);
+        const replayRequest = await lookupStockRequest(stockRequest);
+        if (replayRequest.replay) return res.json(replayRequest.result);
+        session = await mongoose.startSession();
+        let response;
+        await session.withTransaction(async () => {
+        const request = await beginStockRequest({ ...stockRequest, session });
+        if (request.replay) { response = request.result; return; }
+        const sourceInvoice = await HoaDonBanHang.findOne({ _id: req.params.id, cua_hang_id: storeId,
+            trang_thai_du_lieu: 'active' }).session(session).lean();
         if (!sourceInvoice) {
-            return res.status(404).json({ success: false, message: 'Không tìm thấy hóa đơn' });
+            throw Object.assign(new Error('Không tìm thấy hóa đơn'), { statusCode: 404 });
         }
 
-        const sourceItems = await CTHoaDonBanHang.find({ hoa_don_id: sourceInvoice._id }).lean();
+        const sourceItems = await CTHoaDonBanHang.find({ hoa_don_id: sourceInvoice._id }).session(session).lean();
         if (!sourceItems.length) {
-            return res.status(400).json({ success: false, message: 'Hóa đơn chưa có hàng hóa để sao chép' });
+            throw Object.assign(new Error('Hóa đơn chưa có hàng hóa để sao chép'), { statusCode: 400 });
         }
 
-        const newInvoice = await HoaDonBanHang.create({
-            ma_hoa_don: await generateInvoiceCode(),
+        for (const productId of [...new Set(sourceItems.map(item => String(item.hang_hoa_id)))].sort()) {
+            await require('../../services/kho.service').lockStockScope({ kho_id: sourceInvoice.kho_id,
+                cua_hang_id: storeId, hang_hoa_id: productId, session });
+        }
+        for (const item of sourceItems) {
+            item.product = await HangHoa.findById(item.hang_hoa_id).session(session).lean();
+            if (!item.product) throw Object.assign(new Error('Không tìm thấy hàng hóa nguồn.'), { statusCode: 400 });
+        }
+        const availability = await validateOrderAvailability({ khoId: sourceInvoice.kho_id, normalizedItems: sourceItems, session });
+        if (!availability.valid) throw Object.assign(new Error(availability.message), { statusCode: 400 });
+        const [newInvoice] = await HoaDonBanHang.create([{
+            ma_hoa_don: await generateInvoiceCode({ session }),
             ngay_ban: new Date(),
             tong_tien: Number(sourceInvoice.tong_tien || 0),
             giam_gia: Number(sourceInvoice.giam_gia || 0),
@@ -1264,7 +1326,7 @@ exports.postHoaDonIdDuplicate = async (req, res, next) => {
             kho_id: sourceInvoice.kho_id || null,
             khach_hang_id: sourceInvoice.khach_hang_id || null,
             nguoi_ban_id: req.user?._id || sourceInvoice.nguoi_ban_id || null
-        });
+        }], { session });
 
         await CTHoaDonBanHang.insertMany(sourceItems.map(item => ({
             hoa_don_id: newInvoice._id,
@@ -1278,16 +1340,23 @@ exports.postHoaDonIdDuplicate = async (req, res, next) => {
             don_gia: Number(item.don_gia || 0),
             chiet_khau: Number(item.chiet_khau || 0),
             thanh_tien: Number(item.thanh_tien || 0)
-        })));
+        })), { session });
+        await syncInvoiceReservations(newInvoice, { session });
 
-        res.json({
+        response = {
             success: true,
             message: 'Đã sao chép hóa đơn',
             invoice_id: String(newInvoice._id),
             ma_hoa_don: newInvoice.ma_hoa_don
+        };
+        await finishStockRequest({ ...stockRequest, session, documentId: newInvoice._id, result: response });
         });
+        res.json(response);
     } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
         next(error);
+    } finally {
+        if (session) await session.endSession();
     }
 };
 
@@ -1299,7 +1368,8 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
         if (!storeId) return res.status(403).json({ success: false, message: 'Chưa chọn cửa hàng làm việc.' });
         session = await mongoose.startSession();
         const result = await session.withTransaction(async () => {
-            const invoice = await HoaDonBanHang.findOne({ _id: req.params.id, cua_hang_id: storeId, trang_thai_du_lieu: 'active' }).session(session);
+            const invoice = await HoaDonBanHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: storeId,
+                trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session, timestamps: false });
             if (!invoice) throw Object.assign(new Error('Không tìm thấy hóa đơn'), { statusCode: 404 });
             if (normalizeInvoiceStatus(invoice.trang_thai) === 'cancelled') {
                 return { success: true, message: 'Hóa đơn đã hủy' };
@@ -1307,6 +1377,9 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
             if (normalizeInvoiceStatus(invoice.trang_thai) === 'merged') {
                 throw Object.assign(new Error(`Hóa đơn này đã được gộp vào ${invoice.merged_to_ma_hoa_don || 'hóa đơn khác'}, không thể hủy riêng.`), { statusCode: 400 });
             }
+
+            await assertNoSalesReturns(invoice._id, session);
+            await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'hoa_don', sourceId: invoice._id }, session);
 
             await require('../../services/vatChuaLinkedMoney.service').assertLinkedContainerChange({
                 storeId, sourceType: 'hoa_don', sourceId: invoice._id, data: {}, direction: 'xuat'
@@ -1363,12 +1436,14 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
                         ghi_chu: `Hoan ton huy HD ${invoice.ma_hoa_don || invoice._id}`
                     });
                 }
+                await adjustOrderDelivery(invoice, invoiceLines.map(line => ({ line, delta: -Number(line.so_luong || 0) })), { session });
                 invoice.da_tru_ton_kho = false;
             }
 
             await cancelXuatVatChuaBySource(storeId, 'hoa_don', invoice._id, session);
             invoice.trang_thai = 'cancelled';
             await invoice.save({ session });
+            await syncInvoiceReservations(invoice, { session });
             return { success: true, message: 'Đã hủy hóa đơn' };
         });
         return res.json(result);
@@ -1380,27 +1455,40 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
 };
 
 exports.postHoaDonDeactivateSelected = async (req, res, next) => {
+    let session;
     try {
         const ids = normalizeInvoiceIds(req.body?.hoa_don_ids || req.body?.ids || []);
         if (!ids.length) {
             return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất một hóa đơn để xóa' });
         }
 
+        const storeId = await resolveStoreId(req);
+        session = await mongoose.startSession();
+        let affected = 0, restoredLineCount = 0;
+        await session.withTransaction(async () => {
+        affected = 0;
+        restoredLineCount = 0;
         const invoices = await HoaDonBanHang.find({
             _id: { $in: ids },
+            cua_hang_id: storeId,
             trang_thai_du_lieu: 'active'
-        });
+        }).sort({ _id: 1 }).session(session);
 
         if (!invoices.length) {
-            return res.status(404).json({ success: false, message: 'Không tìm thấy hóa đơn đang hoạt động để xóa' });
+            throw Object.assign(new Error('Không tìm thấy hóa đơn đang hoạt động để xóa'), { statusCode: 404 });
         }
 
-        let restoredLineCount = 0;
         for (const invoice of invoices) {
+            if (normalizeInvoiceStatus(invoice.trang_thai) === 'merged') {
+                throw Object.assign(new Error('Hóa đơn đã gộp phải được xử lý qua hóa đơn nhận.'), { statusCode: 400 });
+            }
+            await assertNoSalesReturns(invoice._id, session);
+            await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'hoa_don', sourceId: invoice._id }, session);
             if (invoice.da_tru_ton_kho && invoice.kho_id) {
-                const invoiceLines = await CTHoaDonBanHang.find({ hoa_don_id: invoice._id }).lean();
+                const invoiceLines = await CTHoaDonBanHang.find({ hoa_don_id: invoice._id }).session(session).lean();
                 for (const line of invoiceLines) {
                     await restoreStockLine(invoice.kho_id, line, {
+                        session, fifo_movement_key: `delete-invoice:${line._id}`,
                         nguoi_tao_id: req.user?._id,
                         loai_phieu: 'ban_hang',
                         ma_phieu: invoice.ma_hoa_don || String(invoice._id),
@@ -1408,22 +1496,29 @@ exports.postHoaDonDeactivateSelected = async (req, res, next) => {
                     });
                     restoredLineCount += 1;
                 }
+                await adjustOrderDelivery(invoice, invoiceLines.map(line => ({ line, delta: -Number(line.so_luong || 0) })), { session });
                 invoice.da_tru_ton_kho = false;
             }
             invoice.trang_thai_du_lieu = 'inactive';
-            await invoice.save();
+            await invoice.save({ session });
+            await syncInvoiceReservations(invoice, { session });
+            affected++;
         }
+        });
 
         res.json({
             success: true,
-            message: `Đã xóa ${invoices.length} hóa đơn và hoàn tồn ${restoredLineCount} dòng hàng`,
+            message: `Đã xóa ${affected} hóa đơn và hoàn tồn ${restoredLineCount} dòng hàng`,
             data: {
-                affected: invoices.length,
+                affected,
                 restored_lines: restoredLineCount
             }
         });
     } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
         next(error);
+    } finally {
+        if (session) await session.endSession();
     }
 };
 

@@ -609,7 +609,7 @@ main table,
 [class*="modal-content"],
 [class*="-modal"]:not(.modal-overlay) {
   max-width: calc(100vw - 24px) !important;
-  width: auto !important;
+  width: var(--kv-modal-width, auto) !important;
 }
 
 .modal-overlay,

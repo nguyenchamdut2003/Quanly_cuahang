@@ -1,0 +1,158 @@
+/* Shared controls are explicit opt-ins; native checkbox/file/radio stay intact. */
+.kv-ui-standard {
+  --kv-control-font-size: var(--kv-font-size-body);
+  --kv-control-height-normal: 40px;
+  --kv-control-height-compact: 32px;
+  --kv-control-textarea-min-height: 72px;
+  --kv-control-border-width: 1px;
+  --kv-control-border-color: #cfd8e3;
+  --kv-control-radius: 6px;
+  --kv-control-padding-inline: 10px;
+  --kv-control-background: #fff;
+  --kv-control-disabled-background: #f3f6f8;
+  --kv-control-readonly-background: #f8fafc;
+  --kv-control-focus-color: #0070f4;
+  --kv-control-error-color: #b42318;
+}
+
+.kv-ui-standard .kv-form-group {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.kv-ui-standard .kv-form-control:where(input:not([type]), input[type="text"],
+  input[type="email"], input[type="tel"], input[type="url"], input[type="password"],
+  input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"],
+  input[type="time"], input[type="month"], input[type="week"], select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--kv-control-height-normal);
+  margin: 0;
+  padding: 0 var(--kv-control-padding-inline);
+  border: var(--kv-control-border-width) solid var(--kv-control-border-color);
+  border-radius: var(--kv-control-radius);
+  background: var(--kv-control-background);
+  color: var(--kv-text-primary);
+  font-family: var(--kv-font-family);
+  font-size: var(--kv-control-font-size);
+  font-weight: var(--kv-font-weight-body);
+  line-height: var(--kv-line-height);
+}
+
+.kv-ui-standard .kv-form-control.kv-form-control--normal:where(input:not([type]),
+  input[type="text"], input[type="email"], input[type="tel"], input[type="url"],
+  input[type="password"], input[type="search"], input[type="number"], input[type="date"],
+  input[type="datetime-local"], input[type="time"], input[type="month"], input[type="week"], select) {
+  height: var(--kv-control-height-normal);
+}
+
+.kv-ui-standard .kv-form-control.kv-form-control--compact:where(input:not([type]),
+  input[type="text"], input[type="email"], input[type="tel"], input[type="url"],
+  input[type="password"], input[type="search"], input[type="number"], input[type="date"],
+  input[type="datetime-local"], input[type="time"], input[type="month"], input[type="week"], select) {
+  height: var(--kv-control-height-compact);
+}
+
+.kv-ui-standard textarea.kv-form-control.kv-form-control--textarea {
+  height: auto;
+  min-height: var(--kv-control-textarea-min-height);
+  padding-block: 8px;
+  resize: vertical;
+}
+
+.kv-ui-standard .kv-form-control:where(input:not([type]), input[type="text"],
+  input[type="email"], input[type="tel"], input[type="url"], input[type="password"],
+  input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"],
+  input[type="time"], input[type="month"], input[type="week"], textarea)::placeholder {
+  color: var(--kv-text-muted);
+  font-family: inherit;
+  font-size: var(--kv-font-size-placeholder);
+  font-weight: var(--kv-font-weight-body);
+  opacity: 1;
+}
+
+.kv-ui-standard .kv-form-control:where(input:not([type]), input[type="text"],
+  input[type="email"], input[type="tel"], input[type="url"], input[type="password"],
+  input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"],
+  input[type="time"], input[type="month"], input[type="week"], select, textarea):focus-visible {
+  border-color: var(--kv-control-focus-color);
+  outline: 2px solid var(--kv-control-focus-color);
+  outline-offset: 1px;
+}
+
+.kv-ui-standard .kv-form-control:where(input:not([type]), input[type="text"],
+  input[type="email"], input[type="tel"], input[type="url"], input[type="password"],
+  input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"],
+  input[type="time"], input[type="month"], input[type="week"], select, textarea):disabled {
+  background: var(--kv-control-disabled-background);
+  color: var(--kv-text-muted);
+  cursor: not-allowed;
+}
+
+.kv-ui-standard .kv-form-control:where(input:not([type]), input[type="text"],
+  input[type="email"], input[type="tel"], input[type="url"], input[type="password"],
+  input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"],
+  input[type="time"], input[type="month"], input[type="week"], textarea)[readonly] {
+  background: var(--kv-control-readonly-background);
+  color: var(--kv-text-secondary);
+}
+
+.kv-ui-standard .kv-form-control:where(input:not([type]), input[type="text"],
+  input[type="email"], input[type="tel"], input[type="url"], input[type="password"],
+  input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"],
+  input[type="time"], input[type="month"], input[type="week"], select, textarea):is(.is-invalid, .field-invalid, [aria-invalid="true"]) {
+  border-color: var(--kv-control-error-color);
+}
+
+.kv-ui-standard .kv-form-control:where(input:not([type]), input[type="text"],
+  input[type="email"], input[type="tel"], input[type="url"], input[type="password"],
+  input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"],
+  input[type="time"], input[type="month"], input[type="week"], select, textarea):is(.is-invalid, .field-invalid, [aria-invalid="true"]):focus-visible {
+  outline-color: var(--kv-control-error-color);
+}
+
+.kv-ui-standard .kv-form-help,
+.kv-ui-standard .kv-form-error {
+  margin: 0;
+}
+
+.kv-ui-standard .kv-form-error {
+  color: var(--kv-control-error-color);
+}
+
+/* Existing searchable dropdowns expose form values through button elements. */
+.kv-ui-standard :is(.group-manage-trigger, .group-manage-option,
+  .address-type-trigger, .address-type-option, .address-combobox-option).kv-button-text {
+  font-family: var(--kv-font-family);
+  font-size: var(--kv-control-font-size);
+  font-weight: var(--kv-font-weight-body);
+  line-height: var(--kv-line-height);
+}
+
+.kv-ui-standard :is(.group-manage-trigger, .address-type-trigger) {
+  height: var(--kv-control-height-normal);
+}
+
+/* Nested select labels on newly standardized screens inherit the control size,
+   instead of legacy field-caption styles. */
+.kv-ui-standard.kv-ui-standard--responsive :is(.group-manage-trigger,
+  .group-manage-option, .address-type-trigger, .address-type-option,
+  .address-combobox-option).kv-button-text {
+  color: var(--kv-text-primary);
+}
+
+.kv-ui-standard.kv-ui-standard--responsive :is(.group-manage-trigger,
+  .address-type-trigger).kv-button-text > span {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+/* Controls keep the customer reference size on desktop and mobile. */
+

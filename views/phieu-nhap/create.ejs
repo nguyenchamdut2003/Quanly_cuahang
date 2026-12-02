@@ -54,8 +54,9 @@
     .btn-complete{border:0;background:#0070f4;color:#fff}
     @media(max-width:1150px){.purchase-page{padding:10px;grid-template-columns:minmax(0,1fr) 360px}}
   </style>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body>
+<body class="kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
   <main class="purchase-page">
     <section class="purchase-left">

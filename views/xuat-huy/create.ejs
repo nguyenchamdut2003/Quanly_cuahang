@@ -9,46 +9,37 @@
   <title>Xuất hủy</title>
   <link rel="stylesheet" href="/stylesheets/style.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
-  <style>
-    body.admin-body{background:#f3f6f9}.create-page{height:calc(100vh - 98px);width:min(100%,1992px);margin:0 auto;background:#f3f6f9;display:grid;grid-template-columns:minmax(0,1450px) 360px}.left{min-width:0;display:flex;flex-direction:column}.topline{height:52px;display:flex;align-items:center;gap:12px;position:relative}.back{width:28px;text-align:center;font-size:24px;color:#111827;text-decoration:none;line-height:1}.title{font-size:20px;font-weight:800;color:#111827;white-space:nowrap}.search{width:620px;height:32px;border:1px solid #0070f4;border-radius:6px;padding:0 12px;font-size:13px;outline:none;background:#fff}.grid-wrap{flex:1;min-height:0;background:#fff;border:1px solid #cfd8e3;overflow:auto}table{width:100%;table-layout:fixed;border-collapse:collapse}th{height:34px;background:#eef0f3;border-bottom:1px solid #cfd8e3;color:#111827;font-size:12px;font-weight:800;padding:0 8px;text-align:left}td{height:40px;border-bottom:1px solid #edf1f5;padding:0 8px;font-size:13px}.num{text-align:right}.center{text-align:center}.stt{width:52px}.code{width:110px}.unit{width:70px}.lot{width:150px}.stock{width:120px}.qty{width:105px}.money{width:122px}.cell-input,.cell-select{width:100%;height:28px;border:1px solid #cfd8e3;border-radius:5px;padding:0 7px;font-size:13px}.cell-input{text-align:right}.cell-select{text-align:left}.qc-row td{background:#f8fafc;padding:8px 12px 12px}.qc-table{width:100%;table-layout:auto;margin-top:4px}.qc-table th,.qc-table td{height:32px;font-size:12px}.qc-table .cell-input{text-align:right}.empty{height:calc(100vh - 210px);display:flex;align-items:center;justify-content:center;flex-direction:column;color:#111827}.empty small{color:#0070f4;margin-top:12px}
-    .right{background:#fff;border-left:1px solid #dbe4ee;padding:16px 14px 10px;display:flex;flex-direction:column;gap:12px}.mini-tools{display:flex;justify-content:flex-start;gap:6px}.tool{width:29px;height:29px;border:1px solid #cfd8e3;background:#fff;border-radius:5px}.field{display:grid;grid-template-columns:118px minmax(0,1fr);align-items:center;gap:10px;font-size:13px}.field label{font-weight:600}.control{width:100%;height:31px;border:1px solid #cfd8e3;border-radius:6px;padding:0 9px;font-size:13px;background:#fff;outline:none}.readonly-box{height:31px;border:1px solid #cfd8e3;border-radius:6px;background:#f8fafc;padding:0 9px;display:flex;align-items:center;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.readonly{height:31px;display:flex;align-items:center;justify-content:flex-end}.readonly.blue{color:#0070f4;font-weight:800}.note{height:86px;border:1px solid #cfd8e3;border-radius:6px;padding:8px 9px;font-size:13px;resize:none}.btn{height:56px;border:1px solid #0070f4;background:#0070f4;color:#fff;border-radius:7px;font-size:13px;font-weight:800;cursor:pointer}.btn.primary{background:#08a83e;border-color:#08a83e}.btn:disabled{opacity:.65;cursor:not-allowed}.error{display:none;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:6px;padding:8px;font-size:13px}
-    @media(max-width:1100px){.create-page{width:100%;grid-template-columns:minmax(0,1fr) 330px}.search{width:330px}}
-    .footer-actions{display:flex;justify-content:flex-end;width:100%}
-    .footer-actions .btn.primary{width:100%;min-width:0}
-    .loading-state{height:calc(100vh - 210px);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#475569}
-    .loading-spinner,.btn-spinner{width:18px;height:18px;border:2px solid rgba(0,112,244,.18);border-top-color:#0070f4;border-radius:50%;animation:xhSpin .75s linear infinite}
-    .btn-spinner{display:none;width:16px;height:16px;border-color:rgba(255,255,255,.35);border-top-color:#fff}
-    .btn.is-loading{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-    .btn.is-loading .btn-spinner{display:inline-block}
-    @keyframes xhSpin{to{transform:rotate(360deg)}}
-  </style>
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/xuat-huy.css">
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
 </head>
-<body class="admin-body">
-  <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
+<body class="kv-app-typography admin-body kv-ui-standard kv-ui-standard--responsive kv-destroy-page kv-destroy-create">
+  <%- include('../partials/header', { activeMenu: activeMenu, user: user, skipResponsiveStylesheet: true }) %>
   <main class="create-page">
     <section class="left">
-      <div class="topline"><a class="back" href="/xuat-huy">‹</a><div class="title">Xuất hủy</div><input id="itemSearch" class="search" placeholder="Tìm trong hàng của phiếu nhập" autocomplete="off" disabled></div>
+      <div class="topline"><a class="back" href="/xuat-huy">‹</a><div class="title kv-page-title">Xuất hủy</div><input id="itemSearch" class="search kv-form-control kv-form-control--normal" placeholder="Tìm trong hàng của phiếu nhập" autocomplete="off" disabled></div>
       <div class="grid-wrap">
-        <table>
+        <table class="kv-table-text kv-table-text--standard">
           <thead><tr><th class="stt center">STT</th><th class="code">Mã hàng</th><th>Tên hàng</th><th class="unit">ĐVT</th><th class="lot">Lô hàng</th><th class="stock num">Tồn lô</th><th class="stock num">Tồn kho</th><th class="qty num">SL hủy</th><th class="money num">Giá vốn</th><th class="money num">Thành tiền</th></tr></thead>
-          <tbody id="itemsBody"><tr><td colspan="10"><div class="empty"><b>Chọn phiếu nhập gốc còn hàng để xuất hủy</b><small>Hệ thống sẽ tự lấy kho và các dòng còn tồn</small></div></td></tr></tbody>
+          <tbody id="itemsBody"><tr><td colspan="10"><div class="empty kv-body-text"><b class="kv-body-text">Chọn phiếu nhập gốc còn hàng để xuất hủy</b><small class="kv-form-help">Hệ thống sẽ tự lấy kho và các dòng còn tồn</small></div></td></tr></tbody>
         </table>
       </div>
     </section>
     <aside class="right">
-      <div id="errorBox" class="error"></div>
-      <div class="field"><label>Người tạo</label><div><%= creatorName %></div></div>
-      <div class="field"><label>Ngày tạo</label><input id="ngayXuat" class="control" type="datetime-local" value="<%= todayValue %>"></div>
-      <div class="field"><label>Phiếu nhập gốc</label><select id="phieuNhapId" class="control"><option value="">Đang tải phiếu nhập...</option></select></div>
-      <div class="field"><label>Kho hủy</label><input type="hidden" id="khoId"><div id="khoText" class="readonly-box">Tự động theo phiếu nhập</div></div>
-      <div class="field"><label>Mã xuất hủy</label><input id="maPhieu" class="control" value="<%= nextCode %>" placeholder="Mã phiếu tự động"></div>
-      <div class="field"><label>Trạng thái</label><div>Phiếu tạm</div></div>
-      <div class="field"><label>Lý do hủy</label><input id="lyDoHuy" class="control" placeholder="Bắt buộc"></div>
-      <div class="field"><label>Tổng số lượng</label><div class="readonly blue" id="tongSoLuong">0</div></div>
-      <div class="field"><label>Tổng giá trị</label><div class="readonly blue" id="tongGiaTri">0</div></div>
-      <textarea id="ghiChu" class="note" placeholder="Ghi chú"></textarea>
-      <div class="page-actions footer-actions"><button class="btn primary" type="button" id="submitCompleteBtn" onclick="submitTicket()"><span class="btn-spinner"></span><span class="btn-text">Hoàn thành</span></button></div>
+      <div id="errorBox" class="error kv-form-error"></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Người tạo</label><div class="kv-body-text"><%= creatorName %></div></div>
+      <div class="field kv-form-group field-date"><label class="kv-form-label">Ngày tạo</label><input id="ngayXuat" class="control kv-form-control kv-form-control--normal" type="datetime-local" value="<%= todayValue %>"></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Phiếu nhập gốc</label><select id="phieuNhapId" class="control kv-form-control kv-form-control--normal"><option value="">Đang tải phiếu nhập...</option></select></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Kho hủy</label><input type="hidden" id="khoId"><div id="khoText" class="readonly-box kv-body-text">Tự động theo phiếu nhập</div></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Mã xuất hủy</label><input id="maPhieu" class="control kv-form-control kv-form-control--normal" value="<%= nextCode %>" placeholder="Mã phiếu tự động"></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Trạng thái</label><div class="kv-body-text">Phiếu tạm</div></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Lý do hủy</label><input id="lyDoHuy" class="control kv-form-control kv-form-control--normal" placeholder="Bắt buộc"></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Tổng số lượng</label><div class="readonly blue kv-table-text" id="tongSoLuong">0</div></div>
+      <div class="field kv-form-group"><label class="kv-form-label">Tổng giá trị</label><div class="readonly blue kv-table-text" id="tongGiaTri">0</div></div>
+      <textarea id="ghiChu" class="note kv-form-control kv-form-control--textarea" placeholder="Ghi chú"></textarea>
+      <div class="page-actions footer-actions"><button class="btn primary kv-button-text" type="button" id="submitCompleteBtn" onclick="submitTicket()"><span class="btn-spinner"></span><span class="btn-text">Hoàn thành</span></button></div>
     </aside>
   </main>
   <% if (typeof copyDraftJson === 'string' && copyDraftJson) { %>
@@ -63,6 +54,7 @@
       }
     })();
     let isSubmitting = false;
+    const stockRequestKey = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'disposal-' + Date.now() + '-' + Math.random().toString(36).slice(2);
     const copyFromError = <%- JSON.stringify(copyFromError || '') %>;
     let items = [];
     let allItems = [];
@@ -116,7 +108,7 @@
       renderTotals();
     }
     function renderItemsLoading(message) {
-      body.innerHTML = '<tr><td colspan="10"><div class="loading-state"><span class="loading-spinner"></span><b>' + (message || 'Đang tải danh sách hàng hóa...') + '</b></div></td></tr>';
+      body.innerHTML = '<tr><td colspan="10"><div class="loading-state kv-form-help kv-text-secondary"><span class="loading-spinner"></span><b class="kv-form-help">' + (message || 'Đang tải danh sách hàng hóa...') + '</b></div></td></tr>';
     }
     function setSubmitLoading(loading) {
       const submitBtn = document.getElementById('submitCompleteBtn');
@@ -134,7 +126,7 @@
     function renderLotSelect(it, realIndex) {
       const lots = it.lots || [];
       if (!it.quan_ly_theo_lo || !lots.length) {
-        return `<span>${it.ten_lo || it.ma_lo || '--'}</span>`;
+        return `<span class="kv-object-name">${it.ten_lo || it.ma_lo || '--'}</span>`;
       }
       const opts = lots.map(lot => {
         const selected = String(lot._id) === String(it.lo_hang_id) ? 'selected' : '';
@@ -144,22 +136,22 @@
         const codeSuffix = name && code && code !== name ? ` (Ma: ${code})` : '';
         return `<option value="${lot._id}" ${selected}>${label}${codeSuffix} (${fmt(lot.so_luong)})</option>`;
       }).join('');
-      return `<select class="cell-select" onchange="changeLot(${realIndex}, this.value)">${opts}</select>`;
+      return `<select class="cell-select kv-form-control kv-form-control--compact" onchange="changeLot(${realIndex}, this.value)">${opts}</select>`;
     }
 
     function renderQuyCachBlock(it, realIndex) {
       if (!it.has_quy_cach || !(it.quy_cach_items || []).length) return '';
       const rows = it.quy_cach_items.map((qc, qcIdx) => `
         <tr>
-          <th>${qc.ten_quy_cach}</th>
+          <th class="kv-object-name">${qc.ten_quy_cach}</th>
           <td class="num">${fmt(qc.ton_hien_tai || 0)}</td>
-          <td><input class="cell-input" type="text" inputmode="decimal" value="${window.KVStockQuantity.format(qc.so_luong_huy || 0)}" oninput="formatNumericInput(this)" onchange="updateQuyCach(${realIndex}, ${qcIdx}, this.value)"></td>
+          <td><input class="cell-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="${window.KVStockQuantity.format(qc.so_luong_huy || 0)}" oninput="formatNumericInput(this)" onchange="updateQuyCach(${realIndex}, ${qcIdx}, this.value)"></td>
           <td class="num">${fmtMoney(qc.gia_von || 0)}</td>
-          <td class="num"><b>${fmtMoney(Number(qc.so_luong_huy || 0) * Number(qc.gia_von || 0))}</b></td>
+          <td class="num"><b class="kv-table-text">${fmtMoney(Number(qc.so_luong_huy || 0) * Number(qc.gia_von || 0))}</b></td>
         </tr>
       `).join('');
       return `<tr class="qc-row"><td colspan="10">
-        <table class="qc-table">
+        <table class="qc-table kv-table-text kv-table-text--standard">
           <thead><tr><th>Phân loại</th><th class="num">Tồn</th><th class="num">SL hủy</th><th class="num">Giá vốn</th><th class="num">Thành tiền</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
@@ -248,7 +240,7 @@
 
     function renderItems() {
       if (!items.length) {
-        body.innerHTML = '<tr><td colspan="10"><div class="empty"><b>Chọn phiếu nhập gốc còn hàng để xuất hủy</b><small>Hệ thống sẽ tự lấy kho và các dòng còn tồn</small></div></td></tr>';
+        body.innerHTML = '<tr><td colspan="10"><div class="empty kv-body-text"><b class="kv-body-text">Chọn phiếu nhập gốc còn hàng để xuất hủy</b><small class="kv-form-help">Hệ thống sẽ tự lấy kho và các dòng còn tồn</small></div></td></tr>';
         return;
       }
       let html = '';
@@ -258,21 +250,21 @@
         const line = lineValue(it);
         const qtyCell = it.has_quy_cach
           ? `<span class="num">${fmt(qty)}</span>`
-          : `<input class="cell-input" type="text" inputmode="decimal" value="${window.KVStockQuantity.format(it.so_luong || 0)}" oninput="formatNumericInput(this)" onchange="updateItem(${realIndex},'so_luong',this.value)">`;
+          : `<input class="cell-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="${window.KVStockQuantity.format(it.so_luong || 0)}" oninput="formatNumericInput(this)" onchange="updateItem(${realIndex},'so_luong',this.value)">`;
         const costCell = it.has_quy_cach
           ? '<span>Theo thuộc tính</span>'
-          : `<input class="cell-input" type="text" inputmode="numeric" value="${formatInputNumber(it.gia_von || 0)}" oninput="formatNumericInput(this)" onchange="updateItem(${realIndex},'gia_von',this.value)">`;
+          : `<input class="cell-input kv-form-control kv-form-control--compact" type="text" inputmode="numeric" value="${formatInputNumber(it.gia_von || 0)}" oninput="formatNumericInput(this)" onchange="updateItem(${realIndex},'gia_von',this.value)">`;
         html += `<tr>
           <td class="center">${idx + 1}</td>
-          <td>${it.ma_hang}</td>
-          <td>${it.ten_hang}</td>
-          <td>${it.don_vi_tinh || ''}</td>
+          <td class="kv-table-code">${it.ma_hang}</td>
+          <td class="kv-object-name">${it.ten_hang}</td>
+          <td class="kv-table-secondary kv-text-secondary">${it.don_vi_tinh || ''}</td>
           <td>${renderLotSelect(it, realIndex)}</td>
           <td class="num">${fmt(it.ton_hien_tai || 0)}</td>
           <td class="num">${fmt(it.ton_kho_tong || it.ton_hien_tai || 0)}</td>
           <td>${qtyCell}</td>
           <td>${costCell}</td>
-          <td class="num"><b>${fmtMoney(line)}</b></td>
+          <td class="num"><b class="kv-table-text">${fmtMoney(line)}</b></td>
         </tr>`;
         html += renderQuyCachBlock(it, realIndex);
       });
@@ -369,6 +361,7 @@
       setSubmitLoading(true);
 
       const payload = {
+        stock_request_key: stockRequestKey,
         submitMode: 'completed',
         phieu_nhap_id: purchaseId,
         kho_id: khoId,

@@ -855,9 +855,10 @@
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
 
-<body>
+<body class="kv-ui-standard kv-app-typography">
   <div id="appRoot">
   <%- include('../partials/header') %>
     <main class="order-create">
@@ -1025,6 +1026,8 @@
     <script src="/javascripts/global-loading.js"></script>
     <script>
       let cart = [];
+      const stockRequestKey = window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID() : 'invoice-' + Date.now() + '-' + Math.random().toString(36).slice(2);
       let expandedLotKeyByItem = {};
       let codEnabled = false;
       let lastTotals = { khachCanTra: 0, khachThanhToan: 0, codAmount: 0, tienThuaTraKhach: 0, tongKhachDua: 0 };
@@ -2145,6 +2148,7 @@
             payButton.disabled = true;
             payButton.textContent = 'ĐANG TẠO...';
           }
+          data.stock_request_key = stockRequestKey;
           const res = await fetch('/don-hang/hoa-don/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
           const text = await res.text();
           let result = {};

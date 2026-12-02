@@ -176,9 +176,12 @@ exports.getExportCsv = async (req, res, next) => {
 
 exports.getTraHangNhap = async (req, res, next) => {
     try {
+        const storeId = req.user?.cua_hang_id?._id || req.user?.cua_hang_id || req.session?.cua_hang_id;
+        const supplierFilter = mongoose.isObjectIdOrHexString(storeId)
+            ? { trang_thai: 'active', $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] } : { _id: { $in: [] } };
         const [returns, suppliers, receipts, products] = await Promise.all([
             PhieuTraHangNhap.find({}).populate('nha_cung_cap_id').populate('phieu_nhap_id').sort({ created_at: -1 }),
-            NhaCungCap.find().sort({ ten_ncc: 1 }),
+            NhaCungCap.find(supplierFilter).sort({ ten_ncc: 1 }),
             PhieuNhap.find().sort({ created_at: -1 }),
             HangHoa.find().sort({ ten_hang: 1 })
         ]);
@@ -241,8 +244,11 @@ exports.postTraHangNhapAdd = async (req, res, next) => {
 
 exports.getCreate = async (req, res, next) => {
     try {
+        const storeId = req.user?.cua_hang_id?._id || req.user?.cua_hang_id || req.session?.cua_hang_id;
+        const supplierFilter = mongoose.isObjectIdOrHexString(storeId)
+            ? { trang_thai: 'active', $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] } : { _id: { $in: [] } };
         const [suppliers, stores, products] = await Promise.all([
-            NhaCungCap.find().sort({ ten_ncc: 1 }),
+            NhaCungCap.find(supplierFilter).sort({ ten_ncc: 1 }),
             CuaHang.find().sort({ ten_cua_hang: 1 }),
             HangHoa.find().sort({ ten_hang: 1 })
         ]);

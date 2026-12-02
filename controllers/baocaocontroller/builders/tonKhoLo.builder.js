@@ -14,7 +14,7 @@ async function buildLotStockReport(query = {}) {
             .sort({ updated_at: -1 })
             .lean(),
         CuaHang.find().sort({ ten_cua_hang: 1 }).lean(),
-        Kho.find({ trang_thai: 'active' }).sort({ ten_kho: 1 }).lean(),
+        Kho.find({}).sort({ ten_kho: 1 }).lean(),
         HangHoa.find({ trang_thai: 'active' }).sort({ ten_hang: 1 }).lean()
     ]);
 

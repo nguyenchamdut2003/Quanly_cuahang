@@ -69,8 +69,7 @@ async function loadNhapVatChuaReturnTotals(docs, { session = null, storeId } = {
   const totals = new Map(rows.map(function(doc) { return [relatedId(doc._id), 0]; }));
   if (!rows.length) return totals;
   const filter = {
-    source_id: { $in: rows.map(function(doc) { return doc._id; }).filter(Boolean) },
-    source_type: 'manual',
+    $or: [{ source_type: 'manual', source_id: { $in: rows.map(doc => doc._id) } }, { source_type: 'independent_return', 'return_allocations.movement_id': { $in: rows.map(doc => doc._id) } }],
     loai_xuat: 'tra_hang_nhap',
     trang_thai: 'active',
     deleted_at: null,
@@ -82,12 +81,23 @@ async function loadNhapVatChuaReturnTotals(docs, { session = null, storeId } = {
   else if (stores.length > 1) filter.cua_hang_id = { $in: stores };
   let query = XuatVatChua.find(filter)
     .setOptions({ strictQuery: false })
-    .select('source_id source_type loai_xuat tong_tien trang_thai trang_thai_du_lieu deleted_at cua_hang_id');
+    .select('source_id source_type loai_xuat tong_tien trang_thai trang_thai_du_lieu deleted_at cua_hang_id return_allocations items');
   if (session) query = query.session(session);
   const returns = await query.lean();
   const docsById = new Map(rows.map(function(doc) { return [relatedId(doc._id), doc]; }));
   returns.forEach(function(row) {
     if (row.trang_thai !== 'active' || row.deleted_at || row.trang_thai_du_lieu === 'inactive') return;
+    if (row.source_type === 'independent_return') {
+      for (const allocation of row.return_allocations || []) {
+        const key = relatedId(allocation.movement_id), source = docsById.get(key);
+        if (!source || relatedId(source.cua_hang_id) !== relatedId(row.cua_hang_id)) continue;
+        const lines = (source.items || []).filter(l => relatedId(l.vat_chua_id) === relatedId(allocation.vat_chua_id));
+        const qty = lines.reduce((n, l) => n + Number(l.so_luong || 0), 0);
+        const cost = qty ? lines.reduce((n, l) => n + Number(l.gia_von || 0) * Number(l.so_luong || 0), 0) / qty : 0;
+        totals.set(key, totals.get(key) + cost * Number(allocation.so_luong || 0));
+      }
+      return;
+    }
     if (row.source_type !== 'manual' || row.loai_xuat !== 'tra_hang_nhap') return;
     const id = relatedId(row.source_id);
     const doc = docsById.get(id);

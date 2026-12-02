@@ -202,14 +202,15 @@ async function importExcelFile(options) {
             try {
                 var addressPayload = normalizeAddressPayload(addressBody);
                 addressPayload.ma_dia_chi = addressPayload.ma_dia_chi || await makeAddressCode();
-                addressPayload.loai_dia_chi = await resolveImportAddressType(addressBody.loai_dia_chi_text, addressTypeState);
                 addressPayload.khach_hang_id = customerIdByCode[addressBody.ma_khach_hang];
-
-                if (addressPayload.mac_dinh) {
-                    await DiaChiKhachHang.updateMany({ khach_hang_id: addressPayload.khach_hang_id }, { $set: { mac_dinh: false } });
-                }
-
-                await DiaChiKhachHang.create(addressPayload);
+                await DiaChiKhachHang.db.transaction(async function(session) {
+                    var addressChanges = { ...addressPayload,
+                        loai_dia_chi: await resolveImportAddressType(addressBody.loai_dia_chi_text, addressTypeState, { session }) };
+                    if (addressChanges.mac_dinh) {
+                        await DiaChiKhachHang.updateMany({ khach_hang_id: addressChanges.khach_hang_id }, { $set: { mac_dinh: false } }, { session });
+                    }
+                    await DiaChiKhachHang.create([addressChanges], { session });
+                });
                 insertedAddresses += 1;
             } catch (error) {
                 skipped += 1;

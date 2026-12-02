@@ -5,9 +5,12 @@ const { loadNhapVatChuaPaymentTotals } = require('../../../services/vatChuaPayme
 
 var SUPPLIER_DEBT_WARN_DEFAULT_DAYS = 10;
 
-async function aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds) {
+function withMetricsSession(query, session) { return session ? query.session(session) : query; }
+
+async function aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds, options = {}) {
     var map = {};
     if (!NhapVatChua) return map;
+    var session = options.session;
 
     var nhapMatch = {
         doi_tuong_type: 'nha_cung_cap',
@@ -38,7 +41,7 @@ async function aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds) 
         xuatMatch.doi_tuong_id = { $in: supplierObjectIds };
     }
 
-    var nhapRows = await NhapVatChua.aggregate([
+    var nhapRows = await withMetricsSession(NhapVatChua.aggregate([
         { $match: nhapMatch },
         {
             $group: {
@@ -48,13 +51,13 @@ async function aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds) 
                 documents: { $push: { _id: '$_id', ma_nhap_vat_chua: '$ma_nhap_vat_chua', cua_hang_id: '$cua_hang_id' } }
             }
         }
-    ]);
+    ]), session);
 
     var allNhapDocs = [];
     nhapRows.forEach(function(row) {
         (row.documents || []).forEach(function(doc) { allNhapDocs.push(doc); });
     });
-    var paidByNhap = await loadNhapVatChuaPaymentTotals(allNhapDocs, { storeId: storeId });
+    var paidByNhap = await loadNhapVatChuaPaymentTotals(allNhapDocs, { storeId: storeId, session: session });
 
     nhapRows.forEach(function(row) {
         if (!row._id) return;
@@ -72,14 +75,14 @@ async function aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds) 
     });
 
     if (XuatVatChua) {
-        var xuatRows = await XuatVatChua.find(xuatMatch)
-            .select('doi_tuong_id tong_tien source_id')
+        var xuatRows = await withMetricsSession(XuatVatChua.find(xuatMatch)
+            .select('doi_tuong_id tong_tien source_id'), session)
             .lean();
         var sourceIds = xuatRows.map(function(row) { return row.source_id; }).filter(Boolean);
         var nhapSourceById = Object.create(null);
         if (sourceIds.length) {
-            var sourceNhaps = await NhapVatChua.find({ _id: { $in: sourceIds } })
-                .select('source_type trang_thai')
+            var sourceNhaps = await withMetricsSession(NhapVatChua.find({ _id: { $in: sourceIds } })
+                .select('source_type trang_thai'), session)
                 .lean();
             sourceNhaps.forEach(function(nhap) {
                 nhapSourceById[String(nhap._id)] = nhap;
@@ -102,7 +105,8 @@ async function aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds) 
     return map;
 }
 
-async function aggregateSupplierPurchaseTotals(storeId, supplierIds) {
+async function aggregateSupplierPurchaseTotals(storeId, supplierIds, options = {}) {
+    var session = options.session;
     var purchaseMatch = {
         trang_thai: 'completed',
         trang_thai_du_lieu: { $ne: 'inactive' },
@@ -134,7 +138,7 @@ async function aggregateSupplierPurchaseTotals(storeId, supplierIds) {
         debtMatch.nha_cung_cap_id = { $in: supplierObjectIds };
         debtTransactionMatch.nha_cung_cap_id = { $in: supplierObjectIds };
     }
-    var purchaseRows = await PhieuNhap.aggregate([
+    var purchaseRows = await withMetricsSession(PhieuNhap.aggregate([
         { $match: purchaseMatch },
         {
             $group: {
@@ -144,19 +148,19 @@ async function aggregateSupplierPurchaseTotals(storeId, supplierIds) {
                 tong_no_phieu_nhap: { $sum: { $ifNull: ['$con_no_ncc', 0] } }
             }
         }
-    ]);
-    var debtRows = await CongNoNhaCungCap.find(debtMatch)
+    ]), session);
+    var debtRows = await withMetricsSession(CongNoNhaCungCap.find(debtMatch)
         .populate({ path: 'phieu_nhap_id', select: '_id tong_tien can_tra_ncc con_no_ncc trang_thai trang_thai_du_lieu' })
         .populate({ path: 'nhap_vat_chua_id', select: '_id source_type trang_thai' })
         .populate({ path: 'phieu_tra_nhap_id', select: '_id ncc_da_tra gia_tri_can_tru_cong_no trang_thai trang_thai_du_lieu' })
-        .populate({ path: 'phieu_thu_chi_id', select: 'trang_thai' })
+        .populate({ path: 'phieu_thu_chi_id', select: 'trang_thai' }), session)
         .lean();
-    var debtTransactionRows = GiaoDichCongNoNhaCungCap ? await GiaoDichCongNoNhaCungCap.find(debtTransactionMatch)
+    var debtTransactionRows = GiaoDichCongNoNhaCungCap ? await withMetricsSession(GiaoDichCongNoNhaCungCap.find(debtTransactionMatch)
         .populate({ path: 'phieu_nhap_id', select: 'trang_thai trang_thai_du_lieu' })
         .populate({ path: 'phieu_tra_hang_nhap_id', select: 'trang_thai trang_thai_du_lieu' })
-        .populate({ path: 'phieu_thu_chi_id', select: 'trang_thai' })
+        .populate({ path: 'phieu_thu_chi_id', select: 'trang_thai' }), session)
         .lean() : [];
-    var purchaseReturnRows = PhieuTraHangNhap ? await PhieuTraHangNhap.aggregate([
+    var purchaseReturnRows = PhieuTraHangNhap ? await withMetricsSession(PhieuTraHangNhap.aggregate([
         { $match: purchaseReturnMatch },
         {
             $group: {
@@ -174,8 +178,8 @@ async function aggregateSupplierPurchaseTotals(storeId, supplierIds) {
                 ] } }
             }
         }
-    ]) : [];
-    var vatChuaTotals = await aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds);
+    ]), session) : [];
+    var vatChuaTotals = await aggregateManualVatChuaSupplierTotals(storeId, supplierObjectIds, { session: session });
     var map = {};
     purchaseRows.forEach(function(r) {
         if (!r._id) return;
@@ -200,6 +204,7 @@ async function aggregateSupplierPurchaseTotals(storeId, supplierIds) {
         map[key].tong_no += Number(vc.tong_no || 0);
         map[key].da_tra_tong = Number(map[key].da_tra_tong || 0) + Number(vc.da_tra || 0);
     });
+    var standaloneDebt = {};
     debtRows.filter(isVisibleSupplierDebtRow).forEach(function(r) {
         if (!r.nha_cung_cap_id) return;
         // Công nợ VC thủ công đã cộng qua aggregate riêng.
@@ -212,11 +217,17 @@ async function aggregateSupplierPurchaseTotals(storeId, supplierIds) {
         if (r.loai === 'tang_no' && r.phieu_nhap_id && typeof r.phieu_nhap_id === 'object') {
             amount = Number(r.phieu_nhap_id.can_tra_ncc || r.phieu_nhap_id.tong_tien || r.phieu_nhap_id.con_no_ncc || r.so_tien || 0);
         }
-        if (r.loai === 'tang_no') map[key].tong_no += amount;
+        if (r.loai === 'tang_no') {
+            map[key].tong_no += amount;
+            standaloneDebt[key] = Number(standaloneDebt[key] || 0) + amount;
+        }
         if (r.loai === 'giam_no' && r.phieu_tra_nhap_id && typeof r.phieu_tra_nhap_id === 'object') {
             amount = Number(r.phieu_tra_nhap_id.gia_tri_can_tru_cong_no ?? r.phieu_tra_nhap_id.ncc_da_tra ?? 0);
         }
-        if (r.loai === 'giam_no' || r.loai === 'thanh_toan') map[key].tong_no -= amount;
+        if (r.loai === 'giam_no' || r.loai === 'thanh_toan') {
+            map[key].tong_no -= amount;
+            standaloneDebt[key] = Number(standaloneDebt[key] || 0) - amount;
+        }
         if (r.loai === 'thanh_toan') map[key].da_tra_tong = Number(map[key].da_tra_tong || 0) + amount;
     });
     debtTransactionRows.filter(isVisibleSupplierDebtRow).forEach(function(r) {
@@ -227,12 +238,24 @@ async function aggregateSupplierPurchaseTotals(storeId, supplierIds) {
         var key = String(r.nha_cung_cap_id);
         if (!map[key]) map[key] = { tong_mua: 0, tong_no: 0, da_tra_tong: 0, da_tra_phieu_nhap: 0 };
         var amount = Number(r.gia_tri || 0);
-        if (r.huong_cong_no === 'tang_no') map[key].tong_no += amount;
-        if (r.huong_cong_no === 'giam_no') map[key].tong_no -= amount;
+        if (r.huong_cong_no === 'tang_no') {
+            map[key].tong_no += amount;
+            standaloneDebt[key] = Number(standaloneDebt[key] || 0) + amount;
+        }
+        if (r.huong_cong_no === 'giam_no') {
+            map[key].tong_no -= amount;
+            standaloneDebt[key] = Number(standaloneDebt[key] || 0) - amount;
+        }
         if (r.loai_giao_dich === 'thanh_toan') map[key].da_tra_tong += amount;
     });
     Object.keys(map).forEach(function(key) {
         map[key].da_tra_tong = Number(map[key].da_tra_tong || 0) + Number(map[key].da_tra_phieu_nhap || 0);
+        // Lifecycle reconciliation can inspect the existing signed result;
+        // ordinary UI callers retain the same clamped debt and response shape.
+        if (options.includeSignedBalance) {
+            map[key].signed_tong_no = Number(map[key].tong_no || 0);
+            map[key].signed_standalone_debt = Number(standaloneDebt[key] || 0);
+        }
         map[key].tong_no = Math.max(0, Number(map[key].tong_no || 0));
         map[key].tong_mua = Number(map[key].tong_mua || 0);
     });

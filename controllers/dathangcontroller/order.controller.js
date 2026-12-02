@@ -1,4 +1,6 @@
 const { lockStockScope } = require('../../services/kho.service');
+const { syncOrderReservations, stockRequestParams } = require('../../services/salesFifo.service');
+const { beginStockRequest, finishStockRequest, lookupStockRequest } = require('../../services/stockRequest.service');
 const {
     DonHang,
     CTDonHang,
@@ -434,6 +436,9 @@ exports.postAdd = async (req, res, next) => {
         if (!sessionStoreId) {
             return res.status(400).json({ success: false, message: 'Chưa chền cửa hàng làm việc. Vui lòng chền cửa hàng ở menu trên.' });
         }
+        const stockRequest = stockRequestParams(req, sessionStoreId, 'create_order');
+        const replayRequest = await lookupStockRequest(stockRequest);
+        if (replayRequest.replay) return res.json(replayRequest.result);
         if (!khach_hang_id) {
             return res.status(400).json({ success: false, message: 'Vui lòng chền khách hàng.' });
         }
@@ -583,8 +588,10 @@ exports.postAdd = async (req, res, next) => {
         const codAmount = 0;
         const tienThuaTraKhach = orderPayment.tien_thua;
         session = await mongoose.startSession();
-        let createdCode;
+        let createResponse;
         await session.withTransaction(async () => {
+            const request = await beginStockRequest({ ...stockRequest, session });
+            if (request.replay) { createResponse = request.result; return; }
             const stockProducts = [...new Set(normalizedItems.map(item => String(item.hang_hoa_id)))].sort();
             for (const productId of stockProducts) await lockStockScope({ kho_id, hang_hoa_id: productId, cua_hang_id: sessionStoreId, session });
             const currentAvailability = await validateOrderAvailability({ khoId: kho_id, normalizedItems, session });
@@ -680,10 +687,12 @@ exports.postAdd = async (req, res, next) => {
                 }), orderPayment, { session });
             }
 
-            createdCode = ma_don_hang;
+            await syncOrderReservations(order, { session });
+            createResponse = { success: true, message: 'Đã tạo đơn đặt hàng', ma_don_hang, id: order._id };
+            await finishStockRequest({ ...stockRequest, session, documentId: order._id, result: createResponse });
         });
 
-        res.json({ success: true, message: 'Đã tạo đơn đặt hàng', ma_don_hang: createdCode });
+        res.json(createResponse);
     } catch (error) {
         res.status(error.statusCode || 500).json({ success: false, message: error.message || 'Không tạo được đơn hàng' });
     } finally {
@@ -754,66 +763,84 @@ exports.getIdDetail = async (req, res, next) => {
 
 
 exports.putIdDetail = async (req, res, next) => {
+    let session;
     try {
-        const order = await DonHang.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' });
-        if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+        const storeId = await resolveStoreId(req);
+        session = await mongoose.startSession();
+        await session.withTransaction(async () => {
+        const order = await DonHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: storeId,
+            trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session });
+        if (!order) throw Object.assign(new Error('Không tìm thấy đơn hàng'), { statusCode: 404 });
         if (order.trang_thai === 'cancelled' || order.trang_thai === 'merged') {
-            return res.status(400).json({ success: false, message: 'Đơn đã hủy, không thể sửa' });
+            throw Object.assign(new Error('Đơn đã hủy, không thể sửa'), { statusCode: 400 });
         }
 
         const body = req.body || {};
         if (body.ghi_chu !== undefined) order.ghi_chu = String(body.ghi_chu || '').trim();
         if (body.trang_thai && ['draft', 'shipping', 'completed', 'cancelled', 'merged'].includes(body.trang_thai)) {
+            if (['cancelled', 'draft', 'merged'].includes(body.trang_thai)) await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'don_hang', sourceId: order._id }, session);
             order.trang_thai = body.trang_thai;
         }
-        await order.save();
+        await order.save({ session });
+        await syncOrderReservations(order, { session });
 
         const shipmentPayload = body.shipment || {};
-        let shipment = await VanDon.findOne({ don_hang_id: order._id });
+        let shipment = await VanDon.findOne({ don_hang_id: order._id }).session(session);
         if (shipment) {
             if (shipmentPayload.ten_nguoi_nhan !== undefined) shipment.ten_nguoi_nhan = String(shipmentPayload.ten_nguoi_nhan || '').trim();
             if (shipmentPayload.sdt_nguoi_nhan !== undefined) shipment.sdt_nguoi_nhan = String(shipmentPayload.sdt_nguoi_nhan || '').trim();
             if (shipmentPayload.dia_chi_nhan !== undefined) shipment.dia_chi_nhan = String(shipmentPayload.dia_chi_nhan || '').trim();
             if (shipmentPayload.ghi_chu !== undefined) shipment.ghi_chu = String(shipmentPayload.ghi_chu || '').trim();
             if (shipmentPayload.phi_giao_hang !== undefined) shipment.phi_giao_hang = Math.max(0, Number(shipmentPayload.phi_giao_hang || 0));
-            await shipment.save();
+            await shipment.save({ session });
         }
-
+        });
         res.json({ success: true, message: 'Đã lưu thông tin đơn hàng' });
     } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
         next(error);
+    } finally {
+        if (session) await session.endSession();
     }
 };
 
 
 exports.postIdStatus = async (req, res, next) => {
+    let session;
     try {
         const { trang_thai, force_complete_short } = req.body || {};
         const allowed = ['draft', 'shipping', 'completed', 'cancelled'];
         if (!allowed.includes(trang_thai)) {
             return res.status(400).json({ success: false, message: 'Trạng thái đơn hàng không hợp lệ' });
         }
-        const order = await DonHang.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' });
-        if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+        const storeId = await resolveStoreId(req);
+        session = await mongoose.startSession();
+        await session.withTransaction(async () => {
+        const order = await DonHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: storeId,
+            trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session });
+        if (!order) throw Object.assign(new Error('Không tìm thấy đơn hàng'), { statusCode: 404 });
         if (order.trang_thai === 'merged') {
-            return res.status(400).json({ success: false, message: `Đơn này đã được gộp vào ${order.merged_to_ma_don_hang || 'đơn khác'}, không thể cập nhật trạng thái.` });
+            throw Object.assign(new Error(`Đơn này đã được gộp vào ${order.merged_to_ma_don_hang || 'đơn khác'}, không thể cập nhật trạng thái.`), { statusCode: 400 });
         }
         if (trang_thai === 'completed' && order.trang_thai_giao_hang !== 'giao_du' && !force_complete_short) {
-            return res.status(400).json({
-                success: false,
-                code: 'NEED_CONFIRM_SHORT',
-                message: 'Đơn chưa giao đủ. Cần xác nhận kết thúc thiếu.'
-            });
+            throw Object.assign(new Error('Đơn chưa giao đủ. Cần xác nhận kết thúc thiếu.'), { statusCode: 400, code: 'NEED_CONFIRM_SHORT' });
         }
+        if (['cancelled', 'draft'].includes(trang_thai)) await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'don_hang', sourceId: order._id }, session);
         order.trang_thai = trang_thai;
-        await order.save();
+        await order.save({ session });
+        await syncOrderReservations(order, { session });
+        });
         res.json({ success: true, message: 'Đã cập nhật trạng thái đơn hàng' });
     } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message, code: error.code });
         next(error);
+    } finally {
+        if (session) await session.endSession();
     }
 };
 
 exports.postDeactivateSelected = async (req, res, next) => {
+    let session;
     try {
         const ids = Array.isArray(req.body?.don_hang_ids)
             ? req.body.don_hang_ids
@@ -823,18 +850,30 @@ exports.postDeactivateSelected = async (req, res, next) => {
         if (!ids.length) {
             return res.status(400).json({ success: false, message: 'Vui lòng chọn đơn hàng cần xóa' });
         }
-        const result = await DonHang.updateMany(
-            { _id: { $in: ids }, trang_thai_du_lieu: 'active' },
-            { $set: { trang_thai_du_lieu: 'inactive' } },
-            { runValidators: true }
-        );
+        const storeId = await resolveStoreId(req);
+        session = await mongoose.startSession();
+        let modifiedCount = 0;
+        await session.withTransaction(async () => {
+            modifiedCount = 0;
+            const orders = await DonHang.find({ _id: { $in: ids }, cua_hang_id: storeId,
+                trang_thai_du_lieu: 'active' }).sort({ _id: 1 }).session(session);
+            for (const order of orders) {
+                await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'don_hang', sourceId: order._id }, session);
+                order.trang_thai_du_lieu = 'inactive';
+                await order.save({ session });
+                await syncOrderReservations(order, { session });
+                modifiedCount++;
+            }
+        });
         res.json({
             success: true,
             message: 'Đã xóa đơn hàng đã chọn',
-            modifiedCount: result.modifiedCount || 0
+            modifiedCount
         });
     } catch (error) {
         next(error);
+    } finally {
+        if (session) await session.endSession();
     }
 };
 
@@ -844,9 +883,14 @@ exports.postIdDuplicate = async (req, res, next) => {
     let session;
     try {
         const storeId = await resolveStoreId(req);
+        const stockRequest = stockRequestParams(req, storeId, `copy_order:${req.params.id}`);
+        const replayRequest = await lookupStockRequest(stockRequest);
+        if (replayRequest.replay) return res.json(replayRequest.result);
         session = await mongoose.startSession();
         let responseData;
         await session.withTransaction(async () => {
+            const request = await beginStockRequest({ ...stockRequest, session });
+            if (request.replay) { responseData = request.result; return; }
             const sourceOrder = await DonHang.findOne({ _id: req.params.id, cua_hang_id: storeId, trang_thai_du_lieu: 'active' }).session(session).lean();
             if (!sourceOrder) {
                 throw Object.assign(new Error('Không tìm thấy đơn đặt hàng'), { statusCode: 404 });
@@ -927,6 +971,8 @@ exports.postIdDuplicate = async (req, res, next) => {
                 };
             }), { session });
 
+            await syncOrderReservations(newOrder, { session });
+
             if (sourceShipment) {
                 await VanDon.create([{
                     ma_van_don: await generateShipmentCode({ session }),
@@ -957,6 +1003,7 @@ exports.postIdDuplicate = async (req, res, next) => {
                 order_id: String(newOrder._id),
                 ma_don_hang: newOrder.ma_don_hang
             };
+            await finishStockRequest({ ...stockRequest, session, documentId: newOrder._id, result: responseData });
         });
         res.json(responseData);
     } catch (error) {
@@ -1084,11 +1131,16 @@ exports.confirmOrderDelivery = async function(req, res, next) {
         if (!deliveryItems.length) throw fail('Vui lòng chọn hàng cần giao');
         const sessionStoreId = await resolveStoreId(req);
         if (!sessionStoreId) throw fail('Chưa chọn cửa hàng');
+        const stockRequest = stockRequestParams(req, sessionStoreId, `deliver_order:${req.params.id}`);
+        const replayRequest = await lookupStockRequest(stockRequest);
+        if (replayRequest.replay) return res.json(replayRequest.result);
         const containerRequestKey = String(body.vat_chua_request_key || '').trim();
         if (containerRequestKey.length > 120) throw fail('Mã lần giao vật chứa không hợp lệ.');
         session = await mongoose.startSession();
         let response;
         await session.withTransaction(async () => {
+            const request = await beginStockRequest({ ...stockRequest, session });
+            if (request.replay) { response = request.result; return; }
             // A real write on the source order serializes its deliveries. A
             // concurrent transaction retries against the latest line progress.
             const order = await DonHang.findOneAndUpdate({
@@ -1209,6 +1261,9 @@ exports.confirmOrderDelivery = async function(req, res, next) {
                     thanh_tien: line.lineTotal, ghi_chu: detail.ghi_chu
                 }], { session });
                 const stockResult = await truTonKho({
+                    fifo_movement_key: `sale:${invoiceLine._id}`,
+                    fifo_document_type: 'hoa_don', fifo_document_id: invoice._id, fifo_line_id: invoiceLine._id,
+                    fifo_reservation_owner: `order:${order._id}`, fifo_reservation_line_id: line.detail._id,
                     kho_id, hang_hoa_id: line.hang_hoa_id,
                     lo_hang_id: line.lo_hang_id || detail.lo_hang_id || undefined,
                     ten_quy_cach: detail.ten_quy_cach || detail.ten_thuoc_tinh || '',
@@ -1284,6 +1339,7 @@ exports.confirmOrderDelivery = async function(req, res, next) {
             }
             await applyOrderPaymentBalance(order, order._id, { session });
             await order.save({ session });
+            await syncOrderReservations(order, { session });
             if (shipmentRow) await VanDon.updateOne({ _id: shipmentRow._id }, { $set: { hoa_don_id: invoice._id } }, { session });
             response = {
                 success: true, message: 'Đã xác nhận giao và tạo hóa đơn ' + ma_hoa_don,
@@ -1296,6 +1352,7 @@ exports.confirmOrderDelivery = async function(req, res, next) {
                 },
                 print_url: '/chung-tu-kho/hoa-don-ban/' + invoice._id
             };
+            await finishStockRequest({ ...stockRequest, session, documentId: invoice._id, result: response });
         });
         return res.json(response);
     } catch (error) {

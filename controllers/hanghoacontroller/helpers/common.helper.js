@@ -389,6 +389,13 @@ function buildFilterQueryString(filter) {
     return params.join('&');
 }
 
+function normalizeProductNoteText(value) {
+    var text = String(value == null ? '' : value);
+    // Whitespace-only notes are empty. Any meaningful content retains its
+    // exact indentation, line breaks and surrounding spaces.
+    return text.trim() ? text : '';
+}
+
 function decodeLegacyEntities(value) {
     var text = String(value == null ? '' : value);
     if (!text || !/&(?:#x?[0-9a-f]+|[a-z]+);/i.test(text)) return text;
@@ -411,22 +418,22 @@ function decodeLegacyEntities(value) {
 function normalizeProductNotePayload(body) {
     body = body || {};
     return {
-        mo_ta: String(body.mo_ta == null ? '' : body.mo_ta).trim(),
-        ghi_chu_dat_hang: String(body.ghi_chu_dat_hang == null ? '' : body.ghi_chu_dat_hang).trim()
+        mo_ta: normalizeProductNoteText(body.mo_ta),
+        ghi_chu_dat_hang: normalizeProductNoteText(body.ghi_chu_dat_hang)
     };
 }
 
-function normalizeProductPayload(body) {
+function normalizeProductPayload(body, options) {
     body = body || {};
     var giaVonRaw = Number(body.gia_von || 0);
     var giaCoDinhRaw = Number(body.gia_co_dinh || 0);
     var tonBanDauRaw = Number(body.ton_ban_dau || 0);
     var dinhMucRaw = Number(body.dinh_muc_toi_thieu || 0);
-    return {
+    var payload = {
         ma_hang: String(body.ma_hang || '').trim(),
         ten_hang: String(body.ten_hang || '').trim(),
-        mo_ta: String(body.mo_ta || '').trim(),
-        ghi_chu_dat_hang: String(body.ghi_chu_dat_hang || '').trim(),
+        mo_ta: normalizeProductNoteText(body.mo_ta),
+        ghi_chu_dat_hang: normalizeProductNoteText(body.ghi_chu_dat_hang),
         nhom_hang_id: String(body.nhom_hang_id || '').trim() || null,
         don_vi_tinh_id: String(body.don_vi_tinh_id || '').trim() || null,
         nha_cung_cap_id: String(body.nha_cung_cap_id || '').trim() || null,
@@ -440,6 +447,8 @@ function normalizeProductPayload(body) {
         han_su_dung_mac_dinh_so_ngay: Number.isFinite(Number(body.han_su_dung_mac_dinh_so_ngay)) && Number(body.han_su_dung_mac_dinh_so_ngay) >= 0 ? Number(body.han_su_dung_mac_dinh_so_ngay) : 5,
         trang_thai: body.trang_thai === 'inactive' ? 'inactive' : 'active'
     };
+    if (options && options.preserveStatus && !Object.prototype.hasOwnProperty.call(body, 'trang_thai')) delete payload.trang_thai;
+    return payload;
 }
 
 function normalizeAttributePayload(body) {
@@ -560,12 +569,16 @@ async function makeProductCode() {
     return 'NSTP' + String(nextNumber).padStart(5, '0');
 }
 
-async function makeLotCode(prefix) {
+async function makeLotCode(prefix, session) {
     var safePrefix = String(prefix || 'LO').replace(/[^A-Z0-9_]/gi, '').toUpperCase() || 'LO';
-    var exists = await LoHang.findOne({ ma_lo: safePrefix }).select('_id').lean();
+    var existsQuery = LoHang.findOne({ ma_lo: safePrefix }).select('_id');
+    if (session) existsQuery.session(session);
+    var exists = await existsQuery.lean();
     if (!exists) return safePrefix;
 
-    var lots = await LoHang.find({ ma_lo: new RegExp('^' + safePrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '_\\d+$') }).select('ma_lo').lean();
+    var lotsQuery = LoHang.find({ ma_lo: new RegExp('^' + safePrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '_\\d+$') }).select('ma_lo');
+    if (session) lotsQuery.session(session);
+    var lots = await lotsQuery.lean();
     var maxNumber = 0;
     lots.forEach(function(lot) {
         var num = Number(String(lot.ma_lo || '').split('_').pop());
@@ -574,11 +587,13 @@ async function makeLotCode(prefix) {
     return safePrefix + '_' + String(maxNumber + 1).padStart(3, '0');
 }
 
-async function getDefaultWarehouseForProduct(product, req) {
+async function getDefaultWarehouseForProduct(product, req, options) {
     var storeId = await resolveStoreId(req);
-    var query = {};
+    var query = { trang_thai: 'active' };
     if (storeId && mongoose.Types.ObjectId.isValid(storeId)) query.cua_hang_id = storeId;
-    var warehouse = await Kho.findOne(query).sort({ created_at: 1, ma_kho: 1 }).lean();
+    var warehouseQuery = Kho.findOne(query).sort({ created_at: 1, ma_kho: 1 });
+    if (options && options.session) warehouseQuery.session(options.session);
+    var warehouse = await warehouseQuery.lean();
     return warehouse || null;
 }
 
@@ -592,17 +607,21 @@ async function createDefaultLotFromInventory(product, inventoryRows, req, option
         var quantity = Number(row.so_luong || 0);
         if (quantity <= 0) continue;
 
-        var existingLotQty = await TonKhoLo.aggregate([
+        var lotQtyQuery = TonKhoLo.aggregate([
             { $match: { kho_id: row.kho_id, hang_hoa_id: product._id } },
             { $group: { _id: null, total: { $sum: { $ifNull: ['$so_luong', 0] } } } }
         ]);
+        if (options.session) lotQtyQuery.session(options.session);
+        var existingLotQty = await lotQtyQuery;
         var missingQty = quantity - Number(existingLotQty?.[0]?.total || 0);
         if (missingQty <= 0) continue;
 
-        var maLo = await makeLotCode(options.ma_lo || ('LO_AUTO_' + String(product.ma_hang || product._id)));
-        var warehouse = await Kho.findById(row.kho_id).lean();
+        var maLo = await makeLotCode(options.ma_lo || ('LO_AUTO_' + String(product.ma_hang || product._id)), options.session);
+        var warehouseQuery = Kho.findById(row.kho_id);
+        if (options.session) warehouseQuery.session(options.session);
+        var warehouse = await warehouseQuery.lean();
         var storeId = row.cua_hang_id || product.cua_hang_id || warehouse?.cua_hang_id || (req.user && req.user.cua_hang_id) || undefined;
-        var lot = await LoHang.create({
+        var lotPayload = {
             cua_hang_id: storeId,
             kho_id: row.kho_id,
             hang_hoa_id: product._id,
@@ -617,7 +636,8 @@ async function createDefaultLotFromInventory(product, inventoryRows, req, option
             gia_von: Number(product.gia_von || 0),
             trang_thai: 'active',
             ghi_chu: options.ghi_chu || 'Tạo tự động từ tồn hiện tại'
-        });
+        };
+        var lot = options.session ? (await LoHang.create([lotPayload], { session: options.session }))[0] : await LoHang.create(lotPayload);
 
         await TonKhoLo.findOneAndUpdate(
             { kho_id: row.kho_id, hang_hoa_id: product._id, lo_hang_id: lot._id },
@@ -631,7 +651,7 @@ async function createDefaultLotFromInventory(product, inventoryRows, req, option
                 $set: { gia_von: Number(product.gia_von || 0) },
                 $inc: { so_luong: missingQty }
             },
-            { upsert: true, new: true, setDefaultsOnInsert: true }
+            { upsert: true, new: true, setDefaultsOnInsert: true, ...(options.session ? { session: options.session } : {}) }
         );
         createdLots.push(lot);
     }
@@ -693,6 +713,7 @@ function labelStockTransactionType(type, quantity) {
         tra_hang: 'Trả hàng',
         kiem_kho: 'Kiểm hàng',
         ban_hang: 'Bán hàng',
+        dieu_chinh_ban_hang: 'Điều chỉnh bán hàng',
         xuat_huy: 'Xuất hủy',
         xuat_noi_bo: 'Xuất dùng nội bộ',
         dieu_chinh: Number(quantity || 0) === 0 ? 'Cập nhật giá vốn' : 'Điều chỉnh tồn',
@@ -730,6 +751,7 @@ function labelChungTuDocumentType(chungTuType, loaiPhieu, maPhieu) {
         nhap_hang: 'Phiếu nhập',
         tra_hang_nhap: 'Trả hàng nhập',
         ban_hang: 'Bán hàng',
+        dieu_chinh_ban_hang: 'Điều chỉnh bán hàng',
         tra_hang: 'Trả hàng',
         kiem_kho: 'Kiểm kho',
         xuat_huy: 'Xuất hủy',
@@ -778,8 +800,8 @@ async function enrichStockCardRows(rows, productId) {
     }, {});
     var needsPurchase = !!typeMap.nhap_hang;
     var needsSupplierReturn = !!typeMap.tra_hang_nhap;
-    var needsOrder = !!typeMap.ban_hang || !!typeMap.rollback_ban_hang || !!typeMap.huy_hoa_don;
-    var needsInvoice = !!typeMap.ban_hang || !!typeMap.rollback_ban_hang || !!typeMap.huy_hoa_don;
+    var needsOrder = !!typeMap.ban_hang || !!typeMap.dieu_chinh_ban_hang || !!typeMap.rollback_ban_hang || !!typeMap.huy_hoa_don;
+    var needsInvoice = !!typeMap.ban_hang || !!typeMap.dieu_chinh_ban_hang || !!typeMap.rollback_ban_hang || !!typeMap.huy_hoa_don;
     var needsReturn = !!typeMap.tra_hang;
     var needsCheck = !!typeMap.kiem_kho;
     var needsDisposal = !!typeMap.xuat_huy;
@@ -924,7 +946,7 @@ async function enrichStockCardRows(rows, productId) {
             card.gia_von_the_kho = Number(detail && detail.gia_nhap || card.gia_giao_dich || 0);
             card.chung_tu_type = 'supplier_return';
             card.chung_tu_doc = doc;
-        } else if (row.loai_phieu === 'ban_hang') {
+        } else if (row.loai_phieu === 'ban_hang' || row.loai_phieu === 'dieu_chinh_ban_hang') {
             doc = orderMap[code] || invoiceMap[code];
             detail = orderMap[code] ? orderDetailMap[String(doc && doc._id)] : invoiceDetailMap[String(doc && doc._id)];
             card.doi_tac = partnerName(doc, 'Khách lẻ');
@@ -986,7 +1008,7 @@ async function enrichStockCardRows(rows, productId) {
         if (card.loai_phieu === 'tra_hang') return Boolean(returnMap[code]);
         if (card.loai_phieu === 'kiem_kho') return Boolean(checkMap[code]);
         if (card.loai_phieu === 'xuat_noi_bo') return Boolean(internalIssueMap[code]);
-        if (card.loai_phieu === 'ban_hang' || card.loai_phieu === 'rollback_ban_hang' || card.loai_phieu === 'huy_hoa_don') {
+        if (card.loai_phieu === 'ban_hang' || card.loai_phieu === 'dieu_chinh_ban_hang' || card.loai_phieu === 'rollback_ban_hang' || card.loai_phieu === 'huy_hoa_don') {
             return Boolean(orderMap[code] || invoiceMap[code]);
         }
         return true;
@@ -1065,8 +1087,9 @@ function escapeRegExp(value) {
     return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-async function loadProductGroups(storeId) {
-    var query = { trang_thai: 'active' };
+async function loadProductGroups(storeId, options = {}) {
+    if (options.withUsage) return require('../../../services/productGroupLifecycle.service').loadProductGroups({ storeId, ...options });
+    var query = options.includeInactive ? {} : { trang_thai: 'active' };
     if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
         query.$or = [
             { cua_hang_id: storeId },
@@ -1269,7 +1292,7 @@ async function loadProductDetailById(productId, req) {
     item.ghi_chu_dat_hang = decodeLegacyEntities(item.ghi_chu_dat_hang || '');
 
     var scopedQuery = hasStoreScope ? { cua_hang_id: storeId } : {};
-    var groups = await loadProductGroups(storeId);
+    var groups = await loadProductGroups(storeId, { includeInactive: true });
     var suppliers = await NhaCungCap.find(scopedQuery).sort({ ten_ncc: 1, ten_nha_cung_cap: 1 }).lean();
     var units = await loadUnitOptions();
     var warehouses = await Kho.find(scopedQuery).sort({ ten_kho: 1, ma_kho: 1 }).lean();
@@ -1623,6 +1646,7 @@ module.exports = {
     applyProductListPriceFields,
     buildFilterQueryString,
     decodeLegacyEntities,
+    normalizeProductNoteText,
     normalizeProductNotePayload,
     normalizeProductPayload,
     normalizeAttributePayload,

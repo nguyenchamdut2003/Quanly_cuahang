@@ -8,8 +8,9 @@
   <link rel="stylesheet" href="/stylesheets/hang-hoa.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
   <%- include('../partials/_catalog-styles') %>
+  <%- include('../../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
-<body class="admin-body">
+<body class="kv-ui-standard kv-app-typography admin-body">
   <%- include('../../partials/header', { activeMenu: activeMenu, user: user }) %>
   <main class="admin-shell store-page">
     <%- include('../../partials/flash-message', { flash: flash }) %>

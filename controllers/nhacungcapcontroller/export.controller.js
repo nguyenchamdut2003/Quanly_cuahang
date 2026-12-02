@@ -3,6 +3,7 @@ const {
   ExcelJS,
   NhaCungCap,
   handleSupplierDebtExport,
+  buildSupplierStoreAccessQuery,
   mongoose,
   normalizeIdParam,
   resolveStoreId
@@ -28,12 +29,13 @@ const {
   applySupplierWorksheetFormat,
   exportSupplierDetailWorkbook
 } = require('./helpers/excel.helper');
+const { assertSupplierAccess } = require('../../utils/supplierPermission');
 
 exports.exportExcel = async function(req, res, next) {
       try {
           var storeId = await resolveStoreId(req);
           var filter = normalizeFilterQuery(req?.query || {});
-          var supplierQuery = buildSupplierQueryFromFilter(filter);
+          var supplierQuery = { $and: [buildSupplierQueryFromFilter(filter), buildSupplierStoreAccessQuery(storeId)] };
           var debtWarnSettings = normalizeDebtWarnSettings(filter);
           var suppliers = await NhaCungCap.find(supplierQuery)
               .populate({ path: 'nhom_nha_cung_cap_id', select: 'ten_nhom_ncc ma_nhom_ncc' })
@@ -92,8 +94,7 @@ exports.exportExcel = async function(req, res, next) {
           if (['info', 'address', 'history', 'debt', 'xnb', 'hang-hoa', 'hang_hoa', 'hoa-don-gop', 'hoa_don_gop', 'chi-tiet-nhap'].indexOf(section) < 0) {
               return res.redirect('/nha-cung-cap?error=invalid_export');
           }
-          var supplier = await NhaCungCap.findById(supplierId).lean();
-          if (!supplier) return res.redirect('/nha-cung-cap?error=invalid_supplier');
+          var supplier = await assertSupplierAccess(req, supplierId, { model: NhaCungCap });
           var storeId = await resolveStoreId(req);
           if (section === 'debt') {
               try {

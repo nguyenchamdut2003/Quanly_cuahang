@@ -26,6 +26,7 @@
       </b></div>
       <div class="item" style="grid-column: span 2;">Ghi chú<b><%= t.ghi_chu || '--' %></b></div>
     </div>
+      <div data-vc-return-panel data-direction="supplier" data-source-type="phieu_nhap" data-source-id="<%= t._id %>"></div>
     <div class="detail-body">
       <div>
         <% if (t.trang_thai === 'completed' && (t.vat_chua_lines || []).length) { %>

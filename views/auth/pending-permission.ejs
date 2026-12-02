@@ -13,8 +13,9 @@
       .pending-actions form { margin: 0; }
       .pending-logout { border: 0; border-radius: 6px; padding: 11px 16px; background: #eef2f7; color: #344054; font-weight: 700; cursor: pointer; }
     </style>
-  </head>
-  <body>
+    <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+</head>
+  <body class="kv-app-typography">
     <main class="auth-page">
       <section class="auth-card pending-card">
         <h1>Vui l&ograve;ng li&ecirc;n h&#7879; admin &dstrok;&#7875; ph&acirc;n quy&#7873;n v&agrave;o web.</h1>

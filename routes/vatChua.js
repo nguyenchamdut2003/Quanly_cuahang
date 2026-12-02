@@ -4,8 +4,14 @@ var { isAuthenticated } = require('../middlewares/auth.middleware');
 var vatChuaController = require('../controllers/vatChua.controller');
 
 router.use(isAuthenticated);
+var independentReturn = require('../controllers/vatChuaIndependentReturn.controller');
+router.get('/api/returns/context', independentReturn.context);
+router.get('/api/returns/balances', independentReturn.balances);
+router.post('/api/returns', independentReturn.create);
+router.post('/api/returns/:id/cancel', independentReturn.cancel);
 
 router.get('/', vatChuaController.index);
+router.get('/nhap', vatChuaController.importIndex);
 router.get('/api/document/:kind/:id', vatChuaController.apiDocumentDetail);
 router.get('/nhap/:id/edit', vatChuaController.apiImportEditDetail);
 router.post('/nhap/:id/edit', vatChuaController.apiImportUpdate);

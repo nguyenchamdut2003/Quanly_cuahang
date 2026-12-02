@@ -106,6 +106,7 @@ const {
     loadProductContractData,
     loadProductDetailById
 } = require('../helpers/common.helper');
+const { assertProductAccess } = require('../../../utils/productPermission');
 async function attributesPage(req, res, next) {
     try {
         var storeId = await resolveStoreId(req);
@@ -348,6 +349,7 @@ async function apiProductAttributes(req, res, next) {
     try {
         var productId = String(req.params.id || '').trim();
         if (!mongoose.Types.ObjectId.isValid(productId)) return res.status(400).json({ success: false, message: 'Hàng hóa không hợp lệ' });
+        await assertProductAccess(req, productId, { model: HangHoa });
         var rows = await HangHoaThuocTinh.find({ hang_hoa_id: productId })
             .populate({ path: 'thuoc_tinh_id', select: 'ten_thuoc_tinh trang_thai' })
             .populate({ path: 'gia_tri_id', select: 'ten_gia_tri thu_tu trang_thai' })

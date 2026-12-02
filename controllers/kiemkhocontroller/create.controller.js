@@ -11,7 +11,9 @@ exports.getCreate = async function(req, res, next) {
 
 exports.saveKiemKho = async function(req, res, next) {
     try {
-        const result = await createService.createKiemKho({ body: req.body || {}, user: req.user });
+        const body = { ...(req.body || {}) };
+        if (!body.stock_request_key && req.get) body.stock_request_key = req.get('Idempotency-Key') || undefined;
+        const result = await createService.createKiemKho({ body, user: req.user });
         return res.json(result);
     } catch (error) {
         if (error.status || error.statusCode) {

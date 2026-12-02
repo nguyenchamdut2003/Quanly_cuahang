@@ -23,7 +23,7 @@ async function buildCustomerDetailWorkbook(customerId) {
         if (!customerId) { var invalidId = new Error('invalid_customer'); invalidId.code = 'invalid_customer'; throw invalidId; }
 
         var customerGroups = await loadCustomerGroups();
-        var addressTypes = await loadAddressTypes();
+        var addressTypes = await loadAddressTypes({ includeInactive: true });
         var groupMap = customerGroups.reduce(function(map, group) {
             map[String(group._id)] = group.ten_nhom || '---';
             return map;

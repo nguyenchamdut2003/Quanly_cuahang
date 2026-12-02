@@ -7,93 +7,33 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/stylesheets/style.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
-  <style>
-    .xnb-create{height:calc(100vh - 98px);background:#f3f6f9;display:grid;grid-template-columns:minmax(0,1fr) 360px}
-    .left{min-width:0;background:#fff;border-right:1px solid #dfe5ed;display:flex;flex-direction:column}
-    .right{background:#fff;display:flex;flex-direction:column}
-    .create-top{height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid #e8edf3}
-    .back{color:#374151;text-decoration:none;font-size:18px}.title{font-size:18px;font-weight:700;color:#374151;margin:0}
-    .search{position:relative;max-width:520px;flex:1}.search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#9ca3af}
-    .search-vat-chua{max-width:360px;flex:.75}
-    .search input{width:100%;height:36px;border:1px solid #cfd8e3;border-radius:6px;padding:0 12px 0 36px;font-size:14px;outline:none}
-    .results{display:none;position:absolute;top:39px;left:0;right:0;z-index:20;background:#fff;border:1px solid #dfe5ed;border-radius:6px;box-shadow:0 8px 18px rgba(0,0,0,.12);max-height:300px;overflow:auto}
-    .result-item{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #edf0f3;cursor:pointer;font-size:13px}
-    .result-item:hover{background:#edf6ff}.top-tools{display:flex;gap:8px;margin-left:auto}.tool{width:32px;height:32px;border:1px solid #d5dde7;border-radius:6px;background:#fff;color:#4b5563;cursor:pointer}
-    .left{background:#e9edf2}
-    .cart-area{flex:1;overflow:auto;background:#e9edf2}
-    .cart-table{width:100%;min-width:850px;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
-    .cart-table th{height:36px;background:#e8f3ff;text-align:left;padding:0 10px;border-bottom:1px solid #bcd9ff;color:#374151;font-size:13px}
-    .cart-table td{height:40px;border-bottom:1px solid #e5e9ee;padding:0 10px;color:#374151;font-size:13px}
-    .num{text-align:right}
-    .small{width:74px;height:28px;border:1px solid #cfd8e3;border-radius:5px;text-align:right;padding:0 6px}
-    .qty-input{width:74px;height:28px;border:1px solid #cfd8e3;border-radius:5px;text-align:right;padding:0 6px}
-    .remove{border:none;background:transparent;color:#d92d20;cursor:pointer;font-size:14px}
-    .stock-text{display:block;margin-top:3px;color:#667085;font-size:12px}
-    .qc-row td{height:auto;padding:0 10px 10px 86px;background:#fbfdff}
-    .qc-table{width:100%;border-collapse:collapse;border:1px solid #dbe7f5;background:#fff}
-    .qc-table th,.qc-table td{height:32px;padding:0 8px;border-bottom:1px solid #edf2f7;font-size:13px}
-    .qc-table th{background:#f2f8ff;font-weight:700}
-    .qc-input{width:74px;height:26px;border:1px solid #cfd8e3;border-radius:5px;text-align:right;padding:0 6px}
-    .lot-cell{min-width:88px;cursor:pointer;vertical-align:middle;transition:background .15s}
-    .lot-cell:hover{background:#eef6ff}
-    .lot-cell.is-active{background:#dbeafe;box-shadow:inset 0 0 0 2px #3b82f6}
-    .lot-cell-empty{cursor:default;background:#fafbfc}
-    .lot-cell-main{font-weight:700;font-size:13px;line-height:1.3}
-    .lot-cell-sub{margin-top:2px;color:#667085;font-size:11px;line-height:1.25;text-align:right}
-    .lot-inline-normal{padding:6px 10px!important;height:auto!important}
-    .lot-inline-normal .inline-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:center;font-size:13px}
-    .lot-inline-normal .inline-detail-grid .inline-label{color:#667085;font-size:11px;margin-bottom:2px}
-    .muted{color:#667085;font-size:12px}
-    .empty-hint{padding:48px 24px;text-align:center;color:#64748b;font-size:14px}
-    .vat-chua-panel{display:none;background:#fff;border-top:1px solid #d7e3ef}
-    .vat-chua-title{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;font-weight:800;color:#374151;background:#f8fafc}
-    .vat-chua-table{width:100%;border-collapse:collapse}
-    .vat-chua-table th{height:32px;background:#eef7ff;text-align:left;padding:0 10px;border-bottom:1px solid #cde4ff;color:#374151;font-size:13px}
-    .vat-chua-table td{height:38px;border-bottom:1px solid #e5e9ee;padding:0 10px;color:#374151;font-size:13px}
-    .side-head{height:52px;display:flex;align-items:center;justify-content:flex-end;padding:0 20px;border-bottom:1px solid #e8edf3;color:#6b7280;font-size:13px}.side-date-input{width:174px;height:30px;border:1px solid #dfe5ed;border-radius:6px;padding:0 8px;font-size:13px;color:#374151;background:#fff}
-    .side-body{padding:18px;flex:1;overflow:auto}.field{margin-bottom:16px}.field label{display:block;color:#374151;font-size:13px;font-weight:700;margin-bottom:7px}
-    .input{width:100%;height:34px;border:1px solid #dfe5ed;border-radius:6px;padding:0 10px;font-size:13px;outline:none;background:#fff}.textarea{height:38px;padding:9px 10px;resize:vertical}
-    .readonly{height:34px;display:flex;align-items:center;color:#4b5563;font-size:13px}.total{display:flex;align-items:center;justify-content:space-between;margin:20px 0;font-weight:700;color:#374151}.total strong{font-size:18px}
-    .side-footer{padding:18px;border-top:1px solid #e8edf3}.btn{height:42px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer}.btn.secondary{background:#fff;border:1px solid #aeb9c7;color:#426080}.btn.primary{background:#0070f4;border:1px solid #0070f4;color:#fff}
-    .btn[disabled]{opacity:.65;cursor:not-allowed}
-    .btn .btn-spinner{display:none;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:xnbSpin .7s linear infinite;margin-right:7px;vertical-align:-2px}
-    .btn.is-loading .btn-spinner{display:inline-block}
-    @keyframes xnbSpin{to{transform:rotate(360deg)}}
-    .xnb-create .address-type-wrapper{position:relative}
-    .xnb-create .address-type-header{display:flex;gap:8px;align-items:center}
-    .xnb-create .address-type-trigger{flex:1;height:34px;border:1px solid #dfe5ed;border-radius:6px;background:#fff;padding:0 10px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#374151;cursor:pointer}
-    .xnb-create .address-type-dropdown{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid #dfe5ed;border-radius:6px;box-shadow:0 8px 18px rgba(0,0,0,.12);max-height:220px;overflow:auto}
-    .xnb-create .address-type-dropdown.is-open{display:block}
-    .loai-xuat-modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1200;align-items:center;justify-content:center}
-    .loai-xuat-modal-overlay.is-visible{display:flex}
-    .loai-xuat-modal{background:#fff;border-radius:10px;padding:20px 24px;width:min(400px,calc(100vw - 32px));box-shadow:0 18px 44px rgba(15,23,42,.28)}
-    .loai-xuat-modal h3{margin:0 0 14px;font-size:17px}
-    .loai-xuat-modal label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#374151}
-    .loai-xuat-modal input{width:100%;height:34px;border:1px solid #dfe5ed;border-radius:6px;padding:0 10px;font-size:13px;margin-bottom:14px}
-  </style>
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/xuat-dung-noi-bo.css">
   <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
 </head>
-<body>
-  <%- include('../partials/header') %>
+<body class="kv-app-typography kv-ui-standard kv-ui-standard--responsive kv-internal-export-page kv-internal-export-create">
+  <%- include('../partials/header', { skipResponsiveStylesheet: true }) %>
   
   <div class="xnb-create">
     <section class="left">
       <div class="create-top">
         <a class="back" href="/xuat-dung-noi-bo"><i class="fa-solid fa-arrow-left"></i></a>
-        <h1 class="title">Xuất dùng nội bộ</h1>
+        <h1 class="title kv-page-title">Xuất dùng nội bộ</h1>
         <div class="search">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input id="searchInput" placeholder="Tìm hàng hóa theo mã hoặc tên (F3)" autocomplete="off">
+          <input id="searchInput" class="kv-form-control kv-form-control--normal" placeholder="Tìm hàng hóa theo mã hoặc tên (F3)" autocomplete="off">
           <div id="results" class="results"></div>
         </div>
         <div class="search search-vat-chua">
           <i class="fa-solid fa-box"></i>
-          <input id="vatChuaSearchInput" placeholder="Tìm vật chứa" autocomplete="off">
+          <input id="vatChuaSearchInput" class="kv-form-control kv-form-control--normal" placeholder="Tìm vật chứa" autocomplete="off">
           <div id="vatChuaResults" class="results"></div>
         </div>
       </div>
       <div class="cart-area">
-        <table class="cart-table">
+        <table class="cart-table kv-table-text kv-table-text--standard">
           <thead id="itemHead">
             <tr>
               <th style="width:60px">STT</th>
@@ -109,8 +49,8 @@
           <tbody id="itemBody"></tbody>
         </table>
         <div class="vat-chua-panel" id="vatChuaPanel">
-          <div class="vat-chua-title"><i class="fa-solid fa-box"></i> Vật chứa xuất dùng nội bộ</div>
-          <table class="vat-chua-table">
+          <div class="vat-chua-title kv-section-title"><i class="fa-solid fa-box"></i> Vật chứa xuất dùng nội bộ</div>
+          <table class="vat-chua-table kv-table-text kv-table-text--standard">
             <thead>
               <tr>
                 <th style="width:60px">STT</th>
@@ -124,24 +64,24 @@
             <tbody id="vatChuaBody"></tbody>
           </table>
         </div>
-        <div class="empty-hint" id="emptyHint">Tìm và chọn hàng hóa hoặc vật chứa bằng ô tìm kiếm phía trên.</div>
+        <div class="empty-hint kv-form-help kv-text-muted" id="emptyHint">Tìm và chọn hàng hóa hoặc vật chứa bằng ô tìm kiếm phía trên.</div>
       </div>
     </section>
     <aside class="right">
-      <div class="side-head"><input id="ngayXuat" class="side-date-input" type="datetime-local" value="<%= todayValue %>"></div>
+      <div class="side-head"><input id="ngayXuat" class="side-date-input kv-form-control kv-form-control--normal" type="datetime-local" value="<%= todayValue %>"></div>
       <div class="side-body">
-        <div class="field"><label>Mã xuất dùng nội bộ</label><input class="input" disabled value="<%= typeof nextCode !== 'undefined' ? nextCode : '' %>" placeholder="Mã phiếu tự động"></div>
-        <div class="field"><label>Trạng thái</label><div class="readonly">Phiếu tạm</div></div>
-        <div class="field">
-          <label>Loại xuất</label>
+        <div class="field kv-form-group"><label class="kv-form-label">Mã xuất dùng nội bộ</label><input class="input kv-form-control kv-form-control--normal" disabled value="<%= typeof nextCode !== 'undefined' ? nextCode : '' %>" placeholder="Mã phiếu tự động"></div>
+        <div class="field kv-form-group"><label class="kv-form-label">Trạng thái</label><div class="readonly kv-body-text">Phiếu tạm</div></div>
+        <div class="field kv-form-group">
+          <label class="kv-form-label">Loại xuất</label>
           <% var initialLoaiXuat = (loaiXuatList && loaiXuatList[0]) ? loaiXuatList[0] : null; %>
           <div class="address-type-wrapper">
             <div class="address-type-header">
-              <button class="address-type-trigger" type="button" id="loaiXuatTrigger">
+              <button class="address-type-trigger kv-button-text" type="button" id="loaiXuatTrigger">
                 <span id="loaiXuatSelectedLabel"><%= initialLoaiXuat ? initialLoaiXuat.ten_loai : 'Chọn loại xuất' %></span>
                 <span>▾</span>
               </button>
-              <button class="btn btn-primary btn-sm" type="button" id="loaiXuatAddBtn" style="height:34px;padding:0 12px;font-size:12px">Thêm</button>
+              <button class="btn btn-primary btn-sm kv-button-text" type="button" id="loaiXuatAddBtn" style="height:34px;padding:0 12px">Thêm</button>
             </div>
             <input type="hidden" id="loaiXuatValue" value="<%= initialLoaiXuat ? initialLoaiXuat.ten_loai : '' %>">
             <div class="address-type-dropdown" id="loaiXuatDropdown">
@@ -152,43 +92,44 @@
                   data-value="<%= loai.ten_loai %>"
                   data-name="<%= loai.ten_loai %>"
                 >
-                  <button class="address-type-option" type="button"><%= loai.ten_loai %></button>
+                  <button class="address-type-option kv-button-text" type="button"><%= loai.ten_loai %></button>
                   <div class="address-type-actions">
-                    <button class="address-type-action-edit" type="button">Sửa</button>
-                    <button class="address-type-action-delete" type="button">Xóa</button>
+                    <button class="address-type-action-edit kv-button-text" type="button">Sửa</button>
+                    <button class="address-type-action-delete kv-button-text" type="button">Xóa</button>
                   </div>
                 </div>
               <% }) %>
             </div>
           </div>
         </div>
-        <div class="field"><label>Loại người nhận</label><select class="input" id="loaiNguoiNhan" onchange="renderReceiverOptions()"><option value="nhan_vien">Nhân viên</option><option value="khach_hang">Khách hàng</option><option value="nha_cung_cap">Nhà cung cấp</option><option value="khac">Khác</option></select></div>
-        <div class="field" id="receiverSelectWrap"><label>Người nhận</label><select class="input" id="nguoiNhan"><option value="">Chọn người nhận</option></select></div>
-        <div class="field" id="receiverOtherWrap" style="display:none"><label>Người nhận khác</label><input class="input" id="nguoiNhanKhac" placeholder="Nhập tên người nhận"></div>
+        <div class="field kv-form-group"><label class="kv-form-label">Loại người nhận</label><select class="input kv-form-control kv-form-control--normal" id="loaiNguoiNhan" onchange="renderReceiverOptions()"><option value="nhan_vien">Nhân viên</option><option value="khach_hang">Khách hàng</option><option value="nha_cung_cap">Nhà cung cấp</option><option value="khac">Khác</option></select></div>
+        <div class="field kv-form-group" id="receiverSelectWrap"><label class="kv-form-label">Người nhận</label><select class="input kv-form-control kv-form-control--normal" id="nguoiNhan"><option value="">Chọn người nhận</option></select></div>
+        <div class="field kv-form-group" id="receiverOtherWrap" style="display:none"><label class="kv-form-label">Người nhận khác</label><input class="input kv-form-control kv-form-control--normal" id="nguoiNhanKhac" placeholder="Nhập tên người nhận"></div>
         <input type="hidden" id="storeId" value="<%= currentStoreId || '' %>">
-        <div class="field"><label>Kho</label><select class="input" id="khoId"<%= (warehouses || []).length ? '' : ' disabled' %>><option value=""><%= (warehouses || []).length ? 'Chọn kho' : 'Chưa có kho cho cửa hàng đang chọn' %></option><% (warehouses || []).forEach(function(w) { %><option value="<%= w._id %>"><%= w.ten_kho %></option><% }) %></select></div>
-        <div class="total"><span>Tổng giá trị <i class="fa-regular fa-circle-question"></i></span><strong id="totalValue">0</strong></div>
-        <div class="field"><label><input type="checkbox" id="congDonVaoThe" disabled> Cộng dồn vào thẻ từng thành viên (chưa hỗ trợ dữ liệu nhận)</label></div>
-        <div class="field"><textarea class="input textarea" id="ghiChu" placeholder="Ghi chú"></textarea></div>
+        <div class="field kv-form-group"><label class="kv-form-label">Kho</label><select class="input kv-form-control kv-form-control--normal" id="khoId"<%= (warehouses || []).length ? '' : ' disabled' %>><option value=""><%= (warehouses || []).length ? 'Chọn kho' : 'Chưa có kho cho cửa hàng đang chọn' %></option><% (warehouses || []).forEach(function(w) { %><option value="<%= w._id %>"><%= w.ten_kho %></option><% }) %></select></div>
+        <div class="total kv-body-text"><span>Tổng giá trị <i class="fa-regular fa-circle-question"></i></span><strong id="totalValue" class="kv-table-text">0</strong></div>
+        <div class="field kv-form-group"><label class="kv-form-label"><input type="checkbox" id="congDonVaoThe" disabled> Cộng dồn vào thẻ từng thành viên (chưa hỗ trợ dữ liệu nhận)</label></div>
+        <div class="field kv-form-group"><textarea class="input textarea kv-form-control kv-form-control--textarea" id="ghiChu" placeholder="Ghi chú"></textarea></div>
       </div>
-      <div class="page-actions page-actions--grid2 side-footer"><button class="btn secondary" type="button" id="saveDraftBtn" onclick="saveXnb('draft')"><span class="btn-spinner"></span><span class="btn-text">Lưu tạm</span></button><button class="btn primary" type="button" id="completeBtn" onclick="saveXnb('completed')"><span class="btn-spinner"></span><span class="btn-text">Hoàn thành</span></button></div>
+      <div class="page-actions page-actions--grid2 side-footer"><button class="btn secondary kv-button-text" type="button" id="saveDraftBtn" onclick="saveXnb('draft')"><span class="btn-spinner"></span><span class="btn-text">Lưu tạm</span></button><button class="btn primary kv-button-text" type="button" id="completeBtn" onclick="saveXnb('completed')"><span class="btn-spinner"></span><span class="btn-text">Hoàn thành</span></button></div>
     </aside>
   </div>
 
   <div class="loai-xuat-modal-overlay" id="loaiXuatModalOverlay">
     <div class="loai-xuat-modal">
-      <h3 id="loaiXuatModalTitle">Thêm loại xuất</h3>
-      <label for="loaiXuatNameInput">Tên loại xuất</label>
-      <input id="loaiXuatNameInput" type="text" placeholder="Ví dụ: Xuất văn phòng phẩm">
+      <h3 id="loaiXuatModalTitle" class="kv-modal-title">Thêm loại xuất</h3>
+      <label for="loaiXuatNameInput" class="kv-form-label">Tên loại xuất</label>
+      <input class="kv-form-control kv-form-control--normal" id="loaiXuatNameInput" type="text" placeholder="Ví dụ: Xuất văn phòng phẩm">
       <div class="page-actions loai-xuat-modal-footer">
-        <button class="btn secondary" type="button" id="loaiXuatModalCancel" style="height:36px;padding:0 16px">Bỏ qua</button>
-        <button class="btn primary" type="button" id="loaiXuatModalSubmit" style="height:36px;padding:0 16px">Lưu</button>
+        <button class="btn secondary kv-button-text" type="button" id="loaiXuatModalCancel" style="height:36px;padding:0 16px">Bỏ qua</button>
+        <button class="btn primary kv-button-text" type="button" id="loaiXuatModalSubmit" style="height:36px;padding:0 16px">Lưu</button>
       </div>
     </div>
   </div>
 
   <script>
     let products = [];
+    const stockRequestKey = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'internal-' + Date.now() + '-' + Math.random().toString(36).slice(2);
     let vatChuaList = [];
     const receiverSources = {
       nhan_vien: <%- JSON.stringify(users.map(u => ({value: u.ho_ten || u.email || u.username || "", label: u.ho_ten || u.email || u.username || ""}))) %>,
@@ -378,10 +319,10 @@
         const isActive = selected && selected.ten_loai === loai.ten_loai;
         return (
           '<div class="address-type-item ' + (isActive ? 'is-active' : '') + '" data-id="' + escapeHtml(loai._id) + '" data-value="' + escapeHtml(loai.ten_loai) + '" data-name="' + escapeHtml(loai.ten_loai) + '">' +
-            '<button class="address-type-option" type="button">' + escapeHtml(loai.ten_loai) + '</button>' +
+            '<button class="address-type-option kv-button-text" type="button">' + escapeHtml(loai.ten_loai) + '</button>' +
             '<div class="address-type-actions">' +
-              '<button class="address-type-action-edit" type="button">Sửa</button>' +
-              '<button class="address-type-action-delete" type="button">Xóa</button>' +
+              '<button class="address-type-action-edit kv-button-text" type="button">Sửa</button>' +
+              '<button class="address-type-action-delete kv-button-text" type="button">Xóa</button>' +
             '</div>' +
           '</div>'
         );
@@ -556,7 +497,7 @@
         const result = await res.json();
         if (!result.success) {
           if (vatChuaResults) {
-            vatChuaResults.innerHTML = '<div class="result-item" style="cursor:default;color:#64748b">' + escapeHtml(result.message || 'Không tải được vật chứa.') + '</div>';
+            vatChuaResults.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">' + escapeHtml(result.message || 'Không tải được vật chứa.') + '</div>';
             vatChuaResults.style.display = 'block';
           }
           return;
@@ -585,12 +526,12 @@
 
     function renderSearchResults(matched) {
       if (!matched.length) {
-        results.innerHTML = '<div class="result-item" style="cursor:default;color:#64748b">Không tìm thấy hàng hóa.</div>';
+        results.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Không tìm thấy hàng hóa.</div>';
         results.style.display = 'block';
         return;
       }
       results.innerHTML = matched.map(function(p) {
-        return '<div class="result-item" onclick="addItem(\'' + p._id + '\')"><span><strong>' + escapeHtml(p.ma_hang) + '</strong> - ' + escapeHtml(p.ten_hang) + '</span><span>Tồn: ' + Number(p.ton_kho || 0).toLocaleString('vi-VN') + '</span></div>';
+        return '<div class="result-item kv-body-text" onclick="addItem(\'' + p._id + '\')"><span class="kv-object-name"><strong class="kv-table-code">' + escapeHtml(p.ma_hang) + '</strong> - ' + escapeHtml(p.ten_hang) + '</span><span class="kv-table-secondary kv-text-secondary">Tồn: ' + Number(p.ton_kho || 0).toLocaleString('vi-VN') + '</span></div>';
       }).join('');
       results.style.display = 'block';
     }
@@ -598,7 +539,7 @@
     async function openProductSearch() {
       const khoId = khoSelect.value;
       if (!khoId) {
-        results.innerHTML = '<div class="result-item" style="cursor:default;color:#64748b">Vui lòng chọn kho trước.</div>';
+        results.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Vui lòng chọn kho trước.</div>';
         results.style.display = 'block';
         return;
       }
@@ -618,12 +559,12 @@
     function renderVatChuaSearchResults(matched) {
       if (!vatChuaResults) return;
       if (!matched.length) {
-        vatChuaResults.innerHTML = '<div class="result-item" style="cursor:default;color:#64748b">Không tìm thấy vật chứa.</div>';
+        vatChuaResults.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Không tìm thấy vật chứa.</div>';
         vatChuaResults.style.display = 'block';
         return;
       }
       vatChuaResults.innerHTML = matched.map(function(item) {
-        return '<div class="result-item" onclick="addVatChuaItem(\'' + item._id + '\')"><span><strong>' + escapeHtml(item.ma_vat_chua) + '</strong> - ' + escapeHtml(item.ten_vat_chua) + '</span><span>Tồn: ' + Number(item.so_luong_ton || 0).toLocaleString('vi-VN') + '</span></div>';
+        return '<div class="result-item kv-body-text" onclick="addVatChuaItem(\'' + item._id + '\')"><span class="kv-object-name"><strong class="kv-table-code">' + escapeHtml(item.ma_vat_chua) + '</strong> - ' + escapeHtml(item.ten_vat_chua) + '</span><span class="kv-table-secondary kv-text-secondary">Tồn: ' + Number(item.so_luong_ton || 0).toLocaleString('vi-VN') + '</span></div>';
       }).join('');
       vatChuaResults.style.display = 'block';
     }
@@ -631,7 +572,7 @@
     async function openVatChuaSearch() {
       if (!(storeIdInput && storeIdInput.value)) {
         if (vatChuaResults) {
-          vatChuaResults.innerHTML = '<div class="result-item" style="cursor:default;color:#64748b">Chưa chọn cửa hàng. Vui lòng chọn cửa hàng ở menu trên.</div>';
+          vatChuaResults.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Chưa chọn cửa hàng. Vui lòng chọn cửa hàng ở menu trên.</div>';
           vatChuaResults.style.display = 'block';
         }
         return;
@@ -724,10 +665,10 @@
         const idAttr = escapeAttr(item.vat_chua_id);
         return '<tr>' +
           '<td>' + (index + 1) + '</td>' +
-          '<td>' + escapeHtml(item.ma_vat_chua) + '</td>' +
-          '<td>' + escapeHtml(item.ten_vat_chua) + '</td>' +
+          '<td class="kv-table-code">' + escapeHtml(item.ma_vat_chua) + '</td>' +
+          '<td class="kv-object-name">' + escapeHtml(item.ten_vat_chua) + '</td>' +
           '<td class="num">' + Number(item.so_luong_ton || 0).toLocaleString('vi-VN') + '</td>' +
-          '<td class="num"><input class="qty-input" type="text" inputmode="numeric" value="' + formatInputNumber(item.so_luong || 1) + '" oninput="formatNumericInput(this)" onchange="updateVatChuaQty(\'' + idAttr + '\',this.value)"></td>' +
+          '<td class="num"><input class="qty-input kv-form-control kv-form-control--compact" type="text" inputmode="numeric" value="' + formatInputNumber(item.so_luong || 1) + '" oninput="formatNumericInput(this)" onchange="updateVatChuaQty(\'' + idAttr + '\',this.value)"></td>' +
           '<td><button class="remove" type="button" onclick="removeVatChuaItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
         '</tr>';
       }).join('');
@@ -783,11 +724,11 @@
       const value = Number(qc.so_luong_xuat || 0) * Number(qc.gia_von || item.gia_von || 0);
       const idAttr = escapeAttr(item.hang_hoa_id);
       return '<tr>' +
-        '<th>' + escapeHtml(qc.ten_quy_cach || qc.ten_thuoc_tinh || '--') + '</th>' +
+        '<th class="kv-object-name">' + escapeHtml(qc.ten_quy_cach || qc.ten_thuoc_tinh || '--') + '</th>' +
         '<td class="num">' + Number(qc.ton_hien_tai || 0).toLocaleString('vi-VN') + '</td>' +
-        '<td class="num"><input class="qc-input" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(qc.so_luong_xuat || 0) + '" oninput="formatNumericInput(this)" onchange="updateQuyCachQty(\'' + idAttr + '\',' + qcIdx + ',this.value)"></td>' +
+        '<td class="num"><input class="qc-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(qc.so_luong_xuat || 0) + '" oninput="formatNumericInput(this)" onchange="updateQuyCachQty(\'' + idAttr + '\',' + qcIdx + ',this.value)"></td>' +
         '<td class="num">' + Number(qc.gia_von || item.gia_von || 0).toLocaleString('vi-VN') + '</td>' +
-        '<td class="num"><b>' + value.toLocaleString('vi-VN') + '</b></td>' +
+        '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
       '</tr>';
     }
 
@@ -797,7 +738,7 @@
         return renderXnbDetailRowHtml(item, entry.row, entry.qcIdx);
       }).join('');
       return '<tr class="qc-row"><td colspan="' + colspan + '">' +
-        '<table class="qc-table">' +
+        '<table class="qc-table kv-table-text kv-table-text--standard">' +
           '<thead><tr><th>Thuộc tính</th><th class="num">Tồn thuộc tính</th><th class="num">SL xuất</th><th class="num">Giá vốn</th><th class="num">Giá trị xuất</th></tr></thead>' +
           '<tbody>' + rows + '</tbody>' +
         '</table>' +
@@ -809,18 +750,18 @@
       if (!item.has_quy_cach || !(item.quy_cach_items || []).length) return '';
       const colspan = maxLots > 0 ? (3 + maxLots + 2) : 8;
       return '<tr class="qc-row"><td colspan="' + colspan + '">' +
-        '<table class="qc-table">' +
+        '<table class="qc-table kv-table-text kv-table-text--standard">' +
           '<thead><tr><th>Lô / Thuộc tính</th><th class="num">Tồn thuộc tính</th><th class="num">SL xuất</th><th class="num">Giá vốn</th><th class="num">Giá trị xuất</th></tr></thead>' +
           '<tbody>' + item.quy_cach_items.map(function(qc, qcIdx) {
             const label = [qc.lot_label, qc.ten_quy_cach || qc.ten_thuoc_tinh].filter(Boolean).join(' - ');
             const value = Number(qc.so_luong_xuat || 0) * Number(qc.gia_von || item.gia_von || 0);
             const idAttr = escapeAttr(item.hang_hoa_id);
             return '<tr>' +
-              '<th>' + escapeHtml(label || '--') + '</th>' +
+              '<th class="kv-object-name">' + escapeHtml(label || '--') + '</th>' +
               '<td class="num">' + Number(qc.ton_hien_tai || 0).toLocaleString('vi-VN') + '</td>' +
-              '<td class="num"><input class="qc-input" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(qc.so_luong_xuat || 0) + '" oninput="formatNumericInput(this)" onchange="updateQuyCachQty(\'' + idAttr + '\',' + qcIdx + ',this.value)"></td>' +
+              '<td class="num"><input class="qc-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(qc.so_luong_xuat || 0) + '" oninput="formatNumericInput(this)" onchange="updateQuyCachQty(\'' + idAttr + '\',' + qcIdx + ',this.value)"></td>' +
               '<td class="num">' + Number(qc.gia_von || item.gia_von || 0).toLocaleString('vi-VN') + '</td>' +
-              '<td class="num"><b>' + value.toLocaleString('vi-VN') + '</b></td>' +
+              '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
             '</tr>';
           }).join('') + '</tbody>' +
         '</table>' +
@@ -838,18 +779,18 @@
         const summary = lotGroupSummary(lot);
         const active = expandedLotKey === lot.lotKey;
         return '<td class="num lot-cell' + (active ? ' is-active' : '') + '" data-hang-hoa-id="' + escapeHtml(item.hang_hoa_id) + '" data-lot-key="' + escapeHtml(lot.lotKey) + '" onclick="handleLotCellClick(this)">' +
-          '<div class="lot-cell-main">' + escapeHtml(summary.lotName) + '</div>' +
-          '<div class="lot-cell-sub">' + escapeHtml(summary.datePart) + '</div>' +
+          '<div class="lot-cell-main kv-object-name">' + escapeHtml(summary.lotName) + '</div>' +
+          '<div class="lot-cell-sub kv-table-secondary kv-text-secondary">' + escapeHtml(summary.datePart) + '</div>' +
         '</td>';
       }).join('');
       const colspan = 3 + maxLots + 2;
       const idAttr = escapeAttr(item.hang_hoa_id);
       return '<tr>' +
         '<td>' + (index + 1) + '</td>' +
-        '<td>' + escapeHtml(item.ma_hang) + '<span class="stock-text">Tồn: ' + Number(item.ton_kho || 0).toLocaleString('vi-VN') + '</span></td>' +
-        '<td>' + escapeHtml(item.ten_hang) + '</td>' +
+        '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '<span class="stock-text kv-table-secondary kv-text-secondary">Tồn: ' + Number(item.ton_kho || 0).toLocaleString('vi-VN') + '</span></td>' +
+        '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
         lotCells +
-        '<td class="num"><b>' + value.toLocaleString('vi-VN') + '</b></td>' +
+        '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
         '<td><button class="remove" type="button" onclick="removeItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
       '</tr>' + (expandedLot ? renderQuyCachBlockForLot(item, expandedLot, colspan) : '');
     }
@@ -859,32 +800,32 @@
       const value = itemValue(item);
       const cost = itemCost(item);
       const idAttr = escapeAttr(item.hang_hoa_id);
-      const qtyCell = '<input class="qty-input" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(item.so_luong || 0) + '" oninput="formatNumericInput(this)" onchange="updateQty(\'' + idAttr + '\',this.value)">';
+      const qtyCell = '<input class="qty-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(item.so_luong || 0) + '" oninput="formatNumericInput(this)" onchange="updateQty(\'' + idAttr + '\',this.value)">';
       if (maxLots > 0) {
         return '<tr>' +
           '<td>' + (index + 1) + '</td>' +
-          '<td>' + escapeHtml(item.ma_hang) + '<span class="stock-text">Tồn: ' + Number(item.ton_kho || 0).toLocaleString('vi-VN') + '</span></td>' +
-          '<td>' + escapeHtml(item.ten_hang) + '</td>' +
+          '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '<span class="stock-text kv-table-secondary kv-text-secondary">Tồn: ' + Number(item.ton_kho || 0).toLocaleString('vi-VN') + '</span></td>' +
+          '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
           '<td colspan="' + maxLots + '" class="lot-inline-normal">' +
             '<div class="inline-detail-grid">' +
-              '<div><div class="inline-label">ĐVT</div><div>' + escapeHtml(item.don_vi_tinh) + '</div></div>' +
-              '<div><div class="inline-label">SL xuất</div><div class="num">' + qtyCell + '</div></div>' +
-              '<div><div class="inline-label">Giá vốn</div><div class="num">' + Number(cost).toLocaleString('vi-VN') + '</div></div>' +
-              '<div><div class="inline-label">Giá trị xuất</div><div class="num"><b>' + value.toLocaleString('vi-VN') + '</b></div></div>' +
+              '<div><div class="inline-label kv-form-label">ĐVT</div><div>' + escapeHtml(item.don_vi_tinh) + '</div></div>' +
+              '<div><div class="inline-label kv-form-label">SL xuất</div><div class="num">' + qtyCell + '</div></div>' +
+              '<div><div class="inline-label kv-form-label">Giá vốn</div><div class="num">' + Number(cost).toLocaleString('vi-VN') + '</div></div>' +
+              '<div><div class="inline-label kv-form-label">Giá trị xuất</div><div class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></div></div>' +
             '</div>' +
           '</td>' +
-          '<td class="num"><b>' + value.toLocaleString('vi-VN') + '</b></td>' +
+          '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
           '<td><button class="remove" type="button" onclick="removeItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
         '</tr>';
       }
       return '<tr>' +
         '<td>' + (index + 1) + '</td>' +
-        '<td>' + escapeHtml(item.ma_hang) + '</td>' +
-        '<td>' + escapeHtml(item.ten_hang) + '</td>' +
+        '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '</td>' +
+        '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
         '<td>' + escapeHtml(item.don_vi_tinh) + '</td>' +
         '<td class="num">' + qtyCell + '</td>' +
         '<td class="num">' + Number(cost).toLocaleString('vi-VN') + '</td>' +
-        '<td class="num"><b>' + value.toLocaleString('vi-VN') + '</b></td>' +
+        '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
         '<td><button class="remove" type="button" onclick="removeItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
       '</tr>';
     }
@@ -999,6 +940,7 @@
       const payloadVatChuaItems = buildPayloadVatChuaItems();
       if (!payloadItems.length && !payloadVatChuaItems.length) return alert('Vui lòng nhập số lượng xuất cho ít nhất 1 hàng hóa hoặc vật chứa.');
       const data = {trang_thai:status,ngay_xuat:document.getElementById('ngayXuat').value,loai_xuat:loaiXuat,loai_nguoi_nhan:loaiNguoiNhan,nguoi_nhan:receiverName,cua_hang_id:document.getElementById('storeId').value,kho_id:document.getElementById('khoId').value,ghi_chu:document.getElementById('ghiChu').value,items:payloadItems,vat_chua_items:payloadVatChuaItems};
+      data.stock_request_key = stockRequestKey;
       setXnbSaving(status, true);
       try{
         const res = await fetch('/xuat-dung-noi-bo/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});

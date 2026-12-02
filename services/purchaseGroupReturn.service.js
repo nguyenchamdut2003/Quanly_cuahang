@@ -217,8 +217,8 @@ async function createPurchaseGroupReturn({ groupId, storeId, userId, data = {} }
         trang_thai: mode, ghi_chu: returnGroup.ghi_chu, nguoi_tao_id: ref(userId), nguoi_tra_id: ref(userId)
       }], { session });
       const child = childRows[0];
-      await ops.persistDetails(child._id, plan.rows, { session });
-      if (mode === 'completed') await applyChildEffects(child, plan.rows, plan.source, ops, userId, session);
+      const persistedRows = await ops.persistDetails(child._id, plan.rows, { session });
+      if (mode === 'completed') await applyChildEffects(child, persistedRows, plan.source, ops, userId, session);
       if (mode === 'completed' && child.vat_chua_config) await ops.exportVatChuaWithPurchaseReturn(child,
         Object.assign({}, child.vat_chua_config, { nguoi_tao_id: ref(userId) }), session);
       if (plan.refund > 0) allocations.push(refundAllocation(child, plan.source, plan.refund, child.ncc_can_tra));

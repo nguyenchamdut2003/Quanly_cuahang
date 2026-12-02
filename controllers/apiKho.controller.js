@@ -1,5 +1,6 @@
 const {
     Kho,
+    NhaCungCap,
     HangHoa,
     TonKho,
     TonKhoLo,
@@ -8,6 +9,7 @@ const {
     DiaChiDoiTuong,
     DiaChiKhachHang,
     DiaChiNcc,
+    LoaiDiaChiKhachHang,
     PhanBoHang,
     CTPhanBoHang,
     PhieuNhap,
@@ -25,6 +27,31 @@ const { layTonKhoTheoKho, layTonKhoTheoLo } = require('../services/kho.service')
 const { resolveSalePrice } = require('../services/salePrice.service');
 const { resolveStoreId, resolveUserStoreId } = require('../utils/storeScope');
 const { tinhPhiGiaoHang } = require('../services/phiGiaoHang.service');
+const { mutateWarehouse } = require('../services/warehouseLifecycleMutation.service');
+const { assertWarehouseManagement, warehouseError } = require('../utils/warehousePermission');
+const { assertSupplierManagement, assertSupplierAccess, supplierError } = require('../utils/supplierPermission');
+const { validateAddressTypeAssignment } = require('../services/addressTypeWriteGuard.service');
+const mongoose = require('mongoose');
+
+async function lotWarehouseAccess(req, warehouseId) {
+    const storeId = assertSupplierManagement(req);
+    warehouseId = warehouseId && warehouseId._id || warehouseId;
+    if (!mongoose.isObjectIdOrHexString(warehouseId)) throw supplierError('Kho không hợp lệ.', 400);
+    const warehouse = await Kho.findOne({ _id: warehouseId, cua_hang_id: storeId }).lean();
+    if (!warehouse) throw supplierError('Kho không thuộc cửa hàng đang làm việc.', 403, 'supplier_forbidden');
+    return warehouse;
+}
+
+async function lotAccess(req, lotId) {
+    assertSupplierManagement(req);
+    if (!mongoose.isObjectIdOrHexString(lotId)) throw supplierError('Lô hàng không hợp lệ.', 400);
+    const lot = await LoHang.findById(lotId).lean();
+    if (!lot) throw supplierError('Không tìm thấy lô hàng.', 404, 'supplier_not_found');
+    const warehouse = await lotWarehouseAccess(req, lot.kho_id);
+    if (lot.cua_hang_id && String(lot.cua_hang_id) !== String(warehouse.cua_hang_id)) throw supplierError('Lô hàng không thuộc cửa hàng đang làm việc.', 403, 'supplier_forbidden');
+    if (lot.nha_cung_cap_id) await assertSupplierAccess(req, lot.nha_cung_cap_id, { model: NhaCungCap });
+    return lot;
+}
 const {
     formatLotName,
     buildStockMaps,
@@ -40,7 +67,7 @@ const {
 async function classificationWarehouseScope(req, warehouseId) {
     const storeId = resolveUserStoreId(req);
     if (!storeId) throw Object.assign(new Error('Chưa chọn cửa hàng trong phiên đăng nhập.'), { statusCode: 403 });
-    const warehouse = await Kho.findOne({ _id: warehouseId, cua_hang_id: storeId, trang_thai: { $ne: 'inactive' } }).lean();
+    const warehouse = await Kho.findOne({ _id: warehouseId, cua_hang_id: storeId, trang_thai: 'active' }).lean();
     if (!warehouse) throw Object.assign(new Error('Kho không thuộc cửa hàng đang làm việc hoặc đã ngừng hoạt động.'), { statusCode: 403 });
     return storeId;
 }
@@ -107,21 +134,24 @@ exports.postGiaoHangTinhPhi = async (req, res) => {
     }
 };
 
-async function khoHasActivity(khoId) {
-    const [stockCount, docCount] = await Promise.all([
-        TonKho.countDocuments({ kho_id: khoId, so_luong: { $ne: 0 } }),
-        Promise.all([
-            PhieuNhap.exists({ kho_id: khoId }),
-            DonHang.exists({ kho_id: khoId }),
-            HoaDonBanHang.exists({ kho_id: khoId }),
-            PhieuTraHang.exists({ kho_id: khoId }),
-            PhieuKiemKho.exists({ kho_id: khoId,  }),
-            PhieuXuatNoiBo.exists({ kho_id: khoId }),
-            PhieuXuatHuy.exists({ kho_id: khoId })
-        ]).then(results => results.filter(Boolean).length)
-    ]);
+function warehouseApiError(res, next, error) {
+    if (error && error.code === 11000) error = warehouseError('Mã kho đã tồn tại.', 409, 'warehouse_duplicate_code');
+    if (error && (error.status || error.statusCode)) {
+        return res.status(error.status || error.statusCode).json({
+            success: false, code: error.code, message: error.message, blockers: error.blockers || []
+        });
+    }
+    return next(error);
+}
 
-    return stockCount > 0 || docCount > 0;
+function warehouseApiPayload(body = {}) {
+    const allowed = ['ma_kho', 'ten_kho', 'dia_chi', 'dia_chi_chi_tiet', 'phuong_xa', 'tinh_thanh', 'dia_chi_day_du', 'trang_thai'];
+    const payload = {};
+    for (const field of allowed) if (Object.prototype.hasOwnProperty.call(body, field)) payload[field] = body[field];
+    if (payload.trang_thai != null && !['active', 'inactive'].includes(payload.trang_thai)) {
+        throw warehouseError('Trạng thái kho không hợp lệ.', 400, 'warehouse_invalid');
+    }
+    return payload;
 }
 
 exports.getKho = async (req, res, next) => {
@@ -166,34 +196,31 @@ exports.getKhoId = async (req, res, next) => {
 
 exports.postKho = async (req, res, next) => {
     try {
-        const data = await Kho.create(scopedBody(req.body));
+        const storeId = assertWarehouseManagement(req, req.body && req.body.cua_hang_id);
+        const data = await Kho.create({ ...warehouseApiPayload(req.body), cua_hang_id: storeId });
         res.status(201).json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
 exports.putKhoId = async (req, res, next) => {
     try {
-        const data = await Kho.findByIdAndUpdate(req.params.id, { $set: scopedBody(req.body) }, { new: true, runValidators: true });
-        if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy kho' });
-        res.json({ success: true, data });
+        const storeId = assertWarehouseManagement(req, req.body && req.body.cua_hang_id);
+        const result = await mutateWarehouse({ warehouseId: req.params.id, storeId, operation: 'update', payload: warehouseApiPayload(req.body) });
+        res.json({ success: true, ...result });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
 exports.deleteKhoId = async (req, res, next) => {
     try {
-        const kho = await Kho.findById(req.params.id);
-        if (!kho) return res.status(404).json({ success: false, message: 'Không tìm thấy kho' });
-
-        await khoHasActivity(kho._id);
-        kho.trang_thai = 'inactive';
-        await kho.save();
-        res.json({ success: true, message: 'Đã chuyển kho sang inactive', data: kho });
+        const storeId = assertWarehouseManagement(req);
+        const result = await mutateWarehouse({ warehouseId: req.params.id, storeId, operation: 'remove' });
+        res.json({ success: true, ...result });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
@@ -686,24 +713,27 @@ exports.getTonKhoLoBaoCao = async (req, res, next) => {
 
 exports.getLoHang = async (req, res, next) => {
     try {
-        const filter = {};
-        if (req.query.kho_id) filter.kho_id = req.query.kho_id;
+        const storeId = assertSupplierManagement(req);
+        const warehouses = await Kho.find({ cua_hang_id: storeId }).select('_id').lean();
+        const filter = { $or: [{ cua_hang_id: storeId }, { kho_id: { $in: warehouses.map(row => row._id) } }] };
+        if (req.query.kho_id) { await lotWarehouseAccess(req, req.query.kho_id); filter.kho_id = req.query.kho_id; }
         if (req.query.hang_hoa_id) filter.hang_hoa_id = req.query.hang_hoa_id;
         if (req.query.trang_thai) filter.trang_thai = req.query.trang_thai;
 
         const data = await LoHang.find(filter)
             .populate('hang_hoa_id')
-            .populate('nha_cung_cap_id')
+            .populate({ path: 'nha_cung_cap_id', match: { $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] } })
             .populate('kho_id')
             .sort({ created_at: -1 });
         res.json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
 exports.getLoHangId = async (req, res, next) => {
     try {
+        await lotAccess(req, req.params.id);
         const data = await LoHang.findById(req.params.id)
             .populate('hang_hoa_id')
             .populate('nha_cung_cap_id')
@@ -711,26 +741,38 @@ exports.getLoHangId = async (req, res, next) => {
         if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy lô hàng' });
         res.json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
 exports.postLoHang = async (req, res, next) => {
     try {
-        const data = await LoHang.create(scopedBody(req.body));
+        const warehouse = await lotWarehouseAccess(req, req.body && req.body.kho_id);
+        const payload = scopedBody(req.body);
+        if (payload.cua_hang_id && String(payload.cua_hang_id) !== String(warehouse.cua_hang_id)) throw supplierError('Cửa hàng của lô không hợp lệ.', 403, 'supplier_forbidden');
+        if (payload.nha_cung_cap_id) await assertSupplierAccess(req, payload.nha_cung_cap_id, { model: NhaCungCap });
+        payload.cua_hang_id = warehouse.cua_hang_id;
+        const data = await LoHang.create(payload);
         res.status(201).json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
 exports.putLoHangId = async (req, res, next) => {
     try {
-        const data = await LoHang.findByIdAndUpdate(req.params.id, { $set: scopedBody(req.body) }, { new: true, runValidators: true });
+        const lot = await lotAccess(req, req.params.id);
+        const payload = scopedBody(req.body);
+        const storeId = assertSupplierManagement(req);
+        if (payload.cua_hang_id && String(payload.cua_hang_id) !== storeId) throw supplierError('Cửa hàng của lô không hợp lệ.', 403, 'supplier_forbidden');
+        if (payload.kho_id && String(payload.kho_id) !== String(lot.kho_id)) throw supplierError('Không được đổi kho của lô đã tạo.', 409, 'supplier_reference_immutable');
+        if (payload.nha_cung_cap_id) await assertSupplierAccess(req, payload.nha_cung_cap_id, { model: NhaCungCap });
+        delete payload.cua_hang_id;
+        const data = await LoHang.findOneAndUpdate({ _id: req.params.id, kho_id: lot.kho_id }, { $set: payload }, { new: true, runValidators: true });
         if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy lô hàng' });
         res.json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
@@ -740,11 +782,17 @@ exports.getDiaChiDoiTuong = async (req, res, next) => {
         ['loai_doi_tuong', 'khach_hang_id', 'nha_cung_cap_id', 'loai_dia_chi'].forEach(field => {
             if (req.query[field]) filter[field] = req.query[field];
         });
+        if (filter.nha_cung_cap_id) await assertSupplierAccess(req, filter.nha_cung_cap_id, { model: NhaCungCap });
+        else {
+            const storeId = assertSupplierManagement(req);
+            const allowed = await NhaCungCap.find({ $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }] }).select('_id').lean();
+            filter.nha_cung_cap_id = { $in: allowed.map(row => row._id) };
+        }
 
         const data = await DiaChiDoiTuong.find(filter).sort({ mac_dinh: -1, created_at: -1 });
         res.json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
@@ -764,6 +812,7 @@ exports.getKhachHangIdDiaChi = async (req, res, next) => {
 
 exports.getNhaCungCapIdDiaChi = async (req, res, next) => {
     try {
+        await assertSupplierAccess(req, req.params.id, { model: NhaCungCap });
         const data = await DiaChiNcc.find({
             nha_cung_cap_id: req.params.id,
             trang_thai: 'active'
@@ -772,26 +821,41 @@ exports.getNhaCungCapIdDiaChi = async (req, res, next) => {
             .lean();
         res.json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
 exports.postDiaChiDoiTuong = async (req, res, next) => {
     try {
-        const data = await DiaChiDoiTuong.create(scopedBody(req.body));
+        assertSupplierManagement(req);
+        if (req.body && req.body.nha_cung_cap_id) await assertSupplierAccess(req, req.body.nha_cung_cap_id, { model: NhaCungCap });
+        const payload = scopedBody(req.body);
+        if (!payload.loai_dia_chi) payload.loai_dia_chi = 'khac';
+        await validateAddressTypeAssignment({ code: payload.loai_dia_chi, isNew: true, models: { LoaiDiaChiKhachHang } });
+        const data = await DiaChiDoiTuong.create(payload);
         res.status(201).json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 
 exports.putDiaChiDoiTuongId = async (req, res, next) => {
     try {
-        const data = await DiaChiDoiTuong.findByIdAndUpdate(req.params.id, { $set: scopedBody(req.body) }, { new: true, runValidators: true });
+        assertSupplierManagement(req);
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) throw supplierError('Địa chỉ không hợp lệ.', 400);
+        const existing = await DiaChiDoiTuong.findById(req.params.id).lean();
+        if (!existing) throw supplierError('Không tìm thấy địa chỉ.', 404, 'supplier_not_found');
+        if (existing.nha_cung_cap_id) await assertSupplierAccess(req, existing.nha_cung_cap_id, { model: NhaCungCap });
+        if (req.body && req.body.nha_cung_cap_id) await assertSupplierAccess(req, req.body.nha_cung_cap_id, { model: NhaCungCap });
+        const payload = scopedBody(req.body);
+        if (!payload.loai_dia_chi) delete payload.loai_dia_chi;
+        await validateAddressTypeAssignment({ code: Object.hasOwn(payload, 'loai_dia_chi') ? payload.loai_dia_chi : existing.loai_dia_chi,
+            previousCode: existing.loai_dia_chi, models: { LoaiDiaChiKhachHang } });
+        const data = await DiaChiDoiTuong.findByIdAndUpdate(req.params.id, { $set: payload }, { new: true, runValidators: true });
         if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy địa chỉ' });
         res.json({ success: true, data });
     } catch (error) {
-        next(error);
+        warehouseApiError(res, next, error);
     }
 };
 

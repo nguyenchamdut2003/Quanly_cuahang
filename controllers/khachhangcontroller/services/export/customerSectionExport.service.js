@@ -49,7 +49,7 @@ async function buildCustomerSectionWorkbook(customerId, section) {
         }
 
         if (section === 'address') {
-            var addressTypes = await loadAddressTypes();
+            var addressTypes = await loadAddressTypes({ includeInactive: true });
             var addressTypeMap = addressTypes.reduce(function(map, type) {
                 map[type.ma_loai] = type.ten_loai || type.ma_loai;
                 return map;

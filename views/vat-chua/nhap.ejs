@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nhập vật chứa</title>
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/buttons.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/global-loading.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/vat-chua.css">
+  <link rel="stylesheet" href="/stylesheets/pages/cua-hang.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+</head>
+<body class="kv-app-typography admin-body kv-ui-standard kv-store-page kv-container-page">
+  <div id="appRoot">
+    <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
+    <main class="admin-shell store-page">
+      <%
+        function buildImportPageUrl(pageNumber) {
+          var params = new URLSearchParams(filterQueryString);
+          if (pageNumber > 1) params.set('page', pageNumber);
+          return '/vat-chua/nhap' + (params.toString() ? '?' + params.toString() : '');
+        }
+        var successMessages = {
+          imported: 'Đã nhập vật chứa thành công.',
+          import_updated: 'Đã cập nhật phiếu nhập vật chứa.',
+          import_paid: 'Đã thanh toán phiếu nhập vật chứa.',
+          returned: 'Đã xử lý phiếu trả vật chứa.'
+        };
+      %>
+      <% if (flash.error) { %>
+        <div class="flash-message flash-error" role="alert"><%= flash.error === 'missing_store' ? 'Chưa chọn cửa hàng làm việc.' : flash.error %></div>
+      <% } %>
+      <% if (successMessages[flash.success]) { %>
+        <div class="flash-message flash-success" role="status"><%= successMessages[flash.success] %></div>
+      <% } %>
+
+      <div class="store-toolbar kv-list-toolbar">
+        <h1 class="kv-page-title">Nhập vật chứa</h1>
+        <div class="store-search kv-list-search">
+          <span aria-hidden="true">⌕</span>
+          <input class="kv-form-control kv-form-control--normal" type="search" name="keyword" form="importFilterForm" value="<%= filter.keyword %>" placeholder="Theo mã phiếu nhập" aria-label="Tìm theo mã phiếu nhập">
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary kv-button-text" type="button" id="openImportVatChuaModal" <%= missingStore ? 'disabled' : '' %>>+ Nhập vật chứa</button>
+        </div>
+      </div>
+
+      <div class="store-layout kv-list-layout">
+        <aside class="store-filter-panel kv-list-filter">
+          <form method="get" action="/vat-chua/nhap" id="importFilterForm" class="store-filter-form">
+            <div class="filter-heading">
+              <h3 class="kv-section-title">Bộ lọc</h3>
+              <div class="filter-heading-actions">
+                <button class="btn btn-primary btn-sm kv-button-text" type="submit">Áp dụng</button>
+                <a class="filter-reset kv-button-text" href="/vat-chua/nhap">Xóa lọc</a>
+              </div>
+            </div>
+            <section class="filter-group kv-form-group">
+              <h4 class="kv-form-label"><label for="importCreatedFilter">Thời gian</label></h4>
+              <select class="kv-form-control kv-form-control--normal" name="created" id="importCreatedFilter">
+                <% [['all', 'Toàn thời gian'], ['today', 'Hôm nay'], ['7days', '7 ngày qua'], ['30days', '30 ngày qua'], ['custom', 'Tùy chỉnh']].forEach(function(option) { %>
+                  <option value="<%= option[0] %>" <%= filter.created === option[0] ? 'selected' : '' %>><%= option[1] %></option>
+                <% }) %>
+              </select>
+              <div class="custom-date-range <%= filter.created === 'custom' ? 'is-visible' : '' %>" id="importCustomDateRange">
+                <label class="kv-form-group"><span class="kv-form-label">Từ ngày</span><input class="kv-form-control kv-form-control--normal" type="date" name="createdFrom" value="<%= filter.createdFrom %>"></label>
+                <label class="kv-form-group"><span class="kv-form-label">Đến ngày</span><input class="kv-form-control kv-form-control--normal" type="date" name="createdTo" value="<%= filter.createdTo %>"></label>
+              </div>
+            </section>
+            <section class="filter-group kv-form-group">
+              <h4 class="kv-form-label"><label for="importSupplierFilter">Nhà cung cấp</label></h4>
+              <select class="kv-form-control kv-form-control--normal" name="supplier" id="importSupplierFilter">
+                <option value="">Tất cả</option>
+                <% supplierFilterOptions.forEach(function(supplier) { %>
+                  <option value="<%= supplier._id %>" <%= filter.supplier === String(supplier._id) ? 'selected' : '' %>><%= supplier.ten_ncc || supplier.ma_ncc || '---' %><%= supplier.trang_thai === 'inactive' ? ' (Ngừng hoạt động)' : '' %></option>
+                <% }) %>
+              </select>
+            </section>
+            <section class="filter-group kv-form-group">
+              <h4 class="kv-form-label"><label for="importStatusFilter">Trạng thái phiếu</label></h4>
+              <select class="kv-form-control kv-form-control--normal" name="status" id="importStatusFilter">
+                <% [['all', 'Tất cả'], ['active', 'Hợp lệ'], ['cancelled', 'Đã hủy']].forEach(function(option) { %>
+                  <option value="<%= option[0] %>" <%= filter.status === option[0] ? 'selected' : '' %>><%= option[1] %></option>
+                <% }) %>
+              </select>
+            </section>
+            <section class="filter-group kv-form-group">
+              <h4 class="kv-form-label"><label for="importPaymentFilter">Tình trạng thanh toán</label></h4>
+              <select class="kv-form-control kv-form-control--normal" name="payment" id="importPaymentFilter">
+                <% [['all', 'Tất cả'], ['unpaid', 'Chưa thanh toán'], ['partial', 'Thanh toán một phần'], ['paid', 'Đã thanh toán đủ'], ['debt', 'Còn nợ']].forEach(function(option) { %>
+                  <option value="<%= option[0] %>" <%= filter.payment === option[0] ? 'selected' : '' %>><%= option[1] %></option>
+                <% }) %>
+              </select>
+            </section>
+          </form>
+        </aside>
+
+        <section class="store-table-panel kv-list-content">
+          <% if (missingStore) { %><div class="flash-message flash-error">Chưa chọn cửa hàng làm việc. Vui lòng chọn cửa hàng ở góc phải trên.</div><% } %>
+          <div class="table-wrap kv-list-table-scroll">
+            <table class="admin-table store-table kv-table-text" id="manualImportTable">
+              <thead><tr>
+                <th class="check-cell"><input type="checkbox" id="selectAllImports" aria-label="Chọn tất cả phiếu trên trang"></th>
+                <th>Mã phiếu nhập</th><th>Thời gian nhập</th><th>Nhà cung cấp</th><th>Vật chứa</th>
+                <th class="text-right">Tổng số lượng</th><th class="text-right">Tổng tiền</th>
+                <th class="text-right">Đã thanh toán</th><th class="text-right">Còn nợ</th><th>Trạng thái</th>
+              </tr></thead>
+              <tbody>
+                <% if (!items.length) { %><tr><td colspan="10" class="empty-cell">Không có phiếu nhập vật chứa phù hợp với bộ lọc.</td></tr><% } %>
+                <% items.forEach(function(doc) { %>
+                  <tr class="store-list-row">
+                    <td class="check-cell"><input type="checkbox" class="import-checkbox" value="<%= doc._id %>" aria-label="Chọn phiếu <%= doc.ma_nhap_vat_chua %>"></td>
+                    <td><a class="table-code-link kv-table-text" href="<%= buildImportPageUrl(pagination.page) %><%= filterQueryString || pagination.page > 1 ? '&' : '?' %>nhap_vat_chua=<%= doc._id %>" data-vc-doc-open data-vc-doc-kind="nhap" data-vc-doc-id="<%= doc._id %>"><%= doc.ma_nhap_vat_chua %></a></td>
+                    <td><%= formatDate(doc.created_at) %></td>
+                    <td><%= doc.doi_tuong_ten || '---' %></td>
+                    <td><% (doc.items || []).forEach(function(line, index) { %><% if (index) { %><br><% } %><%= line.ten_vat_chua || line.ma_vat_chua || '---' %><% }) %></td>
+                    <td class="text-right"><%= Number(doc.tong_so_luong || 0).toLocaleString('vi-VN') %></td>
+                    <td class="text-right"><%= Number(doc.tong_tien || 0).toLocaleString('vi-VN') %></td>
+                    <td class="text-right"><%= doc.paid_amount.toLocaleString('vi-VN') %></td>
+                    <td class="text-right" title="<%= doc.returned_amount > 0 ? 'Đã trừ giá trị trả vật chứa: ' + doc.returned_amount.toLocaleString('vi-VN') : '' %>"><%= doc.remaining_amount.toLocaleString('vi-VN') %></td>
+                    <td><span class="status-pill kv-table-text <%= doc.trang_thai === 'active' ? 'is-active' : '' %>"><%= doc.trang_thai === 'cancelled' ? 'Đã hủy' : 'Hợp lệ' %></span></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+            <div class="store-pagination">
+              <div>Hiển thị <strong><%= pagination.from %>-<%= pagination.to %></strong> / <strong><%= pagination.total %></strong> phiếu nhập</div>
+              <% if (pagination.totalPages > 1) { %>
+                <div class="store-pagination__actions" aria-label="Phân trang phiếu nhập vật chứa">
+                  <a class="store-page-link kv-button-text <%= pagination.page <= 1 ? 'is-disabled' : '' %>" href="<%= buildImportPageUrl(Math.max(1, pagination.page - 1)) %>" aria-label="Trang trước">‹</a>
+                  <% for (var p = Math.max(1, pagination.page - 2); p <= Math.min(pagination.totalPages, pagination.page + 2); p++) { %>
+                    <a class="store-page-link kv-button-text <%= p === pagination.page ? 'is-active' : '' %>" href="<%= buildImportPageUrl(p) %>" <%- p === pagination.page ? 'aria-current="page"' : '' %>><%= p %></a>
+                  <% } %>
+                  <a class="store-page-link kv-button-text <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %>" href="<%= buildImportPageUrl(Math.min(pagination.totalPages, pagination.page + 1)) %>" aria-label="Trang sau">›</a>
+                </div>
+              <% } %>
+            </div>
+          </div>
+        </section>
+      </div>
+      <%- include('_import-form') %>
+      <%- include('_document-modals') %>
+    </main>
+  </div>
+  <%- include('../partials/global-loading') %>
+  <script src="/javascripts/global-loading.js"></script>
+  <script id="vatChuaPageMeta" type="application/json"><%- JSON.stringify({ importListPage: true, flashError: flash.error || '', formMode: formMode, openImportDocumentId: openImportDocumentId }).replace(/</g, '\\u003c') %></script>
+  <script src="/javascripts/vat-chua.js"></script>
+</body>
+</html>

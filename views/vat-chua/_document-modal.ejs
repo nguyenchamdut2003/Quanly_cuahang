@@ -1,36 +1,54 @@
-<div class="vc-doc-modal" data-vc-doc-code="<%= ma_chung_tu || '' %>">
+<div class="vc-doc-modal kv-body-text" data-vc-doc-code="<%= ma_chung_tu || '' %>">
+  <% if (locals.source_type === 'independent_return') { %>
+    <h4 class="kv-section-title">Phân bổ vào chứng từ nguồn</h4>
+    <table class="admin-table kv-table-text"><thead><tr><th>Chứng từ nguồn</th><th>Số lượng trả</th></tr></thead><tbody>
+    <% (locals.return_allocations || []).forEach(function(a) { %>
+      <tr><td><a class="table-code-link" href="<%= a.source_href %>" target="_blank" rel="noopener"><%= a.source_code || a.movement_id %></a></td><td><%= Number(a.so_luong).toLocaleString('vi-VN') %></td></tr>
+    <% }) %></tbody></table>
+    <% if (trang_thai !== 'cancelled') { %><button type="button" class="btn btn-light" data-cancel-independent-return="<%= locals.document_id %>" data-direction="<%= locals.return_direction %>" data-party-id="<%= locals.doi_tuong_id %>">Hủy phiếu trả vật chứa</button><% } %>
+  <% } %>
+
   <div class="product-info-grid vc-doc-modal-grid">
-    <div><span>Loại chứng từ</span><strong><%= kind_label || '---' %></strong></div>
-    <div><span>Mã chứng từ</span><strong><%= ma_chung_tu || '---' %></strong></div>
-    <div><span>Nghiệp vụ</span><strong><%= loai_label || '---' %></strong></div>
-    <div><span>Đối tượng</span><strong><%= doi_tuong_ten || '---' %></strong></div>
-    <div><span>Chứng từ liên kết</span><strong>
+    <div><span class="kv-form-label">Loại chứng từ</span><strong class="kv-body-text"><%= kind_label || '---' %></strong></div>
+    <div><span class="kv-form-label">Mã chứng từ</span><strong class="kv-table-text"><%= ma_chung_tu || '---' %></strong></div>
+    <div><span class="kv-form-label">Nghiệp vụ</span><strong class="kv-body-text"><%= loai_label || '---' %></strong></div>
+    <% if (locals.source_type === 'independent_return') { %>
+      <div><span class="kv-form-label">Kho thực hiện</span><strong class="kv-body-text"><%= locals.kho_ten || '—' %></strong></div>
+      <div><span class="kv-form-label">Người thực hiện</span><strong class="kv-body-text"><%= locals.nguoi_tao_ten || locals.nguoi_tao_id || '—' %></strong></div>
+    <% } %>
+    <div><span class="kv-form-label">Đối tượng</span><strong class="kv-body-text"><%= doi_tuong_ten || '---' %></strong></div>
+    <div><span class="kv-form-label">Chứng từ liên kết</span><strong class="kv-body-text">
       <% if (source_href && source_code) { %>
-        <a class="table-code-link" href="<%= source_href %>" target="_blank" rel="noopener"><%= source_code %></a>
+        <a class="table-code-link kv-table-code" href="<%= source_href %>" target="_blank" rel="noopener"><%= source_code %></a>
       <% } else if (source_code) { %>
         <%= source_code %>
       <% } else { %>
         <%= source_type_label || '---' %>
       <% } %>
     </strong></div>
-    <div><span>Thời gian</span><strong><%= formatDate(created_at) %></strong></div>
-    <div><span>Trạng thái</span><strong>
+    <div><span class="kv-form-label">Thời gian</span><strong class="kv-body-text"><%= formatDate(created_at) %></strong></div>
+    <div><span class="kv-form-label">Trạng thái</span><strong class="kv-body-text">
       <% if (trang_thai === 'cancelled') { %>
-        <span class="vc-status-tag is-inactive">Đã hủy</span>
+        <span class="vc-status-tag is-inactive kv-table-text">Đã hủy</span>
       <% } else { %>
-        <span class="vc-status-tag is-active"><%= trang_thai_label || 'Hợp lệ' %></span>
+        <span class="vc-status-tag is-active kv-table-text"><%= trang_thai_label || 'Hợp lệ' %></span>
       <% } %>
     </strong></div>
-    <div><span>Tổng số lượng</span><strong><%= Number(tong_so_luong || 0).toLocaleString('vi-VN') %></strong></div>
-    <div><span>Giá trị giá vốn</span><strong><%= Number(tong_tien || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
-    <div><span>Thành tiền giao dịch</span><strong><%= Number(locals.thanh_tien_giao_dich || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
-    <div><span>Ghi vào Thu chi</span><strong><%= locals.ghi_nhan_thu_chi === true ? 'Có' : 'Không' %></strong></div>
-    <div><span>Thực thu / chi</span><strong><%= Number(locals.thuc_thu_chi || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
-    <div class="span-2"><span>Ghi chú</span><strong><%= ghi_chu || '—' %></strong></div>
+    <div><span class="kv-form-label">Tổng số lượng</span><strong class="kv-body-text"><%= Number(tong_so_luong || 0).toLocaleString('vi-VN') %></strong></div>
+    <div><span class="kv-form-label">Giá trị giá vốn</span><strong class="kv-body-text"><%= Number(tong_tien || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
+    <div><span class="kv-form-label">Thành tiền giao dịch</span><strong class="kv-body-text"><%= Number(locals.thanh_tien_giao_dich || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
+    <div><span class="kv-form-label">Ghi vào Thu chi</span><strong class="kv-body-text"><%= locals.ghi_nhan_thu_chi === true ? 'Có' : 'Không' %></strong></div>
+    <div><span class="kv-form-label">Thực thu / chi</span><strong class="kv-body-text"><%= Number(locals.thuc_thu_chi || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
+    <% if (locals.is_manual_import) { %>
+      <div><span class="kv-form-label">Đã thanh toán</span><strong class="kv-body-text"><%= Number(locals.paid_amount || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
+      <div><span class="kv-form-label">Giá trị đã trả vật chứa</span><strong class="kv-body-text"><%= Number(locals.returned_amount || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
+      <div><span class="kv-form-label">Còn nợ</span><strong class="kv-body-text"><%= Number(locals.remaining_amount || 0).toLocaleString('vi-VN') %> VNĐ</strong></div>
+    <% } %>
+    <div class="span-2"><span class="kv-form-label">Ghi chú</span><strong class="kv-body-text"><%= ghi_chu || '—' %></strong></div>
   </div>
 
   <div class="customer-table-wrap vc-doc-modal-table-wrap">
-    <table class="admin-table customer-table">
+    <table class="admin-table customer-table kv-table-text kv-table-text--standard">
       <thead>
         <tr>
           <th>Mã vật chứa</th>
@@ -46,13 +64,13 @@
       <tbody>
         <% if (!items || items.length === 0) { %>
           <tr>
-            <td colspan="8" class="empty-cell">Không có dòng chi tiết.</td>
+            <td colspan="8" class="empty-cell kv-form-help kv-text-muted">Không có dòng chi tiết.</td>
           </tr>
         <% } %>
         <% (items || []).forEach(function(line) { %>
           <tr>
             <td><%= line.ma_vat_chua || '---' %></td>
-            <td><%= line.ten_vat_chua || '---' %></td>
+            <td class="kv-object-name"><%= line.ten_vat_chua || '---' %></td>
             <td class="text-right"><%= Number(line.so_luong || 0).toLocaleString('vi-VN') %></td>
             <td class="text-right"><%= Number(line.gia_von || 0) ? Number(line.gia_von).toLocaleString('vi-VN') : '—' %></td>
             <td class="text-right"><%= Number(line.thanh_tien || 0).toLocaleString('vi-VN') %> VNĐ</td>
@@ -64,4 +82,15 @@
       </tbody>
     </table>
   </div>
+  <% if (locals.can_manage_import) { %>
+    <div class="page-actions modal-footer">
+      <button type="button" class="btn btn-light kv-button-text" data-vc-import-edit data-vc-import-id="<%= locals.document_id %>">Sửa phiếu nhập</button>
+      <% if (locals.remaining_amount > 0) { %>
+        <button type="button" class="btn btn-primary kv-button-text" data-vc-import-pay data-vc-import-id="<%= locals.document_id %>">Thanh toán</button>
+      <% } %>
+      <% (items || []).forEach(function(line) { %>
+        <button type="button" class="btn btn-light kv-button-text" data-vc-import-return data-vc-import-id="<%= locals.document_id %>" data-vc-id="<%= line.vat_chua_id %>" data-vc-import-code="<%= ma_chung_tu %>" data-vc-import-qty="<%= Number(line.so_luong || 0) %>" data-vc-import-price="<%= Number(line.gia_von || 0) %>">Trả vật chứa<%= items.length > 1 ? ': ' + (line.ten_vat_chua || line.ma_vat_chua || '') : '' %></button>
+      <% }) %>
+    </div>
+  <% } %>
 </div>

@@ -274,7 +274,7 @@ function applyWorksheetFormat(worksheet, numericKeys) {
             if (!col || !col.number) return;
             const cell = row.getCell(col.number);
             if (cell.value !== '' && cell.value != null) {
-                cell.numFmt = '#,##0';
+                cell.numFmt = key === 'ton_kho' && !Number.isInteger(cell.value) ? '#,##0.###############' : '#,##0';
             }
         });
     });
@@ -318,13 +318,17 @@ async function buildSupplierHangHoaExportPack(supplier, storeId) {
         return { workbook, filename: 'ncc-' + safeMa + '-danh-sach-hang-hoa.xlsx' };
     }
 
-    const products = await HangHoa.find({ _id: { $in: productIds } })
+    const productQuery = HangHoa.find({ _id: { $in: productIds } })
         .populate({ path: 'nhom_hang_id', select: 'ten_nhom_hang ma_nhom_hang' })
         .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi ma_don_vi' })
-        .populate({ path: 'thuong_hieu_id', select: 'ten_thuong_hieu' })
         .populate({ path: 'nha_cung_cap_id', select: 'ten_ncc ma_ncc' })
-        .sort({ ma_hang: 1, ten_hang: 1 })
-        .lean();
+        .sort({ ma_hang: 1, ten_hang: 1 });
+    // Some deployed schemas retain the optional ref after its catalog model
+    // was removed. Mongoose also resolves the model for explicit null refs.
+    if (HangHoa.db && HangHoa.db.models.ThuongHieu) {
+        productQuery.populate({ path: 'thuong_hieu_id', select: 'ten_thuong_hieu' });
+    }
+    const products = await productQuery.lean();
 
     const inventoryRows = await TonKho.aggregate([
         { $match: { hang_hoa_id: { $in: productIds } } },
