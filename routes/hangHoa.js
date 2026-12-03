@@ -46,9 +46,12 @@ router.post('/groups/add', checkRole(['super_admin', 'admin']), hangHoaControlle
 router.post('/groups/:groupId/update', checkRole(['super_admin', 'admin']), hangHoaController.updateGroup);
 router.post('/groups/:groupId/delete', checkRole(['super_admin', 'admin']), hangHoaController.removeGroup);
 router.post('/groups/:groupId/reactivate', checkRole(['super_admin', 'admin']), hangHoaController.reactivateGroup);
-router.post('/units/add', hangHoaController.addUnit);
-router.post('/units/:unitId/update', hangHoaController.updateUnit);
-router.post('/units/:unitId/delete', hangHoaController.removeUnit);
+router.get('/units/:unitId/deletion-preview', checkRole(['super_admin', 'admin']), hangHoaController.unitDeletionPreview);
+router.post('/units/add', checkRole(['super_admin', 'admin']), hangHoaController.addUnit);
+router.post('/units/:unitId/update', checkRole(['super_admin', 'admin']), hangHoaController.updateUnit);
+router.post('/units/:unitId/deactivate', checkRole(['super_admin', 'admin']), hangHoaController.deactivateUnit);
+router.post('/units/:unitId/reactivate', checkRole(['super_admin', 'admin']), hangHoaController.reactivateUnit);
+router.post('/units/:unitId/delete', checkRole(['super_admin', 'admin']), hangHoaController.removeUnit);
 router.post('/export-excel', hangHoaController.exportExcel);
 router.get('/:id', hangHoaController.redirectDetail);
 

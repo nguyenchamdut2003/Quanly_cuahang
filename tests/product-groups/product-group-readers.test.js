@@ -58,8 +58,10 @@ const productModel = {
 const emptyModel = { find: () => query([]), findById: () => query(null), create: deniedWrite, updateOne: deniedWrite, deleteOne: deniedWrite };
 const groupLifecycle = { async loadProductGroups(options) {
     calls.groups.push({ source: 'management', ...options });
-    return clone(groups.filter(group => (!group.cua_hang_id || ref(group.cua_hang_id) === ref(options.storeId))
+    const result = clone(groups.filter(group => (!group.cua_hang_id || ref(group.cua_hang_id) === ref(options.storeId))
         && (options.includeInactive || group.trang_thai === 'active')));
+    if (!options.withUsage) result.forEach(group => delete group.usage);
+    return result;
 } };
 function load(relative, dependencies) {
     const module = { exports: {} };
@@ -118,7 +120,8 @@ async function main() {
         assert.equal(res.locals.products[0].trang_thai, 'active');
         assert.equal(res.locals.products[0].gia_von, 12000);
         assert.equal(res.locals.filter.groupId, id(12));
-        assert.equal(res.locals.groups.find(group => group._id === id(12)).usage.products, 3);
+        assert.equal(res.locals.groups.find(group => group._id === id(12)).usage, undefined);
+        assert.equal(res.locals.filterOptionsDeferred, stockFrom === undefined);
         assert.equal(res.locals.canManageProductGroups, true);
     }
     const sharedRes = response();
@@ -132,19 +135,25 @@ async function main() {
     const optionsRes = response();
     await list.filterOptions(request, optionsRes, next);
     assert.deepEqual(Array.from(optionsRes.body.groups, group => group._id), [id(11)]);
-    assert.equal(optionsRes.body.managementGroups.find(group => group._id === id(12)).usage.products, 3);
+    assert.equal(optionsRes.body.managementGroups.find(group => group._id === id(12)).usage, undefined);
     assert.equal(optionsRes.body.managementGroups.find(group => group._id === id(13)).trang_thai, 'inactive');
     assert.equal(optionsRes.body.managementGroups.some(group => group._id === id(14)), false);
 
+    const beforeGroups = calls.groups.length;
+    const deferredRes = response();
+    await list.filterOptions({ ...request, query: { includeGroups: '0' } }, deferredRes, next);
+    assert.equal(calls.groups.length, beforeGroups, 'Already-seeded groups must not be loaded twice');
+    assert.equal(deferredRes.body.managementGroups, undefined);
     const detail = load('controllers/hanghoacontroller/services/productDetail.service.js', {
         '../helpers/common.helper': common, '../../../utils/productPermission': permission,
-        '../../../services/productLifecycle.service': { inspectProductUsage: async () => ({ action: 'deactivate', product: {} }) }
+        '../../../services/productLifecycle.service': { inspectProductUsage: async () => { throw new Error('Detail must not inspect deletion conditions'); } }
     });
     const detailRes = response();
     await detail.apiProductDetail({ ...request, params: { id: id(21) } }, detailRes, next);
     assert.equal(detailRes.locals.item.nhom_hang_ten, 'Nhóm cũ còn hàng');
     assert.equal(detailRes.locals.item.nhom_hang_id, id(12));
     assert.equal(detailRes.locals.item.ton_kho, 7);
+    assert.equal(detailRes.locals.item.lifecycle.action, 'pending');
     assert.equal(detailRes.locals.item.trang_thai, 'active');
 
     const fullDetailReader = actualHelper('loadProductDetailById', 'module.exports =', common);
@@ -167,7 +176,8 @@ async function main() {
     assert.equal(priceRes.locals.filter.groupId, id(12));
     assert.equal(calls.writes, 0);
     assert.equal(JSON.stringify({ groups, products }), original, 'Reader paths must not rewrite products, group links, state or prices');
-    assert.ok(calls.groups.every(call => call.includeInactive === true && call.withUsage === true && call.storeId === storeId));
+    assert.ok(calls.groups.every(call => call.includeInactive === true && call.storeId === storeId));
+    assert.equal(calls.groups.filter(call => call.withUsage === true).length, 1, 'Only explicit legacy management read can request usage');
     console.log('PASS product group readers: active-only choices, all-state management/counts, private/shared historical filtering, paged/stock-filter lists, basic/full detail and price setup retain inactive names, read-only history, no product/group/price writes; memory only.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

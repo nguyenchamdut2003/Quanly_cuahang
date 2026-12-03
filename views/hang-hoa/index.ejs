@@ -77,13 +77,13 @@
                       </button>
                       <div class="page-actions page-actions--sm">
                         <button class="btn btn-primary btn-sm kv-button-text" type="button" id="productGroupModalAddBtn" title="Thêm nhóm hàng" <%= productGroupManagementAllowed ? '' : 'disabled' %>>Thêm</button>
-                        <button class="btn btn-light btn-sm kv-button-text" type="button" id="productGroupManageBtn" <%= productGroupManagementAllowed ? '' : 'disabled' %>>Quản lý</button>
                       </div>
                     </div>
                     <input type="hidden" name="nhom_hang_id" id="productFormGroupValue" value="">
                     <div class="group-manage-dropdown" id="productFormGroupDropdown"></div>
                   </div>
                   <p class="kv-form-help" id="productFormGroupHint" role="status" hidden></p>
+                  <p class="kv-form-help product-group-status" id="productFormGroupStatus" role="status" hidden></p>
                 </div>
                 <div class="kv-form-group">
                   <span class="kv-form-label">Đơn vị tính</span>
@@ -93,11 +93,12 @@
                         <span id="productFormUnitLabel">Chọn đơn vị tính</span>
                         <span>▾</span>
                       </button>
-                      <button class="btn btn-primary btn-sm kv-button-text" type="button" id="unitTypeAddBtn" title="Thêm đơn vị tính">Thêm</button>
+                      <button class="btn btn-primary btn-sm kv-button-text" type="button" id="unitTypeAddBtn" title="Thêm đơn vị tính" <%= productGroupManagementAllowed ? '' : 'disabled' %>>Thêm</button>
                     </div>
                     <input type="hidden" name="don_vi_tinh_id" id="productFormUnitValue" value="">
                     <div class="group-manage-dropdown" id="productFormUnitDropdown"></div>
                   </div>
+                  <p class="kv-form-help product-group-status" id="productFormUnitFeedback" role="status" hidden></p>
                 </div>
                 <div class="kv-form-group">
                   <span class="kv-form-label">Nhà cung cấp</span>
@@ -202,7 +203,7 @@
           </div>
           <div class="customer-toolbar-actions kv-list-actions">
             <button class="btn btn-primary kv-button-text" type="button" id="openAddProductModal">+ Tạo mới</button>
-            <button class="btn btn-danger kv-button-text" type="button" form="bulkDeleteProductsForm" id="openProductTrashModal" <%= productManagementAllowed ? '' : 'disabled' %>>Xóa / Ngừng kinh doanh đã chọn</button>
+            <button class="btn btn-danger kv-button-text" type="button" form="bulkDeleteProductsForm" id="openProductTrashModal" <%= productManagementAllowed ? '' : 'disabled' %>>Xóa</button>
             <button class="btn btn-light kv-button-text" type="button" id="openExportColsModal">Xuất file</button>
             <a class="btn btn-light kv-button-text" href="/hang-hoa/phan-bo">+ Phân bổ</a>
           </div>
@@ -239,14 +240,12 @@
                 <% (groups || []).forEach(function(group) { %>
                   <div class="group-manage-item <%= filter.groupId === String(group._id) ? 'is-active' : '' %>" data-id="<%= group._id %>" data-value="<%= group._id %>" data-name="<%= group.ten_nhom_hang || '---' %>" data-desc="<%= group.mo_ta || '' %>">
                     <button class="group-manage-option kv-button-text" type="button"><%= group.ten_nhom_hang || '---' %></button>
-                    <div class="group-manage-actions">
-                      <button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>
-                      <button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>
-                    </div>
+
                   </div>
                 <% }) %>
               </div>
             </div>
+            <p class="kv-form-help product-group-status" id="productGroupFilterStatus" role="status" hidden></p>
           </section>
 
           <section class="customer-filter-section">
@@ -333,9 +332,9 @@
     </main>
 
   <div id="productTrashModalOverlay" class="product-trash-overlay" aria-hidden="true">
-    <div class="product-trash-modal" role="dialog" aria-modal="true" aria-labelledby="productTrashModalTitle">
-      <div class="product-trash-head">
-        <h3 class="kv-modal-title" id="productTrashModalTitle">Xóa / Ngừng kinh doanh hàng hóa</h3>
+    <div class="product-trash-modal kv-delete-preview-card" role="dialog" aria-modal="true" aria-labelledby="productTrashModalTitle">
+      <div class="product-trash-head kv-delete-preview-head">
+        <h3 class="kv-modal-title" id="productTrashModalTitle">Xóa hàng hóa</h3>
         <button type="button" form="bulkDeleteProductsForm" class="product-trash-close" id="productTrashModalClose" aria-label="Đóng">&times;</button>
       </div>
       <div class="product-trash-body">
@@ -357,7 +356,7 @@
           <tbody id="productTrashImpactRows"></tbody>
         </table>
       </div>
-      <div class="product-trash-foot">
+      <div class="product-trash-foot kv-delete-preview-foot">
         <button type="button" form="bulkDeleteProductsForm" class="btn btn-light kv-button-text" id="productTrashCancel">Bỏ qua</button>
         <button type="button" form="bulkDeleteProductsForm" class="btn btn-danger kv-button-text" id="productTrashConfirm" disabled>Xác nhận xử lý</button>
       </div>
@@ -436,7 +435,6 @@
       </div>
       <div class="group-modal-body product-trash-body">
         <p class="kv-body-text" id="productGroupFeedback" role="status" aria-live="polite" hidden></p>
-        <div id="productGroupManagementList"></div>
         <label class="kv-form-group">
           <span class="kv-form-label">Tên nhóm</span>
           <input class="kv-form-control kv-form-control--normal" id="productGroupNameInput" type="text" placeholder="Nhập tên nhóm">
@@ -451,19 +449,6 @@
         <button class="btn btn-primary btn-sm kv-button-text" type="button" id="productGroupModalSubmit">Lưu</button>
       </div>
     </div>
-  <div id="productGroupConfirmOverlay" class="group-modal-overlay">
-    <div class="group-modal product-trash-modal" role="dialog" aria-modal="true" aria-labelledby="productGroupConfirmTitle">
-      <div class="group-modal-header">
-        <h3 class="kv-modal-title" id="productGroupConfirmTitle">Xác nhận xử lý nhóm hàng</h3>
-        <button class="group-modal-close" type="button" id="productGroupConfirmClose" aria-label="Đóng">×</button>
-      </div>
-      <div class="group-modal-body product-trash-body"><p class="kv-body-text" id="productGroupConfirmMessage"></p></div>
-      <div class="page-actions group-modal-footer">
-        <button class="btn btn-light btn-sm kv-button-text" type="button" id="productGroupConfirmCancel">Bỏ qua</button>
-        <button class="btn btn-danger btn-sm kv-button-text" type="button" id="productGroupConfirmSubmit">Xác nhận</button>
-      </div>
-    </div>
-  </div>
   </div>
   <div id="unitTypeModalOverlay" class="group-modal-overlay">
     <div class="group-modal">
@@ -480,6 +465,7 @@
           <span class="kv-form-label">Mã đơn vị (không bắt buộc)</span>
           <input class="kv-form-control kv-form-control--normal" id="unitTypeCodeInput" type="text" placeholder="Ví dụ: DVT001">
         </label>
+        <p class="kv-form-help product-group-status" id="unitModalFeedback" role="status" hidden></p>
       </div>
       <div class="page-actions group-modal-footer">
         <button class="btn btn-light btn-sm kv-button-text" type="button" id="unitTypeModalCancel">Bỏ qua</button>
@@ -490,7 +476,7 @@
   </div>
   <%- include('../partials/global-loading') %>
   <script id="productGroupsSeed" type="application/json"><%- JSON.stringify(productGroupManagementRows).replace(/</g, '\\u003c') %></script>
-  <script id="unitTypesSeed" type="application/json"><%- JSON.stringify(units || []) %></script>
+  <script id="unitTypesSeed" type="application/json"><%- JSON.stringify(units || []).replace(/</g, '\\u003c') %></script>
   <script src="/javascripts/global-loading.js"></script>
   <script src="/js/kv-inline-detail.js"></script>
   <script src="/javascripts/phan-loai-hang.js"></script>
@@ -516,10 +502,14 @@
             var metrics = data.metrics || {};
             rows.forEach(function(row) {
               var id = row.getAttribute('data-kv-detail-id') || '';
-              var metric = metrics[id] || {};
+              var metric = metrics[id];
               var costCell = row.querySelector('[data-product-metric="gia_von_trung_binh"]');
               var saleCell = row.querySelector('[data-product-metric="gia_ban_trung_binh"]');
               var stockCell = row.querySelector('[data-product-metric="ton_kho"]');
+              if (!metric) {
+                row.querySelectorAll('[data-product-metric]').forEach(function(cell) { cell.textContent = '---'; });
+                return;
+              }
               if (costCell) costCell.textContent = productMoney(metric.gia_von_trung_binh);
               if (saleCell) saleCell.textContent = metric.gia_ban_trung_binh == null ? '---' : productMoney(metric.gia_ban_trung_binh);
               if (stockCell) stockCell.textContent = productMoney(metric.ton_kho);
@@ -548,9 +538,15 @@
       function loadProductLazyPane(pane, url, force) {
         if (!pane || !url) return Promise.resolve();
         if (!force && pane.getAttribute('data-lazy-loaded') === '1') return Promise.resolve();
+        if (pane._productTabRequest && pane._productTabUrl === url) return pane._productTabRequest;
+        var serial = (pane._productTabSerial || 0) + 1;
+        pane._productTabSerial = serial;
+        pane._productTabUrl = url;
+        pane.removeAttribute('data-lazy-loaded');
         pane.innerHTML = '<div class="empty-cell kv-body-text kv-text-muted">Đang tải dữ liệu...</div>';
-        return fetchProductTabHtml(url)
+        pane._productTabRequest = fetchProductTabHtml(url)
           .then(function(html) {
+            if (!pane.isConnected || pane._productTabSerial !== serial) return;
             pane.innerHTML = html;
             pane.setAttribute('data-lazy-loaded', '1');
             if (window.kvInlineBindDetailTabs) {
@@ -558,8 +554,13 @@
             }
           })
           .catch(function(error) {
-            pane.innerHTML = '<div class="empty-cell kv-body-text kv-text-muted">' + (error.message || 'Không tải được dữ liệu tab.') + '</div>';
+            if (!pane.isConnected || pane._productTabSerial !== serial) return;
+            pane.innerHTML = '<div class="empty-cell kv-body-text kv-text-muted"></div>';
+            pane.firstElementChild.textContent = error.message || 'Không tải được dữ liệu tab.';
+          }).finally(function() {
+            if (pane._productTabSerial === serial) pane._productTabRequest = null;
           });
+        return pane._productTabRequest;
       }
       function bindProductInlinePanel(rootEl) {
         var root = rootEl.querySelector('.product-detail') || rootEl;
@@ -740,7 +741,7 @@
         editingProduct = product || null;
         var status = productCreateForm && productCreateForm.querySelector('[name="trang_thai"]');
         var inactiveOption = status && status.querySelector('option[value="inactive"]');
-        var blocked = product && product.trang_thai !== 'inactive' && (!product.lifecycle || ['delete', 'deactivate'].indexOf(product.lifecycle.action) < 0);
+        var blocked = product && product.trang_thai !== 'inactive' && (!product.lifecycle || ['pending', 'delete', 'deactivate'].indexOf(product.lifecycle.action) < 0);
         if (status) status.disabled = !productManagementAllowed;
         if (inactiveOption) inactiveOption.disabled = !!blocked;
         if (productStatusLifecycleHint) productStatusLifecycleHint.textContent = !productManagementAllowed ? 'Bạn không có quyền thay đổi trạng thái kinh doanh hàng hóa.' : blocked
@@ -779,6 +780,7 @@
           input.value = formatProductNum(value == null ? 0 : value);
           return;
         }
+        if (name === 'nha_cung_cap_id') input.setAttribute('data-selected-value', value == null ? '' : productGroupId(value));
         input.value = value == null ? '' : String(value);
       }
 
@@ -796,6 +798,7 @@
         if (productCreateForm) {
           productCreateForm.setAttribute('action', '/hang-hoa/add');
           productCreateForm.reset();
+          setProductFormValue('nha_cung_cap_id', '');
           setProductStatusLifecycle(null);
           formatAllProductVNFields();
         }
@@ -862,6 +865,19 @@
       initProductVNInputs();
       if (productCreateForm) {
         productCreateForm.addEventListener('submit', async function(event) {
+          if (!productOptionsReady) {
+            event.preventDefault();
+            loadProductFilterOptions();
+            alert('Danh mục nhà cung cấp và đơn vị tính chưa tải xong. Vui lòng thử lưu lại sau khi tải xong.');
+            return;
+          }
+          var selectedUnitId = productFormUnitValue ? productFormUnitValue.value : '';
+          var previousUnitId = editingProduct ? productGroupId(editingProduct.don_vi_tinh_id) : '';
+          if (selectedUnitId && selectedUnitId !== previousUnitId && !(unitTypes || []).some(function(u) { return productGroupId(u._id) === selectedUnitId && u.trang_thai !== 'inactive'; })) {
+            event.preventDefault();
+            showUnitFeedback('Vui lòng chọn đơn vị tính đang hoạt động trước khi lưu.', true);
+            return;
+          }
           var chosenGroupId = productFormGroupValue ? productFormGroupValue.value : '';
           var originalGroupId = editingProduct ? productGroupId(editingProduct.nhom_hang_id) : '';
           if (chosenGroupId && chosenGroupId !== originalGroupId && !productGroupAssignmentValidated) {
@@ -893,17 +909,20 @@
             if (productModalSubmitBtn) productModalSubmitBtn.disabled = true;
             try {
               if (status.value === 'inactive') {
-                var inspectionResponse = await fetch('/hang-hoa/deletion-preview', {
+                var checked = await window.KvDeleteConfirm.check(async function() {
+                  var inspectionResponse = await fetch('/hang-hoa/deletion-preview', {
                   method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                   body: JSON.stringify({ ids: [editingProduct._id] })
                 });
-                var inspection = await inspectionResponse.json();
+                return { response: inspectionResponse, payload: await inspectionResponse.json() };
+                });
+                var inspectionResponse = checked.response, inspection = checked.payload;
                 var decision = inspection.items && inspection.items[0];
                 if (!inspectionResponse.ok || !inspection.success || !decision || ['delete', 'deactivate'].indexOf(decision.action) < 0) {
                   throw new Error(productLifecycleReasonText(decision) || inspection.message || 'Hàng hóa chưa đủ điều kiện ngừng kinh doanh.');
                 }
-                if (!window.confirm('Bạn muốn ngừng kinh doanh hàng hóa này? Tồn kho và lịch sử chứng từ được giữ nguyên để tra cứu.')) return;
-              } else if (!window.confirm('Bạn muốn kích hoạt lại hàng hóa này để tiếp tục kinh doanh?')) return;
+                if (!(await window.KvDeleteConfirm.ask('Bạn muốn ngừng kinh doanh hàng hóa này? Tồn kho và lịch sử chứng từ được giữ nguyên để tra cứu.', { confirmLabel: 'Ngừng kinh doanh' }))) return;
+              } else if (!await window.KvConfirm.ask('Bạn muốn kích hoạt lại hàng hóa này để tiếp tục kinh doanh?', { title: 'Xác nhận kích hoạt lại', confirmLabel: 'Kích hoạt lại' })) return;
               HTMLFormElement.prototype.submit.call(productCreateForm);
             } catch (error) {
               if (productStatusLifecycleHint) productStatusLifecycleHint.textContent = error.message || 'Không thể kiểm tra điều kiện ngừng kinh doanh.';
@@ -954,7 +973,10 @@
           }
         }
         if (typeof refreshProductFormUnit === 'function') {
-          refreshProductFormUnit(product.don_vi_tinh_id || '');
+          var copyUnitId = productGroupId(product.don_vi_tinh_id);
+          var copyUnitAllowed = (unitTypes || []).some(function(u) { return productGroupId(u._id) === copyUnitId && u.trang_thai !== 'inactive'; });
+          refreshProductFormUnit(copyUnitAllowed ? copyUnitId : '');
+          if (copyUnitId && !copyUnitAllowed) showUnitFeedback('Đơn vị tính của hàng hóa gốc không còn khả dụng. Vui lòng chọn đơn vị tính đang hoạt động.', true);
         }
         toggleInitialLotFields();
         updateHsdPreview();
@@ -1109,12 +1131,15 @@
         if (productTrashConfirm) { productTrashConfirm.disabled = true; productTrashConfirm.textContent = 'Xác nhận xử lý'; }
         if (productTrashCancel) productTrashCancel.textContent = 'Bỏ qua';
         try {
-          var response = await fetch('/hang-hoa/deletion-preview', {
+          var checked = await window.KvDeleteConfirm.check(async function() {
+            var response = await fetch('/hang-hoa/deletion-preview', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify({ ids: pendingProductTrashIds })
           });
-          var payload = await response.json();
+          return { response: response, payload: await response.json() };
+          });
+          var response = checked.response, payload = checked.payload;
           if (requestNumber !== productLifecycleRequest) return;
           if (!response.ok || !payload.success) throw new Error(payload.message || 'Không thể kiểm tra điều kiện xử lý hàng hóa.');
           renderProductTrashPreview(payload, false);
@@ -1211,25 +1236,40 @@
       var activeProductGroupItem = null;
       var productGroupCanManage = <%- JSON.stringify(productGroupManagementAllowed) %>;
       var productGroupBusy = false;
-      var productGroupPreviewRequest = 0;
       var productGroupAssignmentValidated = false;
       var productFormGroupHint = document.getElementById('productFormGroupHint');
-      var productGroupManagementList = document.getElementById('productGroupManagementList');
       var productGroupFeedback = document.getElementById('productGroupFeedback');
-      var productGroupConfirmOverlay = document.getElementById('productGroupConfirmOverlay');
-      var productGroupConfirmMessage = document.getElementById('productGroupConfirmMessage');
-      var productGroupConfirmSubmit = document.getElementById('productGroupConfirmSubmit');
-      var pendingProductGroupAction = null;
+      var productGroupStatusNodes = [document.getElementById('productFormGroupStatus'), document.getElementById('productGroupFilterStatus')];
+      var productGroupRefreshVersion = 0;
       function productGroupId(value) { return String(value && value._id || value || ''); }
       function showProductGroupFeedback(message, error) {
-        if (!productGroupFeedback) return;
-        productGroupFeedback.textContent = message || '';
-        productGroupFeedback.hidden = !message;
-        productGroupFeedback.setAttribute('role', error ? 'alert' : 'status');
+        [productGroupFeedback].concat(productGroupStatusNodes).forEach(function(node) {
+          if (!node) return;
+          node.textContent = message || '';
+          node.hidden = !message;
+          node.setAttribute('role', error ? 'alert' : 'status');
+          node.classList.toggle('is-error', !!error);
+        });
+      }
+
+      function productGroupActionButton(action, label, path, disabled) {
+        return '<button class="product-group-icon product-group-icon--' + action + '" type="button" data-product-group-action="' + action + '" title="' + label + '" aria-label="' + label + '"' + (disabled ? ' disabled' : '') + '>' +
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg></button>';
+      }
+
+      function productGroupActionIcons(group, isForm) {
+        if (!productGroupCanManage) return '';
+        var inactive = group.trang_thai === 'inactive';
+        var usage = group.usage || {};
+        var total = group.usage ? Number(usage.total == null ? usage.products || 0 : usage.total) : null;
+        var icons = productGroupActionButton('edit', 'Sửa nhóm hàng', '<path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15l-1 5Z"/>', productGroupBusy);
+        if (!inactive || total === null || total === 0) icons += productGroupActionButton('delete', 'Xóa nhóm hàng', '<path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/>', productGroupBusy);
+        if (inactive && !isForm) icons += productGroupActionButton('reactivate', 'Kích hoạt lại nhóm hàng', '<path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V5m0 7h7"/>', productGroupBusy);
+        return '<div class="group-manage-actions product-group-actions">' + icons + '</div>';
       }
 
       function escapeManageAttr(value) {
-        return String(value || '').replace(/"/g, '&quot;');
+        return escapeProductTrashHtml(value);
       }
 
       function updateManageWidget(context) {
@@ -1333,7 +1373,7 @@
           rows.push(
             '<div class="group-manage-item ' + (isActive ? 'is-active' : '') + '" data-id="' + escapeProductTrashHtml(id) + '" data-value="' + escapeProductTrashHtml(id) + '" data-name="' + escapeProductTrashHtml(group.ten_nhom_hang) + '" data-desc="' + escapeProductTrashHtml(group.mo_ta) + '">' +
               '<button class="group-manage-option kv-button-text" type="button"' + (isForm && inactive ? ' disabled' : '') + '>' + escapeProductTrashHtml(group.ten_nhom_hang || '') + (inactive ? ' (Ngừng sử dụng)' : '') + '</button>' +
-              (!isForm && productGroupCanManage ? '<button class="btn btn-light btn-sm kv-button-text" type="button" data-group-manage="' + escapeProductTrashHtml(id) + '">Quản lý</button>' : '') +
+              productGroupActionIcons(group, isForm) +
             '</div>'
           );
         });
@@ -1346,8 +1386,20 @@
             context.dropdown.classList.remove('is-open');
           });
         });
-        context.dropdown.querySelectorAll('[data-group-manage]').forEach(function(button) {
-          button.addEventListener('click', function() { openProductGroupModal('manage'); });
+        context.dropdown.querySelectorAll('[data-product-group-action]').forEach(function(button) {
+          button.addEventListener('click', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (productGroupBusy || !productGroupCanManage) return;
+            var groupId = button.closest('.group-manage-item').getAttribute('data-id');
+            var group = (window.__productGroups || []).find(function(item) { return productGroupId(item._id) === groupId; });
+            if (!group) return;
+            var action = button.getAttribute('data-product-group-action');
+            context.dropdown.classList.remove('is-open');
+            if (action === 'edit') openProductGroupModal('edit', group);
+            else if (action === 'delete') previewProductGroupRemoval(groupId);
+            else if (action === 'reactivate') reactivateProductGroup(group);
+          });
         });
         var selectedGroup = allGroups.find(function(group) { return productGroupId(group._id) === String(selected); });
         if (context.valueEl) context.valueEl.value = selected == null ? emptyValue : selected;
@@ -1390,13 +1442,12 @@
           window.__productGroups = retained.concat(data.groups.filter(function(group) { return !retained.some(function(old) { return productGroupId(old._id) === productGroupId(group._id); }); }));
         }
         refreshAllProductGroups(selected || {});
-        renderProductGroupManagement();
       }
 
       async function fetchProductGroups(url, payload) {
         var response = await fetch(url, {
           method: payload === undefined ? 'GET' : 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-Kv-Lightweight': '1' },
           ...(payload === undefined ? {} : { body: new URLSearchParams(payload).toString() })
         });
         var data = await response.json();
@@ -1404,209 +1455,225 @@
         return data;
       }
 
-      async function refreshProductGroupData() {
-        var data = await fetchProductGroups('/hang-hoa/groups');
-        applyProductGroups(data);
-        return data;
+      var groupRefreshRequest = null;
+      var groupRefreshRequestVersion = -1;
+      function refreshProductGroupData() {
+        if (!productGroupCanManage || productGroupBusy) return Promise.resolve();
+        if (groupRefreshRequest && groupRefreshRequestVersion === productGroupRefreshVersion) return groupRefreshRequest;
+        var version = ++productGroupRefreshVersion;
+        groupRefreshRequestVersion = version;
+        groupRefreshRequest = fetchProductGroups('/hang-hoa/groups').then(function(data) {
+          if (version === productGroupRefreshVersion && !productGroupBusy) applyProductGroups(data);
+          return data;
+        }).finally(function() {
+          if (groupRefreshRequestVersion === version) groupRefreshRequest = null;
+        });
+        return groupRefreshRequest;
       }
 
       async function requestProductGroups(url, payload, selected) {
         if (productGroupBusy || !productGroupCanManage) return;
         productGroupBusy = true;
+        ++productGroupRefreshVersion;
         productGroupModalSubmit.disabled = true;
-        renderProductGroupManagement();
         try {
-          var data = await fetchProductGroups(url, payload);
+          var data = await window.KvDeleteConfirm.check(function() { return fetchProductGroups(url, payload); }, 'Đang cập nhật nhóm hàng...');
           var nextSelected = selected || {};
-          if (/\/groups\/add$/.test(url) && productGroupModalMode === 'add' && data.selectedId) nextSelected.form = data.selectedId;
-          if (data.action === 'delete' && pendingProductGroupAction && productGroupFilterValue && productGroupFilterValue.value === pendingProductGroupAction.groupId) nextSelected.filter = 'all';
+          if (/\/groups\/add$/.test(url) && data.selectedId) nextSelected.form = data.selectedId;
+          var removed = /\/groups\/([^/]+)\/delete$/.exec(url);
+          if (removed && data.action === 'delete') {
+            var removedId = decodeURIComponent(removed[1]);
+            if (productGroupFilterValue && productGroupFilterValue.value === removedId) nextSelected.filter = 'all';
+            if (productFormGroupValue && productFormGroupValue.value === removedId) nextSelected.form = '';
+          }
           applyProductGroups(data, nextSelected);
+          productGroupModalOverlay.classList.remove('is-open');
           showProductGroupFeedback(data.message || 'Đã cập nhật nhóm hàng.');
-          if (productGroupModalMode !== 'manage') setProductGroupFormMode('add');
-          closeProductGroupConfirmation(true);
           return data;
         } catch (error) { showProductGroupFeedback(error.message, true); }
         finally {
           productGroupBusy = false;
           productGroupModalSubmit.disabled = !productGroupCanManage;
-          renderProductGroupManagement();
+          refreshAllProductGroups();
         }
-      }
-
-      function renderProductGroupManagement() {
-        if (!productGroupManagementList) return;
-        productGroupManagementList.innerHTML = (window.__productGroups || []).map(function(group) {
-          var groupId = productGroupId(group._id), inactive = group.trang_thai === 'inactive';
-          var usage = group.usage || {}, count = Number(usage.products || 0), total = Number(usage.total == null ? count : usage.total);
-          var disabled = productGroupBusy || !productGroupCanManage ? ' disabled' : '';
-          var actions = '<button class="btn btn-light btn-sm kv-button-text" type="button" data-group-edit="' + escapeProductTrashHtml(groupId) + '"' + disabled + '>Sửa</button>';
-          if (inactive) actions += '<button class="btn btn-primary btn-sm kv-button-text" type="button" data-group-reactivate="' + escapeProductTrashHtml(groupId) + '"' + disabled + '>Kích hoạt lại</button>';
-          if (!inactive || total === 0) actions += '<form id="productGroupRemove_' + escapeProductTrashHtml(groupId) + '" method="post" action="/hang-hoa/groups/' + encodeURIComponent(groupId) + '/delete" hidden></form><button class="btn btn-danger btn-sm kv-button-text" type="button" form="productGroupRemove_' + escapeProductTrashHtml(groupId) + '" data-group-remove="' + escapeProductTrashHtml(groupId) + '"' + disabled + '>' + (total ? 'Ngừng sử dụng' : 'Xóa') + '</button>';
-          return '<div class="group-manage-item" data-group-id="' + escapeProductTrashHtml(groupId) + '"><div><div class="kv-body-text">' + escapeProductTrashHtml(group.ten_nhom_hang) + '</div><div class="kv-table-secondary">' + count + ' sản phẩm' + (Number(usage.other || 0) ? ' · ' + Number(usage.other) + ' dữ liệu phụ thuộc khác' : '') + '</div><div class="kv-table-secondary">' + (inactive ? 'Ngừng sử dụng' : 'Hoạt động') + '</div></div><div class="group-manage-actions page-actions page-actions--sm">' + actions + '</div></div>';
-        }).join('') || '<p class="kv-body-text kv-text-muted">Chưa có nhóm hàng.</p>';
-        productGroupManagementList.querySelectorAll('[data-group-edit]').forEach(function(button) { button.addEventListener('click', function() {
-          var group = (window.__productGroups || []).find(function(item) { return productGroupId(item._id) === button.getAttribute('data-group-edit'); });
-          setProductGroupFormMode('edit', group);
-        }); });
-        productGroupManagementList.querySelectorAll('[data-group-remove]').forEach(function(button) { button.addEventListener('click', function() { previewProductGroupRemoval(button.getAttribute('data-group-remove')); }); });
-        productGroupManagementList.querySelectorAll('[data-group-reactivate]').forEach(function(button) { button.addEventListener('click', function() {
-          productGroupPreviewRequest++;
-          var group = (window.__productGroups || []).find(function(item) { return productGroupId(item._id) === button.getAttribute('data-group-reactivate'); });
-          pendingProductGroupAction = { groupId: button.getAttribute('data-group-reactivate'), operation: 'reactivate' };
-          productGroupConfirmMessage.textContent = 'Kích hoạt lại nhóm hàng "' + group.ten_nhom_hang + '"? Các sản phẩm liên kết được giữ nguyên.';
-          productGroupConfirmSubmit.textContent = 'Kích hoạt lại';
-          productGroupConfirmSubmit.removeAttribute('form');
-          productGroupConfirmOverlay.classList.add('is-open');
-        }); });
-      }
-
-      function closeProductGroupConfirmation(force) {
-        if (productGroupBusy && force !== true) return;
-        productGroupPreviewRequest++;
-        productGroupConfirmOverlay.classList.remove('is-open');
-        pendingProductGroupAction = null;
       }
 
       async function previewProductGroupRemoval(groupId) {
         if (productGroupBusy || !productGroupCanManage) return;
-        var requestNumber = ++productGroupPreviewRequest;
-        pendingProductGroupAction = null;
+        productGroupBusy = true;
+        ++productGroupRefreshVersion;
+        var approved = false;
         try {
-          var response = await fetchProductGroups('/hang-hoa/groups/' + encodeURIComponent(groupId) + '/deletion-preview');
-          if (requestNumber !== productGroupPreviewRequest) return;
+          var response = await window.KvDeleteConfirm.check(function() { return fetchProductGroups('/hang-hoa/groups/' + encodeURIComponent(groupId) + '/deletion-preview'); }, 'Đang kiểm tra dữ liệu liên quan đến nhóm hàng...');
           var inspection = response.inspection || response.data;
-          if (!inspection || ['delete', 'deactivate'].indexOf(inspection.action) < 0) throw new Error('Chưa kiểm tra được điều kiện xử lý nhóm. Vui lòng tải lại.');
+          if (!inspection || ['delete', 'deactivate'].indexOf(inspection.action) < 0) throw new Error(inspection && inspection.message || 'Chưa kiểm tra được điều kiện xử lý nhóm. Vui lòng tải lại.');
           var count = Number(inspection.usage && inspection.usage.products || 0);
           var name = inspection.ten_nhom_hang || inspection.name || '';
-          pendingProductGroupAction = { groupId: groupId, operation: 'delete' };
-          productGroupConfirmMessage.textContent = inspection.action === 'delete'
+          var message = inspection.action === 'delete'
             ? 'Bạn có chắc muốn xóa vĩnh viễn nhóm "' + name + '"? Thao tác này không thể hoàn tác.'
             : count ? 'Nhóm "' + name + '" đang được ' + count + ' sản phẩm sử dụng. Hệ thống sẽ ngừng sử dụng nhóm này nhưng giữ nguyên phân loại của các sản phẩm hiện có.'
             : inspection.message || 'Nhóm đang có dữ liệu phụ thuộc cần giữ. Hệ thống sẽ ngừng sử dụng nhóm và bảo toàn các dữ liệu liên quan.';
-          productGroupConfirmSubmit.textContent = inspection.action === 'delete' ? 'Xóa vĩnh viễn' : 'Ngừng sử dụng';
-          productGroupConfirmSubmit.setAttribute('form', 'productGroupRemove_' + groupId);
-          productGroupConfirmOverlay.classList.add('is-open');
-        } catch (error) { if (requestNumber === productGroupPreviewRequest) showProductGroupFeedback(error.message, true); }
+          approved = await window.KvDeleteConfirm.ask(message, { confirmLabel: inspection.action === 'delete' ? 'Xóa' : 'Ngừng sử dụng' });
+        } catch (error) { showProductGroupFeedback(error.message, true); }
+        finally { productGroupBusy = false; }
+        if (approved) await requestProductGroups('/hang-hoa/groups/' + encodeURIComponent(groupId) + '/delete', {}, {});
+      }
+
+      async function reactivateProductGroup(group) {
+        if (productGroupBusy || !productGroupCanManage) return;
+        productGroupBusy = true;
+        var approved = false;
+        try {
+          approved = await window.KvConfirm.ask('Kích hoạt lại nhóm hàng "' + group.ten_nhom_hang + '"? Các sản phẩm liên kết được giữ nguyên.', { title: 'Xác nhận kích hoạt lại', confirmLabel: 'Kích hoạt lại' });
+        } finally { productGroupBusy = false; }
+        if (approved) await requestProductGroups('/hang-hoa/groups/' + encodeURIComponent(productGroupId(group._id)) + '/reactivate', {}, {});
       }
 
       function setProductGroupFormMode(mode, group) {
         productGroupModalMode = mode;
         activeProductGroupItem = group || null;
-        productGroupModalTitle.textContent = mode === 'edit' ? 'Sửa nhóm hàng' : 'Quản lý nhóm hàng';
+        productGroupModalTitle.textContent = mode === 'edit' ? 'Sửa nhóm hàng' : 'Thêm nhóm hàng';
         if (productGroupNameInput) productGroupNameInput.value = group ? group.ten_nhom_hang || '' : '';
         if (productGroupDescInput) productGroupDescInput.value = group ? group.mo_ta || '' : '';
         productGroupModalSubmit.textContent = mode === 'edit' ? 'Lưu' : 'Thêm nhóm';
         productGroupModalSubmit.disabled = !productGroupCanManage || productGroupBusy;
       }
 
-      function openProductGroupModal(mode) {
-        if (!productGroupCanManage || !productGroupModalOverlay || !productGroupModalTitle) return;
-        setProductGroupFormMode(mode);
+      function openProductGroupModal(mode, group) {
+        if (productGroupBusy || !productGroupCanManage || !productGroupModalOverlay || !productGroupModalTitle) return;
+        setProductGroupFormMode(mode, group);
         showProductGroupFeedback('');
-        renderProductGroupManagement();
         productGroupModalOverlay.classList.add('is-open');
-        refreshProductGroupData().catch(function(error) { showProductGroupFeedback(error.message, true); });
+        if (productGroupNameInput) productGroupNameInput.focus();
       }
 
       function closeProductGroupModal() {
         if (!productGroupModalOverlay || productGroupBusy) return;
-        closeProductGroupConfirmation();
         productGroupModalOverlay.classList.remove('is-open');
       }
 
+      var unitBusy = false;
+      var unitMutationVersion = 0;
+      var unitManagementStoreId = <%- JSON.stringify(typeof unitManagementStoreId === 'undefined' ? '' : unitManagementStoreId) %>;
+      var unitSuperAdmin = <%- JSON.stringify(!!(user && user.vai_tro === 'super_admin')) %>;
+      var unitFeedback = document.getElementById('productFormUnitFeedback');
+      var unitModalFeedback = document.getElementById('unitModalFeedback');
+      function unitCanManage(unit) {
+        return productGroupCanManage && (unitSuperAdmin || (unitManagementStoreId && productGroupId(unit.cua_hang_id) === unitManagementStoreId));
+      }
+      function showUnitFeedback(message, error) {
+        [unitFeedback, unitModalFeedback].forEach(function(node) {
+          if (!node) return;
+          node.textContent = message || '';
+          node.hidden = !message;
+          node.classList.toggle('is-error', !!error);
+          node.setAttribute('role', error ? 'alert' : 'status');
+        });
+      }
+      function unitEscape(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
+          return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c];
+        });
+      }
+      function unitIcon(action, label, path) {
+        return productGroupActionButton(action, label, path, unitBusy).replace('data-product-group-action=', 'data-unit-action=');
+      }
       function renderProductUnitDropdown(context, selectedValue) {
         if (!context || !context.dropdown) return;
-        var emptyValue = context.emptyValue;
-        var emptyLabel = context.emptyLabel;
-        var selected = selectedValue == null ? (context.valueEl ? context.valueEl.value : emptyValue) : selectedValue;
-        var rows = [];
-        var isEmptyActive = String(selected || '') === String(emptyValue || '');
-        rows.push(
-          '<div class="group-manage-item ' + (isEmptyActive ? 'is-active' : '') + '" data-id="" data-value="' + escapeManageAttr(emptyValue) + '" data-name="' + escapeManageAttr(emptyLabel) + '" data-code="">' +
-            '<button class="group-manage-option kv-button-text" type="button">' + emptyLabel + '</button>' +
-          '</div>'
-        );
-        (unitTypes || []).forEach(function(unit) {
-          var id = String(unit._id || '');
-          var isActive = id === String(selected || '');
-          rows.push(
-            '<div class="group-manage-item ' + (isActive ? 'is-active' : '') + '" data-id="' + id + '" data-value="' + id + '" data-name="' + escapeManageAttr(unit.ten_don_vi) + '" data-code="' + escapeManageAttr(unit.ma_don_vi) + '">' +
-              '<button class="group-manage-option kv-button-text" type="button">' + (unit.ten_don_vi || '---') + '</button>' +
-              '<div class="group-manage-actions">' +
-                '<button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>' +
-                '<button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>' +
-              '</div>' +
-            '</div>'
-          );
+        var selected = productGroupId(selectedValue == null ? context.valueEl.value : selectedValue);
+        var previous = editingProduct ? productGroupId(editingProduct.don_vi_tinh_id) : '';
+        var units = unitTypes || [];
+        var rows = ['<div class="group-manage-item ' + (!selected ? 'is-active' : '') + '" data-id=""><button class="group-manage-option kv-button-text" type="button">Chọn đơn vị tính</button></div>'];
+        units.forEach(function(unit) {
+          var id = productGroupId(unit._id);
+          if (!id) return;
+          var inactive = unit.trang_thai === 'inactive';
+          if (inactive && !unitCanManage(unit) && id !== previous && id !== selected) return;
+          var selectable = !inactive || (id === previous && id === selected);
+          var actions = '';
+          if (unitCanManage(unit)) {
+            actions = unitIcon('edit', 'Sửa đơn vị tính', '<path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15l-1 5Z"/>');
+            actions += inactive
+              ? unitIcon('reactivate', 'Kích hoạt lại đơn vị tính', '<path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V5m0 7h7"/>')
+              : unitIcon('delete', 'Xóa (ngừng sử dụng) đơn vị tính', '<path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/>');
+            actions = '<div class="group-manage-actions product-group-actions">' + actions + '</div>';
+          }
+          rows.push('<div class="group-manage-item ' + (id === selected ? 'is-active ' : '') + (inactive ? 'unit-inactive' : '') + '" data-id="' + unitEscape(id) + '" data-name="' + unitEscape(unit.ten_don_vi) + '" data-code="' + unitEscape(unit.ma_don_vi) + '">' +
+            '<button class="group-manage-option kv-button-text" type="button"' + (!selectable ? ' disabled' : '') + '>' + unitEscape(unit.ten_don_vi || '---') + (inactive ? ' <span class="unit-inactive-label">(Ngừng sử dụng)</span>' : '') + '</button>' + actions + '</div>');
         });
         context.dropdown.innerHTML = rows.join('');
-        bindManageDropdown(context, {
-          onEdit: function(item) {
-            activeUnitTypeItem = item;
-            openUnitTypeModal('edit');
-          },
-          onDelete: function(item) {
-            var unitId = item.getAttribute('data-id') || '';
-            if (!unitId) {
-              alert('Vui lòng chọn đơn vị tính cần xóa.');
-              return;
-            }
-            if (!confirm('Bạn có chắc muốn xóa đơn vị tính này không?')) return;
-            var resetForm = productFormUnitValue && String(productFormUnitValue.value) === unitId;
-            requestUnitTypes('/hang-hoa/units/' + unitId + '/delete', {}, resetForm ? '' : undefined);
-          }
-        });
-        updateManageWidget(context);
-      }
-
-      function refreshProductFormUnit(selectedId) {
-        renderProductUnitDropdown(productFormUnitContext, selectedId == null ? '' : selectedId);
-      }
-
-      function requestUnitTypes(url, payload, selectedId, callback) {
-        var formBody = Object.keys(payload).map(function(key) {
-          return encodeURIComponent(key) + '=' + encodeURIComponent(payload[key]);
-        }).join('&');
-
-        fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-            'X-Requested-With': 'XMLHttpRequest',
-            'Accept': 'application/json'
-          },
-          body: formBody
-        })
-          .then(function(response) {
-            return response.json().catch(function() {
-              return { success: false, message: 'Server không trả về JSON hợp lệ.' };
-            });
-          })
-          .then(function(data) {
-            if (!data || !data.success) {
-              alert((data && data.message) || 'Không thể xử lý đơn vị tính.');
-              return;
-            }
-            var nextUnits = Array.isArray(data.units) ? data.units : unitTypes;
-            if ((!Array.isArray(data.units) || data.units.length === 0) && data.data && data.data._id) {
-              nextUnits = (nextUnits || []).filter(function(unit) {
-                return String(unit._id) !== String(data.data._id);
-              });
-              nextUnits.push(data.data);
-            }
-            unitTypes = nextUnits || [];
-            var nextSelected = selectedId != null
-              ? selectedId
-              : (data.selectedId || (data.data && data.data._id) || (productFormUnitValue ? productFormUnitValue.value : ''));
-            refreshProductFormUnit(nextSelected);
-            if (typeof callback === 'function') callback();
-          })
-          .catch(function(error) {
-            alert((error && error.message) || 'Có lỗi khi xử lý đơn vị tính.');
+        context.valueEl.value = selected;
+        var current = units.find(function(unit) { return productGroupId(unit._id) === selected; });
+        context.labelEl.textContent = current ? current.ten_don_vi + (current.trang_thai === 'inactive' ? ' (Ngừng sử dụng)' : '') : selected ? ((selected === previous && editingProduct.don_vi_tinh_ten) || 'Đơn vị tính không khả dụng') : context.emptyLabel;
+        context.dropdown.querySelectorAll('.group-manage-option').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            if (unitBusy || btn.disabled) return;
+            showUnitFeedback('');
+            renderProductUnitDropdown(context, btn.closest('.group-manage-item').dataset.id);
+            context.dropdown.classList.remove('is-open');
           });
+        });
+        context.dropdown.querySelectorAll('[data-unit-action]').forEach(function(btn) {
+          btn.addEventListener('click', function(event) {
+            event.preventDefault(); event.stopPropagation();
+            if (unitBusy) return;
+            var item = btn.closest('.group-manage-item');
+            var unit = units.find(function(u) { return productGroupId(u._id) === item.dataset.id; });
+            if (!unit || !unitCanManage(unit)) return;
+            context.dropdown.classList.remove('is-open');
+            if (btn.dataset.unitAction === 'edit') { activeUnitTypeItem = item; openUnitTypeModal('edit'); }
+            else changeUnitStatus(unit, btn.dataset.unitAction);
+          });
+        });
+      }
+      function refreshProductFormUnit(selectedId) {
+        renderProductUnitDropdown(productFormUnitContext, selectedId == null ? (productFormUnitValue ? productFormUnitValue.value : '') : selectedId);
+      }
+      async function fetchUnitTypes(url, payload) {
+        var response = await fetch(url, {
+          method: payload === undefined ? 'GET' : 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+          ...(payload === undefined ? {} : { body: new URLSearchParams(payload).toString() })
+        });
+        var data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Không thể xử lý đơn vị tính.');
+        return data;
+      }
+      async function requestUnitTypes(url, payload, selectedId, callback) {
+        if (unitBusy || !productGroupCanManage) return;
+        unitBusy = true; ++unitMutationVersion; unitTypeModalSubmit.disabled = true;
+        try {
+          var data = await window.KvDeleteConfirm.check(function() { return fetchUnitTypes(url, payload); }, 'Đang cập nhật đơn vị tính...');
+          if (Array.isArray(data.units)) unitTypes = data.units;
+          var next = /\/units\/add$/.test(url) ? data.selectedId : (selectedId == null ? productFormUnitValue.value : selectedId);
+          refreshProductFormUnit(next);
+          if (typeof callback === 'function') callback();
+          showUnitFeedback(data.message);
+        } catch (error) { showUnitFeedback(error.message, true); }
+        finally { unitBusy = false; unitTypeModalSubmit.disabled = false; refreshProductFormUnit(); }
+      }
+      async function changeUnitStatus(unit, action) {
+        if (unitBusy || !unitCanManage(unit)) return;
+        unitBusy = true;
+        var id = encodeURIComponent(productGroupId(unit._id));
+        var approved = false;
+        try {
+          if (action === 'delete') {
+            var result = await window.KvDeleteConfirm.check(function() { return fetchUnitTypes('/hang-hoa/units/' + id + '/deletion-preview'); }, 'Đang kiểm tra đơn vị tính và hàng hóa liên quan...');
+            var data = result.data;
+            if (!data || data.action !== 'deactivate') throw new Error('Không kiểm tra được đơn vị tính.');
+            approved = await window.KvDeleteConfirm.ask('Đơn vị tính "' + data.ten_don_vi + '" đang được ' + Number(data.products || 0) + ' hàng hóa tham chiếu. Hệ thống chỉ ngừng sử dụng, không xóa vĩnh viễn hoặc thay đổi đơn vị của hàng hóa và chứng từ cũ. Bạn có muốn tiếp tục?', { confirmLabel: 'Ngừng sử dụng' });
+          } else {
+            approved = await window.KvConfirm.ask('Kích hoạt lại đơn vị tính "' + unit.ten_don_vi + '"?', { title: 'Xác nhận kích hoạt lại', confirmLabel: 'Kích hoạt lại' });
+          }
+        } catch (error) { showUnitFeedback(error.message, true); }
+        finally { unitBusy = false; }
+        if (approved) await requestUnitTypes('/hang-hoa/units/' + id + (action === 'delete' ? '/deactivate' : '/reactivate'), {}, undefined);
       }
 
       function openUnitTypeModal(mode) {
+        if (unitBusy || !productGroupCanManage) return;
+        showUnitFeedback('');
         unitTypeModalMode = mode;
         if (!unitTypeModalOverlay || !unitTypeModalTitle) return;
         if (mode === 'add') {
@@ -1643,9 +1710,10 @@
       if (unitTypeModalCancel) unitTypeModalCancel.addEventListener('click', closeUnitTypeModal);
 
       if (unitTypeModalSubmit) {
-        unitTypeModalSubmit.addEventListener('click', function() {
+        unitTypeModalSubmit.addEventListener('click', async function() {
+          if (unitBusy || !productGroupCanManage) return;
           if (!unitTypeNameInput || !unitTypeNameInput.value.trim()) {
-            alert('Vui lòng nhập tên đơn vị tính.');
+            showUnitFeedback('Vui lòng nhập tên đơn vị tính.', true);
             return;
           }
           if (unitTypeModalMode === 'add') {
@@ -1659,12 +1727,13 @@
           }
           var unitId = activeUnitTypeItem ? (activeUnitTypeItem.getAttribute('data-id') || '') : '';
           if (!unitId) {
-            alert('Vui lòng chọn đơn vị tính cần sửa.');
+            showUnitFeedback('Vui lòng chọn đơn vị tính cần sửa.', true);
             return;
           }
-          requestUnitTypes('/hang-hoa/units/' + unitId + '/update', {
+          if (!await window.KvConfirm.ask('Bạn có muốn lưu tên đơn vị tính mới không? Tên hiển thị trên dữ liệu liên kết có thể thay đổi; không thay đổi số lượng hay quy đổi.', { title: 'Xác nhận lưu', confirmLabel: 'Lưu' })) return;
+          requestUnitTypes('/hang-hoa/units/' + encodeURIComponent(unitId) + '/update', {
             ten_don_vi: unitTypeNameInput.value.trim()
-          }, unitId, function() {
+          }, undefined, function() {
             closeUnitTypeModal();
           });
         });
@@ -1673,13 +1742,11 @@
       if (productFormGroupTrigger && productFormGroupDropdown) {
         productFormGroupTrigger.addEventListener('click', function() {
           productFormGroupDropdown.classList.toggle('is-open');
-          refreshProductGroupData().catch(function(error) { if (productFormGroupHint) { productFormGroupHint.hidden = false; productFormGroupHint.textContent = error.message; } });
         });
       }
       if (productGroupFilterTrigger && productGroupFilterDropdown) {
         productGroupFilterTrigger.addEventListener('click', function() {
           productGroupFilterDropdown.classList.toggle('is-open');
-          refreshProductGroupData().catch(function() {});
         });
       }
       if (productGroupAddBtn) {
@@ -1688,8 +1755,6 @@
         });
       }
       var productGroupModalAddBtn = document.getElementById('productGroupModalAddBtn');
-      var productGroupManageBtn = document.getElementById('productGroupManageBtn');
-      if (productGroupManageBtn) productGroupManageBtn.addEventListener('click', function() { openProductGroupModal('manage'); });
       if (productGroupModalAddBtn) {
         productGroupModalAddBtn.addEventListener('click', function(event) {
           event.preventDefault();
@@ -1698,15 +1763,6 @@
       }
       if (productGroupModalClose) productGroupModalClose.addEventListener('click', closeProductGroupModal);
       if (productGroupModalCancel) productGroupModalCancel.addEventListener('click', closeProductGroupModal);
-      document.getElementById('productGroupConfirmCancel').addEventListener('click', closeProductGroupConfirmation);
-      document.getElementById('productGroupConfirmClose').addEventListener('click', closeProductGroupConfirmation);
-      if (productGroupConfirmSubmit) productGroupConfirmSubmit.addEventListener('click', async function() {
-        if (!pendingProductGroupAction || productGroupBusy || !productGroupCanManage) return;
-        productGroupConfirmSubmit.disabled = true;
-        try { await requestProductGroups('/hang-hoa/groups/' + encodeURIComponent(pendingProductGroupAction.groupId) + '/' + pendingProductGroupAction.operation, {}, {}); }
-        finally { productGroupConfirmSubmit.disabled = false; }
-      });
-
       if (productGroupModalSubmit) {
         productGroupModalSubmit.addEventListener('click', function() {
           if (!productGroupNameInput || !productGroupNameInput.value.trim()) {
@@ -1765,21 +1821,56 @@
         }
       }
 
-      fetch('/hang-hoa/api/filter-options', {
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-      })
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-          if (!data || !data.success) return;
-          applyProductGroups(data);
-          unitTypes = Array.isArray(data.units) ? data.units : [];
-          refreshProductFormGroup(productFormGroupValue ? productFormGroupValue.value : '');
-          refreshProductGroupWidget((productGroupFilterValue && productGroupFilterValue.value) || 'all');
+      var productOptionsReady = !<%- JSON.stringify(typeof filterOptionsDeferred === 'undefined' || filterOptionsDeferred) %>;
+      var productOptionsRequest = null;
+      var supplierFilterSelect = document.querySelector('#hangHoaFilterForm select[name="supplierId"]');
+      var supplierFormSelect = productCreateForm && productCreateForm.querySelector('select[name="nha_cung_cap_id"]');
+      var productFilterForm = document.getElementById('hangHoaFilterForm');
+      function markProductOptionsLoading(loading, failed) {
+        [supplierFilterSelect, supplierFormSelect].forEach(function(select) {
+          if (!select) return;
+          select.disabled = loading;
+          select.setAttribute('aria-busy', loading ? 'true' : 'false');
+          var placeholder = select.options[0];
+          if (placeholder) placeholder.textContent = loading ? 'Đang tải nhà cung cấp...' : failed ? 'Lỗi tải - bấm để thử lại' : 'Chọn nhà cung cấp';
+        });
+      }
+      function loadProductFilterOptions() {
+        if (productOptionsReady) return Promise.resolve(true);
+        if (productOptionsRequest) return productOptionsRequest;
+        markProductOptionsLoading(true, false);
+        productOptionsRequest = fetch('/hang-hoa/api/filter-options?includeGroups=0', {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function(response) {
+          if (!response.ok) throw new Error('Không tải được danh mục hàng hóa.');
+          return response.json();
+        }).then(function(data) {
+          if (!data || !data.success || !Array.isArray(data.units) || !Array.isArray(data.suppliers)) throw new Error('Danh mục trả về không hợp lệ.');
+          // Groups are already loaded with the page. Do not overwrite a newer catalog.
+          if (!unitMutationVersion) unitTypes = data.units;
           refreshProductFormUnit(productFormUnitValue ? productFormUnitValue.value : '');
-          renderSupplierSelects(data.suppliers || []);
-        })
-        .catch(function() {});
+          renderSupplierSelects(data.suppliers);
+          productOptionsReady = true;
+          markProductOptionsLoading(false, false);
+          return true;
+        }).catch(function(error) {
+          markProductOptionsLoading(false, true);
+          return false;
+        }).finally(function() { productOptionsRequest = null; });
+        return productOptionsRequest;
+      }
+      [supplierFilterSelect, supplierFormSelect].forEach(function(select) {
+        if (select) select.addEventListener('focus', function() { if (!productOptionsReady) loadProductFilterOptions(); });
+      });
+      if (productFilterForm) productFilterForm.addEventListener('submit', function(event) {
+        if (!productOptionsReady) {
+          event.preventDefault();
+          loadProductFilterOptions();
+          alert('Danh mục bộ lọc chưa tải xong. Vui lòng thử áp dụng lại sau khi tải xong.');
+        }
+      });
+      loadProductFilterOptions();
 
       window.refreshProductFormGroup = refreshProductFormGroup;
       window.refreshProductFormUnit = refreshProductFormUnit;

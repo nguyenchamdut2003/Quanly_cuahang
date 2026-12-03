@@ -21,3 +21,18 @@ exports.index = async function(req, res, next) {
         next(error);
     }
 };
+
+exports.apiTableMetrics = async function(req, res, next) {
+    try {
+        var raw = req.query && req.query.ids;
+        var ids = typeof raw === 'string' && raw.length <= 249
+            ? Array.from(new Set(raw.split(',').filter(Boolean))) : null;
+        if (!ids || ids.length > 10 || ids.some(function(id) { return !/^[a-f0-9]{24}$/i.test(id); })) {
+            return res.status(400).json({ success: false, message: 'Danh sách khách hàng không hợp lệ.' });
+        }
+        ids = ids.map(function(id) { return id.toLowerCase(); });
+        var data = await listService.loadCustomerTableMetrics({ query: req.query, ids: ids, req: req });
+        res.set('Cache-Control', 'no-store');
+        res.json({ success: true, data: data });
+    } catch (error) { next(error); }
+};

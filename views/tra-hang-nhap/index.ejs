@@ -697,8 +697,8 @@
     </div>
   </div>
   <div id="returnTrashModal" class="return-trash-modal" role="dialog" aria-hidden="true" aria-labelledby="returnTrashTitle">
-    <div class="return-trash-card">
-      <div class="return-trash-head">
+    <div class="return-trash-card kv-delete-preview-card">
+      <div class="return-trash-head kv-delete-preview-head">
         <h3 id="returnTrashTitle">Xóa phiếu trả hàng nhập</h3>
         <button type="button" class="return-trash-close" id="returnTrashCloseBtn">&times;</button>
       </div>
@@ -719,7 +719,7 @@
           </tbody>
         </table>
       </div>
-      <div class="return-trash-foot">
+      <div class="return-trash-foot kv-delete-preview-foot">
         <button type="button" class="kv-btn" id="returnTrashCancelBtn">Không</button>
         <button type="button" class="kv-btn danger" id="returnTrashConfirmBtn">Có</button>
       </div>
@@ -756,7 +756,7 @@
         typeFilterToggle.setAttribute('aria-expanded', 'true');
         document.getElementById('returnTypeFilterSelect').focus();
       });
-      document.addEventListener('click', function(event) {
+      document.addEventListener('click', async function(event) {
         if (!typeFilterMenu.contains(event.target) && !typeFilterToggle.contains(event.target)) closeTypeFilter();
       });
       document.addEventListener('keydown', function(event) {
@@ -1209,7 +1209,7 @@
         try { window.history.replaceState({}, '', path); } catch (err) {}
       }
 
-      document.body.addEventListener('click', function(e) {
+      document.body.addEventListener('click', async function(e) {
         var sourceLink = e.target.closest('[data-return-source-open]');
         if (sourceLink) {
           e.preventDefault();
@@ -1227,7 +1227,7 @@
         var completeGroup = e.target.closest('[data-return-group-complete]');
         if (completeGroup && !completeGroup.disabled) {
           var refundPlan = Number(completeGroup.dataset.refundPlan || 0);
-          if (refundPlan > 0 && !confirm('Hoàn thành phiếu trả và xác nhận đã nhận ' + moneyText(refundPlan) + ' từ nhà cung cấp?')) return;
+          if (refundPlan > 0 && !await window.KvConfirm.ask('Hoàn thành phiếu trả và xác nhận đã nhận ' + moneyText(refundPlan) + ' từ nhà cung cấp?', { title: 'Xác nhận hoàn thành phiếu', confirmLabel: 'Hoàn thành' })) return;
           completeGroup.disabled = true;
           fetch('/tra-hang-nhap/tong-hop/' + completeGroup.dataset.returnGroupComplete + '/complete', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: '{}' })
             .then(function(res) { return res.json().then(function(data) { if (!res.ok || !data.success) throw new Error(data.message || 'Không hoàn thành được phiếu trả tổng hợp.'); location.reload(); }); })
@@ -1244,7 +1244,7 @@
           if (cancelBtn.disabled) return;
           var st = cancelBtn.getAttribute('data-status') || '';
           if (st === 'cancelled') return;
-          if (!confirm('Bạn có chắc muốn hủy phiếu trả hàng nhập này không?')) return;
+          if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn hủy phiếu trả hàng nhập này không?', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
           var cid = cancelBtn.getAttribute('data-id');
           cancelBtn.disabled = true;
           fetch('/tra-hang-nhap/' + cid + '/cancel', {

@@ -235,6 +235,15 @@
     @media(max-width:1350px){.detail-body.purchase-group-body,.purchase-source-detail-row .detail-body{grid-template-columns:minmax(0,1fr)}}
     .lot-note{font-size:11px;color:#667085}
     .summary-card{border:1px solid #e4eaf2;border-radius:6px;padding:10px}
+    .purchase-container-card{border:1px solid #e4eaf2;border-radius:6px;padding:12px;margin:0 0 14px;background:#fff;min-width:0}
+    .purchase-container-card .purchase-vat-chua-imported{margin-bottom:12px;overflow-x:auto}
+    .purchase-container-card .purchase-vat-chua-title,.purchase-container-card .kv-section-title{margin:0 0 10px}
+    .purchase-container-card .table-wrap{overflow-x:auto}
+    .purchase-container-card .purchase-container-actions{display:flex;justify-content:flex-end;margin-top:12px}
+    .purchase-container-card .purchase-container-empty{text-align:center;padding:22px 10px;color:#64748b}
+    .purchase-container-card .purchase-container-history{margin-top:10px;border-top:1px solid #e4eaf2;padding-top:10px}
+    .purchase-lazy-status{text-align:center;padding:20px;color:#64748b}
+
     .summary-line{display:flex;justify-content:space-between;font-size:12px;margin:6px 0}
     .summary-line b{font-size:13px}
     .po-footer{min-height:38px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#475569}
@@ -423,6 +432,8 @@
   </style>
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
+  <link rel="stylesheet" href="/stylesheets/purchase-containers.css">
+  <script src="/javascripts/purchase-containers.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
   <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
   <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
@@ -560,7 +571,7 @@
                       <td><span class="status-badge"><%= t.trang_thai_label || 'Phiếu tổng hợp' %></span><small style="display:block;color:#667085">Kho: <%= t.stock_status_label || 'Theo phiếu nguồn' %></small></td>
                     </tr>
                     <tr class="po-detail-row" id="detail-<%= t._id %>" style="display:none">
-                      <td colspan="9"><%- include('_group-detail', { group: t, fmt: fmt, fmtMoney: fmtMoney, formatDate: formatDate, statusBadge: statusBadge, statusLabel: statusLabel, lotLabel: lotLabel, detailGroups: detailGroups, detailRowsForGroup: detailRowsForGroup, refLink: refLink }) %></td>
+                      <td colspan="9" data-purchase-lazy-detail="<%= t._id %>" data-kind="group"><div class="purchase-lazy-status">Chọn phiếu để tải chi tiết.</div></td>
                     </tr>
                   <% } else { %>
                   <tr class="expand-row purchase-row"
@@ -613,9 +624,7 @@
                     <td><span class="status-badge <%= statusBadge(t.trang_thai) %>"><%= statusLabel(t.trang_thai) %></span></td>
                   </tr>
                   <tr class="po-detail-row" id="detail-<%= t._id %>" style="display:none">
-                    <td colspan="9">
-                      <%- include('_purchase-detail', { t: t, fmt: fmt, fmtMoney: fmtMoney, formatDate: formatDate, statusBadge: statusBadge, statusLabel: statusLabel, lotLabel: lotLabel, detailGroups: detailGroups, detailRowsForGroup: detailRowsForGroup, refLink: refLink }) %>
-                    </td>
+                    <td colspan="9" data-purchase-lazy-detail="<%= t._id %>" data-kind="source"><div class="purchase-lazy-status">Chọn phiếu để tải chi tiết.</div></td>
                   </tr>
                   <% } %>
                 <% }) %>
@@ -651,8 +660,8 @@
   </form>
   <%- include('_group-payment-modal') %>
   <div id="purchaseTrashModalOverlay" class="purchase-trash-overlay" aria-hidden="true">
-    <div class="purchase-trash-modal" role="dialog" aria-labelledby="purchaseTrashModalTitle" aria-modal="true">
-      <div class="purchase-trash-head">
+    <div class="purchase-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="purchaseTrashModalTitle" aria-modal="true">
+      <div class="purchase-trash-head kv-delete-preview-head">
         <h3 id="purchaseTrashModalTitle">Xóa phiếu nhập</h3>
         <button type="button" class="purchase-trash-close" id="purchaseTrashModalClose" aria-label="Đóng">×</button>
       </div>
@@ -673,7 +682,7 @@
           <tbody id="purchaseTrashImpactRows"></tbody>
         </table>
       </div>
-      <div class="purchase-trash-foot">
+      <div class="purchase-trash-foot kv-delete-preview-foot">
         <button type="button" class="kv-btn" id="purchaseTrashCancel">Không</button>
         <button type="button" class="kv-btn danger" id="purchaseTrashConfirm">Có</button>
       </div>
@@ -1007,8 +1016,10 @@
     function escapeHtml(value){
       return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     }
+    const purchaseDetailCache = new Map();
     function findPurchase(id){
       const key = String(id);
+      if (purchaseDetailCache.has(key)) return purchaseDetailCache.get(key);
       const direct = purchases.find(item => item.record_type !== 'group' && String(item._id) === key);
       if (direct) return direct;
       for (const item of purchases) {
@@ -1025,7 +1036,7 @@
       return data;
     }
     async function cancelPurchase(id){
-      if (!confirm('Hủy phiếu nhập này? Nếu phiếu đã cộng kho, hệ thống sẽ rollback tồn kho.')) return;
+      if (!(await window.KvDeleteConfirm.ask('Hủy phiếu nhập này? Nếu phiếu đã cộng kho, hệ thống sẽ rollback tồn kho.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
       try {
         const data = await postJson('/nhap-hang/' + id + '/cancel');
         alert(data.message || 'Đã hủy phiếu nhập');
@@ -1054,10 +1065,13 @@
       body.innerHTML = 'Đang tải phiếu nhập...';
       modal.classList.add('open');
       try {
-        const res = await fetch('/nhap-hang/' + id + '/detail');
+        const res = await fetch('/nhap-hang/' + encodeURIComponent(id) + '/detail?editOptions=1');
         const data = await res.json();
         if (!data.success) throw new Error(data.message || 'Không tải được phiếu nhập');
         const ticket = data.data.ticket;
+        if (!data.data.edit_options) throw new Error('Không tải được danh mục phục vụ chỉnh sửa.');
+        const warehouses = data.data.edit_options.warehouses || [];
+        const vatChuaList = data.data.edit_options.vatChuaList || [];
         const readonly = ticket.trang_thai === 'cancelled';
         currentPurchaseEdit = { ticket, items: data.data.items || [] };
         document.getElementById('purchaseCompleteBtn').hidden = ticket.trang_thai !== 'draft';
@@ -1072,39 +1086,15 @@
         }).join('');
         const vcEdit = data.data.vat_chua_edit || {};
         const vcLines = data.data.vat_chua_lines || [];
-        const canEditVatChua = !readonly && ['draft', 'completed'].includes(ticket.trang_thai) && (vatChuaList.length > 0 || vcLines.length > 0);
+        const canEditVatChua = !readonly && ['draft', 'completed'].includes(ticket.trang_thai) && (vatChuaList.length > 0 || vcLines.length > 0 || (vcEdit.vat_chua_items || []).length > 0 || vcEdit.vat_chua_id);
         let vatChuaSection = '';
         if (canEditVatChua) {
-          const vcIds = new Set(vatChuaList.map(vc => String(vc._id || '')));
-          const currentVcId = String(vcEdit.vat_chua_id || '');
-          let extraVcOption = '';
-          if (currentVcId && !vcIds.has(currentVcId)) {
-            const fromLine = vcLines.find(line => String(line.vat_chua_id || '') === currentVcId) || vcLines[0] || {};
-            const label = (fromLine.ma_vat_chua ? fromLine.ma_vat_chua + ' - ' : '') + (fromLine.ten_vat_chua || 'Vật chứa hiện tại');
-            extraVcOption = `<option value="${escapeHtml(currentVcId)}" selected>${escapeHtml(label)}</option>`;
-          }
-          const vatChuaOptions = ['<option value="">— Chọn —</option>']
-            .concat(extraVcOption ? [extraVcOption] : [])
-            .concat(vatChuaList.map(vc => {
-              const id = String(vc._id || '');
-              const selected = currentVcId && id === currentVcId ? 'selected' : '';
-              const label = (vc.ma_vat_chua ? vc.ma_vat_chua + ' - ' : '') + (vc.ten_vat_chua || '---');
-              return `<option value="${escapeHtml(id)}" data-vc-average-cost="${Number(vc.gia_von_binh_quan) || 0}" ${selected}>${escapeHtml(label)}</option>`;
-            }))
-            .join('');
-          const vcQty = Number(vcEdit.so_luong || 0) > 0 ? String(Math.floor(Number(vcEdit.so_luong || 0))) : '';
-          vatChuaSection = `
-          <div class="purchase-vat-chua-box edit-vat-chua-box">
-            <div class="purchase-vat-chua-title"><i class="fa-solid fa-box"></i> Vật chứa</div>
-            <div class="edit-vat-chua-row" data-vat-chua-payment data-vc-id="editVatChuaId" data-vc-qty="editVatChuaQty" data-vc-direction="chi">
-              <label for="editVatChuaId">Vật chứa</label>
-              <div class="vat-chua-combo">
-                <select id="editVatChuaId" title="Chọn vật chứa">${vatChuaOptions}</select>
-                <input id="editVatChuaQty" class="vat-chua-qty js-purchase-edit-number" inputmode="numeric" placeholder="SL" title="Số lượng vật chứa" value="${escapeHtml(vcQty ? money(vcQty) : '')}">
-              </div>
-            </div>
-            <p class="lot-note">Để trống nếu không nhập vật chứa. Khi lưu, tồn vật chứa được điều chỉnh theo thay đổi.</p>
-          </div>`;
+          const vatChuaOptions = vatChuaList.map(vc => {
+            const id = String(vc._id || '');
+            const label = (vc.ma_vat_chua ? vc.ma_vat_chua + ' - ' : '') + (vc.ten_vat_chua || '---');
+            return `<option value="${escapeHtml(id)}" data-vc-average-cost="${Number(vc.gia_von_binh_quan) || 0}">${escapeHtml(label)}</option>`;
+          }).join('');
+          vatChuaSection = `<div id="editPurchaseContainers" class="purchase-container-editor"><select data-vc-options hidden>${vatChuaOptions}</select></div>`;
         }
         const itemRows = currentPurchaseEdit.items.map((row, index) => {
           const product = row.hang_hoa_id || {};
@@ -1168,7 +1158,7 @@
           </div>
           <p class="lot-note">${readonly ? 'Phiếu đã hủy: không thể chỉnh sửa.' : 'Phiếu đã nhập hàng: khi đổi số lượng hoặc kho, hệ thống sẽ điều chỉnh tồn kho theo chênh lệch.'}</p>
         `;
-        window.KVVatChuaPayment.hydrate('editVatChuaId', vcEdit);
+        window.KVPurchaseContainers.mount(document.getElementById('editPurchaseContainers'), vcEdit);
         bindPurchaseEditNumberInputs(body);
         calculatePurchaseEditTotals();
       } catch (error) {
@@ -1225,36 +1215,21 @@
       if (totalEl) totalEl.textContent = moneyText(total);
       if (debtEl) debtEl.textContent = moneyText(Math.max(0, payable - paid));
     }
-    function validateVatChuaEdit(){
-      const id = String(document.getElementById('editVatChuaId')?.value || '').trim();
-      const rawQty = String(document.getElementById('editVatChuaQty')?.value || '').replace(/\./g, '').replace(/,/g, '').trim();
-      if (!id && !rawQty) return true;
-      const qty = Math.floor(Number(rawQty || 0));
-      if (id && qty <= 0) {
-        alert('Số lượng vật chứa phải lớn hơn 0');
-        document.getElementById('editVatChuaQty')?.focus();
-        return false;
-      }
-      if (!id && rawQty && qty > 0) {
-        alert('Vui lòng chọn vật chứa');
-        document.getElementById('editVatChuaId')?.focus();
-        return false;
-      }
-      const error = window.KVVatChuaPayment.validate('editVatChuaId', { draft: currentPurchaseEdit?.ticket?.trang_thai === 'draft' });
+    function validateVatChuaEdit(complete = false){
+      const editor = window.KVPurchaseContainers.get(document.getElementById('editPurchaseContainers'));
+      const error = editor ? editor.validate(!complete && currentPurchaseEdit?.ticket?.trang_thai === 'draft') : '';
       if (error) { alert(error); return false; }
       return true;
     }
     async function savePurchaseNote(complete){
       if (!currentPurchaseId || !currentPurchaseEdit || purchaseEditSaving) return;
-      if (!validateVatChuaEdit()) return;
+      if (!validateVatChuaEdit(complete)) return;
       if (complete) {
         if (currentPurchaseEdit?.ticket?.trang_thai !== 'draft') return;
-        const error = window.KVVatChuaPayment.validate('editVatChuaId');
-        if (error) return alert(error);
-        const container = window.KVVatChuaPayment.payload('editVatChuaId');
+        const container = window.KVPurchaseContainers.get(document.getElementById('editPurchaseContainers'))?.payload() || {};
         const payment = container.vat_chua_thanh_toan || {};
         const actualContainerMoney = Number(payment.tien_mat || 0) + Number(payment.chuyen_khoan || 0);
-        if (actualContainerMoney > 0 && !confirm('Hoàn thành phiếu nhập và xác nhận đã chi ' + moneyText(actualContainerMoney) + ' cho vật chứa?')) return;
+        if (actualContainerMoney > 0 && !await window.KvConfirm.ask('Hoàn thành phiếu nhập và xác nhận đã chi ' + moneyText(actualContainerMoney) + ' cho vật chứa?', { title: 'Xác nhận hoàn thành phiếu', confirmLabel: 'Hoàn thành' })) return;
       }
       purchaseEditSaving = true;
       const buttons = [document.getElementById('purchaseCompleteBtn'), document.getElementById('purchaseEditSaveBtn')];
@@ -1296,12 +1271,8 @@
           ghi_chu: document.getElementById('purchaseNote')?.value || '',
           items
         };
-        const editVatChuaEl = document.getElementById('editVatChuaId');
-        if (editVatChuaEl) {
-          payload.vat_chua_id = editVatChuaEl.value || '';
-          payload.vat_chua_so_luong = document.getElementById('editVatChuaQty')?.value || '';
-          Object.assign(payload, window.KVVatChuaPayment.payload('editVatChuaId'));
-        }
+        const containerEditor = window.KVPurchaseContainers.get(document.getElementById('editPurchaseContainers'));
+        if (containerEditor) Object.assign(payload, containerEditor.payload());
         let data = await postJson('/nhap-hang/' + currentPurchaseId + '/save', payload);
         if (complete) data = await postJson('/nhap-hang/' + currentPurchaseId + '/complete', {});
         alert(data.message || 'Đã lưu');
@@ -1521,6 +1492,48 @@
         form.submit();
       }
     }
+    function purchaseLoadFailure(host, error, retry) {
+      host.replaceChildren();
+      const message = document.createElement('div');
+      message.className = 'purchase-lazy-status';
+      message.setAttribute('role', 'alert');
+      message.textContent = error.message || 'Không tải được dữ liệu.';
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'btn btn-light'; button.textContent = 'Thử lại';
+      button.addEventListener('click', retry);
+      message.appendChild(document.createElement('br')); message.appendChild(button); host.appendChild(message);
+    }
+    async function loadPurchaseListDetail(detail) {
+      const host = detail && detail.querySelector('[data-purchase-lazy-detail]');
+      if (!host || host.dataset.loaded === '1') return;
+      if (host._purchaseRequest) return host._purchaseRequest;
+      host.innerHTML = '<div class="purchase-lazy-status" role="status">Đang tải chi tiết phiếu nhập...</div>';
+      host._purchaseRequest = (async function() {
+        try {
+          const response = await fetch('/nhap-hang/api/' + encodeURIComponent(host.dataset.purchaseLazyDetail) + '/list-detail?kind=' + encodeURIComponent(host.dataset.kind), { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok || !data.success || typeof data.html !== 'string') throw new Error(data.message || 'Không tải được chi tiết phiếu nhập.');
+          if (!host.isConnected) return;
+          (data.records || []).forEach(function(record) { purchaseDetailCache.set(String(record._id), record); });
+          host.innerHTML = data.html;
+          host.dataset.loaded = '1';
+          window.PurchaseGroups.initDetail();
+        } catch (error) { purchaseLoadFailure(host, error, function() { loadPurchaseListDetail(detail); }); }
+        finally { host._purchaseRequest = null; }
+      })();
+      return host._purchaseRequest;
+    }
+    async function loadPurchasePayment(host) {
+      if (host.dataset.loaded === '1' || host._purchaseRequest) return;
+      host.textContent = 'Đang tải lịch sử thanh toán...';
+      host._purchaseRequest = true;
+      try {
+        const response = await fetch('/nhap-hang/api/' + encodeURIComponent(host.dataset.purchaseLazyPayment) + '/list-payment', { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
+        if (!response.ok || response.redirected) throw new Error('Không tải được lịch sử thanh toán.');
+        host.innerHTML = await response.text(); host.dataset.loaded = '1';
+      } catch (error) { purchaseLoadFailure(host, error, function() { loadPurchasePayment(host); }); }
+      finally { host._purchaseRequest = null; }
+    }
     document.addEventListener('DOMContentLoaded', function() {
       var poFilterForm = document.getElementById('poFilterForm');
       function parseFilterMoney(value) {
@@ -1620,28 +1633,33 @@
           if (e.target && e.target.closest('input[type="checkbox"]')) return;
           if (e.target && e.target.closest('.js-purchase-debt-warn')) return;
           if (e.target && e.target.closest('.group-code-link')) e.preventDefault();
+          if (e.target && e.target.closest('a.ref-link') && !e.target.closest('.group-code-link') && e.target.closest('td') === row.cells[1]) e.preventDefault();
           var id = row.getAttribute('data-expand-id');
           var detail = document.getElementById('detail-' + id);
           if (!detail) return;
           detail.style.display = detail.style.display === 'none' ? 'table-row' : 'none';
+          if (detail.style.display === 'table-row') loadPurchaseListDetail(detail);
         });
       });
       var params = new URLSearchParams(window.location.search);
       var initialFocus = <%- JSON.stringify(locals.purchaseListFocus || null).replace(/</g, '\\u003c') %>;
-      var detailBlocks = Array.prototype.slice.call(document.querySelectorAll('.po-detail'));
-      detailBlocks.forEach(function(block) {
-        var tabs = Array.prototype.slice.call(block.querySelectorAll('.po-detail-tab')).filter(function(tab) { return tab.closest('.po-detail') === block; });
-        var panes = Array.prototype.slice.call(block.querySelectorAll('.po-detail-pane')).filter(function(pane) { return pane.closest('.po-detail') === block; });
-        tabs.forEach(function(tab) {
-          tab.addEventListener('click', function(ev) {
-            ev.stopPropagation();
-            var target = tab.getAttribute('data-tab-target');
-            tabs.forEach(function(t) { t.classList.remove('is-active'); });
-            panes.forEach(function(p) { p.classList.remove('is-active'); });
-            tab.classList.add('is-active');
-            var pane = panes.find(function(item) { return item.getAttribute('data-tab-pane') === target; });
-            if (pane) pane.classList.add('is-active');
-          });
+      // Delegate tab handling to support dynamically inserted detail panels.
+      document.addEventListener('click', function(ev) {
+        var tab = ev.target.closest('.po-detail-tab');
+        if (!tab) return;
+        var block = tab.closest('.po-detail');
+        if (!block) return;
+        ev.stopPropagation();
+        var target = tab.getAttribute('data-tab-target');
+        block.querySelectorAll('.po-detail-tab').forEach(function(t) { if (t.closest('.po-detail') === block) t.classList.toggle('is-active', t === tab); });
+        block.querySelectorAll('.po-detail-pane').forEach(function(pane) {
+          if (pane.closest('.po-detail') !== block) return;
+          var active = pane.getAttribute('data-tab-pane') === target;
+          pane.classList.toggle('is-active', active);
+          if (active) {
+            var payment = pane.querySelector('[data-purchase-lazy-payment]');
+            if (payment) loadPurchasePayment(payment);
+          }
         });
       });
       var focusId = initialFocus && initialFocus.record_id || params.get('group') || params.get('purchase');
@@ -1652,13 +1670,14 @@
         if (purchaseRow && purchaseDetail) {
           purchaseDetail.style.display = 'table-row';
           purchaseRow.scrollIntoView({ block: 'center' });
-        }
-        if (initialFocus && initialFocus.source_id) {
-          var groupDetail = document.querySelector('[data-purchase-group-detail="' + focusId + '"]');
-          var sourceLink = groupDetail && Array.from(groupDetail.querySelectorAll('[data-purchase-source-open]')).find(function(link) {
-            return link.dataset.purchaseSourceOpen === initialFocus.source_id;
+          loadPurchaseListDetail(purchaseDetail).then(function() {
+            if (!(initialFocus && initialFocus.source_id)) return;
+            var groupDetail = purchaseDetail.querySelector('[data-purchase-group-detail]');
+            var sourceLink = groupDetail && Array.from(groupDetail.querySelectorAll('[data-purchase-source-open]')).find(function(link) {
+              return link.dataset.purchaseSourceOpen === initialFocus.source_id;
+            });
+            if (sourceLink) sourceLink.click();
           });
-          if (sourceLink) sourceLink.click();
         }
       }
       var exportId = initialFocus && initialFocus.export_id || (params.get('export') === '1' && params.get('purchase'));

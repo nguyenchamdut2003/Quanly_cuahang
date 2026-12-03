@@ -1,212 +1,80 @@
-﻿const {
-    mongoose,
-    getReservedQuantitiesByOrder,
-    getReservedQuantitiesForSale,
-    buildVariantKey,
-    buildLotKey,
-    querystring,
-    path,
-    HangHoa,
-    NhomHang,
-    DonViTinh,
-    NhaCungCap,
-    TonKho,
-    Kho,
-    BangGia,
-    CTBangGia,
-    CuaHang,
-    LoHang,
-    TonKhoLo,
-    TonKhoLoQuyCach,
-    LichSuKho,
-    ThuocTinhHang,
-    GiaTriThuocTinh,
-    HangHoaThuocTinh,
-    PhieuNhap,
-    CTPhieuNhap,
-    PhieuTraHangNhap,
-    CTPhieuTraHangNhap,
-    DonHang,
-    CTDonHang,
-    HoaDonBanHang,
-    CTHoaDonBanHang,
-    PhieuTraHang,
-    CTPhieuTraHang,
-    PhieuKiemKho,
-    CTPhieuKiemKho,
-    PhieuXuatHuy,
-    CTXuatHuy,
-    PhieuXuatNoiBo,
-    CTXuatNoiBo,
-    KhachHang,
-    DiaChiKhachHang,
-    VatChua,
-    pdfService,
-    buildLotProfitReport,
-    submitStockAllocation,
-    previewProductTrash,
-    moveProductsToTrash,
-    measureAsync,
-    isPerformanceEnabled,
-    resolveSalePrice,
-    buildPriceSetupLines,
-    upsertGiaBanHangHoa,
-    formatDate,
-    normalizeStockNumber,
-    isExpiredLot,
-    isSellableLot,
-    normalizeFilterQuery,
-    applyProductListStatusFilter,
-    normalizeBangGiaIdsFromQuery,
-    normalizePriceSetupQuery,
-    buildPriceSetupQueryString,
-    loadAvgLotCostByProductId,
-    loadAvgSalePriceByProductId,
-    buildProductListPriceMaps,
-    applyProductListPriceFields,
-    buildFilterQueryString,
-    decodeLegacyEntities,
-    normalizeProductNotePayload,
-    normalizeProductPayload,
-    normalizeAttributePayload,
-    normalizeAttributeValuePayload,
-    nextAttributeCode,
-    nextAttributeValueCode,
-    ensureDefaultAttributes,
-    normalizeSelectedAttributeValues,
-    saveProductAttributeValues,
-    makeProductCode,
-    makeLotCode,
-    getDefaultWarehouseForProduct,
-    createDefaultLotFromInventory,
-    uniqueValues,
-    mapBy,
-    labelStockTransactionType,
-    labelChungTuDocumentType,
-    partnerName,
-    unitPriceFromValue,
-    enrichStockCardRows,
-    filterTrashedKiemKhoStockRows,
-    makeRangeFilter,
-    normalizeIdParam,
-    toDatetimeLocalValue,
-    makeBangGiaCode,
-    shouldRespondJson,
-    escapeRegExp,
-    loadProductGroups,
-    findDuplicateGroupName,
-    makeProductGroupCode,
-    loadUnitOptions,
-    makeUnitCode,
-    resolveStoreId,
-    respondUnitError,
-    respondProductGroupError,
-    getDateRange,
-    buildProductQueryFromFilter,
-    loadProductContractData,
-    loadProductDetailById
-} = require('../helpers/common.helper');
+const { mongoose, HangHoa, DonViTinh, loadUnitOptions, makeUnitCode, normalizeIdParam,
+    shouldRespondJson, respondUnitError } = require('../helpers/common.helper');
+const { assertProductManagement, productError } = require('../../../utils/productPermission');
+const { lockStoreForWrite } = require('../../../services/warehouseWriteGuard.service');
+
+function managementStore(req) {
+    const storeId = assertProductManagement(req);
+    if (req.storeHistory) throw productError('Đang tra cứu lịch sử; không thể quản lý đơn vị tính.', 403, 'unit_read_only');
+    return storeId;
+}
+function unitFilter(req, storeId) {
+    const id = normalizeIdParam(req.params && req.params.unitId);
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) throw productError('Đơn vị tính không hợp lệ.', 400, 'unit_invalid');
+    // The catalogue was historically global. Only super_admin may manage
+    // shared units or units owned by other stores.
+    return req.user.vai_tro === 'super_admin' ? { _id: id } : { _id: id, cua_hang_id: storeId };
+}
+function failure(req, res, next, error) {
+    if (error.code === 11000) return respondUnitError(req, res, 409, 'Mã đơn vị tính đã tồn tại.');
+    if (error.status || error.statusCode || error.name === 'ValidationError') return respondUnitError(req, res, error.status || error.statusCode || 400, error.message);
+    return next(error);
+}
+async function success(req, res, data, message, action) {
+    if (shouldRespondJson(req)) return res.json({ success: true, message, action, data,
+        selectedId: String(data._id), units: await loadUnitOptions() });
+    return res.redirect('/hang-hoa?' + new URLSearchParams({ success: 'unit_' + action, message }));
+}
 async function addUnit(req, res, next) {
     try {
-        var tenDonVi = String(req?.body?.ten_don_vi || '').trim();
-        var maDonVi = String(req?.body?.ma_don_vi || '').trim().toUpperCase();
-        if (!tenDonVi) return respondUnitError(req, res, 400, 'Vui lòng nhập tên đơn vị tính.');
-        if (!maDonVi) maDonVi = await makeUnitCode();
-
-        var doc = {
-            ma_don_vi: maDonVi,
-            ten_don_vi: tenDonVi,
-            trang_thai: 'active'
-        };
-        var storeId = await resolveStoreId(req);
-        if (storeId && mongoose.Types.ObjectId.isValid(storeId)) doc.cua_hang_id = storeId;
-
-        var created = await DonViTinh.create(doc);
-
-        if (shouldRespondJson(req)) {
-            return res.json({
-                success: true,
-                message: 'Đã thêm đơn vị tính.',
-                data: created,
-                selectedId: String(created._id),
-                units: await loadUnitOptions()
-            });
-        }
-        res.redirect('/hang-hoa?success=created');
-    } catch (error) {
-        if (error && error.code === 11000) {
-            return respondUnitError(req, res, 409, 'Mã đơn vị tính đã tồn tại.');
-        }
-        if (error && error.name === 'ValidationError') {
-            return respondUnitError(req, res, 400, error.message || 'Dữ liệu đơn vị tính không hợp lệ.');
-        }
-        next(error);
-    }
-};
-
-async function updateUnit(req, res, next) {
+        const storeId = managementStore(req);
+        const ten = String(req.body?.ten_don_vi || '').trim();
+        if (!ten) throw productError('Vui lòng nhập tên đơn vị tính.');
+        const ma = String(req.body?.ma_don_vi || '').trim().toUpperCase() || await makeUnitCode();
+        const created = await DonViTinh.db.transaction(async session => {
+            await lockStoreForWrite(storeId, session, DonViTinh.db);
+            return (await DonViTinh.create([{ cua_hang_id: storeId, ma_don_vi: ma, ten_don_vi: ten, trang_thai: 'active' }], { session }))[0];
+        });
+        return await success(req, res, created, 'Đã thêm đơn vị tính.', 'created');
+    } catch (error) { return failure(req, res, next, error); }
+}
+async function unitDeletionPreview(req, res, next) {
     try {
-        var unitId = normalizeIdParam(req?.params?.unitId);
-        if (!unitId || !mongoose.Types.ObjectId.isValid(unitId)) {
-            return respondUnitError(req, res, 400, 'Đơn vị tính không hợp lệ.');
-        }
-
-        var tenDonVi = String(req?.body?.ten_don_vi || '').trim();
-        if (!tenDonVi) return respondUnitError(req, res, 400, 'Vui lòng nhập tên đơn vị tính.');
-
-        var updated = await DonViTinh.findByIdAndUpdate(
-            unitId,
-            { ten_don_vi: tenDonVi },
-            { runValidators: true, new: true }
-        );
-        if (!updated) return respondUnitError(req, res, 404, 'Không tìm thấy đơn vị tính.');
-
-        if (shouldRespondJson(req)) {
-            return res.json({
-                success: true,
-                message: 'Đã cập nhật đơn vị tính.',
-                data: updated,
-                selectedId: unitId,
-                units: await loadUnitOptions()
+        const storeId = managementStore(req);
+        const unit = await DonViTinh.findOne(unitFilter(req, storeId)).lean();
+        if (!unit) throw productError('Không tìm thấy đơn vị tính hoặc không có quyền quản lý.', 404, 'unit_not_found');
+        // Display the number of product references; we never physically delete
+        // even if zero, because documents may still refer to the unit.
+        const products = await HangHoa.countDocuments({ don_vi_tinh_id: unit._id });
+        return res.json({ success: true, data: { id: String(unit._id), ten_don_vi: unit.ten_don_vi,
+            trang_thai: unit.trang_thai, action: 'deactivate', products } });
+    } catch (error) { return failure(req, res, next, error); }
+}
+function mutation(action) {
+    return async function(req, res, next) {
+        try {
+            const storeId = managementStore(req);
+            const filter = unitFilter(req, storeId);
+            let change;
+            if (action === 'updated') {
+                const ten = String(req.body?.ten_don_vi || '').trim();
+                if (!ten) throw productError('Vui lòng nhập tên đơn vị tính.');
+                change = { ten_don_vi: ten };
+            } else change = { trang_thai: action === 'deactivated' ? 'inactive' : 'active' };
+            const updated = await DonViTinh.db.transaction(async session => {
+                await lockStoreForWrite(storeId, session, DonViTinh.db);
+                const unit = await DonViTinh.findOneAndUpdate(filter, { $set: change }, { session, runValidators: true, new: true });
+                if (!unit) throw productError('Không tìm thấy đơn vị tính hoặc không có quyền quản lý.', 404, 'unit_not_found');
+                return unit;
             });
-        }
-        res.redirect('/hang-hoa?success=updated');
-    } catch (error) {
-        if (error && error.name === 'ValidationError') {
-            return respondUnitError(req, res, 400, error.message || 'Dữ liệu đơn vị tính không hợp lệ.');
-        }
-        next(error);
-    }
-};
-
-async function removeUnit(req, res, next) {
-    try {
-        var unitId = normalizeIdParam(req?.params?.unitId);
-        if (!unitId || !mongoose.Types.ObjectId.isValid(unitId)) {
-            return respondUnitError(req, res, 400, 'Đơn vị tính không hợp lệ.');
-        }
-
-        await HangHoa.updateMany(
-            { don_vi_tinh_id: unitId },
-            { $unset: { don_vi_tinh_id: 1 } }
-        );
-        var deleted = await DonViTinh.findByIdAndDelete(unitId);
-        if (!deleted) return respondUnitError(req, res, 404, 'Không tìm thấy đơn vị tính.');
-
-        if (shouldRespondJson(req)) {
-            return res.json({
-                success: true,
-                message: 'Đã xóa đơn vị tính.',
-                units: await loadUnitOptions()
-            });
-        }
-        res.redirect('/hang-hoa?success=deleted');
-    } catch (error) {
-        next(error);
-    }
-};
-
-
-module.exports = { addUnit, updateUnit, removeUnit };
-
-
+            const message = action === 'updated' ? 'Đã cập nhật đơn vị tính.' : action === 'deactivated'
+                ? 'Đã ngừng sử dụng đơn vị tính. Hàng hóa và chứng từ cũ được giữ nguyên.' : 'Đã kích hoạt lại đơn vị tính.';
+            return await success(req, res, updated, message, action);
+        } catch (error) { return failure(req, res, next, error); }
+    };
+}
+const deactivateUnit = mutation('deactivated');
+// Legacy route remains blocked by the global deletion middleware where applicable.
+// Even if enabled elsewhere it can never delete records or unset references.
+module.exports = { addUnit, updateUnit: mutation('updated'), removeUnit: deactivateUnit,
+    deactivateUnit, reactivateUnit: mutation('reactivated'), unitDeletionPreview };

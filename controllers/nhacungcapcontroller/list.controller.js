@@ -31,9 +31,6 @@ const {
   countSupplierMetricIdCandidates
 } = require('./helpers/metrics.helper');
 const {
-  resolveSupplierDaThanhToan
-} = require('./helpers/debt.helper');
-const {
   mapNhapHangStatus,
   mapTraHangStatus,
   mapCongNoLoai,
@@ -82,7 +79,7 @@ exports.index = async function(req, res, next) {
               );
           }
           var filter = normalizeFilterQuery(requestQuery);
-          var storeId = await resolveStoreId(req);
+          var storeId = await measureAsync('nhaCungCap.index.resolveStore', () => resolveStoreId(req));
           var supplierQuery = { $and: [buildSupplierQueryFromFilter(filter), buildSupplierStoreAccessQuery(storeId)] };
           var formMode =
               requestQuery.mode === 'create'
@@ -91,9 +88,9 @@ exports.index = async function(req, res, next) {
           var pageSize = SUPPLIER_PAGE_SIZE;
           var page = parseSupplierPage(requestQuery);
           var initialData = await Promise.all([
-              loadSupplierGroups(),
-              NhaCungCap.countDocuments(supplierQuery),
-              loadAddressTypes({ includeInactive: true, withUsage: true })
+              measureAsync('nhaCungCap.index.groups', () => loadSupplierGroups()),
+              measureAsync('nhaCungCap.index.count', () => NhaCungCap.countDocuments(supplierQuery)),
+              measureAsync('nhaCungCap.index.addressTypes', () => loadAddressTypes({ includeInactive: true }))
           ]);
           var supplierGroups = initialData[0];
           var totalSuppliers = initialData[1];
@@ -102,7 +99,7 @@ exports.index = async function(req, res, next) {
           var totalPages = Math.max(1, Math.ceil(totalSuppliers / pageSize));
           if (page > totalPages) page = totalPages;
           var skip = (page - 1) * pageSize;
-          var suppliers = await NhaCungCap.find(supplierQuery)
+          var suppliers = await measureAsync('nhaCungCap.index.page', () => NhaCungCap.find(supplierQuery)
               .select(
                   '_id ma_ncc ten_ncc sdt email ' +
                   'tong_mua tong_no trang_thai ' +
@@ -114,21 +111,10 @@ exports.index = async function(req, res, next) {
               })
               .skip(skip)
               .limit(pageSize)
-              .lean();
+              .lean());
 
-          var advanceMap = suppliers.length
-              ? await aggregateSupplierAdvanceBalances(
-                  storeId,
-                  suppliers.map(function(supplier) { return supplier._id; })
-              )
-              : {};
-
+          // Financial totals are fetched once, in apiTableMetrics, for the current page.
           suppliers.forEach(function(supplier) {
-              supplier.da_thanh_toan =
-                  resolveSupplierDaThanhToan(supplier);
-              supplier.tong_no_theo_so = null;
-              applySupplierAdvanceFromMap(supplier, advanceMap);
-              supplier.debt_warning = false;
               supplier.metrics_pending = true;
           });
           var locals = {

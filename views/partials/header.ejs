@@ -1,3 +1,6 @@
+<link rel="stylesheet" href="/stylesheets/kv-delete-confirm.css">
+<link rel="stylesheet" href="/stylesheets/vat-chua-independent-return.css">
+<script src="/javascripts/kv-delete-confirm.js" defer></script>
 <header class="kv-header">
   <% if (!locals.skipResponsiveStylesheet) { %>
   <link rel="stylesheet" href="/stylesheets/responsive.css">
@@ -180,6 +183,10 @@
             <a href="/vat-chua" class="nav-mega-item">Vật chứa hàng hóa</a>
             <a href="/vat-chua/nhap" class="nav-mega-item">Nhập vật chứa</a>
             <a href="/vat-chua/xuat" class="nav-mega-item">Xuất vật chứa</a>
+            <a href="/vat-chua/tra-ncc" class="nav-mega-item">Trả vật chứa NCC</a>
+            <a href="/vat-chua/khach-tra" class="nav-mega-item">Nhận vật chứa khách trả</a>
+            <a href="/vat-chua/kiem-kho" class="nav-mega-item">Kiểm kho vật chứa</a>
+            <a href="/vat-chua/xuat-huy" class="nav-mega-item">Xuất hủy vật chứa</a>
           </div>
           <div class="nav-mega-col">
             <a href="/hang-hoa" class="nav-mega-item">Danh sách hàng hóa</a>
@@ -293,7 +300,7 @@
       ].join(',');
       scope.querySelectorAll(selector).forEach(function(el) {
         if (isLifecycleDeleteControl(el)) return;
-        if (el.closest && el.closest('#resetDataModal')) return;
+        if (el.closest && el.closest('#resetDataModal, .kv-delete-confirm-dialog')) return;
         if (el.tagName === 'FORM') {
           el.querySelectorAll('button,input[type="submit"]').forEach(function(btn) {
             btn.classList.add('app-delete-disabled-hidden');
@@ -305,7 +312,7 @@
 
       scope.querySelectorAll('button,a').forEach(function(el) {
         if (isLifecycleDeleteControl(el)) return;
-        if (el.closest && el.closest('#resetDataModal')) return;
+        if (el.closest && el.closest('#resetDataModal, .kv-delete-confirm-dialog')) return;
         const text = String(el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
         const destructiveText = [
           'xóa',

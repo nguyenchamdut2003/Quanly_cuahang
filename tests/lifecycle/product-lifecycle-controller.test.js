@@ -82,6 +82,7 @@ const service = load('controllers/hanghoacontroller/services/product.service.js'
     '../../../services/productLifecycle.service': { inspectProductUsage, mutateProduct },
     '../../../services/warehouseWriteGuard.service': { lockStoreForWrite: async (scope, value) => { assert.equal(scope, store); assert.equal(value, session); events.push('store-lock'); } },
     '../../../services/productGroupWriteGuard.service': {},
+    '../../../services/productUnitWriteGuard.service': require('../../services/productUnitWriteGuard.service'),
     '../../../utils/productPermission': permission,
     '../../../utils/supplierPermission': { assertSupplierAccess: async (req, supplierId, options) => { supplierCalls.push({ req, supplierId, options }); } }
 });

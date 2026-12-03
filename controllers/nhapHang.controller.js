@@ -4,17 +4,15 @@ var { PhieuNhap, CTPhieuNhap, NhaCungCap, Kho, CuaHang, HangHoa, TonKho, TonKhoL
 var {
   importVatChuaWithPurchase,
   cancelNhapVatChuaBySource,
-  parseVatChuaImportInput,
-  vatChuaConfigFromParsed,
-  assertVatChuaImportInput,
   addAverageCostToVatChuaOptions
 } = require('../services/vatChuaImport.service');
+var { parsePurchaseContainers, hasArray } = require('../services/purchaseContainers.service');
 var { taoPhieuThuChi } = require('../services/soQuy.service');
 var { buildReceiptPaymentInfo } = require('../services/paymentCashBook.service');
 var { syncTonKhoSauQuyCach } = require('../services/kho.service');
 var purchaseService = require('../services/purchase.service');
 var { createPurchaseGroup, findActivePurchaseGroupForSource, acquirePurchaseGroupMutationLock } = require('../services/purchaseGroup.service');
-var { loadPurchaseGroupDetails, loadPurchaseSourceBalances } = require('../services/purchaseGroupQuery.service');
+var { loadPurchaseGroupDetails, loadPurchaseSourceBalances, loadPurchaseGroupSummaries, getPurchaseSourceDetail, getPurchaseSourcePaymentDetail, getPurchaseGroupDetail } = require('../services/purchaseGroupQuery.service');
 var { payPurchaseSources } = require('../services/purchaseGroupPayment.service');
 var { PhieuNhapTongHop } = require('../models/phieunhap.model');
 var { buildPurchaseManagementList, sumPurchaseListTotals } = require('../services/purchaseGroupList.service');
@@ -23,6 +21,8 @@ var { loadPurchasesLinkedVatChuaMap, loadPurchaseLinkedVatChuaLines, buildVatChu
 var { mutateProduct } = require('../services/productLifecycle.service');
 var { assertProductManagement, productAccessFilter, productError } = require('../utils/productPermission');
 var { validateProductGroupAssignment } = require('../services/productGroupWriteGuard.service');
+var { validateProductUnitAssignment } = require('../services/productUnitWriteGuard.service');
+var { lockStoreForWrite } = require('../services/warehouseWriteGuard.service');
 
 function disabledTrashOperation() {
   var error = new Error('Chức năng xóa/đưa vào thùng rác đã được tắt.');
@@ -338,13 +338,13 @@ exports.index = async function(req, res, next) {
 
     var sourceRows = await loadSortedPurchases(query, 'newest');
     var sourceBalances = sourceRows.length
-      ? await loadPurchaseSourceBalances(sourceRows.map(function(row) { return row._id; }), storeId)
+      ? await loadPurchaseSourceBalances(sourceRows.map(function(row) { return row._id; }), storeId, { sourceRows, summaryOnly: true })
       : [];
     var balancesById = new Map(sourceBalances.map(function(row) { return [String(row._id), row]; }));
     sourceRows = sourceRows.map(function(row) { return Object.assign({}, row, balancesById.get(String(row._id)) || {}); });
     if (focusedPurchaseId && sourceRows.some(function(row) { return String(row._id) === focusedPurchaseId && row.trang_thai === 'cancelled'; })) filter.statuses.push('cancelled');
     var groupRows = await PhieuNhapTongHop.find({ cua_hang_id: storeId, trang_thai: 'active' }).select('_id').lean();
-    var groups = await loadPurchaseGroupDetails(groupRows.map(function(row) { return row._id; }), storeId);
+    var groups = await loadPurchaseGroupSummaries(groupRows.map(function(row) { return row._id; }), storeId, sourceRows);
     var focusedSourceGroup = focusedPurchaseId && groups.find(function(group) {
       return (group.phieu_nguon_ids || []).some(function(sourceId) { return String(sourceId) === focusedPurchaseId; });
     });
@@ -374,121 +374,17 @@ exports.index = async function(req, res, next) {
     importSlips = importSlips.slice(skip, skip + pageSize);
 
     var slipIds = importSlips.filter(function(s) { return s.record_type !== 'group'; }).map(function(s) { return s._id; });
-    var detailRows = [];
-    if (slipIds.length > 0) {
-      detailRows = await CTPhieuNhap.find({ phieu_nhap_id: { $in: slipIds } })
-        .populate({ path: 'hang_hoa_id' })
-        .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
-        .populate({ path: 'lo_hang_id' })
-        .sort({ created_at: 1 })
-        .lean();
-    }
-    var detailsBySlip = detailRows.reduce(function(map, row) {
-      var key = String(row.phieu_nhap_id);
-      if (!map[key]) map[key] = [];
-      map[key].push(row);
-      return map;
-    }, {});
-
-    var thuChiBySlip = {};
-    if (mongoose.models.PhieuThuChi && slipIds.length > 0) {
-      var thuChiRows = await mongoose.models.PhieuThuChi.find({
-        cua_hang_id: storeId, deleted_at: null, trang_thai_du_lieu: { $ne: 'inactive' },
-        $or: [{ phieu_nhap_id: { $in: slipIds } }, { 'allocations.phieu_nhap_id': { $in: slipIds } }]
-      }).setOptions({ strictQuery: false })
-        .populate({ path: 'nguoi_tao_id', select: 'ho_ten email' })
-        .populate({ path: 'so_quy_id', select: 'ten_so_quy loai' })
-        .sort({ ngay_lap: -1, created_at: -1 })
-        .lean();
-      thuChiBySlip = thuChiRows.reduce(function(map, row) {
-        var allocations = Array.isArray(row.allocations) ? row.allocations : [];
-        var targets = allocations.length ? allocations.filter(function(alloc) { return alloc.phieu_nhap_id; })
-          .map(function(alloc) { return { id: alloc.phieu_nhap_id, amount: Number(alloc.so_tien || 0) }; })
-          : [{ id: row.phieu_nhap_id, amount: Number(row.gia_tri || 0) }];
-        targets.forEach(function(target) {
-          var key = String(target.id || '');
-          if (!map[key]) map[key] = [];
-          map[key].push(Object.assign({}, row, { gia_tri: target.amount }));
-        });
-        return map;
-      }, {});
-    }
-
-    var detailSourceIds = Array.from(new Set(slipIds.map(String).concat(importSlips.filter(function(slip) {
-      return slip.record_type === 'group';
-    }).flatMap(function(group) { return (group.sources || []).map(function(source) { return String(source._id); }); }))));
-    var vatChuaBySlip = await loadPurchasesLinkedVatChuaMap(detailSourceIds, storeId);
-
+    // Only list-level flags; defer goods, cash history and container detail until opened.
     var returnBySlip = {};
-    if (detailSourceIds.length > 0 && mongoose.models.PhieuTraHangNhap) {
+    if (slipIds.length && mongoose.models.PhieuTraHangNhap) {
       var returnRows = await mongoose.models.PhieuTraHangNhap.find(activePurchaseReturnDataFilter({
-        phieu_nhap_id: { $in: detailSourceIds },
-        trang_thai: { $ne: 'cancelled' }
+        cua_hang_id: storeId, phieu_nhap_id: { $in: slipIds }, trang_thai: { $ne: 'cancelled' }
       })).select('phieu_nhap_id ma_phieu_tra_nhap').lean();
-      returnRows.forEach(function(row) {
-        var slipKey = String(row.phieu_nhap_id || '');
-        if (slipKey && !returnBySlip[slipKey]) returnBySlip[slipKey] = row;
-      });
+      returnRows.forEach(function(row) { returnBySlip[String(row.phieu_nhap_id)] = row; });
     }
-
     importSlips = importSlips.map(function(slip) {
-      if (slip.record_type === 'group') return Object.assign({}, slip, {
-        sources: (slip.sources || []).map(function(source) {
-          var sourceKey = String(source._id);
-          return Object.assign({}, source, {
-            vat_chua_lines: vatChuaBySlip[sourceKey] || [],
-            phieu_tra_hang_nhap: returnBySlip[sourceKey] || null,
-            has_return: Boolean(returnBySlip[sourceKey])
-          });
-        })
-      });
-      var key = String(slip._id);
-      var rows = detailsBySlip[key] || [];
-      var paymentRows = (thuChiBySlip[key] || []).map(function(x) {
-        var chiTiet = x.chi_tiet_thanh_toan || {};
-        var tm = Number(chiTiet.tien_mat || 0);
-        var ck = Number(chiTiet.chuyen_khoan || 0);
-        var traKhach = Number(chiTiet.tien_tra_khach || 0);
-        var chiTietParts = [];
-        if (tm > 0) chiTietParts.push('TM ' + tm.toLocaleString('vi-VN'));
-        if (ck > 0) chiTietParts.push('CK ' + ck.toLocaleString('vi-VN'));
-        if (traKhach > 0) chiTietParts.push('Trả KH ' + traKhach.toLocaleString('vi-VN'));
-        return {
-          _id: x._id,
-          ma_phieu: x.ma_phieu || x.ma_thu_chi || '--',
-          thoi_gian: x.ngay_lap || x.created_at,
-          nguoi_tao: x?.nguoi_tao_id?.ho_ten || x?.nguoi_tao_id?.email || '--',
-          phuong_thuc: paymentMethodLabel(x.phuong_thuc_thanh_toan || x.phuong_thuc || slip.phuong_thuc_thanh_toan),
-          trang_thai: x.trang_thai === 'cancelled' ? 'Đã hủy' : 'Đã thanh toán',
-          tien_chi: Number(x.so_tien || x.gia_tri || 0),
-          so_quy: chiTietParts.length ? chiTietParts.join(' · ') : (x?.so_quy_id?.ten_so_quy || '--'),
-          ghi_chu: x.ghi_chu || ''
-        };
-      });
-      if (paymentRows.length === 0 && Number(slip.da_tra_ncc || 0) > 0) {
-        paymentRows.push({
-          ma_phieu: 'TT' + String(slip.ma_phieu_nhap || ''),
-          thoi_gian: slip.ngay_nhap || slip.created_at,
-          nguoi_tao: slip?.nguoi_tao_id?.ho_ten || slip?.nguoi_tao_id?.email || '--',
-          phuong_thuc: paymentMethodLabel(slip.phuong_thuc_thanh_toan),
-          trang_thai: 'Đã thanh toán',
-          tien_chi: Number(slip.da_tra_ncc || 0),
-          so_quy: '--',
-          ghi_chu: 'Thanh toán khi tạo phiếu'
-        });
-      }
-      var tongMatHang = rows.length;
-      var tongSoLuong = rows.reduce(function(sum, r) { return sum + Number(r.so_luong || 0); }, 0);
-      return Object.assign({}, slip, {
-        detail_rows: rows,
-        payment_rows: paymentRows,
-        vat_chua_lines: vatChuaBySlip[key] || [],
-        phieu_tra_hang_nhap: returnBySlip[key] || null,
-        has_return: Boolean(returnBySlip[key]),
-        detail_summary: {
-          tong_mat_hang: tongMatHang,
-          tong_so_luong: tongSoLuong
-        }
+      return slip.record_type === 'group' ? slip : Object.assign({}, slip, {
+        has_return: Boolean(returnBySlip[String(slip._id)])
       });
     });
 
@@ -502,24 +398,9 @@ exports.index = async function(req, res, next) {
         .sort({ ten_ncc: 1 })
         .lean();
     }
-    var warehouses = await Kho.find(
-      storeId && mongoose.Types.ObjectId.isValid(storeId) ? { cua_hang_id: storeId } : {}
-    )
-      .sort({ ten_kho: 1, ma_kho: 1 })
-      .lean();
-    var cashBooks = await SoQuy.find({ trang_thai: 'active' })
-      .sort({ ten_so_quy: 1 })
-      .lean();
-
-    var vatChuaList = [];
-    if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-      vatChuaList = await VatChua.find({ cua_hang_id: storeId, trang_thai: 'active' })
-        .sort({ ten_vat_chua: 1, ma_vat_chua: 1 })
-        .select('ma_vat_chua ten_vat_chua so_luong_ton')
-        .lean();
-      if (vatChuaList.length) await addAverageCostToVatChuaOptions(storeId, vatChuaList);
-    }
-
+    // The edit modal will load warehouses and container options (including average cost).
+    // Keep cash books here for the existing payment form's fallback.
+    var cashBooks = await SoQuy.find({ trang_thai: 'active' }).sort({ ten_so_quy: 1 }).lean();
     var purchaseListFocus = {
       record_id: focusedGroupId || focusedPurchaseId,
       source_id: focusedSourceGroup && String(focusedSourceGroup._id) === focusedGroupId ? focusedPurchaseId : '',
@@ -535,9 +416,9 @@ exports.index = async function(req, res, next) {
       debtWarnDefaultDays: PURCHASE_DEBT_WARN_DEFAULT_DAYS,
       formatFilterMoney: formatFilterMoneyDisplay,
       suppliers: suppliers,
-      warehouses: warehouses,
+      warehouses: [],
       cashBooks: cashBooks,
-      vatChuaList: vatChuaList,
+      vatChuaList: [],
       importSlips: importSlips,
       summaryTotals: summaryTotals,
       historicalPurchaseGroup: historicalPurchaseGroup,
@@ -1101,7 +982,6 @@ exports.quickCreateProduct = async function(req, res, next) {
 
     var donViTinhId = String(body.don_vi_tinh_id || '').trim();
     var nhomHangId = String(body.nhom_hang_id || '').trim();
-    if (nhomHangId) await validateProductGroupAssignment({ groupId: nhomHangId, storeId, isNew: true, connection: HangHoa.db });
     var loaiGia = String(body.loai_gia || 'thi_truong').trim();
     if (['thi_truong', 'co_dinh'].indexOf(loaiGia) < 0) loaiGia = 'thi_truong';
 
@@ -1121,7 +1001,12 @@ exports.quickCreateProduct = async function(req, res, next) {
       trang_thai: 'active'
     };
 
-    var created = await HangHoa.create(payload);
+    var created = await HangHoa.db.transaction(async function(session) {
+      await lockStoreForWrite(storeId, session, HangHoa.db);
+      await validateProductUnitAssignment({ unitId: donViTinhId, connection: HangHoa.db, session });
+      if (nhomHangId) await validateProductGroupAssignment({ groupId: nhomHangId, storeId, isNew: true, connection: HangHoa.db, session });
+      return (await HangHoa.create([payload], { session }))[0];
+    });
     var item = await HangHoa.findById(created._id)
       .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
       .populate({ path: 'nhom_hang_id', select: 'ten_nhom_hang ma_nhom_hang' })
@@ -1167,6 +1052,7 @@ exports.quickUpdateProduct = async function(req, res, next) {
 
     var result = await mutateProduct({ productId: productId, storeId: storeId, operation: 'update', payload: update,
       beforeUpdate: async function({ product, payload, session }) {
+        await validateProductUnitAssignment({ unitId: donViTinhId, previousUnitId: product.don_vi_tinh_id, connection: HangHoa.db, session });
         if (Object.hasOwn(payload, 'nhom_hang_id')) await validateProductGroupAssignment({
           groupId: payload.nhom_hang_id, previousGroupId: product.nhom_hang_id, storeId, connection: HangHoa.db, session
         });
@@ -1319,6 +1205,50 @@ exports.createSubmit = async function(req, res, next) {
     if (session) await session.endSession();
   }
 };
+// Separate view-only endpoints; the existing JSON detail remains the edit API.
+function purchasePanelHelpers(res) {
+  return require('../utils/purchaseDetailView').createPurchaseDetailViewHelpers({
+    refLink: res.locals && res.locals.refLink, formatDate, statusLabel
+  });
+}
+function sendPurchasePanel(res, next, view, locals, records) {
+  return res.render(view, locals, function(error, html) {
+    if (error) return next(error);
+    return res.json({ success: true, html, records });
+  });
+}
+exports.listDetailPanel = async function(req, res, next) {
+  try {
+    const storeId = await resolveStoreId(req);
+    const id = String(req.params.id || '');
+    res.set('Cache-Control', 'no-store');
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu nhập.' });
+    const helpers = purchasePanelHelpers(res);
+    if (req.query.kind === 'group') {
+      const group = await getPurchaseGroupDetail(id, storeId);
+      if (!group) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu tổng hợp.' });
+      const lines = await loadPurchasesLinkedVatChuaMap((group.sources || []).map(row => row._id), storeId);
+      group.sources = (group.sources || []).map(row => Object.assign({}, row, { vat_chua_lines: lines[String(row._id)] || [] }));
+      return sendPurchasePanel(res, next, 'nhap-hang/_group-detail', Object.assign({}, helpers, { group, deferPurchaseClassification: true }), group.sources);
+    }
+    const source = await getPurchaseSourceDetail(id, storeId, { includePaymentRows: false });
+    if (!source) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu nhập.' });
+    source.vat_chua_lines = await loadPurchaseLinkedVatChuaLines(id, storeId);
+    return sendPurchasePanel(res, next, 'nhap-hang/_purchase-detail', Object.assign({}, helpers, {
+      t: source, lazyPurchasePayment: true, deferPurchaseClassification: true
+    }), [source]);
+  } catch (error) { next(error); }
+};
+exports.listPaymentPanel = async function(req, res, next) {
+  try {
+    const storeId = await resolveStoreId(req);
+    res.set('Cache-Control', 'no-store');
+    const source = await getPurchaseSourcePaymentDetail(req.params.id, storeId);
+    if (!source) return res.status(404).send('Không tìm thấy phiếu nhập.');
+    return res.render('nhap-hang/_purchase-payment', Object.assign({}, purchasePanelHelpers(res), { t: source }));
+  } catch (error) { next(error); }
+};
+
 exports.detail = async function(req, res, next) {
   try {
     var storeId = await resolveStoreId(req);
@@ -1350,22 +1280,35 @@ exports.detail = async function(req, res, next) {
         don_gia_giao_dich: Number(savedVc.vat_chua_don_gia_giao_dich || 0),
         thanh_tien_giao_dich: Number(savedVc.vat_chua_don_gia_giao_dich || 0) * Math.abs(Number(savedVc.vat_chua_so_luong || 0)),
         ghi_nhan_thu_chi: savedVc.vat_chua_ghi_nhan_thu_chi === true,
-        vat_chua_thanh_toan: savedVc.vat_chua_thanh_toan || {} };
+        vat_chua_thanh_toan: savedVc.vat_chua_thanh_toan || {},
+        ...(hasArray(savedVc) ? { vat_chua_items: savedVc.vat_chua_items } : {}) };
     }
     var storeOid = storeId || ticketObj.cua_hang_id;
     if (storeOid && mongoose.Types.ObjectId.isValid(String(storeOid))) {
-      var nhapVatChua = await NhapVatChua.findOne({
+      var linkedDocs = await NhapVatChua.find({
         cua_hang_id: storeOid,
         source_type: 'phieu_nhap',
         source_id: loaded.ticket._id,
-        trang_thai: 'active'
+        trang_thai: 'active', deleted_at: null
       }).lean();
+      var nhapVatChua = linkedDocs[0];
       if (nhapVatChua && Array.isArray(nhapVatChua.items) && nhapVatChua.items.length) {
-        var vcItem = nhapVatChua.items[0];
         var cashRows = await mongoose.models.PhieuThuChi.find({ cua_hang_id: storeOid,
           nhap_vat_chua_id: nhapVatChua._id }).lean();
         vatChuaEdit = buildVatChuaEditState(nhapVatChua, cashRows);
+        vatChuaEdit.vat_chua_items = linkedDocs.flatMap(doc => doc.items || []).map(line => ({ vat_chua_id: String(line.vat_chua_id), so_luong: Number(line.so_luong), don_gia_giao_dich: Number(line.don_gia_giao_dich || 0), ten_vat_chua: line.ten_vat_chua }));
+        if (linkedDocs.length > 1) { vatChuaEdit.locked = true; vatChuaEdit.lock_reason = 'Có nhiều chứng từ vật chứa cũ; cần đối soát trước khi chỉnh sửa.'; }
       }
+    }
+    let editOptions;
+    if (req.query && req.query.editOptions === '1') {
+      const [warehouses, containers] = await Promise.all([
+        Kho.find({ cua_hang_id: storeId }).sort({ ten_kho: 1, ma_kho: 1 }).lean(),
+        VatChua.find({ cua_hang_id: storeId, trang_thai: 'active' }).sort({ ten_vat_chua: 1, ma_vat_chua: 1 })
+          .select('ma_vat_chua ten_vat_chua so_luong_ton').lean()
+      ]);
+      if (containers.length) await addAverageCostToVatChuaOptions(storeId, containers);
+      editOptions = { warehouses, vatChuaList: containers };
     }
     return res.json({
       success: true,
@@ -1375,7 +1318,8 @@ exports.detail = async function(req, res, next) {
           url: '/nhap-hang/tong-hop/' + encodeURIComponent(String(purchaseGroup._id)) } : null,
         items: detailItems,
         vat_chua_lines: vatChuaLines,
-        vat_chua_edit: vatChuaEdit
+        vat_chua_edit: vatChuaEdit,
+        ...(editOptions ? { edit_options: editOptions } : {})
       }
     });
   } catch (error) {
@@ -1777,9 +1721,10 @@ exports.save = async function(req, res, next) {
     if (supplierId !== oldSupplierId && (paidAmount > 0 || Number(currentPayment.returned_amount || 0) > 0)) {
       throw purchaseSourceEditError(400, 'Phiếu đã thanh toán hoặc có trả hàng, không thể đổi nhà cung cấp.');
     }
-    var parsedVatChua = parseVatChuaImportInput(body);
-    assertVatChuaImportInput(parsedVatChua);
-    if (oldTicket.trang_thai === 'completed' && hasVatChuaInput) {
+    if (hasVatChuaInput && hasArray(oldTicket.vat_chua_config) && !hasArray(body)) throw purchaseSourceEditError(400, 'Phiếu có nhiều vật chứa. Vui lòng tải lại màn hình.');
+    if (!hasVatChuaInput && supplierId !== oldSupplierId && oldTicket.trang_thai === 'completed' && await NhapVatChua.exists({ cua_hang_id: storeId, source_type: 'phieu_nhap', source_id: loaded.ticket._id, trang_thai: 'active', deleted_at: null }).session(session)) throw purchaseSourceEditError(400, 'Không thể đổi nhà cung cấp khi thông tin vật chứa đang khóa hoặc chưa được gửi.');
+    var parsedVatChua = parsePurchaseContainers(body);
+    if (oldTicket.trang_thai === 'completed' && hasVatChuaInput && !parsedVatChua.isMulti) {
       await require('../services/vatChuaLinkedMoney.service').assertLinkedContainerChange({
         storeId: storeId, sourceType: 'phieu_nhap', sourceId: loaded.ticket._id,
         data: body, direction: 'nhap'
@@ -2061,7 +2006,7 @@ exports.save = async function(req, res, next) {
         da_tra_ncc: daTra,
         con_no_ncc: conNo,
         phuong_thuc_thanh_toan: phuongThuc,
-        vat_chua_config: hasVatChuaInput ? (parsedVatChua.vatChuaId ? vatChuaConfigFromParsed(parsedVatChua) : null) : oldTicket.vat_chua_config,
+        vat_chua_config: hasVatChuaInput ? (parsedVatChua.config || null) : oldTicket.vat_chua_config,
         ghi_chu: String(body.ghi_chu || '').trim()
       }
     }, { session: session });
@@ -2102,7 +2047,7 @@ exports.save = async function(req, res, next) {
 
     if (oldTicket.trang_thai === 'completed' && hasVatChuaInput) {
       var purchaseStoreId = oldTicket.cua_hang_id?._id || oldTicket.cua_hang_id || storeId;
-      if (parsedVatChua.vatChuaId && parsedVatChua.qty > 0) {
+      if (parsedVatChua.isMulti || parsedVatChua.hasItems) {
         var updatedPurchase = await PhieuNhap.findOne({ _id: loaded.ticket._id, cua_hang_id: storeId }).session(session).lean();
         if (updatedPurchase) {
           await importVatChuaWithPurchase(updatedPurchase, Object.assign({}, body, { nguoi_tao_id: req.user && req.user._id }), session);

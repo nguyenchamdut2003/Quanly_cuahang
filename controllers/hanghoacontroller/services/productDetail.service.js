@@ -1,4 +1,4 @@
-﻿const {
+const {
     mongoose,
     getReservedQuantitiesByOrder,
     getReservedQuantitiesForSale,
@@ -107,7 +107,6 @@
     loadProductContractData,
     loadProductDetailById
 } = require('../helpers/common.helper');
-const { inspectProductUsage } = require('../../../services/productLifecycle.service');
 const { assertProductManagement } = require('../../../utils/productPermission');
 
 async function loadProductBasicDetailById(productId, req) {
@@ -128,15 +127,18 @@ async function loadProductBasicDetailById(productId, req) {
 
     item.mo_ta = decodeLegacyEntities(item.mo_ta || '');
     item.ghi_chu_dat_hang = decodeLegacyEntities(item.ghi_chu_dat_hang || '');
-    var groupDoc = item.nhom_hang_id && mongoose.Types.ObjectId.isValid(String(item.nhom_hang_id))
-        ? await NhomHang.findById(item.nhom_hang_id).select('ten_nhom_hang ma_nhom_hang').lean()
-        : null;
-    var supplierDoc = item.nha_cung_cap_id && mongoose.Types.ObjectId.isValid(String(item.nha_cung_cap_id))
-        ? await NhaCungCap.findById(item.nha_cung_cap_id).select('ten_ncc ten_nha_cung_cap ten_cong_ty ma_ncc').lean()
-        : null;
-    var unitDoc = item.don_vi_tinh_id && mongoose.Types.ObjectId.isValid(String(item.don_vi_tinh_id))
-        ? await DonViTinh.findById(item.don_vi_tinh_id).select('ten_don_vi ma_don_vi').lean()
-        : null;
+    // Independent reference and summary reads can run concurrently. The detail
+    // page needs stock and price summaries; do not run lifecycle inspections here.
+    var [groupDoc, supplierDoc, unitDoc, inventoryMap, priceMaps] = await Promise.all([
+        item.nhom_hang_id && mongoose.Types.ObjectId.isValid(String(item.nhom_hang_id))
+            ? NhomHang.findById(item.nhom_hang_id).select('ten_nhom_hang ma_nhom_hang').lean() : null,
+        item.nha_cung_cap_id && mongoose.Types.ObjectId.isValid(String(item.nha_cung_cap_id))
+            ? NhaCungCap.findById(item.nha_cung_cap_id).select('ten_ncc ten_nha_cung_cap ten_cong_ty ma_ncc').lean() : null,
+        item.don_vi_tinh_id && mongoose.Types.ObjectId.isValid(String(item.don_vi_tinh_id))
+            ? DonViTinh.findById(item.don_vi_tinh_id).select('ten_don_vi ma_don_vi').lean() : null,
+        loadActiveInventoryTotalsByProductId([item._id], item.quan_ly_theo_lo ? [item._id] : [], hasStoreScope ? storeId : null),
+        buildProductListPriceMaps([item._id])
+    ]);
     item.nhom_hang_ten = groupDoc ? (groupDoc.ten_nhom_hang || groupDoc.ma_nhom_hang || '---') : '---';
     item.nha_cung_cap_ten = supplierDoc
         ? (supplierDoc.ten_ncc || supplierDoc.ten_nha_cung_cap || supplierDoc.ten_cong_ty || supplierDoc.ma_ncc || '---')
@@ -144,13 +146,7 @@ async function loadProductBasicDetailById(productId, req) {
     item.don_vi_tinh_ten = unitDoc ? (unitDoc.ten_don_vi || unitDoc.ma_don_vi || '---') : '---';
     item.gia_ban_hien_thi = Number(item.gia_co_dinh || 0);
 
-    var inventoryMap = await loadActiveInventoryTotalsByProductId(
-        [item._id],
-        item.quan_ly_theo_lo ? [item._id] : [],
-        hasStoreScope ? storeId : null
-    );
     item.ton_kho = Number(inventoryMap[String(item._id)] || 0);
-    var priceMaps = await buildProductListPriceMaps([item._id]);
     applyProductListPriceFields(item, priceMaps);
 
     item.ton_co_the_giao = item.ton_kho;
@@ -199,15 +195,12 @@ async function loadProductBasicDetailById(productId, req) {
 
     var canManageProductLifecycle = false;
     try {
-        var lifecycleStoreId = assertProductManagement(req);
-        canManageProductLifecycle = true;
-        item.lifecycle = await inspectProductUsage({ productId: String(item._id), storeId: lifecycleStoreId });
-        // Avoid nesting a second full product copy in detail view locals.
-        delete item.lifecycle.product;
-    } catch (error) {
-        item.lifecycle = { action: 'blocked', canDeactivate: false, reasons: [],
-            message: error.status || error.statusCode ? error.message : 'Chưa kiểm tra được điều kiện Xóa / Ngừng kinh doanh. Vui lòng thử lại.' };
-    }
+        assertProductManagement(req);
+        canManageProductLifecycle = !req.storeHistory;
+    } catch (_) { /* Read-only context. */ }
+    // Pending is not permission to delete. The existing deletion-preview API
+    // decides the action on demand; the mutation checks again in its transaction.
+    item.lifecycle = { action: canManageProductLifecycle ? 'pending' : 'blocked' };
     return { item: item, formatDate: formatDate, canManageProductLifecycle: canManageProductLifecycle };
 }
 

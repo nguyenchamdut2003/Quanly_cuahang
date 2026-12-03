@@ -38,6 +38,8 @@ router.get('/:id/bang-ke-02-tndn', nhapHangController.printBangKe02Tndn);
 router.get('/:id/bang-ke-02-tndn/pdf', nhapHangController.printBangKe02TndnPdf);
 router.get('/:id/hd-mua-ban-nguyen-tac', nhapHangController.printContract);
 router.get('/:id/hd-mua-ban-nguyen-tac/pdf', nhapHangController.printHdMuaBanNguyenTacPdf);
+router.get('/api/:id/list-detail', nhapHangController.listDetailPanel);
+router.get('/api/:id/list-payment', nhapHangController.listPaymentPanel);
 router.get('/:id/detail', nhapHangController.detail);
 router.get('/:id', nhapHangController.redirectDetail);
 router.get('/:id/export.csv', nhapHangController.exportOneCsv);

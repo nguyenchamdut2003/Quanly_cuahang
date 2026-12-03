@@ -122,6 +122,7 @@ async function loadLinkedMovement(Model, options, kind, session) {
     if (exact.length === 1) existing = exact[0];
   }
   if (!existing) return null;
+  if ((existing.items || []).length > 1) throw new Error('Chứng từ có nhiều vật chứa; vui lòng dùng màn hình hỗ trợ nhiều dòng.');
   const oldLine = (existing.items || [])[0] || {};
   const changed = ref(oldLine.vat_chua_id) !== ref(options.vatChuaId)
     || Number(oldLine.so_luong || 0) !== Number(options.qty || 0)
@@ -169,6 +170,7 @@ async function assertLinkedContainerChange({ storeId, sourceType, sourceId, data
   }
   for (let index = 0; index < rows.length; index++) for (const doc of rows[index]) {
     const oldKind = index === 0 ? 'nhap' : 'xuat';
+    if ((doc.items || []).length > 1) throw new Error('Chứng từ có nhiều vật chứa; vui lòng dùng màn hình hỗ trợ nhiều dòng.');
     const line = (doc.items || [])[0] || {};
     const requestedParty = Object.prototype.hasOwnProperty.call(data, 'khach_hang_id') ? ref(data.khach_hang_id)
       : Object.prototype.hasOwnProperty.call(data, 'nha_cung_cap_id') ? ref(data.nha_cung_cap_id) : undefined;
@@ -235,4 +237,4 @@ async function createLinkedContainerReceipt(doc, kind, options = {}, session) {
 }
 
 module.exports = { LINKED_SOURCES, money, parseLinkedMoney, linkedOptions, inTransaction, operationKey, validateLinkedPayment,
-  loadLinkedMovement, loadLinkedCash, assertLinkedCashCanChange, assertLinkedContainerChange, createLinkedContainerReceipt };
+  lockLinkedSource, loadLinkedMovement, loadLinkedCash, assertLinkedCashCanChange, assertLinkedContainerChange, createLinkedContainerReceipt };

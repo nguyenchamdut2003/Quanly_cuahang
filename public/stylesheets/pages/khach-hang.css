@@ -1340,3 +1340,129 @@
 }
 
   }
+
+/* Customer detail tabs: match the Store detail panel in style.css.
+   Scope to the master row and top-level tabs; leave lazy tab contents alone. */
+@media screen {
+  body.kv-customer-page .customer-table > tbody > tr.customer-row.is-selected > td {
+    background: #f0f9ff;
+    border-top: 1px solid #bae6fd;
+    border-bottom: 1px solid #bae6fd;
+  }
+
+  body.kv-customer-page .customer-table > tbody > tr.customer-row.is-selected > td:first-child {
+    border-left: 4px solid #0ea5e9;
+  }
+
+  body.kv-customer-page .customer-table > tbody > tr.customer-row.is-selected > td:last-child {
+    border-right: 1px solid #bae6fd;
+  }
+
+  body.kv-customer-page .customer-table > tbody > tr.kv-inline-detail-tr > td {
+    height: auto;
+    padding: 0;
+    background: #fff !important;
+    border: 1px solid #0070ff;
+    vertical-align: top;
+    cursor: default;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    overflow: visible;
+    min-width: 0;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--admin-border, #dde3ea);
+    background: #fff;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs > .detail-tab-list {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 38px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs > .detail-tab-list > .detail-tab {
+    flex: 0 0 auto;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #344054;
+    white-space: nowrap;
+    font-family: var(--kv-font-family);
+    font-size: var(--kv-font-size-button);
+    font-weight: var(--kv-font-weight-button);
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs > .detail-tab-list > .detail-tab.is-active {
+    border-bottom-color: #0070ff;
+    color: #0066ff;
+    background: rgba(0, 112, 255, 0.05);
+    box-shadow: none;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs > .detail-tab-list > .detail-tab:hover:not(.is-active) {
+    color: #0070ff;
+    background: rgba(0, 112, 255, 0.02);
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs > .detail-collapse-btn {
+    flex: 0 0 auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #005bd3;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs > .detail-collapse-btn:hover {
+    text-decoration: underline;
+  }
+
+  body.kv-customer-page .customer-inline-detail > .customer-detail > .customer-detail-body {
+    padding: 16px 20px 18px;
+  }
+
+  /* Preserve horizontal access to the existing wide customer table. */
+  body.kv-customer-page .customer-table-wrap.kv-list-table-scroll:has(> .customer-table > tbody > tr.kv-inline-detail-tr) {
+    overflow-x: auto;
+  }
+
+  @media (max-width: 900px) {
+    body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs {
+      padding-inline: 12px;
+    }
+    body.kv-customer-page .customer-inline-detail > .customer-detail > .detail-tabs > .detail-tab-list {
+      gap: 16px;
+    }
+    body.kv-customer-page .customer-inline-detail > .customer-detail > .customer-detail-body {
+      padding-inline: 12px;
+    }
+  }
+}

@@ -202,7 +202,7 @@
       if (data.success) location.reload();
     }
     async function cancelTicket() {
-      if (!currentTicketId || !confirm('Hủy phiếu nhập này?')) return;
+      if (!currentTicketId || !(await window.KvDeleteConfirm.ask('Hủy phiếu nhập này?', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
       const res = await fetch('/phieu-nhap/' + currentTicketId + '/cancel', { method: 'POST' });
       const data = await res.json();
       alert(data.message || 'Đã xử lý');

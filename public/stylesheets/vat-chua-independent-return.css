@@ -1,0 +1,309 @@
+.vc-return-overlay {
+  z-index: 1200;
+}
+
+.vc-return-modal {
+  width: min(1180px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.vc-return-modal-header {
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid #e4eaf2;
+}
+
+.vc-return-modal-subtitle {
+  margin: 6px 0 0;
+}
+
+.vc-return-modal-body {
+  padding: 18px 22px;
+  overflow: auto;
+  display: grid;
+  gap: 16px;
+}
+
+.vc-return-section {
+  border: 1px solid #e4eaf2;
+  border-radius: 12px;
+  padding: 16px;
+  background: #fff;
+}
+
+.vc-return-section-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.vc-return-section-title-wrap .kv-section-title {
+  margin: 0;
+}
+
+.vc-return-source-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vc-return-source-item {
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  min-width: 0;
+}
+
+.vc-return-source-label {
+  display: block;
+  margin-bottom: 4px;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vc-return-source-item strong {
+  display: block;
+  color: #101828;
+  font-size: 14px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.vc-return-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vc-return-form-grid .kv-form-group {
+  margin: 0;
+}
+
+.vc-return-allocation-wrap,
+.vc-return-history-wrap {
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  overflow: auto;
+  background: #fff;
+}
+
+.vc-return-allocation-table,
+.vc-return-history-table {
+  width: 100%;
+  min-width: 860px;
+  margin: 0;
+}
+
+.vc-return-allocation-table th,
+.vc-return-allocation-table td,
+.vc-return-history-table th,
+.vc-return-history-table td {
+  vertical-align: middle;
+}
+
+.vc-return-allocation-table .num,
+.vc-return-history-table .num {
+  text-align: right;
+}
+
+.vc-return-qty-input {
+  min-width: 96px;
+  text-align: right;
+}
+
+.vc-return-total-box {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vc-return-total-item {
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #f8fafc;
+}
+
+.vc-return-total-label {
+  display: block;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.vc-return-total-value {
+  display: block;
+  color: #101828;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.vc-return-total-item--money .vc-return-total-value {
+  color: #0d6efd;
+}
+
+.vc-return-checkbox-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: #344054;
+  font-size: 14px;
+}
+
+.vc-return-checkbox-line input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.vc-return-cash-box {
+  margin-top: 14px;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.vc-return-cash-box legend {
+  padding: 0 6px;
+  margin-bottom: 0;
+}
+
+.vc-return-modal-footer {
+  padding: 14px 22px 18px;
+  border-top: 1px solid #e4eaf2;
+  background: #fff;
+  position: sticky;
+  bottom: 0;
+}
+
+.vc-return-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vc-return-status.is-active {
+  background: #ecfdf3;
+  color: #027a48;
+}
+
+.vc-return-status.is-cancelled {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.purchase-container-card .purchase-container-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.purchase-container-card .purchase-container-history {
+  margin-top: 12px;
+  border-top: 1px solid #e4eaf2;
+  padding-top: 12px;
+}
+
+.purchase-container-card .purchase-container-history > .kv-section-title {
+  margin: 0 0 10px;
+}
+
+.purchase-container-card .purchase-container-empty {
+  border: 1px dashed #d0d5dd;
+  border-radius: 10px;
+  background: #f8fafc;
+  text-align: center;
+  padding: 22px 12px;
+  color: #64748b;
+}
+
+.purchase-container-history-always {
+  margin-top: 16px;
+}
+
+.purchase-container-history-always > .kv-section-title {
+  margin: 0 0 10px;
+}
+
+@media (max-width: 1100px) {
+  .vc-return-source-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .vc-return-modal {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+
+  .vc-return-modal-header,
+  .vc-return-modal-body,
+  .vc-return-modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .vc-return-form-grid,
+  .vc-return-total-box,
+  .vc-return-source-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Nested purchase tables inherit zero padding from .po-detail-row td.
+   Restore cell spacing and keep the quantity separate from the timestamp. */
+body .vc-return-history-wrap .vc-return-history-table th,
+body .vc-return-history-wrap .vc-return-history-table td {
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+body .vc-return-history-wrap .vc-return-history-table th.num,
+body .vc-return-history-wrap .vc-return-history-table td.num {
+  text-align: right;
+  min-width: 86px;
+  padding-right: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+body .vc-return-history-wrap .vc-return-history-table td:nth-child(4) {
+  white-space: nowrap;
+}
+body .vc-return-history-wrap .vc-return-history-table td:first-child {
+  overflow-wrap: anywhere;
+}
+
+/* Cancellation uses the same shell and buttons as the shared confirmation. */
+.vc-cancel-return-dialog { width: min(500px, calc(100vw - 32px)); }
+.vc-cancel-return-dialog form { margin: 0; }
+.vc-cancel-return-dialog [data-vc-cancel-code] { margin-top: 10px; font-weight: 600; overflow-wrap: anywhere; }
+.vc-cancel-return-dialog .vc-cancel-reason-label { display: block; margin: 16px 0 6px; font-weight: 600; }
+.vc-cancel-return-dialog .vc-cancel-reason-label span { color: #dc2626; }
+.vc-cancel-return-dialog textarea {
+  display: block; box-sizing: border-box; width: 100%; min-height: 84px;
+  border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;
+  color: #152238; font: inherit; padding: 10px 12px; resize: vertical;
+}
+.vc-cancel-return-dialog textarea:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
+.vc-cancel-return-dialog .vc-cancel-error { margin-top: 10px; color: #b42318; }
+.vc-cancel-return-dialog button:disabled { opacity: .6; cursor: wait; }
+.vc-cancel-return-dialog [hidden] { display: none !important; }

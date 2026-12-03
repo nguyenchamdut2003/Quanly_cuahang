@@ -283,15 +283,15 @@
   </form>
 
   <div id="invoiceTrashModalOverlay" class="invoice-trash-overlay" aria-hidden="true">
-    <div class="invoice-trash-modal" role="dialog" aria-labelledby="invoiceTrashModalTitle" aria-modal="true">
-      <div class="invoice-trash-head">
+    <div class="invoice-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="invoiceTrashModalTitle" aria-modal="true">
+      <div class="invoice-trash-head kv-delete-preview-head">
         <h3 id="invoiceTrashModalTitle">Xóa hóa đơn</h3>
         <button type="button" class="invoice-trash-close" id="invoiceTrashModalClose" aria-label="Đóng">×</button>
       </div>
       <div class="invoice-trash-body" id="invoiceTrashModalBody">
         <p class="invoice-trash-desc">Bạn có chắc chắn muốn xóa các hóa đơn đã chọn không?</p>
       </div>
-      <div class="invoice-trash-foot">
+      <div class="invoice-trash-foot kv-delete-preview-foot">
         <button type="button" class="btn" id="invoiceTrashCancel">Không</button>
         <button type="button" class="btn danger" id="invoiceTrashConfirm">Có</button>
       </div>
@@ -1092,7 +1092,7 @@
     }
 
     async function cancelInvoice(id) {
-      if (!confirm('Hủy hóa đơn này? Hệ thống sẽ hoàn kho, hủy phiếu thu, đảo công nợ và hủy vận đơn liên quan.')) return;
+      if (!(await window.KvDeleteConfirm.ask('Hủy hóa đơn này? Hệ thống sẽ hoàn kho, hủy phiếu thu, đảo công nợ và hủy vận đơn liên quan.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
       const res = await fetch('/don-hang/hoa-don/' + id + '/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
       const data = await res.json();
       if (!data.success) return alert(data.message || 'Không hủy được hóa đơn');

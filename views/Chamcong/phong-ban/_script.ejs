@@ -116,7 +116,7 @@
   document.querySelectorAll('.pb-inactive').forEach(function(btn) {
     btn.addEventListener('click', async function() {
       const id = this.closest('tr').dataset.id;
-      if (!confirm('Ngừng sử dụng phòng ban này?')) return;
+      if (!(await window.KvDeleteConfirm.ask('Ngừng sử dụng phòng ban này?', { confirmLabel: 'Ngừng sử dụng' }))) return;
       const res = await fetch('/api/phong-ban/' + id + '/inactive', {
         method: 'PATCH',
         headers: { 'Accept': 'application/json' }

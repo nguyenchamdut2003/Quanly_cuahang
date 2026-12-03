@@ -252,8 +252,8 @@
     </form>
 
     <div id="kkTrashModalOverlay" class="kk-trash-overlay" aria-hidden="true">
-      <div class="kk-trash-modal" role="dialog" aria-labelledby="kkTrashModalTitle" aria-modal="true">
-        <div class="kk-trash-head">
+      <div class="kk-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="kkTrashModalTitle" aria-modal="true">
+        <div class="kk-trash-head kv-delete-preview-head">
           <h3 id="kkTrashModalTitle" class="kv-modal-title">Xóa phiếu kiểm kho</h3>
           <button type="button" class="kk-trash-close" id="kkTrashModalClose" aria-label="Đóng">×</button>
         </div>
@@ -273,7 +273,7 @@
             </tbody>
           </table>
         </div>
-        <div class="kk-trash-foot">
+        <div class="kk-trash-foot kv-delete-preview-foot">
           <button type="button" class="btn kv-button-text" id="kkTrashCancel">Không</button>
           <button type="button" class="btn danger kv-button-text" id="kkTrashConfirm">Có</button>
         </div>
@@ -281,15 +281,15 @@
     </div>
 
     <div id="kkCancelModalOverlay" class="kk-trash-overlay" aria-hidden="true">
-      <div class="kk-trash-modal" role="dialog" aria-labelledby="kkCancelModalTitle" aria-modal="true">
-        <div class="kk-trash-head">
+      <div class="kk-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="kkCancelModalTitle" aria-modal="true">
+        <div class="kk-trash-head kv-delete-preview-head">
           <h3 id="kkCancelModalTitle" class="kv-modal-title">Hủy phiếu kiểm kho</h3>
           <button type="button" class="kk-trash-close" id="kkCancelModalClose" aria-label="Đóng">×</button>
         </div>
         <div class="kk-trash-body">
           <p class="kk-trash-desc kv-body-text kv-text-secondary">Bạn có chắc chắn muốn hủy phiếu kiểm kho này không?</p>
         </div>
-        <div class="kk-trash-foot">
+        <div class="kk-trash-foot kv-delete-preview-foot">
           <button type="button" class="btn kv-button-text" id="kkCancelModalCancel">Không</button>
           <button type="button" class="btn danger kv-button-text" id="kkCancelModalConfirm">Có</button>
         </div>

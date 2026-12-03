@@ -194,19 +194,18 @@ async function index(req, res, next) {
             });
         }
 
-        var groups = [];
-        var suppliers = [];
-        var units = [];
-        if (stockRange) {
-            suppliers = await measureAsync('hangHoa.index.loadSuppliersForStockFilter', function() {
+        // Read only the group catalog, never inspect dependencies during list rendering.
+        var [groupManagement, suppliers, units, bangGiaList] = await Promise.all([
+            loadProductGroups(storeId, { includeInactive: true, management: true, withUsage: false }),
+            stockRange ? measureAsync('hangHoa.index.loadSuppliersForStockFilter', function() {
                 return NhaCungCap.find({}).sort({ ten_ncc: 1 }).lean();
-            });
-            units = await measureAsync('hangHoa.index.loadUnitsForStockFilter', function() {
-                return loadUnitOptions();
-            });
-        }
-        var groupManagement = await loadProductGroups(storeId, { includeInactive: true, withUsage: true });
-        groups = groupManagement;
+            }) : [],
+            stockRange ? measureAsync('hangHoa.index.loadUnitsForStockFilter', loadUnitOptions) : [],
+            measureAsync('hangHoa.index.loadBangGia', function() {
+                return BangGia.find({ trang_thai: 'active' }).sort({ ten_bang_gia: 1 }).lean();
+            })
+        ]);
+        var groups = groupManagement;
         var groupMap = groups.reduce(function(map, group) {
             map[String(group._id)] = group.ten_nhom_hang || '---';
             return map;
@@ -236,10 +235,6 @@ async function index(req, res, next) {
         });
         var filterQueryString = buildFilterQueryString(filter);
 
-        var bangGiaList = await measureAsync('hangHoa.index.loadBangGia', function() {
-            return BangGia.find({ trang_thai: 'active' }).sort({ ten_bang_gia: 1 }).lean();
-        });
-
         var canManageProductLifecycle = false;
         try { assertProductManagement(req); canManageProductLifecycle = true; } catch (_) { /* Read-only context. */ }
         var lifecycleResults = req.session && req.session.productLifecycleResults || [];
@@ -252,12 +247,14 @@ async function index(req, res, next) {
             productLifecycleResults: lifecycleResults,
             canManageProductLifecycle: canManageProductLifecycle,
             canManageProductGroups: canManageProductLifecycle && !req.storeHistory,
+            unitManagementStoreId: canManageProductLifecycle ? assertProductManagement(req) : "",
             bangGiaList: bangGiaList,
             products: products,
             groups: groups,
             groupManagement: groupManagement,
             units: units,
             suppliers: suppliers,
+            filterOptionsDeferred: !stockRange,
             filter: filter,
             formatDate: formatDate,
             filterQueryString: filterQueryString,
@@ -307,8 +304,11 @@ async function tableMetrics(req, res, next) {
         var lotManagedProductIds = products
             .filter(function(item) { return !!item.quan_ly_theo_lo; })
             .map(function(item) { return item._id; });
-        var inventoryMap = await loadActiveInventoryTotalsByProductId(products.map(function(item) { return item._id; }), lotManagedProductIds, storeId);
-        var priceMaps = await buildProductListPriceMaps(products.map(function(item) { return item._id; }));
+        var productIds = products.map(function(item) { return item._id; });
+        var [inventoryMap, priceMaps] = await Promise.all([
+            loadActiveInventoryTotalsByProductId(productIds, lotManagedProductIds, storeId),
+            buildProductListPriceMaps(productIds)
+        ]);
         var metrics = {};
         products.forEach(function(item) {
             applyProductListPriceFields(item, priceMaps);
@@ -327,16 +327,16 @@ async function tableMetrics(req, res, next) {
 async function filterOptions(req, res, next) {
     try {
         var storeId = await resolveStoreId(req);
-        var managementGroups = await loadProductGroups(storeId, { includeInactive: true, withUsage: true });
-        var suppliers = await NhaCungCap.find({}).sort({ ten_ncc: 1 }).lean();
-        var units = await loadUnitOptions();
-        res.json({
-            success: true,
+        var includeGroups = String((req.query || {}).includeGroups || '') !== '0';
+        var [managementGroups, suppliers, units] = await Promise.all([
+            includeGroups ? loadProductGroups(storeId, { includeInactive: true, management: true, withUsage: false }) : null,
+            NhaCungCap.find({}).sort({ ten_ncc: 1 }).lean(),
+            loadUnitOptions()
+        ]);
+        res.json(Object.assign({ success: true, suppliers: suppliers, units: units }, includeGroups ? {
             groups: managementGroups.filter(function(group) { return group.trang_thai === 'active'; }),
-            managementGroups: managementGroups,
-            suppliers: suppliers,
-            units: units
-        });
+            managementGroups: managementGroups
+        } : {}));
     } catch (error) {
         next(error);
     }

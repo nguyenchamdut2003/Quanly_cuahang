@@ -68,13 +68,8 @@
             <input class="kv-form-control kv-form-control--normal" type="search" name="keyword" form="vatChuaFilterForm" value="<%= filter.keyword || '' %>" placeholder="Theo mã, tên vật chứa">
           </div>
           <div class="customer-toolbar-actions kv-list-actions">
-            <button class="btn btn-light kv-button-text" type="button" data-vc-independent-return data-direction="supplier" <%= missingStore ? 'disabled' : '' %>>Trả vật chứa cho NCC</button>
-            <button class="btn btn-light kv-button-text" type="button" data-vc-independent-return data-direction="customer" <%= missingStore ? 'disabled' : '' %>>Nhận vật chứa khách trả</button>
-            <button class="btn btn-light kv-button-text" type="button" id="openVatChuaStocktakeModal" <%= missingStore ? 'disabled' : '' %>><i class="fa-solid fa-clipboard-check"></i> Kiểm kho</button>
-            <button class="btn btn-light kv-button-text" type="button" id="openVatChuaExportModal" <%= missingStore ? 'disabled' : '' %>><i class="fa-solid fa-box-open"></i> Xuất</button>
-            <button class="btn btn-light kv-button-text" type="button" id="openVatChuaDestroyModal" <%= missingStore ? 'disabled' : '' %>><i class="fa-solid fa-trash-arrow-up"></i> Xuất hủy</button>
             <button class="btn btn-primary kv-button-text" type="button" id="openAddVatChuaModal" <%= missingStore ? 'disabled' : '' %>>+ Tạo mới</button>
-            <button class="btn btn-danger kv-button-text" type="submit" form="bulkDeleteVatChuaForm" onclick="return confirm('Ngừng sử dụng các vật chứa đã chọn?')">Ngừng sử dụng</button>
+            <button class="btn btn-danger kv-button-text" type="submit" form="bulkDeleteVatChuaForm" data-confirm-delete="Ngừng sử dụng các vật chứa đã chọn?" data-confirm-delete-label="Ngừng sử dụng">Xóa</button>
           </div>
         </div>
 

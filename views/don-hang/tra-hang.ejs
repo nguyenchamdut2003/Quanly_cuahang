@@ -176,15 +176,15 @@
     </div>
   </form>
   <div id="returnTrashModalOverlay" class="return-trash-overlay" aria-hidden="true">
-    <div class="return-trash-modal" role="dialog" aria-labelledby="returnTrashModalTitle" aria-modal="true">
-      <div class="return-trash-head">
+    <div class="return-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="returnTrashModalTitle" aria-modal="true">
+      <div class="return-trash-head kv-delete-preview-head">
         <h3 id="returnTrashModalTitle">Xóa phiếu trả hàng</h3>
         <button type="button" class="return-trash-close" id="returnTrashModalClose" aria-label="Đóng">&times;</button>
       </div>
       <div class="return-trash-body">
         <p class="return-trash-desc">Bạn có chắc chắn muốn xóa các phiếu trả hàng đã chọn không?</p>
       </div>
-      <div class="return-trash-foot">
+      <div class="return-trash-foot kv-delete-preview-foot">
         <button type="button" class="btn" id="returnTrashCancel">Không</button>
         <button type="button" class="btn danger" id="returnTrashConfirm">Xóa</button>
       </div>
@@ -589,7 +589,7 @@
     });
 
     async function cancelReturnSlip(id) {
-      if (!confirm('Hủy phiếu trả hàng này? Hệ thống sẽ hoàn tồn kho và đảo các phiếu thu/chi liên quan.')) return;
+      if (!(await window.KvDeleteConfirm.ask('Hủy phiếu trả hàng này? Hệ thống sẽ hoàn tồn kho và đảo các phiếu thu/chi liên quan.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
       const res = await fetch('/don-hang/tra-hang/' + id + '/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
       const data = await res.json();
       if (!data.success) return alert(data.message || 'Không hủy được phiếu trả hàng');

@@ -178,7 +178,7 @@
       const message = nextStatus === 'active'
         ? 'Kích hoạt lại khoản nộp này?'
         : 'Ngừng sử dụng khoản nộp này?';
-      if (!confirm(message)) return;
+      if (nextStatus === 'inactive' ? !(await window.KvDeleteConfirm.ask(message, { confirmLabel: 'Ngừng sử dụng' })) : !confirm(message)) return;
 
       const res = await fetch('/chamcongmoi/khoan-nop/danh-muc/' + encodeURIComponent(item._id) + '/trang-thai', {
         method: 'PATCH',

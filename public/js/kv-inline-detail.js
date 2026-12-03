@@ -175,6 +175,8 @@
     if (!productId) return;
 
     var loaded = false;
+    var reportRequestKey = null;
+    var reportRequestSerial = 0;
     var money = function(v) { return Math.round(Number(v || 0)).toLocaleString('vi-VN'); };
     var dateFmt = function(v) {
       if (!v) return '---';
@@ -412,10 +414,15 @@
     }
 
     async function loadReport() {
+      var requestKey = filtersQuery();
+      if (reportRequestKey === requestKey) return;
+      reportRequestKey = requestKey;
+      var serial = ++reportRequestSerial;
+      loaded = false;
       var status = pane.querySelector('[data-lot-profit-status]');
       if (status) status.textContent = 'Đang tải...';
       try {
-        var res = await fetch('/hang-hoa/api/' + encodeURIComponent(productId) + '/loi-lo-theo-lo' + filtersQuery(), {
+        var res = await fetch('/hang-hoa/api/' + encodeURIComponent(productId) + '/loi-lo-theo-lo' + requestKey, {
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
         });
@@ -423,6 +430,7 @@
         if (!contentType.includes('application/json')) throw new Error('API không trả JSON.');
         var json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.message || 'Không tải được báo cáo.');
+        if (!pane.isConnected || serial !== reportRequestSerial) return;
         var data = json.data || {};
         fillLotSelect(data.filterOptions && data.filterOptions.lots || []);
         if (data.meta && data.meta.ghi_chu_gia_nhap) {
@@ -433,9 +441,12 @@
         if (status) status.textContent = '';
         loaded = true;
       } catch (err) {
+        if (!pane.isConnected || serial !== reportRequestSerial) return;
         if (status) status.textContent = err.message || 'Lỗi tải báo cáo';
         var body = pane.querySelector('[data-lot-profit-body]');
         if (body) body.innerHTML = '<tr><td colspan="11" class="empty-cell kv-form-help kv-text-muted">' + escapeHtml(err.message || 'Lỗi tải báo cáo') + '</td></tr>';
+      } finally {
+        if (serial === reportRequestSerial) reportRequestKey = null;
       }
     }
 

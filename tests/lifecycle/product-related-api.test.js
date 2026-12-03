@@ -204,7 +204,7 @@ async function main() {
         assert(productReads.every(call => !Object.hasOwn(call.filter, 'trang_thai')), 'Historical detail/tab reads must allow inactive products');
         const scopedRows = calls.reads.filter(call => ['LichSuKho', 'TonKho', 'TonKhoLo', 'TonKhoLoQuyCach', 'LichSuPhanLoai'].includes(call.name));
         assert(scopedRows.every(call => [A, B].includes(ref(call.filter.cua_hang_id))), 'Dependent history/stock queries must retain working-store scope');
-        assert(calls.inspections.every(call => [A, B].includes(call.storeId)));
+        assert.equal(calls.inspections.length, 0, 'Detail and read-only tabs must not run deletion inspections');
         const beforePrivateWrites = calls.writes.length;
         for (const productId of [foreign, 'bad-id']) {
             assert([400, 404].includes((await request(productId, 'attributes')).status));

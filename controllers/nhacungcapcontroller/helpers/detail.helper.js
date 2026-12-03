@@ -24,7 +24,7 @@ async function loadPurchaseGroupNavigation(purchases, storeId) {
     return navigation;
 }
 
-async function loadSelectedSupplierBase(req, supplierId) {
+async function loadSelectedSupplierBase(req, supplierId, { withTotals = true } = {}) {
     var storeId = await resolveStoreId(req);
     var sid = normalizeIdParam(supplierId);
     if (!sid || !mongoose.Types.ObjectId.isValid(sid) || !mongoose.Types.ObjectId.isValid(storeId)) return null;
@@ -36,8 +36,10 @@ async function loadSelectedSupplierBase(req, supplierId) {
         return null;
     }
 
-    var totalsMap = await aggregateSupplierPurchaseTotals(storeId, [selectedSupplier._id]);
-    applySupplierTotalsFromMap(selectedSupplier, totalsMap);
+    if (withTotals) {
+        var totalsMap = await aggregateSupplierPurchaseTotals(storeId, [selectedSupplier._id]);
+        applySupplierTotalsFromMap(selectedSupplier, totalsMap);
+    }
 
     return {
         storeId: storeId,
@@ -342,7 +344,7 @@ async function loadSupplierDetailRenderLocals(req, supplierId) {
 }
 
 async function loadSupplierDetailTabRenderLocals(req, supplierId, tab) {
-    var base = await loadSelectedSupplierBase(req, supplierId);
+    var base = await loadSelectedSupplierBase(req, supplierId, { withTotals: tab === 'debt' });
     if (!base) return null;
 
     var locals = buildSupplierDetailBaseLocals(req, base);

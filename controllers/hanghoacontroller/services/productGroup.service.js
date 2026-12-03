@@ -8,8 +8,10 @@ function managementStore(req, write = false) {
     return storeId;
 }
 
-async function lists(storeId) {
-    const managementGroups = await loadProductGroups({ storeId, includeInactive: true, withUsage: true });
+async function lists(storeId, req) {
+    const withUsage = String(req && req.query && req.query.lightweight || '') !== '1'
+        && String(req && req.headers && req.headers['x-kv-lightweight'] || '') !== '1';
+    const managementGroups = await loadProductGroups({ storeId, includeInactive: true, withUsage });
     return { groups: managementGroups.filter(group => group.trang_thai === 'active'), managementGroups };
 }
 
@@ -23,7 +25,7 @@ function failure(req, res, next, error) {
 }
 
 async function listGroups(req, res, next) {
-    try { return res.json({ success: true, ...await lists(managementStore(req)) }); }
+    try { return res.json({ success: true, ...await lists(managementStore(req), req) }); }
     catch (error) { return failure(req, res, next, error); }
 }
 
@@ -39,7 +41,7 @@ async function addGroup(req, res, next) {
         const storeId = managementStore(req, true);
         const data = await createProductGroup(req.body || {}, { storeId });
         const message = `Đã thêm nhóm hàng "${data.ten_nhom_hang}".`;
-        if (shouldRespondJson(req)) return res.json({ success: true, action: 'create', message, data, selectedId: String(data._id), ...await lists(storeId) });
+        if (shouldRespondJson(req)) return res.json({ success: true, action: 'create', message, data, selectedId: String(data._id), ...await lists(storeId, req) });
         return res.redirect('/hang-hoa?' + new URLSearchParams({ success: 'product_group_created', message }));
     } catch (error) { return failure(req, res, next, error); }
 }
@@ -50,7 +52,7 @@ function mutation(operation) {
             const storeId = managementStore(req, true);
             const result = await mutateProductGroup({ groupId: req.params.groupId, storeId, operation, payload: req.body || {} });
             if (shouldRespondJson(req)) return res.json({ success: true, ...result,
-                ...(result.data && operation !== 'remove' ? { selectedId: String(result.data._id) } : {}), ...await lists(storeId) });
+                ...(result.data && operation !== 'remove' ? { selectedId: String(result.data._id) } : {}), ...await lists(storeId, req) });
             return res.redirect('/hang-hoa?' + new URLSearchParams({ success: 'product_group_' + result.action, message: result.message }));
         } catch (error) { return failure(req, res, next, error); }
     };

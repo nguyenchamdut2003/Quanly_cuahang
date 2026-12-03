@@ -78,7 +78,8 @@ const mainService = load('controllers/hanghoacontroller/services/product.service
     '../helpers/common.helper': common, '../../../services/productLifecycle.service': { mutateProduct },
     '../../../services/warehouseWriteGuard.service': { lockStoreForWrite: async (storeId, value) => { assert.equal(storeId, A); assert.equal(value, session); } },
     '../../../utils/productPermission': permission, '../../../utils/supplierPermission': { assertSupplierAccess: async () => {} },
-    '../../../services/productGroupWriteGuard.service': { validateProductGroupAssignment }
+    '../../../services/productGroupWriteGuard.service': { validateProductGroupAssignment },
+    '../../../services/productUnitWriteGuard.service': require('../../services/productUnitWriteGuard.service')
 });
 const crud = load('controllers/hanghoacontroller/crud.controller.js', { './services/product.service': mainService });
 const proxy = target => new Proxy(target, { get: (object, key) => object[key] || ((_req, res) => res.sendStatus(204)) });
@@ -88,7 +89,9 @@ const purchasePath = 'controllers/nhapHang.controller.js';
 const purchaseDeps = Object.fromEntries([...fs.readFileSync(path.join(root, purchasePath), 'utf8').matchAll(/require\('([^']+)'\)/g)].map(match => [match[1], {}]));
 Object.assign(purchaseDeps, { mongoose, path, '../models/kiot.model': { HangHoa },
     '../services/productLifecycle.service': { mutateProduct }, '../utils/productPermission': permission,
-    '../services/productGroupWriteGuard.service': { validateProductGroupAssignment } });
+    '../services/productGroupWriteGuard.service': { validateProductGroupAssignment },
+    '../services/productUnitWriteGuard.service': require('../../services/productUnitWriteGuard.service'),
+    '../services/warehouseWriteGuard.service': { lockStoreForWrite: async (scope, value) => { assert.equal(scope, A); assert.equal(value, session); } } });
 const quick = load(purchasePath, purchaseDeps);
 const quickRouter = load('routes/apiHangHoaNhap.js', { express, '../middlewares/auth.middleware': auth, '../controllers/nhapHang.controller': quick });
 

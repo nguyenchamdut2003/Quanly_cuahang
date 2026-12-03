@@ -1,4 +1,6 @@
+<%# Legacy flag: true means the page loads BOTH typography.css and form-standard.css before its page-specific CSS. %>
 <% if (!locals.typographyAlreadyLoaded) { %>
 <link rel="stylesheet" href="/stylesheets/typography.css" media="screen">
+<link rel="stylesheet" href="/stylesheets/form-standard.css" media="screen">
 <% } %>
 <link rel="stylesheet" href="/stylesheets/list-layout.css" media="screen">

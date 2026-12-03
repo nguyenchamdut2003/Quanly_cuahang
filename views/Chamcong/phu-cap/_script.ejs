@@ -147,7 +147,7 @@
   document.querySelectorAll('.pc-inactive').forEach(function(btn) {
     btn.addEventListener('click', async function() {
       const id = this.closest('tr').dataset.id;
-      if (!confirm('Ngừng sử dụng phụ cấp này?')) return;
+      if (!(await window.KvDeleteConfirm.ask('Ngừng sử dụng phụ cấp này?', { confirmLabel: 'Ngừng sử dụng' }))) return;
       const res = await fetch('/api/phu-cap/' + id + '/inactive', {
         method: 'PATCH',
         headers: { 'Accept': 'application/json' }

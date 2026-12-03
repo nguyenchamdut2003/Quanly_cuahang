@@ -5,28 +5,31 @@ async function loadCustomerFinancialMetrics(customerIds) {
     var ids = Array.isArray(customerIds) ? customerIds.filter(Boolean) : [];
     if (!ids.length) return {};
 
-    var salesRows = await HoaDonBanHang.aggregate([
-        { $match: { khach_hang_id: { $in: ids }, trang_thai: { $ne: 'cancelled' } } },
-        { $group: { _id: '$khach_hang_id', tong_ban: { $sum: { $ifNull: ['$tong_tien', 0] } } } }
-    ]);
-    var returnRows = await PhieuTraHang.aggregate([
-        { $match: { khach_hang_id: { $in: ids }, trang_thai: { $ne: 'cancelled' } } },
-        { $group: { _id: '$khach_hang_id', tong_tra_hang: { $sum: { $ifNull: ['$tong_tien_tra', 0] } } } }
-    ]);
-    var debtRows = await CongNoKhachHang.aggregate([
-        { $match: { khach_hang_id: { $in: ids } } },
-        {
-            $group: {
-                _id: '$khach_hang_id',
-                tang_no: {
-                    $sum: { $cond: [{ $eq: ['$loai', 'tang_no'] }, { $ifNull: ['$so_tien', 0] }, 0] }
-                },
-                giam_no: {
-                    $sum: { $cond: [{ $in: ['$loai', ['giam_no', 'thanh_toan']] }, { $ifNull: ['$so_tien', 0] }, 0] }
+    var results = await Promise.all([
+        HoaDonBanHang.aggregate([
+            { $match: { khach_hang_id: { $in: ids }, trang_thai: { $ne: 'cancelled' } } },
+            { $group: { _id: '$khach_hang_id', tong_ban: { $sum: { $ifNull: ['$tong_tien', 0] } } } }
+        ]),
+        PhieuTraHang.aggregate([
+            { $match: { khach_hang_id: { $in: ids }, trang_thai: { $ne: 'cancelled' } } },
+            { $group: { _id: '$khach_hang_id', tong_tra_hang: { $sum: { $ifNull: ['$tong_tien_tra', 0] } } } }
+        ]),
+        CongNoKhachHang.aggregate([
+            { $match: { khach_hang_id: { $in: ids } } },
+            {
+                $group: {
+                    _id: '$khach_hang_id',
+                    tang_no: {
+                        $sum: { $cond: [{ $eq: ['$loai', 'tang_no'] }, { $ifNull: ['$so_tien', 0] }, 0] }
+                    },
+                    giam_no: {
+                        $sum: { $cond: [{ $in: ['$loai', ['giam_no', 'thanh_toan']] }, { $ifNull: ['$so_tien', 0] }, 0] }
+                    }
                 }
             }
-        }
+        ])
     ]);
+    var [salesRows, returnRows, debtRows] = results;
 
     var map = {};
     ids.forEach(function(id) {

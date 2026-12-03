@@ -91,6 +91,9 @@ async function main() {
         await page.evaluateOnNewDocument(() => {
             window.lifecycleConfirmations = []; window.lifecycleAlerts = [];
             window.confirm = message => { window.lifecycleConfirmations.push(message); return false; };
+            document.addEventListener('DOMContentLoaded', () => {
+                window.KvDeleteConfirm.ask = async message => { window.lifecycleConfirmations.push(message); return false; };
+            });
             window.alert = message => window.lifecycleAlerts.push(message);
         });
         const goto = query => page.goto(baseUrl + '/hang-hoa' + (query || ''), { waitUntil: 'networkidle0' });
@@ -116,7 +119,7 @@ async function main() {
         assert.match(await page.$eval('#productLifecycleSummary', node => node.textContent), /Đã xóa: 1.*Đã ngừng kinh doanh: 0/);
         assert.equal(requests.at(-1).path, '/hang-hoa/' + id(1) + '/delete');
         await goto(); await preview(2);
-        assert.equal(await page.$eval('[data-product-lifecycle-action]', button => button.textContent.trim()), 'Ngừng kinh doanh');
+        assert.equal(await page.$eval('[data-product-lifecycle-action]', button => button.textContent.trim()), 'Xóa');
         assert.match(await page.$eval('#productLifecycleSummary', node => node.textContent), /Sẽ xóa: 0.*Sẽ ngừng kinh doanh: 1/);
         await page.click('#productTrashConfirm');
         await page.waitForFunction(() => document.querySelector('#productTrashConfirm').textContent === 'Đã xử lý');

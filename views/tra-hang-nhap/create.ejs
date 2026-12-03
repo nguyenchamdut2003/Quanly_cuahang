@@ -856,8 +856,12 @@
           return;
         }
         shouldNavigate = true;
-        if (data.print_url && confirm('Đã lưu phiếu. Bạn có muốn in phiếu trả hàng nhập không?')) {
-          window.open(data.print_url, '_blank');
+        if (data.print_url) {
+          if (window.hideGlobalLoading) window.hideGlobalLoading();
+          if (await window.KvConfirm.ask('Đã lưu phiếu. Bạn có muốn in phiếu trả hàng nhập không?', { title: 'In phiếu trả hàng nhập', confirmLabel: 'In phiếu' })) {
+            window.open(data.print_url, '_blank');
+          }
+          if (window.showGlobalLoading) window.showGlobalLoading('Đang chuyển về danh sách...');
         }
         location.href = data.redirect || '/tra-hang-nhap';
       } catch (error) {

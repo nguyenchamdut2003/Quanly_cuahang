@@ -388,62 +388,10 @@
       dropdown.style.top = top + 'px';
     }
 
-    function setCustomerMoneyTone(element, value) {
-      if (!element) return;
-      var number = Number(value || 0);
-      element.classList.remove('customer-money-positive', 'customer-money-negative');
-      if (number > 0) element.classList.add('customer-money-positive');
-      if (number < 0) element.classList.add('customer-money-negative');
-    }
-
-    function updateCustomerAdvanceSummaryTotals() {
-      var rows = Array.prototype.slice.call(document.querySelectorAll('.customer-row[data-customer-id]'));
-      var totalDebt = 0;
-      var totalAdvance = 0;
-      var totalFinal = 0;
-      rows.forEach(function(row) {
-        totalDebt += Number(row.dataset.metricTongNo || 0);
-        totalAdvance += Number(row.dataset.metricTamUng || 0);
-        totalFinal += Number(row.dataset.metricTongNoCuoi || 0);
-      });
-      var debtStrong = document.querySelector('.customer-summary-row [data-summary-field="tong-no"] strong');
-      var advanceStrong = document.querySelector('.customer-summary-row [data-summary-field="tam-ung"] strong');
-      var finalStrong = document.querySelector('.customer-summary-row [data-summary-field="tong-no-cuoi"] strong');
-      if (debtStrong) debtStrong.textContent = formatMoney(totalDebt);
-      if (advanceStrong) advanceStrong.textContent = formatMoney(totalAdvance);
-      if (finalStrong) {
-        finalStrong.textContent = formatMoney(totalFinal);
-        setCustomerMoneyTone(finalStrong, totalFinal);
-      }
-    }
-
-    function refreshCustomerAdvanceCell(customerId, advanceDelta, debtDelta) {
-      var row = document.querySelector('.customer-row[data-customer-id="' + customerId + '"]');
-      if (!row) return;
-      var nextAdvance = Math.max(0, Number(row.dataset.metricTamUng || 0) + Number(advanceDelta || 0));
-      var nextTongNo = Math.max(0, Number(row.dataset.metricTongNo || 0) + Number(debtDelta || 0));
-      var tongNoCuoi = nextTongNo - nextAdvance;
-      row.dataset.metricTamUng = String(nextAdvance);
-      row.dataset.metricTongNo = String(nextTongNo);
-      row.dataset.metricTongNoCuoi = String(tongNoCuoi);
-
-      var advanceCell = row.querySelector('[data-field="tam-ung"]');
-      if (advanceCell) {
-        var advanceLink = advanceCell.querySelector('.js-customer-advance-link');
-        if (advanceLink) advanceLink.textContent = formatMoney(nextAdvance);
-        else advanceCell.textContent = formatMoney(nextAdvance);
-      }
-
-      var debtCell = row.querySelector('[data-field="tong-no"]');
-      if (debtCell) debtCell.textContent = formatMoney(nextTongNo);
-
-      var finalCell = row.querySelector('[data-field="tong-no-cuoi"]');
-      if (finalCell) {
-        finalCell.textContent = formatMoney(tongNoCuoi);
-        setCustomerMoneyTone(finalCell, tongNoCuoi);
-      }
-
-      updateCustomerAdvanceSummaryTotals();
+    function refreshCustomerAdvanceCell() {
+      // Refresh authoritative totals for all filtered customers; never add a
+      // delta to pending/unknown metrics or replace the total with a page sum.
+      if (window.KvCustomerMetrics) window.KvCustomerMetrics.refresh({ membershipChanged: true });
     }
 
     function renderAdvanceRows(rows) {

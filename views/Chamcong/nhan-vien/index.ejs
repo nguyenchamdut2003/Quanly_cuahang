@@ -1824,11 +1824,11 @@
             });
           }
           if (deleteBtn) {
-            deleteBtn.addEventListener('click', function(event) {
+            deleteBtn.addEventListener('click', async function(event) {
               event.stopPropagation();
               const id = item.getAttribute('data-id') || '';
               if (!id) return alert('Vui lòng chọn mục cần xóa.');
-              if (!confirm('Bạn có chắc muốn xóa mục này không?')) return;
+              if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa mục này không?'))) return;
               request(config.deleteUrl(id), {}, '');
             });
           }
@@ -1975,11 +1975,11 @@
         openModal('edit');
       }
 
-      function deleteSelectedFromFilter() {
+      async function deleteSelectedFromFilter() {
         if (!config.filterSelect) return;
         const id = config.filterSelect.value || '';
         if (!id) return alert('Vui lòng chọn mục cần xóa.');
-        if (!confirm('Bạn có chắc muốn xóa mục này không?')) return;
+        if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa mục này không?'))) return;
         request(config.deleteUrl(id), {}, '');
       }
 
@@ -3558,7 +3558,7 @@
       btn.addEventListener('click', async function(event) {
         event.stopPropagation();
         const id = this.closest('tr').dataset.id;
-        if (!confirm('Chuyển nhân viên sang trạng thái đã nghỉ?')) return;
+        if (!(await window.KvDeleteConfirm.ask('Chuyển nhân viên sang trạng thái đã nghỉ?', { title: 'Xác nhận ngừng hoạt động', confirmLabel: 'Xác nhận' }))) return;
         const res = await fetch('/api/nhan-vien/' + id, { method: 'DELETE' });
         const json = await res.json();
         if (!json.success) return alert(json.message || 'Lỗi');

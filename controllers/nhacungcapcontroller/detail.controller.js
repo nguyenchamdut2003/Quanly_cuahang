@@ -8,6 +8,7 @@ const { getPurchaseSourceDetail } = require('../../services/purchaseGroupQuery.s
 const { loadPurchaseLinkedVatChuaLines } = require('../../services/vatChuaDetail.service');
 const { createPurchaseDetailViewHelpers } = require('../../utils/purchaseDetailView');
 const { inspectSupplierUsage } = require('../../services/supplierLifecycle.service');
+const { assertSupplierManagement, supplierError } = require('../../utils/supplierPermission');
 
 exports.apiSupplierPurchaseDetail = async function(req, res, next) {
   try {
@@ -38,14 +39,30 @@ exports.apiSupplierDetail = async function(req, res, next) {
     if (!ctx) {
       return res.status(404).type('html').send('<div class="kv-detail-panel product-detail kv-detail-error"><p>Không tìm thấy nhà cung cấp.</p></div>');
     }
-    const storeId = await resolveStoreId(req);
-    ctx.selectedSupplier.lifecycle = await inspectSupplierUsage({ supplierId: ctx.selectedSupplier._id, storeId });
-    delete ctx.selectedSupplier.lifecycle.supplier;
     ctx.canManageSupplierLifecycle = Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && ['super_admin', 'admin'].includes(req.user.vai_tro));
     res.set('Cache-Control', 'no-store');
     res.render('nha-cung-cap/_detail-panel', ctx);
   } catch (err) {
     next(err);
+  }
+};
+
+// Read-only preview; the existing mutation still rechecks inside its transaction.
+exports.apiSupplierDeleteCheck = async function(req, res, next) {
+  try {
+    if (req.storeHistory) throw supplierError('Chế độ xem lịch sử không cho phép thay đổi dữ liệu.', 403, 'supplier_forbidden');
+    const storeId = assertSupplierManagement(req);
+    const supplierId = String(req.params.id || '').trim();
+    if (!mongoose.isObjectIdOrHexString(supplierId)) throw supplierError('Nhà cung cấp không hợp lệ.', 400, 'supplier_invalid');
+    const usage = await inspectSupplierUsage({ supplierId, storeId });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, action: usage.action, canDelete: usage.canDelete,
+      canDeactivate: usage.canDeactivate, name: usage.supplier && usage.supplier.ten_ncc || '',
+      status: usage.supplier && usage.supplier.trang_thai, message: usage.message,
+      reasons: usage.reasons || [] });
+  } catch (error) {
+    if (error.status || error.statusCode) return res.status(error.status || error.statusCode).json({ success: false, message: error.message });
+    next(error);
   }
 };
 

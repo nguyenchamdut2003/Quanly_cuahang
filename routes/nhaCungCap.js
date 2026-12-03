@@ -26,6 +26,7 @@ router.get('/api/:id/purchase/:purchaseId/detail', nhaCungCapController.apiSuppl
 router.get('/api/:id/tab/:tab(address|history|vat-chua|debt|xnb)', nhaCungCapController.apiSupplierDetailTab);
 router.get('/:id/export/:section', nhaCungCapController.exportSupplierDetail);
 var manageSuppliers = checkRole(['super_admin', 'admin']);
+router.get('/api/:id/delete-check', manageSuppliers, nhaCungCapController.apiSupplierDeleteCheck);
 router.post('/add', manageSuppliers, nhaCungCapController.add);
 router.post('/:id/pay-debt', nhaCungCapController.payDebt);
 router.post('/:id/discount-debt', nhaCungCapController.discountDebt);

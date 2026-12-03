@@ -5,18 +5,19 @@ const { inspectWarehouseUsage } = require('../../services/warehouseLifecycle.ser
 const { assertWarehouseManagement } = require('../../utils/warehousePermission');
 const { inspectStoreUsage } = require('../../services/storeLifecycle.service');
 
-async function enrichWarehouseLifecycle(req, storeId, warehouse) {
-    const row = enrichWarehouseRow(warehouse);
-    row.lifecycle = await inspectWarehouseUsage({ warehouseId: row._id, storeId });
-    // Return plain inspection data, not another copy of the warehouse document.
-    delete row.lifecycle.warehouse;
-    try {
-        assertWarehouseManagement(req, String(storeId));
-    } catch (error) {
-        row.lifecycle = { ...row.lifecycle, canRemove: false, action: 'blocked',
-            blockers: [{ code: error.code, message: error.message }], message: error.message };
+const { assertStoreLifecyclePermission } = require('../../utils/storeLifecyclePermission');
+
+function lifecycleResponse(res, usage) {
+    return ok(res, { action: usage.action, canRemove: usage.canRemove,
+        message: usage.message, blockers: usage.blockers || [] });
+}
+
+function lifecycleError(res, next, error) {
+    if (error.status || error.statusCode) {
+        return res.status(error.status || error.statusCode).json({ success: false,
+            code: error.code, message: error.message, blockers: error.blockers || [] });
     }
-    return row;
+    return next(error);
 }
 
 function ok(res, data) {
@@ -88,32 +89,17 @@ exports.detail = async function(req, res, next) {
         }
 
         var store = await CuaHang.findOne({ _id: storeId })
-            .select('ma_cua_hang ten_cua_hang ma_so_thue dia_chi dia_chi_chi_tiet dia_chi_day_du tinh_thanh tinh_thanh_id phuong_xa phuong_xa_code sdt email ghi_chu trang_thai created_at updated_at')
+            .select('ma_cua_hang ten_cua_hang ma_so_thue dia_chi dia_chi_chi_tiet dia_chi_day_du tinh_thanh tinh_thanh_id phuong_xa phuong_xa_code sdt email trang_thai created_at updated_at')
             .lean();
         if (!store) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy cửa hàng' });
         }
 
-        store.lifecycle = await inspectStoreUsage({ storeId });
-        delete store.lifecycle.store;
-
-        var warehouses = await Kho.find({ cua_hang_id: store._id })
-            .select('ma_kho ten_kho dia_chi dia_chi_chi_tiet dia_chi_day_du phuong_xa tinh_thanh trang_thai created_at updated_at')
-            .sort({ created_at: 1, ma_kho: 1 })
-            .lean();
-
         var html = await renderDetail(res, 'cua-hang/_detail-panel', {
             selectedStore: store,
-            canManageStoreLifecycle: req.user && req.user.vai_tro === 'super_admin' && req.user.trang_thai === 'active',
-            warehouses: await Promise.all(warehouses.map(function(row) { return enrichWarehouseLifecycle(req, store._id, row); })),
-            formatDate: formatDate
+            canManageStoreLifecycle: req.user && req.user.vai_tro === 'super_admin' && req.user.trang_thai === 'active'
         });
-        return ok(res, {
-            html: html,
-            forms_html: buildWarehouseFormsHtml(store._id, warehouses),
-            store_id: String(store._id),
-            warehouse_count: warehouses.length
-        });
+        return ok(res, { html: html, store_id: String(store._id) });
     } catch (error) {
         next(error);
     }
@@ -148,7 +134,9 @@ exports.warehouses = async function(req, res, next) {
             .select('ma_kho ten_kho dia_chi dia_chi_chi_tiet dia_chi_day_du phuong_xa tinh_thanh trang_thai created_at updated_at')
             .sort({ created_at: 1, ma_kho: 1 })
             .lean();
-        var enriched = await Promise.all(warehouses.map(function(row) { return enrichWarehouseLifecycle(req, store._id, row); }));
+        var enriched = warehouses.map(enrichWarehouseRow);
+        var canManageWarehouses = true;
+        try { assertWarehouseManagement(req, storeId); } catch (error) { canManageWarehouses = false; }
         var items = enriched.map(function(warehouse) {
             return {
                 _id: String(warehouse._id),
@@ -160,13 +148,43 @@ exports.warehouses = async function(req, res, next) {
                 phuong_xa: warehouse.phuong_xa || '',
                 tinh_thanh: warehouse.tinh_thanh || '',
                 trang_thai: warehouse.trang_thai || 'active',
-                lifecycle: warehouse.lifecycle,
                 created_at: warehouse.created_at || null,
                 created_at_text: formatDate(warehouse.created_at)
             };
         });
-        return ok(res, { items: items, total: items.length });
+        var html = await renderDetail(res, 'cua-hang/_warehouse-panel', {
+            selectedStore: store, warehouses: enriched, canManageWarehouses: canManageWarehouses
+        });
+        return ok(res, { items: items, total: items.length, html: html,
+            forms_html: canManageWarehouses ? buildWarehouseFormsHtml(store._id, warehouses) : '' });
     } catch (error) {
         next(error);
     }
+};
+
+exports.notes = async function(req, res, next) {
+    try {
+        const storeId = String(req.params.id || '').trim();
+        if (!mongoose.Types.ObjectId.isValid(storeId)) return res.status(400).json({ success: false, message: 'Cửa hàng không hợp lệ.' });
+        const store = await CuaHang.findOne({ _id: storeId }).select('ghi_chu').lean();
+        if (!store) return res.status(404).json({ success: false, message: 'Không tìm thấy cửa hàng.' });
+        return ok(res, { ghi_chu: store.ghi_chu || '' });
+    } catch (error) { next(error); }
+};
+
+exports.storeLifecycleCheck = async function(req, res, next) {
+    try {
+        assertStoreLifecyclePermission(req);
+        const usage = await inspectStoreUsage({ storeId: req.params.id });
+        return lifecycleResponse(res, usage);
+    } catch (error) { return lifecycleError(res, next, error); }
+};
+
+exports.warehouseLifecycleCheck = async function(req, res, next) {
+    try {
+        const storeId = req.params.id;
+        assertWarehouseManagement(req, storeId);
+        const usage = await inspectWarehouseUsage({ storeId, warehouseId: req.params.warehouseId });
+        return lifecycleResponse(res, usage);
+    } catch (error) { return lifecycleError(res, next, error); }
 };

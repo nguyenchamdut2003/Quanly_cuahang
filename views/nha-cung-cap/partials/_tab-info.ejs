@@ -1,17 +1,7 @@
         <%
-          var supplierLifecycle = selectedSupplier.lifecycle || { action: 'blocked', canDelete: false, canDeactivate: false, message: 'Chưa kiểm tra được điều kiện sử dụng nhà cung cấp. Vui lòng tải lại chi tiết.' };
           var supplierInactive = selectedSupplier.trang_thai === 'inactive';
-          var supplierLifecycleAction = supplierLifecycle.action === 'delete' ? 'delete' : 'deactivate';
-          var supplierLifecycleAllowed = supplierLifecycleAction === 'delete' ? supplierLifecycle.canDelete : supplierLifecycle.canDeactivate;
-          var supplierCanManage = typeof canManageSupplierLifecycle !== 'undefined' ? canManageSupplierLifecycle : true;
-          var supplierLifecycleBlocked = !supplierLifecycleAllowed || supplierLifecycle.action === 'blocked' || !supplierCanManage;
-          var supplierLifecycleDisabled = supplierLifecycleBlocked || (supplierInactive && supplierLifecycleAction === 'deactivate');
-          var supplierLifecycleMessages = (supplierLifecycle.reasons || []).map(function(reason) { return typeof reason === 'string' ? reason : reason.message; }).filter(Boolean);
-          var supplierLifecycleReason = supplierLifecycleMessages.length ? supplierLifecycleMessages.join(' ') : (supplierLifecycle.message || '');
+          var supplierCanManage = typeof canManageSupplierLifecycle !== 'undefined' && canManageSupplierLifecycle;
           var supplierLifecycleReasonId = 'supplierLifecycleReason_' + String(selectedSupplier._id);
-          var supplierLifecycleConfirmation = supplierLifecycleAction === 'delete'
-            ? 'Bạn có chắc muốn xóa vĩnh viễn nhà cung cấp chưa từng sử dụng này không? Thao tác không thể hoàn tác.'
-            : 'Bạn có chắc muốn ngừng hoạt động nhà cung cấp này? Toàn bộ chứng từ và lịch sử được giữ nguyên. Với nhà cung cấp dùng chung, hệ thống sẽ kiểm tra nghĩa vụ của tất cả cửa hàng trước khi thực hiện.';
         %>
         <div class="supplier-info-block">
           <div class="supplier-info-avatar">NCC</div>
@@ -67,7 +57,7 @@
               <select class="kv-form-control kv-form-control--normal" name="trang_thai" data-supplier-original-status="<%= selectedSupplier.trang_thai || 'active' %>" <%= supplierCanManage ? '' : 'disabled' %> aria-describedby="<%= supplierLifecycleReasonId %>">
                 <option value="active" <%=selectedSupplier.trang_thai !=='inactive' ? 'selected' : '' %>>Đang hoạt động
                 </option>
-                <option value="inactive" <%=selectedSupplier.trang_thai==='inactive' ? 'selected' : '' %> <%= supplierLifecycleBlocked && !supplierInactive ? 'disabled' : '' %>>Ngừng hoạt
+                <option value="inactive" <%=selectedSupplier.trang_thai==='inactive' ? 'selected' : '' %>>Ngừng hoạt
                   động</option>
               </select>
               <% if (!supplierCanManage) { %><input type="hidden" name="trang_thai" value="<%= selectedSupplier.trang_thai || 'active' %>"><% } %>
@@ -88,12 +78,10 @@
           <a class="btn btn-light btn-sm kv-button-text" href="/nha-cung-cap/<%= selectedSupplier._id %>/export/info" target="_blank"
             rel="noopener">Xuất thông tin</a>
           <button class="btn btn-danger btn-sm kv-button-text" type="submit" form="supplierInlineDel_<%= selectedSupplier._id %>"
-            data-supplier-lifecycle-action="<%= supplierLifecycleAction %>" data-confirm="<%= supplierLifecycleConfirmation %>"
-            <%= supplierLifecycleDisabled ? 'disabled aria-disabled=true' : '' %> aria-describedby="<%= supplierLifecycleReasonId %>"
-            title="<%= supplierLifecycleBlocked ? supplierLifecycleReason : (supplierInactive && supplierLifecycleAction === 'deactivate' ? 'Nhà cung cấp đã ngừng hoạt động.' : '') %>"><%= supplierLifecycleAction === 'delete' ? 'Xóa nhà cung cấp' : 'Ngừng hoạt động' %></button>
-          <button class="btn btn-success btn-sm kv-button-text" type="submit" form="supplierInlineEdit_<%= selectedSupplier._id %>">Lưu thay đổi</button>
+            data-supplier-lifecycle-action="check" data-supplier-id="<%= selectedSupplier._id %>"
+            <%= supplierCanManage ? '' : 'disabled aria-disabled=true' %>>Xóa</button>
+          <button class="btn btn-success btn-sm kv-button-text" type="submit" form="supplierInlineEdit_<%= selectedSupplier._id %>" <%= supplierCanManage ? '' : 'disabled' %>>Lưu thay đổi</button>
         </div>
-        <p id="<%= supplierLifecycleReasonId %>" class="<%= supplierLifecycleBlocked ? 'kv-form-error' : 'kv-form-help kv-text-muted' %>" role="status">
-          <% if (supplierInactive) { %>Nhà cung cấp đang Ngừng hoạt động. Chứng từ, hàng hóa và lịch sử vẫn được giữ nguyên; chọn Đang hoạt động rồi Lưu thay đổi để kích hoạt lại. <% } %>
-          <%= supplierLifecycleReason %>
+        <p id="<%= supplierLifecycleReasonId %>" class="kv-form-help kv-text-muted" role="status">
+          <% if (supplierInactive) { %>Nhà cung cấp đang Ngừng hoạt động. Chứng từ và lịch sử vẫn được giữ nguyên; chọn Đang hoạt động rồi Lưu thay đổi để kích hoạt lại.<% } %>
         </p>

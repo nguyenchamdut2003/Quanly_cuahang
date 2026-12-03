@@ -250,15 +250,15 @@
   </form>
 
   <div id="orderTrashModalOverlay" class="order-trash-overlay" aria-hidden="true">
-    <div class="order-trash-modal" role="dialog" aria-labelledby="orderTrashModalTitle" aria-modal="true">
-      <div class="order-trash-head">
+    <div class="order-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="orderTrashModalTitle" aria-modal="true">
+      <div class="order-trash-head kv-delete-preview-head">
         <h3 id="orderTrashModalTitle">Xóa đơn hàng</h3>
         <button type="button" class="order-trash-close" id="orderTrashModalClose" aria-label="Đóng">×</button>
       </div>
       <div class="order-trash-body" id="orderTrashModalBody">
         <p class="order-trash-desc">Bạn có chắc chắn muốn xóa các đơn hàng đã chọn không?</p>
       </div>
-      <div class="order-trash-foot">
+      <div class="order-trash-foot kv-delete-preview-foot">
         <button type="button" class="btn" id="orderTrashCancel">Không</button>
         <button type="button" class="btn danger" id="orderTrashConfirm">Có</button>
       </div>
@@ -1270,7 +1270,7 @@
     }
 
     async function deleteOrder(id) {
-      if (!confirm('Hủy đơn đặt hàng này?')) return;
+      if (!(await window.KvDeleteConfirm.ask('Hủy đơn đặt hàng này?', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
       await updateOrderStatus(id, 'cancelled');
     }
 

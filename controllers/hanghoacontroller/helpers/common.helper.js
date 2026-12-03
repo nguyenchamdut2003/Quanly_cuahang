@@ -1088,7 +1088,10 @@ function escapeRegExp(value) {
 }
 
 async function loadProductGroups(storeId, options = {}) {
-    if (options.withUsage) return require('../../../services/productGroupLifecycle.service').loadProductGroups({ storeId, ...options });
+    if (options.withUsage || options.management) {
+        const { management, ...readOptions } = options;
+        return require('../../../services/productGroupLifecycle.service').loadProductGroups({ storeId, ...readOptions });
+    }
     var query = options.includeInactive ? {} : { trang_thai: 'active' };
     if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
         query.$or = [

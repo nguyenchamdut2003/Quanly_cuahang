@@ -127,7 +127,7 @@
         </div>
 
         <% var formStore = editingStore || {}; %>
-        <form class="store-form-grid" method="post" action="<%= formMode === 'edit' ? '/cua-hang/' + editingStore._id + '/update' : '/cua-hang/add' %>">
+        <form class="store-form-grid" method="post" action="<%= formMode === 'edit' ? '/cua-hang/' + editingStore._id + '/update' : '/cua-hang/add' %>" data-store-standalone-edit>
           <label class="kv-form-group">
             <span class="kv-form-label">Mã cửa hàng</span>
             <input class="kv-form-control kv-form-control--normal" name="ma_cua_hang" value="<%= formStore.ma_cua_hang || '' %>" placeholder="Tự động nếu bỏ trống">
@@ -176,7 +176,7 @@
           </label>
           <label class="kv-form-group">
             <span class="kv-form-label">Trạng thái</span>
-            <select class="kv-form-control kv-form-control--normal" name="trang_thai" <%= user && user.vai_tro === 'super_admin' ? '' : 'disabled' %>>
+            <select class="kv-form-control kv-form-control--normal" name="trang_thai" data-store-original-status="<%= formStore.trang_thai || 'active' %>" <%= user && user.vai_tro === 'super_admin' ? '' : 'disabled' %>>
               <option value="active" <%= formStore.trang_thai !== 'inactive' ? 'selected' : '' %>>Đang hoạt động</option>
               <option value="inactive" <%= formStore.trang_thai === 'inactive' ? 'selected' : '' %>>Ngừng hoạt động</option>
             </select>
@@ -185,6 +185,7 @@
             <button class="btn btn-primary kv-button-text" type="submit"><%= formMode === 'edit' ? 'Lưu thay đổi' : 'Tạo cửa hàng' %></button>
             <a class="btn btn-light kv-button-text" href="/cua-hang">Hủy</a>
           </div>
+          <p class="kv-form-help" data-store-edit-reason role="status" hidden></p>
         </form>
       </section>
     <% } %>
@@ -529,12 +530,14 @@
           });
       }
 
-      function fetchStoreJson(url) {
-        return fetch(url, { headers: { Accept: 'application/json' } })
-          .then(function(response) { return response.json(); })
-          .then(function(data) {
-            if (!data || !data.success) throw new Error((data && data.message) || 'Không tải được dữ liệu cửa hàng.');
-            return data;
+      function fetchStoreJson(url, signal) {
+        return fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: signal,
+          headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(function(response) {
+            return response.json().then(function(data) {
+              if (!response.ok || !data || !data.success) throw new Error((data && data.message) || 'Không tải được dữ liệu cửa hàng.');
+              return data;
+            });
           });
       }
 
@@ -546,15 +549,15 @@
           var counts = data.counts || {};
           nodes.forEach(function(node) {
             var id = node.getAttribute('data-store-id') || '';
-            node.textContent = Number(counts[id] || 0);
+            if (!node.hasAttribute('data-count-refreshed')) node.textContent = Number(counts[id] || 0);
           });
           document.querySelectorAll('.store-detail-warehouse-count').forEach(function(node) {
             var id = node.getAttribute('data-store-id') || '';
-            node.textContent = Number(counts[id] || 0);
+            if (!node.hasAttribute('data-count-refreshed')) node.textContent = Number(counts[id] || 0);
           });
         }).catch(function() {
-          nodes.forEach(function(node) { node.textContent = '0'; });
-          document.querySelectorAll('.store-detail-warehouse-count').forEach(function(node) { node.textContent = '0'; });
+          nodes.forEach(function(node) { if (!node.hasAttribute('data-count-refreshed')) node.textContent = '—'; });
+          document.querySelectorAll('.store-detail-warehouse-count').forEach(function(node) { if (!node.hasAttribute('data-count-refreshed')) node.textContent = '—'; });
         });
       }
 
@@ -812,53 +815,136 @@
       loadWarehouseCounts();
       loadProvinceFilterOptions();
 
-      function bindWarehouseLifecycleActions(detailBlock) {
-        if (!detailBlock) return;
-        detailBlock.querySelectorAll('.warehouse-edit-row:not(.warehouse-add-row)').forEach(function(row) {
-          var saveButton = row.querySelector('[data-warehouse-save-action]');
-          var statusSelect = row.querySelector('[name="trang_thai"]');
-          var updateForm = saveButton && document.getElementById(saveButton.getAttribute('form'));
-          if (updateForm && statusSelect) {
-            updateForm.addEventListener('submit', function(event) {
-              var stopping = statusSelect.value === 'inactive' && statusSelect.getAttribute('data-warehouse-original-status') !== 'inactive';
-              var question = stopping
-                ? 'Bạn có chắc muốn ngừng hoạt động kho này? Lịch sử và liên kết chứng từ được giữ nguyên. Máy chủ sẽ kiểm tra lại tồn và chứng từ đang xử lý trước khi thực hiện.'
-                : 'Bạn có muốn lưu chỉnh sửa kho này không?';
-              if (!confirm(question)) event.preventDefault();
-            });
+      // Kiểm tra điều kiện chỉ khi người dùng thực hiện thao tác. Backend vẫn
+      // kiểm tra lại trong transaction khi nhận POST (không tin kết quả GET).
+      function bindLifecycleSubmit(form, button, reason, url, getMode, detailBlock, signal) {
+        if (!form || !button) return;
+        var pending = false;
+        form.addEventListener('submit', async function(event) {
+          event.preventDefault();
+          if (pending || detailBlock.hasAttribute('data-lifecycle-pending') || !detailBlock.isConnected) return;
+          var mode = getMode();
+          function showReason(message, isError) {
+            if (!reason) return;
+            reason.textContent = message;
+            reason.hidden = false;
+            reason.classList.toggle('kv-form-error', Boolean(isError));
+            var reasonRow = reason.closest('.warehouse-lifecycle-row');
+            if (reasonRow) reasonRow.hidden = false;
           }
-          var lifecycleButton = row.querySelector('[data-warehouse-delete-action]');
-          var lifecycleForm = lifecycleButton && document.getElementById(lifecycleButton.getAttribute('form'));
-          if (lifecycleForm) {
-            lifecycleForm.addEventListener('submit', function(event) {
-              if (lifecycleButton.disabled) {
-                event.preventDefault();
-                return;
+          pending = true;
+          detailBlock.setAttribute('data-lifecycle-pending', '1');
+          button.setAttribute('data-lifecycle-pending', '1');
+          button.disabled = true;
+          if (reason) {
+            reason.hidden = true;
+            var oldReasonRow = reason.closest('.warehouse-lifecycle-row');
+            if (oldReasonRow) oldReasonRow.hidden = true;
+          }
+          try {
+            // Saving information never calls the dependency preflight. Explicit
+            // status changes are still authorized and checked by the update endpoint.
+            if (mode !== 'remove') {
+              var question = mode === 'deactivate'
+                ? 'Bạn có muốn lưu chỉnh sửa và ngừng hoạt động không? Máy chủ sẽ kiểm tra điều kiện ngừng hoạt động trước khi lưu.'
+                : mode === 'reactivate'
+                  ? 'Bạn có muốn lưu chỉnh sửa và kích hoạt lại không?'
+                  : 'Bạn có muốn lưu chỉnh sửa không?';
+              var accepted = await window.KvConfirm.ask(question, {
+                title: 'Xác nhận lưu', confirmLabel: 'Lưu'
+              });
+              if (accepted && detailBlock.isConnected && form.isConnected && getMode() === mode && form.reportValidity()) {
+                // Do not accidentally change status if another session changed it
+                // after this panel was opened. Only send an intentional change.
+                var statusField = form.elements.namedItem('trang_thai');
+                var omitStatus = mode === 'save' && statusField && !statusField.disabled;
+                if (omitStatus) statusField.disabled = true;
+                try { HTMLFormElement.prototype.submit.call(form); }
+                finally { if (omitStatus) statusField.disabled = false; }
               }
-              var deleting = lifecycleButton.getAttribute('data-warehouse-lifecycle-action') === 'delete';
-              var question = deleting
-                ? 'Bạn có chắc muốn xóa vĩnh viễn kho chưa từng sử dụng này? Thao tác không thể hoàn tác. Máy chủ sẽ kiểm tra lại điều kiện trước khi thực hiện.'
-                : 'Bạn có chắc muốn ngừng hoạt động kho này? Lịch sử và liên kết chứng từ được giữ nguyên. Máy chủ sẽ kiểm tra lại tồn và chứng từ đang xử lý trước khi thực hiện.';
-              if (!confirm(question)) event.preventDefault();
-            });
+              return;
+            }
+            var data = await window.KvDeleteConfirm.check(function() { return fetchStoreJson(url, signal); });
+            if (!detailBlock.isConnected || !form.isConnected) return;
+            if (!data.canRemove || !['delete', 'deactivate'].includes(data.action)) {
+              showReason(data.message || 'Không đủ điều kiện thực hiện thao tác.', true);
+              return;
+            }
+            if (getMode() !== mode) {
+              showReason('Thao tác đã thay đổi. Vui lòng bấm lại để kiểm tra.', true);
+              return;
+            }
+            var deleting = data.action === 'delete';
+            var question = deleting
+              ? 'Bạn có chắc muốn xóa vĩnh viễn? Thao tác không thể hoàn tác.'
+              : 'Bạn có chắc muốn ngừng hoạt động? Hệ thống giữ nguyên lịch sử và liên kết chứng từ.';
+            if (await window.KvDeleteConfirm.ask(question + '\nMáy chủ sẽ kiểm tra lại điều kiện trước khi thực hiện.', { confirmLabel: deleting ? 'Xóa' : 'Ngừng hoạt động' }) && detailBlock.isConnected && form.isConnected && getMode() === mode && form.reportValidity()) {
+              HTMLFormElement.prototype.submit.call(form);
+            }
+          } catch(error) {
+            if (detailBlock.isConnected && error.name !== 'AbortError') showReason(error.message || 'Không kiểm tra được điều kiện. Vui lòng thử lại.', true);
+          } finally {
+            pending = false;
+            detailBlock.removeAttribute('data-lifecycle-pending');
+            button.removeAttribute('data-lifecycle-pending');
+            button.disabled = false;
+            detailBlock.dispatchEvent(new Event('store-lifecycle-settled'));
           }
         });
       }
 
-      function bindStoreDetailPanel(detailBlock) {
+      var standaloneEditForm = document.querySelector('[data-store-standalone-edit]');
+      if (standaloneEditForm) {
+        bindLifecycleSubmit(standaloneEditForm, standaloneEditForm.querySelector('button[type="submit"]'),
+          standaloneEditForm.querySelector('[data-store-edit-reason]'), null, function() {
+            var status = standaloneEditForm.querySelector('select[data-store-original-status]');
+            if (status && !status.disabled && status.value !== status.getAttribute('data-store-original-status')) {
+              return status.value === 'inactive' ? 'deactivate' : 'reactivate';
+            }
+            return 'save';
+          }, standaloneEditForm);
+      }
+
+      function bindWarehouseLifecycleActions(detailBlock, signal) {
+        var storeId = detailBlock.getAttribute('data-store-id');
+        detailBlock.querySelectorAll('.warehouse-edit-row:not(.warehouse-add-row)').forEach(function(row) {
+          var saveButton = row.querySelector('[data-warehouse-save-action]');
+          var statusSelect = row.querySelector('[name="trang_thai"]');
+          var updateForm = saveButton && document.getElementById(saveButton.getAttribute('form'));
+          var lifecycleButton = row.querySelector('[data-warehouse-delete-action]');
+          var lifecycleForm = lifecycleButton && document.getElementById(lifecycleButton.getAttribute('form'));
+          if (!lifecycleButton || !lifecycleForm) return;
+          var warehouseId = lifecycleButton.getAttribute('form').replace(/^warehouseDeleteForm_/, '');
+          var reason = detailBlock.querySelector('#warehouseLifecycleReason_' + warehouseId);
+          var url = '/cua-hang/api/' + encodeURIComponent(storeId) + '/warehouse/' + encodeURIComponent(warehouseId) + '/lifecycle-check';
+          bindLifecycleSubmit(lifecycleForm, lifecycleButton, reason, url, function() { return 'remove'; }, detailBlock, signal);
+          if (updateForm && statusSelect) bindLifecycleSubmit(updateForm, saveButton, reason, url, function() {
+            if (!statusSelect.disabled && statusSelect.value !== statusSelect.getAttribute('data-warehouse-original-status')) {
+              return statusSelect.value === 'inactive' ? 'deactivate' : 'reactivate';
+            }
+            return 'save';
+          }, detailBlock, signal);
+        });
+      }
+
+      function bindStoreDetailPanel(detailBlock, signal) {
         if (!detailBlock || detailBlock.getAttribute('data-store-detail-bound') === '1') return;
         detailBlock.setAttribute('data-store-detail-bound', '1');
-        bindWarehouseLifecycleActions(detailBlock);
+        var storeId = detailBlock.getAttribute('data-store-id');
+        var apiBase = '/cua-hang/api/' + encodeURIComponent(storeId);
+        var storeReason = detailBlock.querySelector('#storeLifecycleReason_' + storeId);
+        var lifecycleForm = detailBlock.querySelector('[data-store-lifecycle-form]');
+        var lifecycleButton = detailBlock.querySelector('[data-store-lifecycle-action]');
+        bindLifecycleSubmit(lifecycleForm, lifecycleButton, storeReason, apiBase + '/lifecycle-check', function() { return 'remove'; }, detailBlock, signal);
         var storeUpdateForm = detailBlock.querySelector('form[id^="storeUpdateForm_"]');
-        if (storeUpdateForm) storeUpdateForm.addEventListener('submit', function(event) {
+        var storeSaveButton = detailBlock.querySelector('[data-store-save-action]');
+        if (storeUpdateForm && storeSaveButton) bindLifecycleSubmit(storeUpdateForm, storeSaveButton, storeReason, apiBase + '/lifecycle-check', function() {
           var statusSelect = storeUpdateForm.querySelector('select[data-store-original-status]');
           if (statusSelect && !statusSelect.disabled && statusSelect.value !== statusSelect.getAttribute('data-store-original-status')) {
-            var question = statusSelect.value === 'inactive'
-              ? 'Cửa hàng đã có lịch sử. Hệ thống sẽ ngừng hoạt động và giữ nguyên toàn bộ dữ liệu để tra cứu.'
-              : 'Bạn có chắc muốn kích hoạt lại cửa hàng này?';
-            if (!confirm(question)) event.preventDefault();
+            return statusSelect.value === 'inactive' ? 'deactivate' : 'reactivate';
           }
-        });
+          return 'save';
+        }, detailBlock, signal);
         var collapseBtn = detailBlock.querySelector('.detail-collapse-btn');
         var detailBody = detailBlock.querySelector('.store-detail-body');
         var tabs = Array.prototype.slice.call(detailBlock.querySelectorAll('.detail-tab'));
@@ -873,7 +959,14 @@
         var noteCancel = detailBlock.querySelector('[data-store-note-cancel]');
         var noteStatus = detailBlock.querySelector('[data-store-note-status]');
         var noteEmpty = detailBlock.querySelector('[data-store-note-empty]');
-        var savedNote = noteInput ? noteInput.value.trim() : '';
+        var savedNote = '';
+        var notesLoaded = false;
+        var notesLoading = false;
+        var warehousesLoaded = false;
+        var warehousesLoading = false;
+        var warehouseContent = detailBlock.querySelector('[data-store-warehouse-content]');
+        var notesContent = detailBlock.querySelector('[data-store-notes-content]');
+        var notesLoadingNode = detailBlock.querySelector('[data-store-notes-loading]');
         var notesPending = false;
         var activeTarget = 'store-info';
         var infoFormId = saveAction ? saveAction.getAttribute('form') : '';
@@ -895,12 +988,14 @@
           if (!saveAction) return;
           saveAction.hidden = activeTarget === 'store-warehouses';
           saveAction.setAttribute('form', activeTarget === 'store-notes' && notesForm ? notesForm.id : infoFormId);
-          saveAction.disabled = activeTarget === 'store-notes' && notesPending;
+          saveAction.disabled = saveAction.hasAttribute('data-lifecycle-pending') || (activeTarget === 'store-notes' && (!notesLoaded || notesPending));
         }
 
+        detailBlock.addEventListener('store-lifecycle-settled', syncStoreSaveAction);
+
         function syncNoteControls() {
-          if (noteInput) noteInput.disabled = notesPending;
-          if (noteClear) noteClear.disabled = notesPending || !(savedNote || (noteInput && noteInput.value.trim()));
+          if (noteInput) noteInput.disabled = !notesLoaded || notesPending;
+          if (noteClear) noteClear.disabled = !notesLoaded || notesPending || !(savedNote || (noteInput && noteInput.value.trim()));
           if (noteConfirm) noteConfirm.disabled = notesPending;
           if (noteCancel) noteCancel.disabled = notesPending;
           if (noteEmpty) noteEmpty.hidden = Boolean(savedNote || (noteInput && noteInput.value.trim()));
@@ -918,7 +1013,7 @@
         }
 
         function submitStoreNote(value) {
-          if (!notesForm || !noteInput || notesPending) return;
+          if (!notesForm || !noteInput || !notesLoaded || notesPending) return;
           notesPending = true;
           if (noteConfirmPanel) noteConfirmPanel.hidden = true;
           showNoteStatus(value.trim() ? 'Đang lưu ghi chú...' : 'Đang xóa ghi chú...', false);
@@ -952,9 +1047,10 @@
         }
 
         if (notesForm) {
-          notesForm.addEventListener('submit', function(event) {
+          notesForm.addEventListener('submit', async function(event) {
             event.preventDefault();
-            submitStoreNote(noteInput ? noteInput.value : '');
+            if (!notesLoaded || notesPending || !noteInput) return;
+            if (await window.KvConfirm.ask('Bạn có muốn lưu ghi chú không?', { title: 'Xác nhận lưu', confirmLabel: 'Lưu' }) && detailBlock.isConnected) submitStoreNote(noteInput.value);
           });
         }
         if (noteInput) {
@@ -965,12 +1061,82 @@
           });
         }
         if (noteClear) {
-          noteClear.addEventListener('click', function() {
-            if (!noteClear.disabled && noteConfirmPanel) noteConfirmPanel.hidden = false;
+          noteClear.addEventListener('click', async function() {
+            if (!noteClear.disabled && await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa ghi chú của cửa hàng này?') && detailBlock.isConnected) submitStoreNote('');
           });
         }
         if (noteConfirm) noteConfirm.addEventListener('click', function() { submitStoreNote(''); });
         if (noteCancel) noteCancel.addEventListener('click', function() { if (noteConfirmPanel) noteConfirmPanel.hidden = true; });
+
+        function loadTabError(node, error, retry) {
+          if (!node) return;
+          node.textContent = '';
+          var message = document.createElement('p');
+          message.className = 'kv-form-error';
+          message.textContent = error.message || 'Không tải được dữ liệu. Vui lòng thử lại.';
+          var retryButton = document.createElement('button');
+          retryButton.type = 'button';
+          retryButton.className = 'btn btn-light btn-sm kv-button-text';
+          retryButton.textContent = 'Thử lại';
+          retryButton.addEventListener('click', retry);
+          node.appendChild(message);
+          node.appendChild(retryButton);
+        }
+
+        function loadWarehouses() {
+          if (!warehouseContent || warehousesLoaded || warehousesLoading) return;
+          warehousesLoading = true;
+          warehouseContent.textContent = 'Đang tải danh sách kho...';
+          fetchStoreJson(apiBase + '/warehouses', signal).then(function(data) {
+            if (!detailBlock.isConnected) return;
+            if (typeof data.html !== 'string') throw new Error('Dữ liệu danh sách kho không hợp lệ.');
+            warehouseContent.innerHTML = data.html;
+            var switchReturn = warehouseContent.querySelector('[data-warehouse-switch-form] input[name="returnTo"]');
+            if (switchReturn) {
+              // Keep the current list filters/page when the user explicitly switches stores.
+              var returnQuery = new URLSearchParams(window.location.search);
+              ['success', 'error', 'message', 'mode', 'edit'].forEach(function(key) { returnQuery.delete(key); });
+              returnQuery.set('store', storeId);
+              returnQuery.set('tab', 'warehouses');
+              switchReturn.value = '/cua-hang?' + returnQuery.toString();
+            }
+            var formsMount = document.getElementById('storeDynamicFormsMount');
+            if (formsMount) formsMount.innerHTML = data.forms_html || '';
+            bindWarehouseLifecycleActions(detailBlock, signal);
+            // Chỉ khởi tạo địa chỉ cho các kho có quyền chỉnh sửa.
+            if (formsMount && formsMount.querySelector('#warehouseAddForm')) initGhnAddressSelects(warehouseContent);
+            warehousesLoaded = true;
+            if (exportAction) exportAction.setAttribute('data-store-warehouses-disabled', data.total ? '0' : '1');
+            var count = detailBlock.querySelector('.store-detail-warehouse-count');
+            if (count) count.textContent = Number(data.total || 0);
+            var listCount = document.querySelector('.store-warehouse-count[data-store-id="' + storeId + '"]');
+            if (count) count.setAttribute('data-count-refreshed', '1');
+            if (listCount) { listCount.textContent = Number(data.total || 0); listCount.setAttribute('data-count-refreshed', '1'); }
+            syncStoreExportAction(activeTarget);
+          }).catch(function(error) {
+            if (detailBlock.isConnected && error.name !== 'AbortError') loadTabError(warehouseContent, error, loadWarehouses);
+          }).finally(function() { warehousesLoading = false; });
+        }
+
+        function loadNotes() {
+          if (!notesLoadingNode || !notesContent || notesLoaded || notesLoading) return;
+          notesLoading = true;
+          notesLoadingNode.textContent = 'Đang tải ghi chú...';
+          fetchStoreJson(apiBase + '/notes', signal).then(function(data) {
+            if (!detailBlock.isConnected) return;
+            if (typeof data.ghi_chu !== 'string') throw new Error('Dữ liệu ghi chú không hợp lệ.');
+            savedNote = data.ghi_chu;
+            if (noteInput) noteInput.value = savedNote;
+            notesLoaded = true;
+            notesLoadingNode.textContent = '';
+            notesContent.hidden = false;
+            if (exportAction) exportAction.setAttribute('data-store-notes-disabled', savedNote.trim() ? '0' : '1');
+            syncNoteControls();
+            syncStoreExportAction(activeTarget);
+          }).catch(function(error) {
+            if (detailBlock.isConnected && error.name !== 'AbortError') loadTabError(notesLoadingNode, error, loadNotes);
+          }).finally(function() { notesLoading = false; });
+        }
 
         syncStoreExportAction('store-info');
         syncNoteControls();
@@ -988,6 +1154,8 @@
             });
             syncStoreExportAction(target);
             syncStoreSaveAction();
+            if (target === 'store-warehouses') loadWarehouses();
+            if (target === 'store-notes') loadNotes();
           });
         });
 
@@ -1083,6 +1251,7 @@
 
         self.abortController = window.AbortController ? new AbortController() : null;
         fetch('/cua-hang/api/' + encodeURIComponent(id) + '/detail', {
+          cache: 'no-store',
           headers: {
             Accept: 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -1098,9 +1267,7 @@
         }).then(function(data) {
           if (self.activeId !== id || self.detailRow !== detailRow) return;
           detailCell.innerHTML = data.html || '<div class="store-detail-content">Không có dữ liệu.</div>';
-          var formsMount = document.getElementById('storeDynamicFormsMount');
-          if (formsMount) formsMount.innerHTML = data.forms_html || '';
-          bindStoreDetailPanel(detailCell.querySelector('.store-detail'));
+          bindStoreDetailPanel(detailCell.querySelector('.store-detail'), self.abortController ? self.abortController.signal : undefined);
           var detailQuery = new URLSearchParams(window.location.search);
           if (detailQuery.get('store') === id && detailQuery.get('tab') === 'warehouses') {
             var warehouseTab = detailCell.querySelector('[data-tab-target="store-warehouses"]');
@@ -1108,14 +1275,9 @@
           }
           orderStoreAddressFields();
           initGhnAddressSelects(detailCell);
-          var countNode = detailCell.querySelector('.store-detail-warehouse-count[data-store-id="' + id + '"]');
-          if (countNode && typeof data.warehouse_count !== 'undefined') {
-            countNode.textContent = Number(data.warehouse_count || 0);
-          }
-          var listCountNode = document.querySelector('.store-warehouse-count[data-store-id="' + id + '"]');
-          if (listCountNode && typeof data.warehouse_count !== 'undefined') {
-            listCountNode.textContent = Number(data.warehouse_count || 0);
-          }
+          var countNode = detailCell.querySelector('.store-detail-warehouse-count');
+          var listCountNode = row.querySelector('.store-warehouse-count');
+          if (countNode && listCountNode) countNode.textContent = listCountNode.textContent;
         }).catch(function(error) {
           if (error && error.name === 'AbortError') return;
           if (self.detailRow !== detailRow) return;

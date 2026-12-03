@@ -746,6 +746,37 @@ exports.apiImportReturn = async function(req, res, next) {
   }
 };
 
+// New movement-list forms carry the store and inventory snapshot shown to the user.
+// Validate it before any write, and recheck in the transaction against concurrent changes.
+function movementConflict(message) {
+  return Object.assign(new Error(message), { statusCode: 409 });
+}
+
+function validateMovementSnapshot(body, storeId, rows) {
+  if (body.expected_store_id == null) return null; // legacy callers
+  if (String(body.expected_store_id) !== String(storeId)) {
+    throw movementConflict('Cửa hàng đã thay đổi. Vui lòng tải lại trang trước khi lưu.');
+  }
+  if (!Array.isArray(body.items)) throw movementConflict('Dữ liệu kiểm kho/xuất hủy không hợp lệ.');
+  var snapshot = new Map();
+  body.items.forEach(function(item) {
+    var id = normalizeObjectId(item && item.vat_chua_id);
+    var qty = item && item.expected_stock;
+    if (!id || snapshot.has(id) || typeof qty !== 'number' || !Number.isSafeInteger(qty) || qty < 0) {
+      throw movementConflict('Dữ liệu tồn kho không hợp lệ. Vui lòng tải lại trang.');
+    }
+    snapshot.set(id, qty);
+  });
+  if (rows.length !== snapshot.size) throw movementConflict('Danh sách vật chứa không hợp lệ.');
+  return snapshot;
+}
+
+function assertMovementStock(snapshot, id, currentStock) {
+  if (snapshot && (!snapshot.has(id) || snapshot.get(id) !== currentStock)) {
+    throw movementConflict('Tồn vật chứa đã thay đổi. Vui lòng tải lại trang và kiểm tra số lượng trước khi lưu.');
+  }
+}
+
 exports.stocktake = async function(req, res, next) {
   var session = null;
   try {
@@ -756,6 +787,7 @@ exports.stocktake = async function(req, res, next) {
     var rows = parseVatChuaStockRows(body.items);
     if (!rows.length) return res.status(400).json({ success: false, message: 'Vui lòng nhập ít nhất một dòng kiểm kho.' });
 
+    var snapshot = validateMovementSnapshot(body, storeId, rows);
     var ids = rows.map(function(row) { return row.vat_chua_id; });
     var vatChuaRows = await VatChua.find({
       _id: { $in: ids },
@@ -768,8 +800,12 @@ exports.stocktake = async function(req, res, next) {
     var avgCostMap = await loadAverageCostByVatChuaIds(storeId, ids);
     var changes = rows.map(function(row) {
       var vatChua = map[row.vat_chua_id];
-      if (!vatChua) return null;
+      if (!vatChua) {
+        if (snapshot) throw movementConflict('Vật chứa không còn khả dụng. Vui lòng tải lại trang.');
+        return null;
+      }
       var systemQty = Math.max(0, Number(vatChua.so_luong_ton || 0));
+      assertMovementStock(snapshot, row.vat_chua_id, systemQty);
       var actualQty = Math.max(0, row.so_luong_thuc_te);
       var diff = actualQty - systemQty;
       return {
@@ -789,8 +825,14 @@ exports.stocktake = async function(req, res, next) {
     session = await mongoose.startSession();
     var created = [];
     await session.withTransaction(async function() {
+      created.length = 0;
       for (var i = 0; i < changes.length; i += 1) {
         var item = changes[i];
+        var live = await VatChua.findOne({ _id: item.row.vat_chua_id, cua_hang_id: storeId, trang_thai: 'active' })
+          .session(session).select('so_luong_ton').lean();
+        if (!live || Math.max(0, Number(live.so_luong_ton || 0)) !== item.systemQty) {
+          throw movementConflict('Tồn vật chứa đã thay đổi trong khi kiểm kho. Vui lòng tải lại trang.');
+        }
         var commonNote = String(body.ghi_chu || item.row.ghi_chu || '').trim();
         if (item.diff > 0) {
           var nhapDoc = await createNhapVatChuaAndIncreaseStock({
@@ -840,13 +882,21 @@ exports.destroyStock = async function(req, res, next) {
     });
     if (!rows.length) return res.status(400).json({ success: false, message: 'Vui lòng nhập ít nhất một số lượng xuất hủy.' });
 
+    var snapshot = validateMovementSnapshot(body, storeId, rows);
     var ids = rows.map(function(row) { return row.vat_chua_id; });
     var avgCostMap = await loadAverageCostByVatChuaIds(storeId, ids);
     session = await mongoose.startSession();
     var created = [];
     await session.withTransaction(async function() {
+      created.length = 0;
       for (var i = 0; i < rows.length; i += 1) {
         var row = rows[i];
+        if (snapshot) {
+          var live = await VatChua.findOne({ _id: row.vat_chua_id, cua_hang_id: storeId, trang_thai: 'active' })
+            .session(session).select('so_luong_ton').lean();
+          if (!live) throw movementConflict('Vật chứa không còn khả dụng. Vui lòng tải lại trang.');
+          assertMovementStock(snapshot, row.vat_chua_id, Math.max(0, Number(live.so_luong_ton || 0)));
+        }
         var xuatDoc = await createXuatVatChuaAndDecreaseStock({
           storeId: storeId,
           vatChuaId: row.vat_chua_id,

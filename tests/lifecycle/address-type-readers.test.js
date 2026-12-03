@@ -19,7 +19,7 @@ const addresses = [{ _id: id(21), khach_hang_id: entityId, nha_cung_cap_id: enti
 const originalAddresses = JSON.stringify(addresses);
 const loadCalls = [];
 const clone = value => JSON.parse(JSON.stringify(value));
-async function loadAddressTypes(options) { loadCalls.push(options); return clone(options && options.includeInactive ? types : types.filter(type => type.trang_thai === 'active')); }
+async function loadAddressTypes(options) { loadCalls.push(options); return clone(options && options.includeInactive ? types : types.filter(type => type.trang_thai === 'active')).map(type => { if (!options.withUsage) delete type.usage; return type; }); }
 function query(value) { return { populate() { return this; }, select() { return this; }, sort() { return this; }, skip() { return this; }, limit() { return this; }, async lean() { return clone(value); } }; }
 function load(relative, dependencies) {
     const module = { exports: {} };
@@ -34,7 +34,7 @@ const filter = { normalizeFilterQuery: value => value || {}, buildFilterQueryStr
     hasFilterQueryValue: value => value !== undefined && value !== '', formatFilterMoneyDisplay: String };
 const customerHelper = { getCreatorName: () => '', formatGenderLabel: String, formatCustomerStatusLabel: String, formatDetailText: value => value || '' };
 const common = { normalizeIdParam, formatDate: () => '', formatDateOnly: () => '' };
-const customerModel = { find: () => query([]), findOne: () => query({ _id: entityId, ma_khach_hang: 'KH_TEST', ten_khach_hang: 'Khách hàng' }) };
+const customerModel = { countDocuments: async () => 0, find: () => query([]), findOne: () => query({ _id: entityId, ma_khach_hang: 'KH_TEST', ten_khach_hang: 'Khách hàng' }) };
 const addressModel = { find: criteria => { assert.equal(criteria.trang_thai, 'active', 'Existing active address filter is unchanged'); return query(addresses); } };
 const typeService = { loadAddressTypes };
 const request = { query: {}, session: { cua_hang_id: storeId }, user: { trang_thai: 'active', vai_tro: 'admin' } };
@@ -52,7 +52,7 @@ async function main() {
         '../../../utils/storeScope': { resolveStoreId: async () => storeId }, './group.service': { loadCustomerGroups: async () => [] }, './addressType.service': typeService
     });
     const khListLocals = await khList.loadCustomerListPage({ req: request, user: request.user });
-    checkLists(khListLocals, true); assert.equal(khListLocals.canManageAddressTypes, true);
+    checkLists(khListLocals); assert.equal(khListLocals.addressTypeManagement[1].usage, undefined); assert.equal(loadCalls.at(-1).withUsage, undefined); assert.equal(khListLocals.canManageAddressTypes, true);
     assert.equal((await khList.loadCustomerListPage({ req: { ...request, storeHistory: true }, user: request.user })).canManageAddressTypes, false);
     const khDetail = load('controllers/khachhangcontroller/services/detail.service.js', {
         '../../../models/kiot.model': { KhachHang: customerModel, DiaChiKhachHang: addressModel }, '../helpers/common.helper': common,
@@ -64,7 +64,7 @@ async function main() {
     const supplier = { _id: entityId, cua_hang_id: storeId, ma_ncc: 'NCC_TEST', ten_ncc: 'NCC' };
     const supplierModel = { countDocuments: async () => 0, find: () => query([]), findById: () => query(supplier) };
     const supplierCommon = { ...common, NhaCungCap: supplierModel, DiaChiNhaCungCap: addressModel, mongoose,
-        resolveStoreId: async () => storeId, loadAddressTypes, loadSupplierGroups: async () => [], buildSupplierStoreAccessQuery: () => ({}),
+        measureAsync: (_label, fn) => fn(), resolveStoreId: async () => storeId, loadAddressTypes, loadSupplierGroups: async () => [], buildSupplierStoreAccessQuery: () => ({}),
         SUPPLIER_DEBT_WARN_DEFAULT_DAYS: 10, getUserName: () => 'Fixture Admin' };
     const metrics = { SUPPLIER_DEBT_WARN_DEFAULT_DAYS: 10, normalizeDebtWarnSettings: () => ({ warnMinDays: 10 }),
         aggregateSupplierPurchaseTotals: async () => ({}), applySupplierTotalsFromMap: () => {} };
@@ -75,7 +75,9 @@ async function main() {
     });
     let rendered;
     await nccList.index(request, { render(_view, locals) { rendered = locals; } }, error => { throw error; });
-    checkLists(rendered, true); assert.equal(rendered.canManageAddressTypes, true);
+    checkLists(rendered); assert.equal(rendered.canManageAddressTypes, true);
+    assert.equal(loadCalls.at(-1).withUsage, undefined);
+    assert.equal(rendered.addressTypeManagement[1].usage, undefined);
     await nccList.index({ ...request, storeHistory: true }, { render(_view, locals) { rendered = locals; } }, error => { throw error; });
     assert.equal(rendered.canManageAddressTypes, false);
     const nccDetail = load('controllers/nhacungcapcontroller/helpers/detail.helper.js', {
@@ -111,6 +113,6 @@ async function main() {
     assert.ok(loadCalls.length >= 7);
     assert.equal(loadCalls.every(options => options && options.includeInactive === true), true);
     assert.equal(JSON.stringify(addresses), originalAddresses, 'All render/export paths are read-only for address classification');
-    console.log('PASS address type readers: customer/supplier lists separate active choices from all-state management counts; both lazy tabs retain inactive names/codes; customer full/section and supplier address exports keep inactive labels; history mode is read-only; no DB.');
+    console.log('PASS address type readers: customer/supplier lists keep active choices and all-state types without eager usage counts; both lazy tabs retain inactive names/codes; customer full/section and supplier address exports keep inactive labels; history mode is read-only; no DB.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

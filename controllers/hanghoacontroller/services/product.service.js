@@ -6,6 +6,7 @@ const { lockStoreForWrite } = require('../../../services/warehouseWriteGuard.ser
 const { assertProductManagement, productError } = require('../../../utils/productPermission');
 const { assertSupplierAccess } = require('../../../utils/supplierPermission');
 const { validateProductGroupAssignment } = require('../../../services/productGroupWriteGuard.service');
+const { validateProductUnitAssignment } = require('../../../services/productUnitWriteGuard.service');
 
 function selectedIds(value) {
     return [...new Set((Array.isArray(value) ? value : [value]).map(item => String(item || '').trim()).filter(Boolean))];
@@ -82,6 +83,7 @@ async function add(req, res, next) {
             await lockStoreForWrite(storeId, session, HangHoa.db, true);
             if (payload.nhom_hang_id) await validateProductGroupAssignment({ groupId: payload.nhom_hang_id,
                 storeId, isNew: true, connection: HangHoa.db, session });
+            await validateProductUnitAssignment({ unitId: payload.don_vi_tinh_id, connection: HangHoa.db, session });
             if (payload.nha_cung_cap_id) await assertSupplierAccess(req, payload.nha_cung_cap_id, { model: NhaCungCap, session });
             const product = (await HangHoa.create([payload], { session }))[0];
             if (initialQty > 0) {
@@ -125,6 +127,7 @@ async function update(req, res, next) {
         const result = await mutateProduct({ productId: normalizeIdParam(req.params && req.params.id), storeId,
             operation: 'update', payload,
             beforeUpdate: async ({ product, payload: changes, session }) => {
+                if (Object.hasOwn(changes, 'don_vi_tinh_id')) await validateProductUnitAssignment({ unitId: changes.don_vi_tinh_id, previousUnitId: product.don_vi_tinh_id, connection: HangHoa.db, session });
                 if (Object.hasOwn(changes, 'nhom_hang_id')) await validateProductGroupAssignment({
                     groupId: changes.nhom_hang_id, previousGroupId: product.nhom_hang_id,
                     storeId, connection: HangHoa.db, session });

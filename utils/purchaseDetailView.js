@@ -55,13 +55,13 @@ function createPurchaseDetailViewHelpers(options = {}) {
       const attrs = info && Array.isArray(info.quy_cach_items)
         ? info.quy_cach_items.filter(item => Number(item.so_luong || 0) > 0 || item.ten_quy_cach || item.ten_thuoc_tinh) : [];
       if (!attrs.length) {
-        result.push({ ten_thuoc_tinh: '--', so_luong: Number(row.so_luong || 0), don_gia_nhap: Number(row.don_gia_nhap || 0), thanh_tien: Number(row.thanh_tien || 0) });
+        result.push({ classification: row.classification || null, ct_phieu_nhap_id: row._id, ten_thuoc_tinh: '--', so_luong: Number(row.so_luong || 0), don_gia_nhap: Number(row.don_gia_nhap || 0), thanh_tien: Number(row.thanh_tien || 0) });
         return;
       }
       attrs.forEach(item => {
         const qty = Number(item.so_luong || 0);
         const price = Number(item.don_gia_nhap || item.gia_von || row.don_gia_nhap || 0);
-        result.push({ ten_thuoc_tinh: item.ten_quy_cach || item.ten_thuoc_tinh || '--', so_luong: qty, don_gia_nhap: price, thanh_tien: Number(item.thanh_tien || qty * price) });
+        result.push({ classification: row.classification || null, ct_phieu_nhap_id: row._id, ten_thuoc_tinh: item.ten_quy_cach || item.ten_thuoc_tinh || '--', so_luong: qty, don_gia_nhap: price, thanh_tien: Number(item.thanh_tien || qty * price) });
       });
     });
     return result.length ? result : [{ ten_thuoc_tinh: '--', so_luong: 0, don_gia_nhap: 0, thanh_tien: 0 }];

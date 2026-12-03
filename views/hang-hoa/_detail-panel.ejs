@@ -3,8 +3,9 @@
   var productLifecycleAction = productLifecycle && productLifecycle.action;
   var productLifecycleMayManage = typeof canManageProductLifecycle !== 'undefined' && canManageProductLifecycle === true;
   var productIsInactive = item.trang_thai === 'inactive';
-  var productLifecycleBlocked = !productLifecycleMayManage || !productLifecycle || ['delete', 'deactivate'].indexOf(productLifecycleAction) < 0 || (productIsInactive && productLifecycleAction !== 'delete');
-  var productLifecycleReason = !productLifecycleMayManage ? 'Bạn không có quyền thay đổi trạng thái kinh doanh hàng hóa.' : !productLifecycle || ['delete', 'deactivate', 'blocked'].indexOf(productLifecycleAction) < 0 ? 'Chưa kiểm tra điều kiện xử lý. Vui lòng tải lại chi tiết hàng hóa.' : (productLifecycle.reasons || []).map(function(reason) { return typeof reason === 'string' ? reason : reason.message; }).filter(Boolean).join(' ') || productLifecycle.message || '';
+  var productLifecyclePending = productLifecycleAction === 'pending';
+  var productLifecycleBlocked = !productLifecycleMayManage || (!productLifecyclePending && (!productLifecycle || ['delete', 'deactivate'].indexOf(productLifecycleAction) < 0 || (productIsInactive && productLifecycleAction !== 'delete')));
+  var productLifecycleReason = !productLifecycleMayManage ? 'Bạn không có quyền thay đổi trạng thái kinh doanh hàng hóa.' : productLifecyclePending ? '' : !productLifecycle || ['delete', 'deactivate', 'blocked'].indexOf(productLifecycleAction) < 0 ? 'Chưa kiểm tra điều kiện xử lý. Vui lòng tải lại chi tiết hàng hóa.' : (productLifecycle.reasons || []).map(function(reason) { return typeof reason === 'string' ? reason : reason.message; }).filter(Boolean).join(' ') || productLifecycle.message || '';
 %>
 <div class="kv-detail-panel product-detail kv-body-text" data-product-id="<%= item._id %>">
   <div class="detail-tabs">
@@ -86,7 +87,7 @@
       <div class="page-actions product-detail-footer page-actions--sm">
         <button class="btn btn-danger btn-sm btn-trash-product kv-button-text" type="button" form="productLifecycleForm_<%= item._id %>" data-product-id="<%= item._id %>"
           data-product-lifecycle-action="<%= productLifecycleAction || 'blocked' %>" aria-describedby="productLifecycleReason_<%= item._id %>" <%= productLifecycleBlocked ? 'disabled' : '' %>
-          data-product-code="<%= item.ma_hang || '' %>" data-product-name="<%= item.ten_hang || '' %>"><%= productLifecycleAction === 'delete' ? 'Xóa' : 'Ngừng kinh doanh' %></button>
+          data-product-code="<%= item.ma_hang || '' %>" data-product-name="<%= item.ten_hang || '' %>">Xóa</button>
         <button class="btn btn-light btn-sm btn-copy-product kv-button-text" type="button"
           data-product='<%= JSON.stringify(item) %>'>Sao ch&eacute;p</button>
         <button class="btn btn-primary btn-sm btn-edit-product kv-button-text" type="button"

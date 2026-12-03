@@ -217,3 +217,56 @@
 }
 
 
+
+/* Inline group actions: scoped to the two product-group dropdowns. */
+.kv-product-page #productFormGroupWrapper .group-manage-trigger {
+  width: 100%;
+  min-width: 0;
+}
+.kv-product-page :is(#productFormGroupDropdown, #productGroupFilterDropdown, #productFormUnitDropdown) .group-manage-item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 4px 6px;
+}
+.kv-product-page :is(#productFormGroupDropdown, #productGroupFilterDropdown, #productFormUnitDropdown) .group-manage-option {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 5px 3px;
+  line-height: 1.4;
+}
+.kv-product-page .product-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.kv-product-page .product-group-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+}
+.kv-product-page .product-group-icon--delete { color: #dc2626; }
+.kv-product-page .product-group-icon--reactivate { color: #00875a; }
+.kv-product-page .product-group-icon:hover:not(:disabled) { background: #e6efff; }
+.kv-product-page .product-group-icon--delete:hover:not(:disabled) { background: #fee2e2; }
+.kv-product-page .product-group-icon--reactivate:hover:not(:disabled) { background: #dcfce7; }
+.kv-product-page .product-group-icon:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.kv-product-page .product-group-icon:disabled { opacity: .45; cursor: not-allowed; }
+.kv-product-page .product-group-status { margin: 6px 0 0; color: #00875a; overflow-wrap: anywhere; }
+.kv-product-page :is(.product-group-status, #productGroupFeedback).is-error { color: #dc2626; }
+
+/* Unit catalogue uses the same inline icons as product groups. */
+.kv-product-page #productFormUnitWrapper .group-manage-trigger { width: 100%; min-width: 0; }
+.kv-product-page #productFormUnitLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv-product-page #productFormUnitDropdown .unit-inactive .group-manage-option { color: #64748b; }
+.kv-product-page #productFormUnitDropdown .group-manage-option:disabled { cursor: not-allowed; opacity: .8; }
+.kv-product-page #productFormUnitDropdown .unit-inactive-label { font-size: var(--kv-small-font-size, 12px); }

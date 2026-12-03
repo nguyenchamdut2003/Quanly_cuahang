@@ -304,7 +304,7 @@
       event.preventDefault();
       const ids = getCheckedPartners();
       if(!ids.length) return alert('Vui lòng chọn đối tác giao hàng cần xóa');
-      if(!confirm('Bạn có chắc muốn xóa các đối tác giao hàng đã chọn không?')) return;
+      if(!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa các đối tác giao hàng đã chọn không?', { confirmLabel: 'Xác nhận' }))) return;
       try {
         for (const id of ids) await deactivatePartner(id);
       } catch (error) {

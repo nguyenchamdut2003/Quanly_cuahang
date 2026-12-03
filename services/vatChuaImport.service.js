@@ -46,6 +46,7 @@ async function makeNhapVatChuaCode(storeId, session) {
 }
 
 function parseVatChuaImportInput(data = {}) {
+  if (Object.prototype.hasOwnProperty.call(data, 'vat_chua_items')) throw new Error('Nghiệp vụ này chưa hỗ trợ danh sách nhiều vật chứa.');
   const vatChuaId = cleanId(data.vat_chua_id);
   const rawQty = String(data.vat_chua_so_luong ?? data.so_luong ?? '').replace(/\./g, '').replace(/,/g, '').trim();
   const qty = Math.floor(Number(rawQty || 0));
@@ -53,6 +54,7 @@ function parseVatChuaImportInput(data = {}) {
 }
 
 function parseVatChuaSignedInput(data = {}) {
+  if (Object.prototype.hasOwnProperty.call(data, 'vat_chua_items')) throw new Error('Nghiệp vụ này chưa hỗ trợ danh sách nhiều vật chứa.');
   const vatChuaId = cleanId(data.vat_chua_id);
   const rawQty = String(data.vat_chua_so_luong ?? data.so_luong ?? '').replace(/\./g, '').replace(/,/g, '').trim();
   if (rawQty === '' || rawQty === '-') {
@@ -373,6 +375,7 @@ async function createExpenseReceiptForNhapVatChua(nhapDoc, options = {}, session
  * Tạo NhapVatChua kèm phiếu nhập và tăng VatChua.so_luong_ton (không ghi nhận tiền).
  */
 async function importVatChuaWithPurchase(purchase, data = {}, session) {
+  if (Object.prototype.hasOwnProperty.call(data, 'vat_chua_items')) return require('./purchaseContainers.service').syncPurchaseContainers(purchase, data, session);
   if (!purchase || !purchase._id || !purchase.cua_hang_id) return null;
   if (['draft', 'cancelled'].includes(purchase.trang_thai)) return null;
 
@@ -537,6 +540,7 @@ async function addAverageCostToVatChuaOptions(storeId, rows = []) {
 }
 
 module.exports = {
+  makeNhapVatChuaCode,
   parseVatChuaImportInput,
   vatChuaConfigFromParsed,
   parseVatChuaSignedInput,

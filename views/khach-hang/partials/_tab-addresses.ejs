@@ -118,7 +118,7 @@
                 form="<%= addressFormId %>"
                 class="btn btn-light btn-sm kv-button-text"
                 type="submit"
-                onclick="return confirm('Bạn có muốn lưu chỉnh sửa địa chỉ này không?')"
+                data-confirm-action="Bạn có muốn lưu chỉnh sửa địa chỉ này không?" data-confirm-title="Xác nhận lưu" data-confirm-label="Lưu"
               >Lưu</button>
               <button
                 form="addressDeleteForm_<%= address._id %>"
@@ -126,7 +126,7 @@
                 type="submit"
                 data-address-delete-action="1"
                 style="display:inline-flex!important;visibility:visible!important;opacity:1!important"
-                onclick="return confirm('Bạn có chắc muốn xóa địa chỉ này không?')"
+                data-confirm-delete="Bạn có chắc muốn xóa địa chỉ này không?"
               >Xóa</button>
             </div>
           </td>

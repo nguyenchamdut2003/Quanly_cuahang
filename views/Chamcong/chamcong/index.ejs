@@ -2810,7 +2810,7 @@
         payrollId = String(payrollId || '').trim();
         if (!payrollId) return;
         const label = payrollCode ? (' ' + payrollCode) : '';
-        if (!window.confirm('Xóa bảng lương' + label + '?')) return;
+        if (!(await window.KvDeleteConfirm.ask('Xóa bảng lương' + label + '?'))) return;
         try {
           const json = await fetchJson('/chamcongmoi/api/bang-luong/' + encodeURIComponent(payrollId), {
             method: 'DELETE',
@@ -3127,7 +3127,7 @@
       }
 
       async function deleteEmployee(id) {
-        if (!confirm('Chuyển nhân viên sang trạng thái đã nghỉ?')) return;
+        if (!(await window.KvDeleteConfirm.ask('Chuyển nhân viên sang trạng thái đã nghỉ?', { title: 'Xác nhận ngừng hoạt động', confirmLabel: 'Xác nhận' }))) return;
         const json = await fetchJson('/chamcongmoi/api/nhan-vien/' + encodeURIComponent(id) + '/trang-thai', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },

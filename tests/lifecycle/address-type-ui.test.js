@@ -89,6 +89,9 @@ async function main() {
         await page.evaluateOnNewDocument(() => {
             window.typeConfirmations = []; window.typeAlerts = [];
             window.confirm = message => { window.typeConfirmations.push(message); return true; };
+            document.addEventListener('DOMContentLoaded', () => {
+                window.KvDeleteConfirm.ask = async message => { window.typeConfirmations.push(message); return true; };
+            });
             window.alert = message => window.typeAlerts.push(message);
         });
         async function load(kind, query = '') {

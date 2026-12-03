@@ -565,7 +565,7 @@ document.addEventListener('DOMContentLoaded', function() {
     var id = String(btn.getAttribute('data-vc-export-id') || '').trim();
     var code = String(btn.getAttribute('data-vc-export-code') || '').trim();
     if (!id) return;
-    if (!window.confirm('Xóa phiếu xuất ' + (code || '') + '? Tồn kho sẽ được hoàn lại.')) return;
+    if (!(await window.KvDeleteConfirm.ask('Xóa phiếu xuất ' + (code || '') + '? Tồn kho sẽ được hoàn lại.'))) return;
     try {
       var res = await fetch('/vat-chua/xuat/' + encodeURIComponent(id) + '/delete', {
         method: 'POST',
@@ -1601,13 +1601,16 @@ document.addEventListener('DOMContentLoaded', function() {
     vcImportTrashBody.innerHTML = '<p class="vc-trash-loading kv-form-help kv-text-muted">Đang kiểm tra dữ liệu liên quan...</p>';
     vcImportTrashOverlay.classList.add('is-visible');
     try {
-      var res = await fetch('/vat-chua/nhap/trash/preview', {
+      var checked = await window.KvDeleteConfirm.check(async function() {
+        var res = await fetch('/vat-chua/nhap/trash/preview', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ nhap_vat_chua_ids: vcImportTrashIds })
       });
-      var json = await res.json();
+      return { response: res, payload: await res.json() };
+      });
+      var res = checked.response, json = checked.payload;
       if (!res.ok || !json || !json.success) throw new Error((json && json.message) || 'Không kiểm tra được dữ liệu liên quan.');
       vcImportTrashPreview = json.data;
       renderVcImportTrashPreview(vcImportTrashPreview);
@@ -1742,7 +1745,7 @@ document.addEventListener('DOMContentLoaded', function() {
     var id = String(btn.getAttribute('data-vc-return-id') || '').trim();
     var code = String(btn.getAttribute('data-vc-return-code') || '').trim();
     if (!id) return;
-    if (!window.confirm('Xóa phiếu trả vật chứa ' + (code || '') + '? Tồn kho sẽ được hoàn lại và phiếu thu liên quan sẽ bị hủy.')) return;
+    if (!(await window.KvDeleteConfirm.ask('Xóa phiếu trả vật chứa ' + (code || '') + '? Tồn kho sẽ được hoàn lại và phiếu thu liên quan sẽ bị hủy.'))) return;
     try {
       var res = await fetch('/vat-chua/xuat/' + encodeURIComponent(id) + '/delete', {
         method: 'POST',

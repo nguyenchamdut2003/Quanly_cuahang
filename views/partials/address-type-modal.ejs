@@ -116,7 +116,7 @@
           if (inactive) actions += '<button class="btn btn-primary btn-sm kv-button-text" type="button" data-address-type-reactivate="' + escape(typeId) + '">Kích hoạt lại</button>';
           if (!inactive || total === 0) actions += '<form id="' + escape(formId) + '" method="post" action="' + config.basePath + '/' + encodeURIComponent(typeId) + '/delete" hidden></form><button class="btn btn-danger btn-sm kv-button-text" type="button" form="' + escape(formId) + '" data-address-type-delete="' + escape(typeId) + '">' + (total ? 'Ngừng sử dụng' : 'Xóa') + '</button>';
         }
-        return '<div class="address-type-row' + (protectedType ? ' is-default' : '') + '" data-id="' + escape(typeId) + '" data-code="' + escape(type.ma_loai) + '"><div><div class="address-type-name kv-body-text">' + escape(type.ten_loai) + '</div><div class="address-type-code kv-table-secondary kv-text-secondary">' + escape(type.ma_loai) + '</div><div class="kv-table-secondary">' + (protectedType ? '—' : Number(usage.customers || 0) + ' địa chỉ KH · ' + Number(usage.suppliers || 0) + ' địa chỉ NCC') + '</div><div class="kv-table-secondary">' + (protectedType ? 'Mặc định' + (inactive ? ' · Ngừng sử dụng' : '') : inactive ? 'Ngừng sử dụng' : 'Hoạt động') + '</div></div><div class="address-type-actions">' + (protectedType ? '<span class="address-type-badge kv-table-secondary">Mặc định</span>' : '') + actions + '</div></div>';
+        return '<div class="address-type-row' + (protectedType ? ' is-default' : '') + '" data-id="' + escape(typeId) + '" data-code="' + escape(type.ma_loai) + '"><div><div class="address-type-name kv-body-text">' + escape(type.ten_loai) + '</div><div class="address-type-code kv-table-secondary kv-text-secondary">' + escape(type.ma_loai) + '</div><div class="kv-table-secondary">' + (protectedType ? '—' : !type.usage ? 'Chưa kiểm tra số địa chỉ sử dụng' : Number(usage.customers || 0) + ' địa chỉ KH · ' + Number(usage.suppliers || 0) + ' địa chỉ NCC') + '</div><div class="kv-table-secondary">' + (protectedType ? 'Mặc định' + (inactive ? ' · Ngừng sử dụng' : '') : inactive ? 'Ngừng sử dụng' : 'Hoạt động') + '</div></div><div class="address-type-actions">' + (protectedType ? '<span class="address-type-badge kv-table-secondary">Mặc định</span>' : '') + actions + '</div></div>';
       }).join('') || '<div class="empty-cell">Chưa có loại địa chỉ.</div>';
       list.querySelectorAll('button').forEach(function(button) { button.disabled = busy || refreshing || !canManage; });
     }
@@ -167,18 +167,18 @@
       if (!type || isDefault(type) && !reactivateId) return;
       if (editId) { mode(type); if (nameInput) nameInput.focus(); return; }
       if (reactivateId) {
-        if (confirm('Kích hoạt lại loại địa chỉ "' + type.ten_loai + '"?')) await request(config.basePath + '/' + encodeURIComponent(typeId) + '/reactivate', {});
+        if (await window.KvConfirm.ask('Kích hoạt lại loại địa chỉ "' + type.ten_loai + '"?', { title: 'Xác nhận kích hoạt lại', confirmLabel: 'Kích hoạt lại' })) await request(config.basePath + '/' + encodeURIComponent(typeId) + '/reactivate', {});
         return;
       }
       if (!deleteId) return;
       button.disabled = true;
       try {
-        var preview = await fetchData(config.basePath + '/' + encodeURIComponent(typeId) + '/preview', {});
+        var preview = await window.KvDeleteConfirm.check(function() { return fetchData(config.basePath + '/' + encodeURIComponent(typeId) + '/preview', {}); });
         var usage = preview.usage || {}, name = preview.name || preview.ten_loai || type.ten_loai;
         if (!['delete', 'deactivate'].includes(preview.action)) throw new Error(preview.message || 'Không thể xóa hoặc ngừng sử dụng loại địa chỉ này.');
         var message = preview.action === 'delete' ? 'Xóa vĩnh viễn loại địa chỉ "' + name + '" chưa được sử dụng? Thao tác này không thể hoàn tác.'
           : 'Ngừng sử dụng loại địa chỉ "' + name + '" đang được dùng tại ' + Number(usage.customers || 0) + ' địa chỉ khách hàng và ' + Number(usage.suppliers || 0) + ' địa chỉ nhà cung cấp? Toàn bộ địa chỉ cũ được giữ nguyên loại và dữ liệu.';
-        if (confirm(message)) await request(config.basePath + '/' + encodeURIComponent(typeId) + '/delete', {});
+        if ((await window.KvDeleteConfirm.ask(message, { confirmLabel: preview.action === 'delete' ? 'Xóa' : 'Ngừng sử dụng' }))) await request(config.basePath + '/' + encodeURIComponent(typeId) + '/delete', {});
       } catch (error) { showMessage(error.message, true); }
       finally { button.disabled = false; }
     });

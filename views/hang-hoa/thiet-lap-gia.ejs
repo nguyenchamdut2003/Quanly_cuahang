@@ -759,14 +759,14 @@
           }
 
           if (deleteBtn) {
-            deleteBtn.addEventListener('click', function (event) {
+            deleteBtn.addEventListener('click', async function (event) {
               event.stopPropagation();
               var groupId = item.getAttribute('data-id') || '';
               if (!groupId) {
                 window.alert('Vui lòng chọn nhóm cần xóa.');
                 return;
               }
-              if (!window.confirm('Bạn có chắc muốn xóa nhóm hàng này không?')) return;
+              if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa nhóm hàng này không?'))) return;
               priceSetupRequestGroups('/hang-hoa/groups/' + groupId + '/delete', {}, '');
             });
           }

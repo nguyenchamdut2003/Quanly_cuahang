@@ -67,26 +67,38 @@ function sourcePaymentRows(source, payments) {
   return rows;
 }
 
-async function loadSourceContext(sourceIds, storeId, { session } = {}) {
+async function loadSourceContext(sourceIds, storeId, { session, sourceRows, summaryOnly = false } = {}) {
   const store = refId(storeId);
   if (!isValidId(store)) throw Object.assign(new Error('Chưa chọn cửa hàng làm việc hợp lệ.'), { statusCode: 400 });
   const ids = [...new Set((sourceIds || []).map(refId).filter(isValidId))];
   if (!ids.length) return { sources: [], payments: [], returns: [] };
-  const sources = await scoped(PhieuNhap.find({ _id: { $in: ids }, cua_hang_id: store })
-    .populate('nha_cung_cap_id', 'ten_ncc ma_ncc')
-    .populate('kho_id', 'ten_kho ma_kho')
-    .populate('nguoi_tao_id', 'ho_ten email ten_dang_nhap'), session).lean();
+  const idSet = new Set(ids);
+  // A list controller may supply its already scoped header rows to avoid a second read.
+  const sources = summaryOnly && !session && Array.isArray(sourceRows)
+    ? sourceRows.filter(row => idSet.has(refId(row._id)) && refId(row.cua_hang_id) === store)
+    : await scoped(PhieuNhap.find({ _id: { $in: ids }, cua_hang_id: store })
+      .populate('nha_cung_cap_id', 'ten_ncc ma_ncc')
+      .populate('kho_id', 'ten_kho ma_kho')
+      .populate('nguoi_tao_id', 'ho_ten email ten_dang_nhap'), session).lean();
   const codes = sources.map(row => row.ma_phieu_nhap).filter(Boolean);
-  const payments = await scoped(PhieuThuChi.find({
+  let paymentQuery = PhieuThuChi.find({
     cua_hang_id: store,
     loai_phieu: 'chi',
     $or: [{ phieu_nhap_id: { $in: ids } }, { 'allocations.phieu_nhap_id': { $in: ids } }, { ma_chung_tu_goc: { $in: codes } }]
-  }).setOptions({ strictQuery: false })
-    .populate('nguoi_tao_id', 'ho_ten email')
-    .populate('so_quy_id', 'ten_so_quy loai')
-    .sort({ ngay_lap: -1, created_at: -1 }), session).lean();
-  const returns = await scoped(PhieuTraHangNhap.find({ cua_hang_id: store, phieu_nhap_id: { $in: ids } })
-    .setOptions({ strictQuery: false }).sort({ ngay_tra: -1, created_at: -1 }), session).lean();
+  }).setOptions({ strictQuery: false });
+  if (!summaryOnly) paymentQuery = paymentQuery.populate('nguoi_tao_id', 'ho_ten email')
+    .populate('so_quy_id', 'ten_so_quy loai').sort({ ngay_lap: -1, created_at: -1 });
+  const returnQuery = PhieuTraHangNhap.find({ cua_hang_id: store, phieu_nhap_id: { $in: ids } })
+    .setOptions({ strictQuery: false });
+  if (!summaryOnly) returnQuery.sort({ ngay_tra: -1, created_at: -1 });
+  // Transactions cannot run parallel operations on one session.
+  let payments, returns;
+  if (summaryOnly && !session) {
+    [payments, returns] = await Promise.all([paymentQuery.lean(), returnQuery.lean()]);
+  } else {
+    payments = await scoped(paymentQuery, session).lean();
+    returns = await scoped(returnQuery, session).lean();
+  }
   const enriched = sources.map(source => {
     const related = payments.filter(receipt => receiptReferencesSource(receipt, source));
     const fallback = related.length === 0;
@@ -139,7 +151,7 @@ function summarizeSources(sources) {
   }, { tong_tien: 0, tong_tien_hang: 0, tong_du_kien: 0, tong_da_nhap: 0, da_tra_ncc: 0, con_no_ncc: 0, returned_amount: 0, return_debt_reduction: 0 });
 }
 
-async function loadSourceDetailContext(sourceIds, storeId, { session } = {}) {
+async function loadSourceDetailContext(sourceIds, storeId, { session, includePaymentRows = true } = {}) {
   const context = await loadSourceContext(sourceIds, storeId, { session });
   const ids = context.sources.map(source => refId(source._id));
   if (!ids.length) return Object.assign({}, context, { lines: [] });
@@ -160,15 +172,15 @@ async function loadSourceDetailContext(sourceIds, storeId, { session } = {}) {
     return Object.assign({}, source, {
       detail_rows: rows,
       detail_summary: { tong_mat_hang: rows.length, tong_so_luong: rows.reduce((sum, row) => sum + Number(row.so_luong || 0), 0) },
-      payment_rows: sourcePaymentRows(source, context.payments)
+      payment_rows: includePaymentRows ? sourcePaymentRows(source, context.payments) : []
     });
   });
   return Object.assign({}, context, { sources, lines });
 }
 
-async function getPurchaseSourceDetail(purchaseId, storeId, { supplierId, session } = {}) {
+async function getPurchaseSourceDetail(purchaseId, storeId, { supplierId, session, includePaymentRows = true } = {}) {
   if (!isValidId(purchaseId) || !isValidId(storeId) || (supplierId && !isValidId(supplierId))) return null;
-  const context = await loadSourceDetailContext([refId(purchaseId)], storeId, { session });
+  const context = await loadSourceDetailContext([refId(purchaseId)], storeId, { session, includePaymentRows });
   const source = context.sources[0];
   if (!source || source.deleted_at || source.trang_thai_du_lieu === 'inactive' || refId(source.cua_hang_id) !== refId(storeId)) return null;
   if (supplierId && refId(source.nha_cung_cap_id) !== refId(supplierId)) return null;
@@ -231,6 +243,40 @@ async function loadPurchaseGroupDetails(groupIds, storeId, { session } = {}) {
   return buildDetails(ids.map(id => byId.get(id)).filter(Boolean), storeId, { session });
 }
 
+// List-only projection: reuse already calculated source balances. Load only
+// missing sources (e.g. filtered out of the list), never goods or history panes.
+async function loadPurchaseGroupSummaries(groupIds, storeId, sourceBalances = []) {
+  if (!isValidId(storeId)) return [];
+  const ids = [...new Set((groupIds || []).map(refId).filter(isValidId))];
+  if (!ids.length) return [];
+  const groups = await PhieuNhapTongHop.find({ _id: { $in: ids }, cua_hang_id: refId(storeId) })
+    .populate('nha_cung_cap_id', 'ma_ncc ten_ncc')
+    .populate('kho_id', 'ma_kho ten_kho').lean();
+  const bySource = new Map(sourceBalances.filter(row => refId(row.cua_hang_id) === refId(storeId)).map(row => [refId(row._id), row]));
+  const missing = [...new Set(groups.flatMap(group => (group.phieu_nguon_ids || []).map(refId)))].filter(id => !bySource.has(id));
+  if (missing.length) (await loadPurchaseSourceBalances(missing, storeId, { summaryOnly: true })).forEach(row => bySource.set(refId(row._id), row));
+  const byGroup = new Map(groups.map(group => [refId(group._id), group]));
+  return ids.map(id => byGroup.get(id)).filter(Boolean).map(group => {
+    const sourceIds = (group.phieu_nguon_ids || []).map(refId);
+    const sources = sourceIds.map(id => bySource.get(id)).filter(Boolean);
+    return Object.assign({}, group, {
+      nha_cung_cap_id: group.nha_cung_cap_id || sources[0] && sources[0].nha_cung_cap_id,
+      kho_id: group.kho_id || sources[0] && sources[0].kho_id,
+      sources, totals: summarizeSources(sources), source_count: sourceIds.length,
+      missing_source_count: sourceIds.length - sources.length,
+      source_status_label: !sources.length ? 'Không tìm thấy phiếu nguồn' : (sources.every(row => row.trang_thai === 'completed') ? 'Đã nhập hàng' : (sources.every(row => row.trang_thai === 'draft') ? 'Phiếu tạm' : 'Nhập một phần'))
+    });
+  });
+}
+
+async function getPurchaseSourcePaymentDetail(purchaseId, storeId) {
+  if (!isValidId(purchaseId) || !isValidId(storeId)) return null;
+  const context = await loadSourceContext([refId(purchaseId)], storeId);
+  const source = context.sources[0];
+  if (!source || source.deleted_at || source.trang_thai_du_lieu === 'inactive') return null;
+  return Object.assign({}, source, { payment_rows: sourcePaymentRows(source, context.payments) });
+}
+
 async function getPurchaseGroupDetail(groupId, storeId, options = {}) {
   const groups = await loadPurchaseGroupDetails([groupId], storeId, options);
   return groups[0] || null;
@@ -273,4 +319,4 @@ async function listEligiblePurchases({ storeId, keyword = '', page = 1, limit = 
   return { items, total, page: pageNumber, limit: pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 
-module.exports = { getPurchaseGroupDetail, getPurchaseSourceDetail, loadPurchaseGroupDetails, loadPurchaseSourceBalances, listEligiblePurchases, previewSourceDetails, summarizeSources, receiptAmountForSource };
+module.exports = { loadPurchaseGroupSummaries, getPurchaseSourcePaymentDetail, getPurchaseGroupDetail, getPurchaseSourceDetail, loadPurchaseGroupDetails, loadPurchaseSourceBalances, listEligiblePurchases, previewSourceDetails, summarizeSources, receiptAmountForSource };

@@ -1,0 +1,122 @@
+      <div class="warehouse-section">
+        <table class="admin-table warehouse-table kv-table-text">
+          <thead>
+            <tr>
+              <th>Tên kho</th>
+              <th>Tỉnh/thành</th>
+              <th>Phường/xã</th>
+              <th>Địa chỉ</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="storeWarehouseRows" data-store-id="<%= selectedStore._id %>">
+            <% if (warehouses.length===0) { %>
+              <tr>
+                <td colspan="6" class="empty-cell">Chưa có kho cho cửa hàng này.</td>
+              </tr>
+              <% } %>
+                <% if (canManageWarehouses) { %>
+                <tr class="warehouse-edit-row warehouse-add-row">
+                  <td><input class="kv-form-control kv-form-control--compact" form="warehouseAddForm" name="ten_kho" value="" placeholder="Tên kho mới"></td>
+                  <td>
+                    <select form="warehouseAddForm" class="js-ghn-province kv-form-control kv-form-control--compact" name="tinh_thanh" data-selected-name="">
+                      <option value="">Chọn tỉnh/thành</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select form="warehouseAddForm" class="js-ghn-ward kv-form-control kv-form-control--compact" name="phuong_xa" data-selected-name="">
+                      <option value="">Chọn phường/xã</option>
+                    </select>
+                  </td>
+                  <td><input class="kv-form-control kv-form-control--compact" form="warehouseAddForm" name="dia_chi_chi_tiet" value="" placeholder="Địa chỉ chi tiết">
+                  </td>
+                  <td>
+                    <select class="kv-form-control kv-form-control--compact" form="warehouseAddForm" name="trang_thai">
+                      <option value="active" selected>Đang hoạt động</option>
+                      <option value="inactive">Ngừng hoạt động</option>
+                    </select>
+                  </td>
+                  <td class="warehouse-action-cell">
+                    <button form="warehouseAddForm" class="btn btn-primary btn-sm kv-button-text" type="submit"
+                      data-confirm-action="Bạn có muốn thêm kho mới không?" data-confirm-title="Xác nhận thêm kho" data-confirm-label="Thêm">Thêm</button>
+                  </td>
+                </tr>
+                <% } %>
+                <% warehouses.forEach(function(warehouse) { %>
+                  <%
+                    var warehouseFormId = 'warehouseForm_' + String(warehouse._id);
+                    var warehouseInactive = warehouse.trang_thai === 'inactive';
+                    var lifecycleReasonId = 'warehouseLifecycleReason_' + String(warehouse._id);
+                  %>
+                    <tr class="warehouse-edit-row">
+                      <td><input class="kv-form-control kv-form-control--compact" form="<%= warehouseFormId %>" <%= canManageWarehouses ? '' : 'disabled' %> name="ten_kho" value="<%= warehouse.ten_kho || '' %>"
+                          required></td>
+                      <td>
+                        <select form="<%= warehouseFormId %>" <%= canManageWarehouses ? '' : 'disabled' %> class="js-ghn-province kv-form-control kv-form-control--compact" name="tinh_thanh"
+                          data-selected-name="<%= warehouse.tinh_thanh || '' %>">
+                          <% if (warehouse.tinh_thanh) { %>
+                            <option value="<%= warehouse.tinh_thanh %>" selected>
+                              <%= warehouse.tinh_thanh %>
+                            </option>
+                            <% } else { %>
+                              <option value="">Chọn tỉnh/thành</option>
+                              <% } %>
+                        </select>
+                      </td>
+                      <td>
+                        <select form="<%= warehouseFormId %>" <%= canManageWarehouses ? '' : 'disabled' %> class="js-ghn-ward kv-form-control kv-form-control--compact" name="phuong_xa"
+                          data-selected-name="<%= warehouse.phuong_xa || '' %>">
+                          <% if (warehouse.phuong_xa) { %>
+                            <option value="<%= warehouse.phuong_xa %>" selected>
+                              <%= warehouse.phuong_xa %>
+                            </option>
+                            <% } else { %>
+                              <option value="">Chọn phường/xã</option>
+                              <% } %>
+                        </select>
+                      </td>
+                      <td><input class="kv-form-control kv-form-control--compact" form="<%= warehouseFormId %>" <%= canManageWarehouses ? '' : 'disabled' %> name="dia_chi_chi_tiet"
+                          value="<%= warehouse.dia_chi_chi_tiet || warehouse.dia_chi_day_du || warehouse.dia_chi || '' %>">
+                      </td>
+                      <td>
+                        <select class="kv-form-control kv-form-control--compact" form="<%= warehouseFormId %>" <%= canManageWarehouses ? '' : 'disabled' %> name="trang_thai" data-warehouse-original-status="<%= warehouse.trang_thai || 'active' %>">
+                          <option value="active" <%=warehouse.trang_thai !=='inactive' ? 'selected' : '' %>>Đang hoạt
+                            động</option>
+                          <option value="inactive" <%= warehouseInactive ? 'selected' : '' %>>Ngừng hoạt
+                            động</option>
+                        </select>
+                      </td>
+                      <td class="warehouse-action-cell">
+  <% if (canManageWarehouses) { %>
+  <div class="warehouse-action-buttons">
+    <button
+      form="<%= warehouseFormId %>" <%= canManageWarehouses ? '' : 'disabled' %>
+      class="btn btn-light btn-sm kv-button-text"
+      type="submit"
+      data-warehouse-save-action
+    >
+      Lưu
+    </button>
+
+    <button
+      form="warehouseDeleteForm_<%= warehouse._id %>"
+      class="btn btn-danger btn-sm warehouse-delete-btn kv-button-text"
+      type="submit"
+      data-warehouse-delete-action="1"
+      data-warehouse-lifecycle-action="check"
+      aria-describedby="<%= lifecycleReasonId %>"
+    >
+      Xóa
+    </button>
+  </div>
+<% } else { %><span class="kv-form-help">Chỉ xem</span><% } %>
+</td>
+                    </tr>
+                    <tr class="warehouse-lifecycle-row" hidden>
+                      <td colspan="6"><p id="<%= lifecycleReasonId %>" class="kv-form-help" role="status" aria-live="polite"></p></td>
+                    </tr>
+                    <% }) %>
+          </tbody>
+        </table>
+      </div>

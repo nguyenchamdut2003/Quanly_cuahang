@@ -158,6 +158,38 @@ function normalizeInput(data) {
   return { ...parsed, direction, warehouseId, allocations, recognizeCash, payment, price, requestKey,
     note: String(data.ghi_chu || '').trim(), date: data.ngay_thuc_hien ? new Date(data.ngay_thuc_hien) : null };
 }
+// Supplier returns have their own sequence per store. Keep legacy codes intact.
+// The counter is allocated in the same transaction as the movement and cash records.
+async function nextSupplierReturnCode(storeId, session) {
+  if (!session) throw fail('Cần transaction để cấp mã phiếu trả vật chứa.');
+  const key = 'vat-chua-return-supplier:' + ref(storeId);
+  const filter = { _id: key };
+  const existing = await models.Counter.findOne(filter).session(session).lean();
+  if (!existing) {
+    // Seed once, including cancelled documents, if this prefix is already in use.
+    const docs = await models.XuatVatChua.find({ cua_hang_id: storeId, ma_xuat_vat_chua: /^TVC_NCC[0-9]+$/ })
+      .select('ma_xuat_vat_chua').session(session).lean();
+    let maximum = 0;
+    for (const doc of docs) {
+      const match = /^TVC_NCC([0-9]+)$/.exec(doc.ma_xuat_vat_chua);
+      if (!match) continue;
+      const number = Number(match[1]);
+      if (!Number.isSafeInteger(number)) throw fail('Mã phiếu trả vật chứa vượt giới hạn.');
+      maximum = Math.max(maximum, number);
+    }
+    await models.Counter.updateOne(filter, { $max: { seq: maximum } }, { upsert: true, session });
+  }
+  // The counter serializes concurrent writers. Also skip an occupied code if
+  // a legacy/imported document was added after the counter was initialized.
+  for (;;) {
+    const counter = await models.Counter.findOneAndUpdate(filter, { $inc: { seq: 1 } }, { new: true, session }).lean();
+    if (!counter || !Number.isSafeInteger(counter.seq) || counter.seq < 1) throw fail('Không thể cấp mã phiếu trả vật chứa.');
+    const code = 'TVC_NCC' + String(counter.seq).padStart(4, '0');
+    const occupied = await models.XuatVatChua.findOne({ cua_hang_id: storeId, ma_xuat_vat_chua: code })
+      .select('_id').session(session).lean();
+    if (!occupied) return code;
+  }
+}
 async function createReturn(data, userId) {
   const input = normalizeInput(data);
   if (input.date && Number.isNaN(input.date.getTime())) throw fail('Ngày thực hiện không hợp lệ.');
@@ -209,7 +241,9 @@ async function createReturn(data, userId) {
         so_luong: quantity, gia_von: costTotal / quantity, thanh_tien: costTotal, don_gia_giao_dich: input.price, thanh_tien_giao_dich: input.price * quantity });
     }
     const kind = input.kind, codeField = kind === 'nhap' ? 'ma_nhap_vat_chua' : 'ma_xuat_vat_chua';
-    const code = (kind === 'nhap' ? 'NVC' : 'XVC') + '-TRA-' + new mongoose.Types.ObjectId().toHexString().toUpperCase();
+    const code = input.direction === 'supplier'
+      ? await nextSupplierReturnCode(input.store, session)
+      : 'NVC-TRA-' + new mongoose.Types.ObjectId().toHexString().toUpperCase();
     const [doc] = await input.Return.create([{ [codeField]: code,
       ...(kind === 'nhap' ? { loai_nhap: 'khach_tra_lai' } : { loai_xuat: 'tra_hang_nhap' }),
       source_type: 'independent_return', source_code: allocations.map(a => a.source_code).join(', '),
@@ -353,4 +387,4 @@ async function assertRootUnreturned({ storeId, sourceType, sourceId }, session) 
     }
   }
 }
-module.exports = { loadBalances, createReturn, cancelReturn, assertSourceUnreturned, assertRootUnreturned, allocateGoodsReturn, reconcile, normalizeInput, sourceHref };
+module.exports = { nextSupplierReturnCode, loadBalances, createReturn, cancelReturn, assertSourceUnreturned, assertRootUnreturned, allocateGoodsReturn, reconcile, normalizeInput, sourceHref };

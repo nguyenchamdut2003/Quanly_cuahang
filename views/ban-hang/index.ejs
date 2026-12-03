@@ -785,7 +785,7 @@
 
       async function deleteDraftOrder() {
         if (!currentDraftId) return alert("Vui lòng chọn đơn nháp cần xóa");
-        if (!confirm("Xóa đơn nháp này?")) return;
+        if (!(await window.KvDeleteConfirm.ask("Xóa đơn nháp này?"))) return;
 
         try {
           const res = await fetch('/ban-hang/draft/' + currentDraftId, { method: 'DELETE' });

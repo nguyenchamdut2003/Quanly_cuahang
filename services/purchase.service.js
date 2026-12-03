@@ -22,12 +22,10 @@ const { extractPaymentDetail } = require('./paymentCashBook.service');
 const { syncTonKhoSauQuyCach, congTonKho, truTonKho } = require('./kho.service');
 const { acquirePurchaseGroupMutationLock, findActivePurchaseGroupForSource } = require('./purchaseGroup.service');
 const {
-  assertVatChuaImportInput,
-  parseVatChuaImportInput,
-  vatChuaConfigFromParsed,
   importVatChuaWithPurchase,
   cancelNhapVatChuaBySource
 } = require('./vatChuaImport.service');
+const { parsePurchaseContainers, hasArray } = require('./purchaseContainers.service');
 
 function logNhapHangOk(table, detail) {
   console.log(`[NHAP_HANG][OK] ${table}${detail ? ' - ' + detail : ''}`);
@@ -851,7 +849,8 @@ async function createPurchase(data = {}, options = {}) {
   const khoId = cleanId(data.kho_id);
   if (!storeId) throw new Error('Cửa hàng không hợp lệ');
   if (!khoId) throw new Error('Vui lòng chọn kho nhập');
-  const containerRequestKey = data.vat_chua_id ? String(data.vat_chua_request_key || '').trim() : '';
+  const multiInput = hasArray(data) ? parsePurchaseContainers(data) : null;
+  const containerRequestKey = (multiInput ? multiInput.hasItems : data.vat_chua_id) ? String(data.vat_chua_request_key || '').trim() : '';
   if (containerRequestKey.length > 120) throw new Error('Mã yêu cầu vật chứa không hợp lệ.');
   if (containerRequestKey && !session) {
     const ownSession = await mongoose.startSession();
@@ -863,7 +862,7 @@ async function createPurchase(data = {}, options = {}) {
     const previous = await PhieuNhap.findOne({ cua_hang_id: storeId, vat_chua_request_key: containerRequestKey }).session(session).lean();
     if (previous) {
       if (previous.trang_thai === 'cancelled' || previous.trang_thai_du_lieu === 'inactive') throw new Error('Yêu cầu vật chứa đã được sử dụng cho phiếu đã hủy.');
-      const requested = vatChuaConfigFromParsed(parseVatChuaImportInput(data));
+      const requested = parsePurchaseContainers(data).config;
       if (JSON.stringify(requested) !== JSON.stringify(previous.vat_chua_config)) throw new Error('Mã yêu cầu đã được dùng cho dữ liệu vật chứa khác.');
       return previous;
     }
@@ -891,8 +890,7 @@ async function createPurchase(data = {}, options = {}) {
     if (!address) throw new Error('Địa chỉ nhà cung cấp không hợp lệ');
   }
   const mode = data.submitMode === 'completed' ? 'completed' : 'draft';
-  const vatChuaImport = parseVatChuaImportInput(data);
-  if (mode === 'completed') assertVatChuaImportInput(vatChuaImport);
+  const vatChuaImport = multiInput || parsePurchaseContainers(data, { validate: mode === 'completed' });
   const totals = calculateTotals(items, data.giam_gia, data.kieu_giam_gia);
   const canTra = parseMoney(data.can_tra_ncc || totals.tongTien);
   if (canTra > totals.tongTien) throw new Error('Cần trả nhà cung cấp không được lớn hơn tổng tiền');
@@ -951,7 +949,7 @@ async function createPurchase(data = {}, options = {}) {
     da_tra_ncc: daTra,
     con_no_ncc: conNo,
     phuong_thuc_thanh_toan: phuongThuc,
-    vat_chua_config: vatChuaImport.vatChuaId ? vatChuaConfigFromParsed(vatChuaImport) : undefined,
+    vat_chua_config: vatChuaImport.config,
     vat_chua_request_key: containerRequestKey || undefined,
     trang_thai: mode,
     ghi_chu: String(data.ghi_chu || '').trim()
@@ -1016,7 +1014,7 @@ async function createPurchase(data = {}, options = {}) {
       payment,
       session
     });
-    await withNhapHangLog('NhapVatChua', `nhap vat chua kem phieu=${purchase.ma_phieu_nhap}`, () =>
+    if (!multiInput || multiInput.hasItems) await withNhapHangLog('NhapVatChua', `nhap vat chua kem phieu=${purchase.ma_phieu_nhap}`, () =>
       importVatChuaWithPurchase(purchase, data, session)
     );
   }
@@ -1046,8 +1044,8 @@ async function completePurchase(purchaseId, storeId, userId, data = {}) {
       const payment = normalizePaymentDetail(paymentInput, purchase.can_tra_ncc);
       assertCashBookWhenPaying(payment, paymentInput);
       const containerData = Object.keys(data).some(key => key.startsWith('vat_chua_')) ? data : purchase.vat_chua_config || {};
-      const container = parseVatChuaImportInput(containerData);
-      assertVatChuaImportInput(container);
+      if (hasArray(purchase.vat_chua_config) && !hasArray(containerData)) throw new Error('Phiếu có nhiều vật chứa. Vui lòng tải lại màn hình.');
+      const container = parsePurchaseContainers(containerData);
       const products = await HangHoa.find({ _id: { $in: rows.map(row => row.hang_hoa_id) } }).session(session).lean();
       const productsById = new Map(products.map(product => [String(product._id), product]));
       const lotCache = new Map();
@@ -1065,7 +1063,7 @@ async function completePurchase(purchaseId, storeId, userId, data = {}) {
       purchase.trang_thai = 'completed';
       purchase.da_tra_ncc = payment.amount;
       purchase.con_no_ncc = Math.max(0, Number(purchase.can_tra_ncc || 0) - payment.amount);
-      purchase.vat_chua_config = container.vatChuaId ? vatChuaConfigFromParsed(container) : undefined;
+      purchase.vat_chua_config = container.config;
       await purchase.save({ session });
       await applyCompletedEffects(purchase, rows, { userId: cleanId(userId), payment,
         chi_tiet_thanh_toan: payment.detail, so_quy_id: paymentInput.so_quy_id,

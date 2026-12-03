@@ -2151,15 +2151,15 @@
                   </div>
 
                   <div id="cashBookTrashModal" class="modal-backdrop">
-                    <div class="modal cashbook-trash-modal">
-                      <div class="modal-head">
+                    <div class="modal cashbook-trash-modal kv-delete-preview-card">
+                      <div class="modal-head kv-delete-preview-head">
                         <h2>Xóa sổ quỹ</h2>
                         <button type="button" class="modal-close" onclick="closeCashBookTrashModal()">&times;</button>
                       </div>
                       <div class="modal-body">
                         <div id="cashBookTrashBody" class="cashbook-trash-body">Đang tải dữ liệu liên quan...</div>
                       </div>
-                      <div class="page-actions modal-foot">
+                      <div class="page-actions modal-foot kv-delete-preview-foot">
                         <button type="button" class="modal-btn" onclick="closeCashBookTrashModal()">Hủy</button>
                         <button type="button" class="modal-btn save" id="cashBookTrashConfirmBtn"
                           onclick="confirmTrashCashBook()">Đưa vào thùng rác</button>
@@ -2493,7 +2493,7 @@
                     const payload = readCashBookPayload();
                     if (!validateCashBookPayload(payload)) return;
                     const currentRow = editingCashBookId ? cashBookState.find(item => String(item._id) === String(editingCashBookId)) : null;
-                    if (payload.trang_thai === 'inactive' && (payload.mac_dinh || currentRow?.mac_dinh) && !confirm('Sổ mặc định đang được chuyển sang ngừng sử dụng. Bạn có muốn tiếp tục?')) return;
+                    if (payload.trang_thai === 'inactive' && (payload.mac_dinh || currentRow?.mac_dinh) && !(await window.KvDeleteConfirm.ask('Sổ mặc định đang được chuyển sang ngừng sử dụng. Bạn có muốn tiếp tục?', { title: 'Xác nhận xóa', confirmLabel: 'Ngừng sử dụng' }))) return;
                     const el = cashBookFormEls();
                     if (el.saveBtn) el.saveBtn.disabled = true;
                     try {
@@ -2555,8 +2555,10 @@
                     if (confirmBtn) confirmBtn.disabled = true;
                     modal.classList.add('open');
                     try {
-                      const res = await fetch('/api/so-quy/trash/preview', cashBookFetchOptions('POST', { so_quy_ids: cashBookTrashIds }));
-                      const json = await parseApiResponse(res, 'Không xem trước được dữ liệu xóa');
+                      const json = await window.KvDeleteConfirm.check(async function() {
+                        const res = await fetch('/api/so-quy/trash/preview', cashBookFetchOptions('POST', { so_quy_ids: cashBookTrashIds }));
+                        return parseApiResponse(res, 'Không xem trước được dữ liệu xóa');
+                      });
                       if (!json.success) throw new Error(json.message || 'Không xem trước được dữ liệu xóa');
                       renderCashBookTrashPreview(json.data || {});
                     } catch (error) {

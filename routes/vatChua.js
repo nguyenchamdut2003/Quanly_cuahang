@@ -12,6 +12,12 @@ router.post('/api/returns/:id/cancel', independentReturn.cancel);
 
 router.get('/', vatChuaController.index);
 router.get('/nhap', vatChuaController.importIndex);
+
+var movementLists = require('../controllers/vatChuaMovementLists.controller');
+router.get('/tra-ncc', movementLists.index('tra-ncc'));
+router.get('/khach-tra', movementLists.index('khach-tra'));
+router.get('/kiem-kho', movementLists.index('kiem-kho'));
+router.get('/xuat-huy', movementLists.index('xuat-huy'));
 router.get('/api/document/:kind/:id', vatChuaController.apiDocumentDetail);
 router.get('/nhap/:id/edit', vatChuaController.apiImportEditDetail);
 router.post('/nhap/:id/edit', vatChuaController.apiImportUpdate);

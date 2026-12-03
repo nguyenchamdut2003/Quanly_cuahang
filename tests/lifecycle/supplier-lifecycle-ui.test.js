@@ -16,7 +16,7 @@ const suppliers = [1, 2, 3, 4, 5].map(number => ({ _id: id(number), ma_ncc: 'NCC
         action: number === 1 ? 'delete' : number === 3 ? 'blocked' : 'deactivate',
         canDelete: number === 1, canDeactivate: number === 2 || number === 4,
         reasons: number === 3 ? [{ message: 'Cửa hàng B còn 2.000.000đ tạm ứng chưa cấn trừ.' }] : [],
-        message: number === 1 ? 'Nhà cung cấp chưa từng sử dụng.' : 'Nhà cung cấp đã có lịch sử.'
+        message: number === 1 ? 'Nhà cung cấp chưa từng sử dụng.' : number === 3 ? 'Cửa hàng B còn 2.000.000đ tạm ứng chưa cấn trừ.' : 'Nhà cung cấp đã có lịch sử.'
     }
 }));
 
@@ -28,7 +28,7 @@ async function main() {
     const app = express();
     app.use(express.urlencoded({ extended: false }));
     app.use(express.static(path.join(root, 'public')));
-    const posts = [];
+    const posts = [], checks = [];
     const base = {
         activeMenu: 'nha-cung-cap', user: { vai_tro: 'admin', trang_thai: 'active', ho_ten: 'Fixture Admin' },
         flash: {}, formMode: '', suppliers, supplierGroups: [], addressTypes: [], filter: {}, filterQueryString: '',
@@ -46,8 +46,14 @@ async function main() {
     });
     app.get('/nha-cung-cap/api/:id/detail', async (req, res, next) => {
         try { res.send(await ejs.renderFile(path.join(root, 'views/nha-cung-cap/_detail-panel.ejs'), {
-            ...base, selectedSupplier: suppliers.find(row => row._id === req.params.id)
+            ...base, canManageSupplierLifecycle: true, selectedSupplier: { ...suppliers.find(row => row._id === req.params.id), lifecycle: undefined }
         })); } catch (error) { next(error); }
+    });
+    app.get('/nha-cung-cap/api/:id/delete-check', (req, res) => {
+        checks.push(req.params.id);
+        const supplier = suppliers.find(row => row._id === req.params.id);
+        if (!supplier || !supplier.lifecycle) return res.status(503).json({success:false,message:'Chưa kiểm tra được điều kiện'});
+        res.json({success:true, ...supplier.lifecycle, name:supplier.ten_ncc,status:supplier.trang_thai});
     });
     app.get('/nha-cung-cap/api/table-metrics', (_req, res) => res.json({ success: true, rows: [] }));
     app.post('/nha-cung-cap/:id/update', (req, res) => { posts.push({ id: req.params.id, body: req.body }); res.sendStatus(204); });
@@ -66,6 +72,10 @@ async function main() {
         await page.evaluateOnNewDocument(() => {
             window.lifecycleConfirmations = []; window.lifecycleAlerts = [];
             window.confirm = message => { window.lifecycleConfirmations.push(message); return false; };
+            document.addEventListener('DOMContentLoaded', () => {
+                window.KvDeleteConfirm.ask = async message => { window.lifecycleConfirmations.push(message); return false; };
+                window.KvConfirm.ask = async (message, options) => { window.lifecycleConfirmations.push(message); return options.title === 'Xác nhận lưu' && !message.includes('ngừng hoạt động'); };
+            });
             window.alert = message => window.lifecycleAlerts.push(message);
         });
         await page.goto(baseUrl + '/nha-cung-cap', { waitUntil: 'networkidle0' });
@@ -73,44 +83,44 @@ async function main() {
             await page.click('tr[data-supplier-id="' + id(number) + '"] .kv-detail-code-link');
             await page.waitForSelector('#supplierInlineEdit_' + id(number));
         }
+        async function clickAndWait(selector, pattern) {
+            const before = await page.evaluate(() => window.lifecycleConfirmations.length);
+            await page.click(selector);
+            await page.waitForFunction(n => window.lifecycleConfirmations.length > n, {}, before);
+            assert.match(await page.evaluate(() => window.lifecycleConfirmations.at(-1)), pattern);
+        }
         await open(1);
-        assert.equal(await page.$eval('[data-supplier-lifecycle-action]', button => button.textContent.trim()), 'Xóa nhà cung cấp');
-        await page.click('[data-supplier-lifecycle-action]');
-        assert.match(await page.evaluate(() => window.lifecycleConfirmations.at(-1)), /xóa vĩnh viễn.*không thể hoàn tác/);
+        assert.deepEqual(checks, [], 'Opening details never checks deletion');
+        assert.equal(await page.$eval('[data-supplier-lifecycle-action]', button => button.textContent.trim()), 'Xóa');
+        await clickAndWait('[data-supplier-lifecycle-action]', /xóa vĩnh viễn.*không thể hoàn tác/);
+        assert.deepEqual(checks,[id(1)]);
         await page.$eval('#supplierInlineEdit_' + id(1) + ' [name="ten_ncc"]', input => { input.value = 'Tên được sửa'; });
-        const before = await page.evaluate(() => window.lifecycleConfirmations.length);
         await Promise.all([
             page.waitForResponse(response => response.url().endsWith('/' + id(1) + '/update') && response.request().method() === 'POST'),
             page.click('#supplierInlineEdit_' + id(1) + ' ~ .supplier-detail-footer .btn-success')
         ]);
         assert.equal(posts.length, 1); assert.equal(posts[0].body.ten_ncc, 'Tên được sửa');
-        assert.equal(await page.evaluate(() => window.lifecycleConfirmations.length), before, 'Ordinary save must not ask lifecycle confirmation');
+        assert.match(await page.evaluate(() => window.lifecycleConfirmations.at(-1)), /lưu chỉnh sửa/);
+        assert.deepEqual(checks,[id(1)], 'Ordinary save must not inspect lifecycle');
         await page.evaluate(() => window.hideGlobalLoading());
         await open(2);
-        assert.equal(await page.$eval('[data-supplier-lifecycle-action]', button => button.textContent.trim()), 'Ngừng hoạt động');
-        await page.click('[data-supplier-lifecycle-action]');
-        assert.match(await page.evaluate(() => window.lifecycleConfirmations.at(-1)), /ngừng hoạt động.*tất cả cửa hàng/);
+        await clickAndWait('[data-supplier-lifecycle-action]', /ngừng hoạt động.*giữ nguyên lịch sử/);
         await page.select('#supplierInlineEdit_' + id(2) + ' [name="trang_thai"]', 'inactive');
-        await page.click('#supplierInlineEdit_' + id(2) + ' ~ .supplier-detail-footer .btn-success');
-        assert.match(await page.evaluate(() => window.lifecycleConfirmations.at(-1)), /ngừng hoạt động.*tất cả cửa hàng/);
+        await clickAndWait('#supplierInlineEdit_' + id(2) + ' ~ .supplier-detail-footer .btn-success', /ngừng hoạt động.*sau khi xác nhận/);
         assert.equal(posts.length, 1);
         await open(3);
-        assert.equal(await page.$eval('[data-supplier-lifecycle-action]', button => button.disabled), true);
-        assert.equal(await page.$eval('#supplierInlineEdit_' + id(3) + ' option[value="inactive"]', option => option.disabled), true);
-        assert.match(await page.$eval('#supplierLifecycleReason_' + id(3), node => node.textContent), /Cửa hàng B.*2\.000\.000đ/);
+        assert.equal(await page.$eval('[data-supplier-lifecycle-action]', button => button.disabled), false);
+        // The preview should supply the actual server message, not a stale disabled button.
+        await clickAndWait('[data-supplier-lifecycle-action]', /Cửa hàng B.*2\.000\.000đ/);
         await open(4);
         assert.match(await page.$eval('#supplierLifecycleReason_' + id(4), node => node.textContent), /lịch sử.*kích hoạt lại/);
-        await page.select('#supplierInlineEdit_' + id(4) + ' [name="trang_thai"]', 'active');
-        await page.click('#supplierInlineEdit_' + id(4) + ' ~ .supplier-detail-footer .btn-success');
-        assert.match(await page.evaluate(() => window.lifecycleConfirmations.at(-1)), /kích hoạt lại/);
+        await clickAndWait('[data-supplier-lifecycle-action]', /đã ngừng hoạt động/);
         await open(5);
-        assert.equal(await page.$eval('[data-supplier-lifecycle-action]', button => button.disabled), true);
-        assert.match(await page.$eval('#supplierLifecycleReason_' + id(5), node => node.textContent), /Chưa kiểm tra/);
-        await page.click('[data-supplier-bulk-lifecycle]');
-        assert.match(await page.evaluate(() => window.lifecycleAlerts.at(-1)), /chọn ít nhất/);
+        await clickAndWait('[data-supplier-lifecycle-action]', /Chưa kiểm tra/);
+        await clickAndWait('[data-supplier-bulk-lifecycle]', /chọn ít nhất/);
         for (const number of [1, 2, 3]) await page.click('tr[data-supplier-id="' + id(number) + '"] .supplier-checkbox');
-        await page.click('[data-supplier-bulk-lifecycle]');
-        assert.match(await page.evaluate(() => window.lifecycleConfirmations.at(-1)), /3 nhà cung cấp.*xóa vĩnh viễn.*ngừng hoạt động.*giữ nguyên/);
+        await clickAndWait('[data-supplier-bulk-lifecycle]', /Máy chủ sẽ kiểm tra lại từng nhà cung cấp/);
+        assert.equal(posts.length,1);
         await page.goto(baseUrl + '/nha-cung-cap?status=inactive', { waitUntil: 'networkidle0' });
         assert.equal(await page.$eval('select[name="status"]', select => select.value), 'inactive');
         assert.equal(await page.$$eval('tr.supplier-row', rows => rows.length), 1);
@@ -120,7 +130,7 @@ async function main() {
         assert.equal(await page.$('[data-supplier-lifecycle-blocked-results] img'), null);
         assert.match(await page.$eval('[data-supplier-lifecycle-blocked-results]', node => node.textContent), /2\.000\.000đ/);
         assert.deepEqual(errors, []);
-        console.log('PASS supplier lifecycle EJS/Chromium: delete vs inactive confirmation, blocked/shared reasons, state update/reactivation, ordinary save, missing-inspection guard, mixed bulk selection/feedback, inactive filter, escaped messages; no DB.');
+        console.log('PASS supplier lifecycle EJS/Chromium: lazy deletion preview, blocked/shared reasons, ordinary save confirmation, failed-inspection guard, mixed bulk selection/feedback, inactive filter, escaped messages; no DB.');
     } finally {
         if (browser) await browser.close();
         await new Promise(resolve => server.close(resolve));

@@ -26,27 +26,25 @@
       </b></div>
       <div class="item" style="grid-column: span 2;">Ghi chú<b><%= t.ghi_chu || '--' %></b></div>
     </div>
-      <div data-vc-return-panel data-direction="supplier" data-source-type="phieu_nhap" data-source-id="<%= t._id %>"></div>
-    <div class="detail-body">
-      <div>
+    <section class="purchase-container-card" style="border:1px solid #e4eaf2;border-radius:6px;padding:12px;margin:0 0 14px;background:#fff;min-width:0" aria-label="Vật chứa trong phiếu nhập">
         <% if (t.trang_thai === 'completed' && (t.vat_chua_lines || []).length) { %>
-          <div class="purchase-vat-chua-box">
+          <div class="purchase-vat-chua-imported">
             <div class="purchase-vat-chua-title"><i class="fa-solid fa-box"></i> Vật chứa đã nhập</div>
             <table class="mini-table purchase-vat-chua-table">
               <thead>
                 <tr>
                   <th>Mã chứng từ</th>
-                  <th>Loại</th>
-                  <th>Mã vật chứa</th>
                   <th>Tên vật chứa</th>
                   <th class="num">Số lượng</th>
-                  <th>Chứng từ liên kết</th>
+                  <th class="num">Đã nhận</th>
+                  <th class="num">Đã trả</th>
+                  <th class="num">Còn lại</th>
                   <th>Thời gian</th>
                 </tr>
               </thead>
               <tbody>
                 <% (t.vat_chua_lines || []).forEach(function(line) { %>
-                  <tr>
+                  <tr data-purchase-container-line data-movement-id="<%= line.doc_id || '' %>" data-container-id="<%= line.vat_chua_id || '' %>">
                     <td>
                       <% if (line.doc_href && line.doc_id) { %>
                         <%- refLink('nhap_vat_chua', { _id: line.doc_id }, line.ma_chung_tu || '--') %>
@@ -54,17 +52,11 @@
                         <%= line.ma_chung_tu || '--' %>
                       <% } %>
                     </td>
-                    <td><%= line.doc_kind_label || '--' %></td>
-                    <td><%= line.ma_vat_chua || '--' %></td>
-                    <td><%= line.ten_vat_chua || '--' %></td>
+                    <td><%= line.ten_vat_chua || '--' %><small data-container-warning class="kv-form-error" hidden></small></td>
                     <td class="num"><%= fmt(line.so_luong || 0) %></td>
-                    <td>
-                      <% if (line.source_href && line.source_code) { %>
-                        <a class="ref-link" href="<%= line.source_href %>"><%= line.source_code %></a>
-                      <% } else { %>
-                        <%= line.source_code || '--' %>
-                      <% } %>
-                    </td>
+                    <td class="num" data-container-received>—</td>
+                    <td class="num" data-container-returned>—</td>
+                    <td class="num" data-container-remaining>—</td>
                     <td><%= formatDate(line.created_at) %></td>
                   </tr>
                 <% }) %>
@@ -72,12 +64,16 @@
             </table>
           </div>
         <% } %>
+      <div data-vc-return-panel data-purchase-container-panel data-direction="supplier" data-source-type="phieu_nhap" data-source-id="<%= t._id %>" data-party-id="<%= t.nha_cung_cap_id && (t.nha_cung_cap_id._id || t.nha_cung_cap_id) || '' %>" data-has-linked-containers="<%= (t.vat_chua_lines || []).length ? '1' : '0' %>" aria-live="polite">Đang chờ tải vật chứa...</div>
+    </section>
+    <div class="detail-body">
+      <div>
         <% if (!(t.detail_rows || []).length) { %>
           <table class="mini-table"><tbody><tr><td>Không có chi tiết hàng.</td></tr></tbody></table>
         <% } %>
         <% detailGroups(t.detail_rows || []).forEach(function(group) { %>
           <div class="lot-group-title">
-            <%- group.product ? (refLink('product', group.product, group.product.ma_hang || '--') + ' - ' + (group.product.ten_hang || '--')) : '--' %>
+            <% if (group.product) { %><%- refLink('product', group.product, group.product.ma_hang || '--') %> - <%= group.product.ten_hang || '--' %><% } else { %>--<% } %>
           </div>
           <table class="mini-table grouped-lot-table">
             <thead>
@@ -102,7 +98,7 @@
                     <% if ((locals.showPurchaseActions !== false || locals.showPurchaseClassification === true) && r.ct_phieu_nhap_id) { %>
                       <% var classification = r.classification || {}; var classificationAllowed = classification.allowed !== false && t.trang_thai === 'completed' && t.trang_thai_du_lieu !== 'inactive'; var classificationReason = classification.reason || (t.trang_thai !== 'completed' ? 'Chỉ phân loại phiếu nhập đã hoàn thành. Hãy sử dụng Phân loại tại kho nếu phù hợp.' : (t.trang_thai_du_lieu === 'inactive' ? 'Phiếu nhập không còn hiệu lực. Hãy sử dụng Phân loại tại kho.' : '')); %>
                       <div class="classification-line-action">
-                        <button type="button" class="kv-btn stock-classify-trigger" data-classify-open data-nguon-thao-tac="phieu_nhap" data-phieu-nhap-id="<%= t._id %>" data-ct-phieu-nhap-id="<%= r.ct_phieu_nhap_id %>" data-hang-hoa-id="<%= classification.hang_hoa_id || (group.product && group.product._id) || '' %>" data-kho-id="<%= classification.kho_id || (t.kho_id && (t.kho_id._id || t.kho_id)) || '' %>" data-lo-hang-id="<%= classification.lo_hang_id || (group.lot && (group.lot._id || group.lot)) || '' %>" data-ten-quy-cach="<%= r.ten_thuoc_tinh === '--' ? 'Chưa phân loại' : r.ten_thuoc_tinh %>" data-purchase-code="<%= t.ma_phieu_nhap || '' %>" <%= classificationAllowed ? '' : 'disabled' %> <%- classification.allowed == null && classificationAllowed ? 'data-classify-check' : '' %>>Phân loại</button>
+                        <button type="button" class="kv-btn stock-classify-trigger" data-classify-open data-nguon-thao-tac="phieu_nhap" data-phieu-nhap-id="<%= t._id %>" data-ct-phieu-nhap-id="<%= r.ct_phieu_nhap_id %>" data-hang-hoa-id="<%= classification.hang_hoa_id || (group.product && group.product._id) || '' %>" data-kho-id="<%= classification.kho_id || (t.kho_id && (t.kho_id._id || t.kho_id)) || '' %>" data-lo-hang-id="<%= classification.lo_hang_id || (group.lot && (group.lot._id || group.lot)) || '' %>" data-ten-quy-cach="<%= r.ten_thuoc_tinh === '--' ? 'Chưa phân loại' : r.ten_thuoc_tinh %>" data-purchase-code="<%= t.ma_phieu_nhap || '' %>" <%= classificationAllowed ? '' : 'disabled' %> <%- classification.allowed == null && classificationAllowed && !locals.deferPurchaseClassification ? 'data-classify-check' : '' %>>Phân loại</button>
                         <small data-classify-reason <%= classificationReason ? '' : 'hidden' %>><%= classificationReason %></small>
                       </div>
                     <% } %>
@@ -149,25 +145,10 @@
     <% } %>
   </div>
   <div class="po-detail-pane" data-tab-pane="payment">
-    <table class="mini-table">
-      <thead>
-        <tr><th>Ngày</th><th>Mã phiếu chi</th><th>Số tiền</th><th>Sổ quỹ</th><th>Người tạo</th><th>Ghi chú</th></tr>
-      </thead>
-      <tbody>
-        <% if (!(t.payment_rows || []).length) { %>
-          <tr><td colspan="6">Chưa có lịch sử thanh toán.</td></tr>
-        <% } %>
-        <% (t.payment_rows || []).forEach(function(p) { %>
-          <tr>
-            <td><%= formatDate(p.thoi_gian) %></td>
-            <td><%- p._id ? refLink('receipt', p._id, p.ma_phieu || '--') : (p.ma_phieu || '--') %></td>
-            <td><%= fmtMoney(p.tien_chi || 0) %></td>
-            <td><%= p.so_quy || '--' %></td>
-            <td><%= p.nguoi_tao || '--' %></td>
-            <td><%= p.trang_thai === 'Đã hủy' || p.trang_thai === 'cancelled' ? 'Đã hủy · ' : '' %><%= p.ghi_chu || '--' %></td>
-          </tr>
-        <% }) %>
-      </tbody>
-    </table>
+    <% if (locals.lazyPurchasePayment) { %>
+      <div data-purchase-lazy-payment="<%= t._id %>" role="status">Chọn tab để tải lịch sử thanh toán.</div>
+    <% } else { %>
+      <%- include('_purchase-payment', { t: t }) %>
+    <% } %>
   </div>
 </div>

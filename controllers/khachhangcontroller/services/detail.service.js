@@ -99,11 +99,10 @@ async function loadCustomerAddressesTab(options) {
     var selectedCustomer = await findCustomer(options.customerId);
     if (!selectedCustomer) return null;
     var filter = normalizeFilterQuery(options.query || {});
-    var customerAddresses = await DiaChiKhachHang.find({
-        khach_hang_id: selectedCustomer._id,
-        trang_thai: 'active'
-    }).sort({ created_at: -1 }).lean();
-    var addressTypesAll = await loadAddressTypes({ includeInactive: true });
+    var [customerAddresses, addressTypesAll] = await Promise.all([
+        DiaChiKhachHang.find({ khach_hang_id: selectedCustomer._id, trang_thai: 'active' }).sort({ created_at: -1 }).lean(),
+        loadAddressTypes({ includeInactive: true })
+    ]);
     var addressTypes = addressTypesAll.filter(function(type) { return type.trang_thai === 'active'; });
 
     return Object.assign(makeTabContext({
@@ -233,9 +232,10 @@ async function loadCustomerVatChuaTab(options) {
         doi_tuong_id: selectedCustomer._id,
         trang_thai: 'active'
     };
-    var nhapCount = await NhapVatChua.countDocuments(nhapQuery);
-    var xuatCount = await XuatVatChua.countDocuments(xuatQuery);
-    var nhapTotals = await NhapVatChua.aggregate([
+    var [nhapCount, xuatCount, nhapTotals, xuatTotals] = await Promise.all([
+        NhapVatChua.countDocuments(nhapQuery),
+        XuatVatChua.countDocuments(xuatQuery),
+        NhapVatChua.aggregate([
         { $match: nhapQuery },
         {
             $group: {
@@ -244,8 +244,8 @@ async function loadCustomerVatChuaTab(options) {
                 tong_tien: { $sum: { $ifNull: ['$tong_tien', 0] } }
             }
         }
-    ]);
-    var xuatTotals = await XuatVatChua.aggregate([
+    ]),
+        XuatVatChua.aggregate([
         { $match: xuatQuery },
         {
             $group: {
@@ -254,12 +254,15 @@ async function loadCustomerVatChuaTab(options) {
                 tong_tien: { $sum: { $ifNull: ['$tong_tien', 0] } }
             }
         }
+    ])
     ]);
     var total = nhapCount + xuatCount;
     var pagination = buildPagination(page, total, TAB_PAGE_SIZE);
     var fetchLimit = pagination.page * TAB_PAGE_SIZE;
-    var nhapVatChuaRows = await NhapVatChua.find(nhapQuery).sort({ created_at: -1 }).limit(fetchLimit).lean();
-    var xuatVatChuaRows = await XuatVatChua.find(xuatQuery).sort({ created_at: -1 }).limit(fetchLimit).lean();
+    var [nhapVatChuaRows, xuatVatChuaRows] = await Promise.all([
+        NhapVatChua.find(nhapQuery).sort({ created_at: -1 }).limit(fetchLimit).lean(),
+        XuatVatChua.find(xuatQuery).sort({ created_at: -1 }).limit(fetchLimit).lean()
+    ]);
     var allRows = nhapVatChuaRows.map(mapNhapVatChua).concat(xuatVatChuaRows.map(mapXuatVatChua));
     allRows.sort(function(a, b) {
         return new Date(b.thoi_gian || 0).getTime() - new Date(a.thoi_gian || 0).getTime();
@@ -302,8 +305,10 @@ async function loadCustomerDebtsTab(options) {
         .lean();
 
     var debtHelper = require('../helpers/debt.helper');
-    var cashBooks = await debtHelper.loadActiveCashBooks();
-    var customerUnpaidInvoices = await debtHelper.loadCustomerUnpaidInvoices(selectedCustomer._id);
+    var [cashBooks, customerUnpaidInvoices] = await Promise.all([
+        debtHelper.loadActiveCashBooks(),
+        debtHelper.loadCustomerUnpaidInvoices(selectedCustomer._id)
+    ]);
     var currentUserName = '';
     if (options.req && options.req.user) {
         currentUserName = options.req.user.ho_ten || options.req.user.username || options.req.user.email || '';

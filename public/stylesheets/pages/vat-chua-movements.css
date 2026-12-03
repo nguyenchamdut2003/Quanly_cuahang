@@ -1,0 +1,29 @@
+/* Shared by four new voucher pages. Reuses vat-chua-xuat.css and global tokens. */
+body.kv-vc-movement-page .xvc-toolbar.kv-list-toolbar:has(> .kv-page-title) {
+  grid-template-columns: minmax(var(--kv-list-filter-width,236px), max-content) minmax(160px, 1fr) auto;
+}
+.kv-vc-movement-page .xvc-content { padding: 0; background: transparent; }
+.kv-vc-movement-page .xvc-table { min-width: 900px; }
+.kv-vc-movement-page .xvc-table > tbody > tr > td { min-height: 50px; }
+.kv-vc-movement-page .vcm-note { margin: 0 0 12px; color: var(--kv-text-secondary, #64748b); }
+.kv-vc-movement-page .vcm-detail-inner { padding: 12px; background: #f8fafc; border: 1px solid #dbe4f0; border-radius: 7px; }
+.kv-vc-movement-page .vcm-detail-inner h3 { margin-top: 0; }
+.kv-vc-movement-page .vcm-lines { min-width: 580px; width: 100%; }
+.kv-vc-movement-page .vcm-create-dialog { max-width: 850px; }
+.kv-vc-movement-page .vcm-create-scroll { max-height: 42vh; overflow: auto; margin: 12px 0; border: 1px solid #dbe4f0; border-radius: 7px; }
+.kv-vc-movement-page .vcm-create-scroll table { min-width: 570px; width: 100%; }
+.kv-vc-movement-page .vcm-create-scroll input { width: 100%; min-width: 90px; }
+.kv-vc-movement-page .vcm-create-scroll th { position: sticky; top: 0; background: #f1f5f9; z-index: 1; }
+.kv-vc-movement-page .vcm-feedback { padding: 10px; border: 1px solid #dbe4f0; border-radius: 7px; background: #fff; }
+/* The existing independent-return dialog is rendered by the header script. */
+.kv-vc-movement-page #vcIndependentForm { overflow-y: auto; min-height: 0; }
+.kv-vc-movement-page #vcIndependentForm .table-wrap { overflow-x: auto; }
+.kv-vc-movement-page #vcIndependentForm [data-allocation-table] input { min-width: 80px; }
+@media (max-width: 1150px) {
+  body.kv-vc-movement-page .xvc-toolbar.kv-list-toolbar:has(> .kv-page-title) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .kv-vc-movement-page .xvc-toolbar > .kv-list-actions { grid-column: 1/-1; }
+}
+@media (max-width: 900px) {
+  body.kv-vc-movement-page .xvc-toolbar.kv-list-toolbar:has(> .kv-page-title) { grid-template-columns: minmax(0, 1fr); }
+  .kv-vc-movement-page .xvc-toolbar > .kv-list-actions { grid-column: auto; }
+}

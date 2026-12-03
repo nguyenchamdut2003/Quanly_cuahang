@@ -188,6 +188,7 @@
               return sum;
             }, { totalPurchase: 0, totalPaid: 0, totalDebt: 0, totalAdvance: 0, totalFinalDebt: 0 });
           %>
+          <% var supplierSummaryPending = suppliers.some(function(s) { return s.metrics_pending; }); %>
           <table class="admin-table store-table kv-table-text" data-kv-master="nha-cung-cap">
             <thead>
               <tr>
@@ -199,11 +200,11 @@
               <tr class="customer-summary-row">
                 <td class="check-cell"></td>
                 <td colspan="4" style="text-align: right; color: #1e293b;">Tổng cộng:</td>
-                <td data-summary-field="tong-mua"><strong><%= Number(supplierSummaryTotals.totalPurchase || 0).toLocaleString('vi-VN') %></strong></td>
-                <td data-summary-field="da-thanh-toan"><strong><%= Number(supplierSummaryTotals.totalPaid || 0).toLocaleString('vi-VN') %></strong></td>
-                <td data-summary-field="tong-no"><strong class="<%= Number(supplierSummaryTotals.totalDebt || 0) > 0 ? 'supplier-money-positive' : (Number(supplierSummaryTotals.totalDebt || 0) < 0 ? 'supplier-money-negative' : '') %>"><%= Number(supplierSummaryTotals.totalDebt || 0).toLocaleString('vi-VN') %></strong></td>
-                <td data-summary-field="tam-ung"><strong><%= Number(supplierSummaryTotals.totalAdvance || 0).toLocaleString('vi-VN') %></strong></td>
-                <td data-summary-field="tong-no-cuoi"><strong class="<%= Number(supplierSummaryTotals.totalFinalDebt || 0) > 0 ? 'supplier-money-positive' : (Number(supplierSummaryTotals.totalFinalDebt || 0) < 0 ? 'supplier-money-negative' : '') %>"><%= Number(supplierSummaryTotals.totalFinalDebt || 0).toLocaleString('vi-VN') %></strong></td>
+                <td data-summary-field="tong-mua"><strong><%= supplierSummaryPending ? '…' : Number(supplierSummaryTotals.totalPurchase || 0).toLocaleString('vi-VN') %></strong></td>
+                <td data-summary-field="da-thanh-toan"><strong><%= supplierSummaryPending ? '…' : Number(supplierSummaryTotals.totalPaid || 0).toLocaleString('vi-VN') %></strong></td>
+                <td data-summary-field="tong-no"><strong class="<%= Number(supplierSummaryTotals.totalDebt || 0) > 0 ? 'supplier-money-positive' : (Number(supplierSummaryTotals.totalDebt || 0) < 0 ? 'supplier-money-negative' : '') %>"><%= supplierSummaryPending ? '…' : Number(supplierSummaryTotals.totalDebt || 0).toLocaleString('vi-VN') %></strong></td>
+                <td data-summary-field="tam-ung"><strong><%= supplierSummaryPending ? '…' : Number(supplierSummaryTotals.totalAdvance || 0).toLocaleString('vi-VN') %></strong></td>
+                <td data-summary-field="tong-no-cuoi"><strong class="<%= Number(supplierSummaryTotals.totalFinalDebt || 0) > 0 ? 'supplier-money-positive' : (Number(supplierSummaryTotals.totalFinalDebt || 0) < 0 ? 'supplier-money-negative' : '') %>"><%= supplierSummaryPending ? '…' : Number(supplierSummaryTotals.totalFinalDebt || 0).toLocaleString('vi-VN') %></strong></td>
                 <td></td>
               </tr>
               <% if (suppliers.length === 0) { %>
@@ -229,11 +230,11 @@
                   <td><strong><a class="table-code-link kv-detail-code-link" href="<%= listBase %>"><%= supplier.ten_ncc || '---' %></a></strong></td>
                   <td><%= supplier.sdt || '---' %></td>
                   <td><%= supplier.email || '---' %></td>
-                  <td data-field="tong-mua" class="<%= supplier.metrics_pending ? 'supplier-metrics-loading' : '' %>"><%= Number(supplier.tong_mua || 0).toLocaleString('vi-VN') %></td>
-                  <td data-field="da-thanh-toan" class="<%= supplier.metrics_pending ? 'supplier-metrics-loading' : '' %>"><%= Number(supplier.da_thanh_toan || 0).toLocaleString('vi-VN') %></td>
+                  <td data-field="tong-mua" class="<%= supplier.metrics_pending ? 'supplier-metrics-loading' : '' %>"><%= supplier.metrics_pending ? '…' : Number(supplier.tong_mua || 0).toLocaleString('vi-VN') %></td>
+                  <td data-field="da-thanh-toan" class="<%= supplier.metrics_pending ? 'supplier-metrics-loading' : '' %>"><%= supplier.metrics_pending ? '…' : Number(supplier.da_thanh_toan || 0).toLocaleString('vi-VN') %></td>
                   <td data-field="tong-no" class="<%= supplier.metrics_pending ? 'supplier-metrics-loading' : '' %>">
                     <div class="supplier-debt-cell">
-                      <span data-debt-value class="<%= Number(supplier.tong_no || 0) > 0 ? 'supplier-money-positive' : (Number(supplier.tong_no || 0) < 0 ? 'supplier-money-negative' : '') %>"><%= Number(supplier.tong_no || 0).toLocaleString('vi-VN') %></span>
+                      <span data-debt-value class="<%= Number(supplier.tong_no || 0) > 0 ? 'supplier-money-positive' : (Number(supplier.tong_no || 0) < 0 ? 'supplier-money-negative' : '') %>"><%= supplier.metrics_pending ? '…' : Number(supplier.tong_no || 0).toLocaleString('vi-VN') %></span>
                       <% if (supplier.debt_warning) { %>
                         <button
                           type="button"
@@ -243,7 +244,7 @@
                         >⚠️
                           <span class="supplier-debt-warn-tip kv-form-help">
                             NCC có khoản nợ quá hạn <strong class="kv-table-secondary"><%= Number(supplier.so_ngay_no_xa || 0).toLocaleString('vi-VN') %></strong> ngày.<br>
-                            Tổng nợ còn lại: <strong class="kv-table-secondary"><%= Number(supplier.tong_no || 0).toLocaleString('vi-VN') %> VNĐ</strong>.<br>
+                            Tổng nợ còn lại: <strong class="kv-table-secondary"><%= supplier.metrics_pending ? '…' : Number(supplier.tong_no || 0).toLocaleString('vi-VN') %> VNĐ</strong>.<br>
                             <% if (supplier.no_xa_nhat_ma_phieu) { %>
                               Khoản nợ lâu nhất: <strong class="kv-table-secondary"><%= supplier.no_xa_nhat_ma_phieu %></strong> (<%= Number(supplier.no_xa_nhat_tien || 0).toLocaleString('vi-VN') %> VNĐ).
                             <% } %>
@@ -259,10 +260,10 @@
                       data-supplier-id="<%= supplier._id %>"
                       data-supplier-code="<%= supplier.ma_ncc || '' %>"
                       data-supplier-name="<%= supplier.ten_ncc || '' %>"
-                    ><%= tamUng.toLocaleString('vi-VN') %></button>
+                    ><%= supplier.metrics_pending ? '…' : tamUng.toLocaleString('vi-VN') %></button>
                   </td>
                   <td data-field="tong-no-cuoi" class="<%= supplier.metrics_pending ? 'supplier-metrics-loading' : '' %>">
-                    <span data-final-debt-value class="<%= tongNoCuoi > 0 ? 'supplier-money-positive' : (tongNoCuoi < 0 ? 'supplier-money-negative' : '') %>"><%= tongNoCuoi.toLocaleString('vi-VN') %></span>
+                    <span data-final-debt-value class="<%= tongNoCuoi > 0 ? 'supplier-money-positive' : (tongNoCuoi < 0 ? 'supplier-money-negative' : '') %>"><%= supplier.metrics_pending ? '…' : tongNoCuoi.toLocaleString('vi-VN') %></span>
                   </td>
                   <td><span class="status-pill <%= supplier.trang_thai === 'active' ? 'is-active' : '' %>"><%= supplier.trang_thai === 'active' ? 'Hoạt động' : 'Ngừng hoạt động' %></span></td>
                 </tr>
@@ -642,36 +643,81 @@
         }
       });
 
+      var supplierDeleteApproved = new WeakSet();
+      var supplierActionPending = new WeakSet();
+      async function previewSupplierRemoval(id) {
+        var response = await fetch('/nha-cung-cap/api/' + encodeURIComponent(id) + '/delete-check', {
+          credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store'
+        });
+        var result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Không kiểm tra được nhà cung cấp.');
+        return result;
+      }
+      async function confirmSupplierAction(event, kind, ids) {
+        event.preventDefault();
+        var form = event.target, submitter = event.submitter;
+        if (supplierActionPending.has(form)) return;
+        supplierActionPending.add(form);
+        try {
+          var ok = false;
+          if (kind === 'delete') {
+            var previews = await window.KvDeleteConfirm.check(async function() {
+              var results = [];
+              // Limit concurrent inspections: each one reads several collections.
+              for (var i = 0; i < ids.length; i++) results.push(await previewSupplierRemoval(ids[i]));
+              return results;
+            }, 'Đang kiểm tra tồn kho, công nợ và chứng từ liên quan...');
+            if (previews.length === 1) {
+              var result = previews[0];
+              if (result.action === 'blocked' || (!result.canDelete && !result.canDeactivate) || (result.action === 'deactivate' && result.status === 'inactive')) {
+                await window.KvConfirm.ask(result.message + (result.status === 'inactive' ? ' Nhà cung cấp đã ngừng hoạt động.' : ''), { title: 'Không thể xóa', confirmLabel: 'Đóng' });
+                return;
+              }
+              var deleting = result.action === 'delete' && result.canDelete;
+              ok = await window.KvDeleteConfirm.ask((result.message || '') + (deleting ? ' Bạn có chắc muốn xóa vĩnh viễn? Thao tác không thể hoàn tác.' : ' Bạn có muốn ngừng hoạt động và giữ nguyên lịch sử không?') + ' Máy chủ sẽ kiểm tra lại trước khi thực hiện.', { confirmLabel: deleting ? 'Xóa' : 'Ngừng hoạt động' });
+            } else {
+              var eligible = previews.filter(function(item) { return item.canDelete || (item.canDeactivate && item.status !== 'inactive'); });
+              var lines = previews.map(function(item) { return (item.name || 'NCC') + ': ' + (item.message || ''); });
+              if (!eligible.length) {
+                await window.KvConfirm.ask(lines.join('\n'), { title: 'Không thể xóa', confirmLabel: 'Đóng' });
+                return;
+              }
+              ok = await window.KvDeleteConfirm.ask(lines.join('\n') + '\nMáy chủ sẽ kiểm tra lại từng nhà cung cấp trước khi xử lý. Tiếp tục?', { confirmLabel: 'Xác nhận' });
+            }
+          } else {
+            var statusSelect = form.querySelector('select[data-supplier-original-status]');
+            var changedStatus = statusSelect && !statusSelect.disabled && statusSelect.value !== statusSelect.getAttribute('data-supplier-original-status');
+            var message = changedStatus && statusSelect.value === 'inactive' ? 'Bạn có muốn lưu chỉnh sửa và ngừng hoạt động nhà cung cấp? Máy chủ sẽ kiểm tra điều kiện ngừng hoạt động sau khi xác nhận.' : 'Bạn có muốn lưu chỉnh sửa không?';
+            ok = await window.KvConfirm.ask(message, { title: 'Xác nhận lưu', confirmLabel: 'Lưu' });
+          }
+          if (!ok || !form.isConnected || !form.reportValidity()) return;
+          if (submitter && (!submitter.isConnected || submitter.disabled)) return;
+          if (kind !== 'delete') showSupplierEditError(form, null);
+          if (window.showGlobalLoading && window.showGlobalLoading(kind === 'delete' ? 'Đang xử lý nhà cung cấp...' : 'Đang lưu thông tin nhà cung cấp...') === false) return;
+          supplierDeleteApproved.add(form);
+          try { if (submitter) form.requestSubmit(submitter); else form.requestSubmit(); }
+          finally { supplierDeleteApproved.delete(form); }
+        } catch (error) {
+          await window.KvConfirm.ask(error.message || 'Không thể xử lý. Vui lòng thử lại.', { title: 'Thông báo', confirmLabel: 'Đóng' });
+        } finally { supplierActionPending.delete(form); }
+      }
       document.addEventListener('submit', function(event) {
-        if (event.target.id === 'bulkDeleteSuppliersForm') {
-          var selectedCount = document.querySelectorAll('.supplier-checkbox:checked').length;
-          if (!selectedCount) {
+        var form = event.target;
+        if (supplierDeleteApproved.has(form)) return;
+        if (form.id === 'bulkDeleteSuppliersForm') {
+          var ids = Array.from(document.querySelectorAll('.supplier-checkbox:checked'), function(box) { return box.value; });
+          if (!ids.length) {
             event.preventDefault();
-            alert('Vui lòng chọn ít nhất một nhà cung cấp.');
+            window.KvConfirm.ask('Vui lòng chọn ít nhất một nhà cung cấp.', { title: 'Thông báo', confirmLabel: 'Đóng' });
             return;
           }
-          if (!confirm('Xử lý ' + selectedCount + ' nhà cung cấp đã chọn? Nhà cung cấp chưa từng sử dụng sẽ bị xóa vĩnh viễn; nhà cung cấp đã có lịch sử và hoàn tất nghĩa vụ sẽ được ngừng hoạt động. Nhà cung cấp còn nghĩa vụ sẽ được giữ nguyên và hiển thị lý do.')) event.preventDefault();
-          return;
-        }
-        if (event.target.hasAttribute('data-supplier-lifecycle-form')) {
-          var lifecycleButton = document.querySelector('[data-supplier-lifecycle-action][form="' + event.target.id + '"]');
-          if (!lifecycleButton || lifecycleButton.disabled || !confirm(lifecycleButton.getAttribute('data-confirm') || '')) event.preventDefault();
-          return;
-        }
-        if (!event.target.classList.contains('supplier-inline-edit-form')) return;
-        var statusSelect = event.target.querySelector('select[data-supplier-original-status]');
-        if (statusSelect && !statusSelect.disabled && statusSelect.value !== statusSelect.getAttribute('data-supplier-original-status')) {
-          var confirmation = statusSelect.value === 'inactive'
-            ? 'Bạn có chắc muốn ngừng hoạt động nhà cung cấp này? Toàn bộ chứng từ và lịch sử được giữ nguyên. Hệ thống sẽ kiểm tra nghĩa vụ của tất cả cửa hàng liên quan trước khi thực hiện.'
-            : 'Bạn có chắc muốn kích hoạt lại nhà cung cấp này?';
-          if (!confirm(confirmation)) {
-            event.preventDefault();
-            return;
-          }
-        }
-        showSupplierEditError(event.target, null);
-        if (window.showGlobalLoading && window.showGlobalLoading('Đang lưu thông tin nhà cung cấp...') === false) {
-          event.preventDefault();
+          confirmSupplierAction(event, 'delete', ids);
+        } else if (form.hasAttribute('data-supplier-lifecycle-form')) {
+          var button = document.querySelector('[data-supplier-lifecycle-action][form="' + form.id + '"]');
+          if (!button || button.disabled) event.preventDefault();
+          else confirmSupplierAction(event, 'delete', [button.getAttribute('data-supplier-id')]);
+        } else if (form.classList.contains('supplier-inline-edit-form')) {
+          confirmSupplierAction(event, 'save', []);
         }
       });
 
@@ -864,6 +910,12 @@
       }
 
       function updateSupplierSummaryTotals(rows) {
+        if (rows.some(function(row) { return row.dataset.metricsLoading === 'true' || row.dataset.metricsError === 'true'; })) {
+          document.querySelectorAll('.store-table .customer-summary-row [data-summary-field] strong').forEach(function(cell) {
+            cell.textContent = '—'; cell.title = 'Chưa tải đủ số liệu';
+          });
+          return;
+        }
         var totals = rows.reduce(function(sum, row) {
           sum.tongMua += Number(row.dataset.metricTongMua || 0);
           sum.daThanhToan += Number(row.dataset.metricDaThanhToan || 0);
@@ -900,6 +952,9 @@
             if (!cell) return;
             cell.classList.remove('supplier-metrics-loading');
             cell.classList.add('supplier-metrics-error');
+            var valueNode = cell.querySelector('[data-debt-value], [data-final-debt-value], .js-supplier-advance-link') || cell;
+            valueNode.textContent = '—';
+            cell.title = 'Không tải được số liệu. Vui lòng tải lại trang.';
           });
         });
       }
@@ -936,6 +991,7 @@
                 var row = rowMap.get(String(metric.id || ''));
                 if (!row) return;
                 row.dataset.metricsLoading = 'false';
+                row.dataset.metricsError = 'false';
                 row.dataset.metricTongMua = String(Number(metric.tong_mua || 0));
                 row.dataset.metricDaThanhToan = String(Number(metric.da_thanh_toan || 0));
                 row.dataset.metricTongNo = String(Number(metric.tong_no || 0));
@@ -948,15 +1004,7 @@
                 setSupplierMetricsCell(row, 'tong-no-cuoi', metric.tong_no_cuoi);
                 renderSupplierDebtWarning(row, metric);
               });
-              batchRows.forEach(function(row) {
-                if (row.dataset.metricsLoading === 'true') {
-                  row.dataset.metricsLoading = 'false';
-                  ['tong-mua', 'da-thanh-toan', 'tong-no', 'tam-ung', 'tong-no-cuoi'].forEach(function(field) {
-                    var cell = row.querySelector('[data-field="' + field + '"]');
-                    if (cell) cell.classList.remove('supplier-metrics-loading');
-                  });
-                }
-              });
+              markSupplierMetricsError(batchRows.filter(function(row) { return row.dataset.metricsLoading === 'true'; }));
             })
             .catch(function(error) {
               console.error('[SupplierMetrics]', error);
@@ -1872,6 +1920,7 @@
               return res.text();
             })
             .then(function(html) {
+              if (!pane.isConnected) return;
               pane.innerHTML = html;
               pane.setAttribute('data-lazy-loaded', '1');
               if (typeof syncAddressTypesFromDetail === 'function') syncAddressTypesFromDetail(pane);
@@ -2393,14 +2442,14 @@
           }
 
           if (deleteBtn) {
-            deleteBtn.addEventListener('click', function(event) {
+            deleteBtn.addEventListener('click', async function(event) {
               event.stopPropagation();
               var groupId = item.getAttribute('data-id') || '';
               if (!groupId) {
                 alert('Vui lòng chọn nhóm cần xóa.');
                 return;
               }
-              if (!confirm('Bạn có chắc muốn xóa nhóm nhà cung cấp này không?')) return;
+              if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa nhóm nhà cung cấp này không?'))) return;
               requestSupplierGroups('/nha-cung-cap/groups/' + groupId + '/delete', {}, '');
             });
           }
@@ -2805,9 +2854,9 @@
       }
       initGhnAddressSelects(document);
 
-      function submitSupplierAddressForm(action, formId, confirmMessage) {
+      async function submitSupplierAddressForm(action, formId, confirmMessage) {
         if (!action || !formId) return;
-        if (confirmMessage && !confirm(confirmMessage)) return;
+        if (confirmMessage && !await window.KvConfirm.ask(confirmMessage, { title: 'Xác nhận lưu thông tin', confirmLabel: /thêm/i.test(confirmMessage) ? 'Thêm' : 'Lưu' })) return;
 
         var tempForm = document.createElement('form');
         tempForm.method = 'post';
@@ -2829,7 +2878,7 @@
         tempForm.submit();
       }
 
-      document.addEventListener('click', function(event) {
+      document.addEventListener('click', async function(event) {
         var profitBtn = event.target.closest('.js-supplier-address-profit-toggle');
         if (profitBtn) {
           event.preventDefault();
@@ -2858,7 +2907,7 @@
         if (delBtn) {
           event.preventDefault();
           event.stopPropagation();
-          if (!confirm('Bạn có chắc muốn xóa địa chỉ này không?')) return;
+          if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa địa chỉ này không?'))) return;
 
           var tempForm = document.createElement('form');
           tempForm.method = 'post';
