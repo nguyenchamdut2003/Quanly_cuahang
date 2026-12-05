@@ -6,8 +6,10 @@ const { resolveCurrentStoreId } = require('../utils/storeScope');
 const { loadAverageCostByVatChuaIds } = require('../services/vatChuaImport.service');
 const PAGE_SIZE = 10;
 const configs = {
-  'tra-ncc': { title: 'Trả vật chứa NCC', create: 'Trả vật chứa NCC', direction: 'supplier', sources: [{ kind: 'xuat', match: { source_type: { $in: ['independent_return', 'manual'] }, loai_xuat: 'tra_hang_nhap', doi_tuong_type: 'nha_cung_cap' } }] },
-  'khach-tra': { title: 'Nhận vật chứa khách trả', create: 'Nhận vật chứa khách trả', direction: 'customer', sources: [{ kind: 'nhap', match: { source_type: { $in: ['independent_return', 'manual'] }, loai_nhap: { $in: ['khach_tra_lai', 'doi_tra_hang'] }, doi_tuong_type: 'khach_hang' } }] },
+  'nhap-tu-ncc': { title: 'Nhập vật chứa từ NCC', linkedOnly: true, direction: 'supplier', sources: [{ kind: 'nhap', match: { source_type: 'phieu_nhap', loai_nhap: 'kem_phieu_nhap_hang', doi_tuong_type: 'nha_cung_cap' } }] },
+  'xuat-tu-khach-hang': { title: 'Xuất vật chứa từ khách hàng', linkedOnly: true, direction: 'customer', sources: [{ kind: 'xuat', match: { source_type: { $in: ['don_hang', 'hoa_don', 'tra_hang_ban'] }, doi_tuong_type: 'khach_hang' } }] },
+  'tra-ncc': { title: 'Trả vật chứa từ NCC', create: 'Trả vật chứa NCC', direction: 'supplier', sources: [{ kind: 'xuat', match: { source_type: { $in: ['independent_return', 'manual'] }, loai_xuat: 'tra_hang_nhap', doi_tuong_type: 'nha_cung_cap' } }] },
+  'khach-tra': { title: 'Nhập vật chứa từ khách hàng', create: 'Nhận vật chứa khách trả', direction: 'customer', sources: [{ kind: 'nhap', match: { source_type: { $in: ['independent_return', 'manual'] }, loai_nhap: { $in: ['khach_tra_lai', 'doi_tra_hang'] }, doi_tuong_type: 'khach_hang' } }] },
   'kiem-kho': { title: 'Kiểm kho vật chứa', create: 'Kiểm kho vật chứa', sources: [{ kind: 'nhap', match: { source_type: 'manual', loai_nhap: 'dieu_chinh_tang' } }, { kind: 'xuat', match: { source_type: 'manual', loai_xuat: 'dieu_chinh_giam' } }] },
   'xuat-huy': { title: 'Xuất hủy vật chứa', create: 'Xuất hủy vật chứa', sources: [{ kind: 'xuat', match: { source_type: 'manual', loai_xuat: 'hong_mat' } }] }
 };

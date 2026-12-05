@@ -841,6 +841,7 @@ async function restoreCompletedPurchaseEffects(purchase, rows, options = {}) {
 async function createPurchase(data = {}, options = {}) {
   const session = options.session || data.session;
   if (!session) {
+    if (data.vat_chua_che_do_ghi_so === 'noi_bo') await require('./giaoDichSoQuyNoiBo.service').ensureReady();
     const ownSession = await mongoose.startSession();
     try { let result; await ownSession.withTransaction(async () => { result = await createPurchase(data, { ...options, session: ownSession }); }); return result; }
     finally { await ownSession.endSession(); }
@@ -849,7 +850,7 @@ async function createPurchase(data = {}, options = {}) {
   const khoId = cleanId(data.kho_id);
   if (!storeId) throw new Error('Cửa hàng không hợp lệ');
   if (!khoId) throw new Error('Vui lòng chọn kho nhập');
-  const multiInput = hasArray(data) ? parsePurchaseContainers(data) : null;
+  const multiInput = (hasArray(data) || data.vat_chua_che_do_ghi_so != null || data.vat_chua_so_quy_noi_bo_id) ? parsePurchaseContainers(data, { allowInternalBook: true }) : null;
   const containerRequestKey = (multiInput ? multiInput.hasItems : data.vat_chua_id) ? String(data.vat_chua_request_key || '').trim() : '';
   if (containerRequestKey.length > 120) throw new Error('Mã yêu cầu vật chứa không hợp lệ.');
   if (containerRequestKey && !session) {
@@ -862,7 +863,7 @@ async function createPurchase(data = {}, options = {}) {
     const previous = await PhieuNhap.findOne({ cua_hang_id: storeId, vat_chua_request_key: containerRequestKey }).session(session).lean();
     if (previous) {
       if (previous.trang_thai === 'cancelled' || previous.trang_thai_du_lieu === 'inactive') throw new Error('Yêu cầu vật chứa đã được sử dụng cho phiếu đã hủy.');
-      const requested = parsePurchaseContainers(data).config;
+      const requested = parsePurchaseContainers(data, { allowInternalBook: true }).config;
       if (JSON.stringify(requested) !== JSON.stringify(previous.vat_chua_config)) throw new Error('Mã yêu cầu đã được dùng cho dữ liệu vật chứa khác.');
       return previous;
     }
@@ -890,7 +891,8 @@ async function createPurchase(data = {}, options = {}) {
     if (!address) throw new Error('Địa chỉ nhà cung cấp không hợp lệ');
   }
   const mode = data.submitMode === 'completed' ? 'completed' : 'draft';
-  const vatChuaImport = multiInput || parsePurchaseContainers(data, { validate: mode === 'completed' });
+  const vatChuaImport = multiInput || parsePurchaseContainers(data, { validate: mode === 'completed', allowInternalBook: true });
+  if (vatChuaImport.mode === 'noi_bo') await require('./giaoDichSoQuyNoiBo.service').assertActiveBook(vatChuaImport.bookId, session);
   const totals = calculateTotals(items, data.giam_gia, data.kieu_giam_gia);
   const canTra = parseMoney(data.can_tra_ncc || totals.tongTien);
   if (canTra > totals.tongTien) throw new Error('Cần trả nhà cung cấp không được lớn hơn tổng tiền');
@@ -1027,6 +1029,7 @@ async function createPurchase(data = {}, options = {}) {
 async function completePurchase(purchaseId, storeId, userId, data = {}) {
   const id = cleanId(purchaseId), store = cleanId(storeId);
   if (!id || !store) throw new Error('Phiếu nhập hoặc cửa hàng không hợp lệ.');
+  await require('./giaoDichSoQuyNoiBo.service').ensureReady();
   const session = await mongoose.startSession();
   let result;
   try {
@@ -1045,7 +1048,8 @@ async function completePurchase(purchaseId, storeId, userId, data = {}) {
       assertCashBookWhenPaying(payment, paymentInput);
       const containerData = Object.keys(data).some(key => key.startsWith('vat_chua_')) ? data : purchase.vat_chua_config || {};
       if (hasArray(purchase.vat_chua_config) && !hasArray(containerData)) throw new Error('Phiếu có nhiều vật chứa. Vui lòng tải lại màn hình.');
-      const container = parsePurchaseContainers(containerData);
+      const container = parsePurchaseContainers(containerData, { allowInternalBook: true });
+      if (container.mode === 'noi_bo') await require('./giaoDichSoQuyNoiBo.service').assertActiveBook(container.bookId, session);
       const products = await HangHoa.find({ _id: { $in: rows.map(row => row.hang_hoa_id) } }).session(session).lean();
       const productsById = new Map(products.map(product => [String(product._id), product]));
       const lotCache = new Map();

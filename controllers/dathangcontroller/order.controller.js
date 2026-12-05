@@ -1,3 +1,5 @@
+const orderContainers = require('../../services/orderContainers.service');
+const { loadSalesListOptions } = require('../../services/salesListOptions.service');
 const { lockStockScope } = require('../../services/kho.service');
 const { syncOrderReservations, stockRequestParams } = require('../../services/salesFifo.service');
 const { beginStockRequest, finishStockRequest, lookupStockRequest } = require('../../services/stockRequest.service');
@@ -300,26 +302,17 @@ exports.index = async (req, res, next) => {
             .skip(skip)
             .limit(pageSize);
 
-        const storeId = await resolveStoreId(req);
-        const cashBookQuery = storeId
-            ? { trang_thai: 'active', $or: [{ cua_hang_id: storeId }, { cua_hang_id: { $exists: false } }, { cua_hang_id: null }] }
-            : { trang_thai: 'active' };
-        const vatChuaQuery = storeId
-            ? { cua_hang_id: storeId, trang_thai: 'active' }
-            : { trang_thai: 'active' };
-        const [partners, users, cashBooks, vatChuaList] = await Promise.all([
-            DoiTacGiaoHang.find({ trang_thai: 'active' }).sort({ ten_doi_tac: 1 }),
-            NguoiDung.find().sort({ ho_ten: 1, username: 1 }),
-            SoQuy.find(cashBookQuery).sort({ ten_so_quy: 1 }).lean(),
-            VatChua.find(vatChuaQuery).sort({ ten_vat_chua: 1 }).select('ten_vat_chua ma_vat_chua').lean()
+        await resolveStoreId(req);
+        const [partners, users] = await Promise.all([
+            DoiTacGiaoHang.find({ trang_thai: 'active' }).sort({ ten_doi_tac: 1 }).select('ten_doi_tac').lean(),
+            NguoiDung.find().sort({ ho_ten: 1, username: 1 }).select('ho_ten username').lean()
         ]);
-        if (vatChuaList.length) await addAverageCostToVatChuaOptions(storeId, vatChuaList);
         res.render('don-hang/index', {
             orders,
             partners,
             users,
-            cashBooks,
-            vatChuaList,
+            cashBooks: [],
+            vatChuaList: [],
             filters: req.query || {},
             exportColumnGroups: getOrderExportColumnGroupsForView(),
             pagination: {
@@ -340,19 +333,32 @@ exports.index = async (req, res, next) => {
 };
 
 
+exports.getListOptions = async (req, res, next) => {
+    try {
+        const storeId = await resolveStoreId(req);
+        const kind = req.query.kind;
+        if (!['order', 'invoice', 'cash'].includes(kind)) return res.status(400).json({ success: false, message: 'Loại danh mục không hợp lệ.' });
+        const data = await loadSalesListOptions({ models: { VatChua, KhachHang, SoQuy }, storeId, kind, addAverageCost: addAverageCostToVatChuaOptions });
+        res.set('Cache-Control', 'no-store');
+        return res.json({ success: true, data });
+    } catch (error) { next(error); }
+};
+
 exports.getCreate = async (req, res, next) => {
     try {
         const storeId = await resolveStoreId(req);
         const cashBookQuery = storeId
             ? { trang_thai: 'active', $or: [{ cua_hang_id: storeId }, { cua_hang_id: { $exists: false } }, { cua_hang_id: null }] }
             : { trang_thai: 'active' };
-        const [data, warehouses, cashBooks] = await Promise.all([
+        const [data, warehouses, cashBooks, vatChuaList] = await Promise.all([
             getOrderCreateData(),
             storeId
                 ? Kho.find({ trang_thai: 'active', cua_hang_id: storeId }).sort({ ten_kho: 1 }).lean()
                 : [],
-            SoQuy.find(cashBookQuery).sort({ ten_so_quy: 1 }).lean()
+            SoQuy.find(cashBookQuery).sort({ ten_so_quy: 1 }).lean(),
+            storeId ? VatChua.find({ cua_hang_id: storeId, trang_thai: 'active' }).select('ten_vat_chua ma_vat_chua').sort({ten_vat_chua:1}).lean() : []
         ]);
+        if (vatChuaList.length) await addAverageCostToVatChuaOptions(storeId, vatChuaList);
         let sourceOrder = null;
         let sourceOrderItems = [];
         let sourceShipment = null;
@@ -384,6 +390,7 @@ exports.getCreate = async (req, res, next) => {
             currentStoreId: storeId || '',
             warehouses,
             cashBooks,
+            vatChuaList,
             sourceOrder,
             sourceOrderItems,
             sourceShipment,
@@ -599,8 +606,10 @@ exports.postAdd = async (req, res, next) => {
             const ma_don_hang = await generateOrderCode({ session });
             const orderDate = parseOrderDateInput(ngay_dat);
 
+            const containerPlan = await orderContainers.buildPlan(req.body || {}, sessionStoreId, session);
             const order = (await DonHang.create([{
                 ma_don_hang,
+                vat_chua_config: containerPlan,
                 bang_gia_id: validBangGiaId,
                 khach_hang_id: khach_hang_id || null,
                 cua_hang_id: sessionStoreId,
@@ -732,17 +741,13 @@ exports.getIdDetail = async (req, res, next) => {
         if (invoiceIds.length) {
             receiptLinkOr.push({ hoa_don_id: { $in: invoiceIds } });
         }
-        const receipts = await PhieuThuChi.find(receiptRowsForNetPaidFilter({ $or: receiptLinkOr }))
-            .populate('nguoi_tao_id')
-            .sort({ ngay_lap: -1, created_at: -1 })
-            .lean();
-        const paymentBalance = await applyOrderPaymentBalance(order, order._id);
         const storeId = await resolveStoreId(req);
-        const vatChuaLines = await loadOrderLinkedVatChuaLines(
-            order._id,
-            invoiceIds,
-            storeId || order.cua_hang_id
-        );
+        const [receipts, paymentBalance, vatChuaLines] = await Promise.all([
+            PhieuThuChi.find(receiptRowsForNetPaidFilter({ $or: receiptLinkOr }))
+                .populate('nguoi_tao_id').sort({ ngay_lap: -1, created_at: -1 }).lean(),
+            applyOrderPaymentBalance(order, order._id),
+            loadOrderLinkedVatChuaLines(order._id, invoiceIds, storeId || order.cua_hang_id)
+        ]);
         res.json({
             success: true,
             data: {
@@ -923,6 +928,7 @@ exports.postIdDuplicate = async (req, res, next) => {
 
             const newOrder = (await DonHang.create([{
                 ma_don_hang: maDonHang,
+                vat_chua_config: orderContainers.isMulti(sourceOrder.vat_chua_config) ? await orderContainers.buildPlan(sourceOrder.vat_chua_config, storeId, session) : undefined,
                 bang_gia_id: sourceOrder.bang_gia_id || null,
                 khach_hang_id: sourceOrder.khach_hang_id || null,
                 cua_hang_id: sourceOrder.cua_hang_id || null,
@@ -1016,7 +1022,8 @@ exports.postIdDuplicate = async (req, res, next) => {
 
 exports.postIdPhieuThu = async (req, res, next) => {
     try {
-        const order = await DonHang.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' });
+        const authorizedStore = await resolveStoreId(req);
+        const order = await DonHang.findOne({ _id: req.params.id, cua_hang_id: authorizedStore, trang_thai_du_lieu: 'active' });
         if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
         if (order.trang_thai === 'cancelled' || order.trang_thai === 'merged') {
             return res.status(400).json({ success: false, message: 'Đơn đã hủy, không thể thu tiền' });
@@ -1136,6 +1143,7 @@ exports.confirmOrderDelivery = async function(req, res, next) {
         if (replayRequest.replay) return res.json(replayRequest.result);
         const containerRequestKey = String(body.vat_chua_request_key || '').trim();
         if (containerRequestKey.length > 120) throw fail('Mã lần giao vật chứa không hợp lệ.');
+        if (body.vat_chua_che_do_ghi_so === 'noi_bo') await require('../../services/giaoDichSoQuyNoiBo.service').ensureReady();
         session = await mongoose.startSession();
         let response;
         await session.withTransaction(async () => {
@@ -1214,11 +1222,15 @@ exports.confirmOrderDelivery = async function(req, res, next) {
                 const errors = validatePaymentBooksForCustomer(deliveryPayment, paymentBooks);
                 if (errors.length) throw fail(errors.join('. '));
             }
-            const containerData = ['vat_chua_id', 'vat_chua_so_luong', 'vat_chua_don_gia_giao_dich',
-                'vat_chua_ghi_nhan_thu_chi', 'vat_chua_thanh_toan'].some(key => Object.prototype.hasOwnProperty.call(body, key))
+            const containerData = ['vat_chua_items', 'vat_chua_id', 'vat_chua_so_luong', 'vat_chua_don_gia_giao_dich',
+                'vat_chua_ghi_nhan_thu_chi', 'vat_chua_thanh_toan', 'vat_chua_che_do_ghi_so', 'vat_chua_so_quy_noi_bo_id'].some(key => Object.prototype.hasOwnProperty.call(body, key))
                 ? body : (order.vat_chua_config || {});
-            const parsedVatChua = parseVatChuaImportInput(containerData);
-            try { assertVatChuaImportInput(parsedVatChua); } catch (error) { throw fail(error.message); }
+            if (orderContainers.isMulti(order.vat_chua_config) && !orderContainers.isMulti(containerData)) throw fail('Đơn có danh sách vật chứa. Vui lòng tải lại màn hình xác nhận giao.');
+            const multi = orderContainers.isMulti(containerData);
+            const multiParsed = multi ? orderContainers.parse(containerData, {allowInternalBook:true}) : null;
+            if (!multi && ('vat_chua_che_do_ghi_so' in containerData || 'vat_chua_so_quy_noi_bo_id' in containerData)) throw fail('Chế độ ghi sổ yêu cầu danh sách vật chứa.');
+            const parsedVatChua = multi ? {} : parseVatChuaImportInput(containerData);
+            if (!multi) { try { assertVatChuaImportInput(parsedVatChua); } catch (error) { throw fail(error.message); } }
             const eventSnapshot = containerRequestKey || deliveryLines.map(line =>
                 [String(line.detail._id), Number(line.detail.so_luong_da_giao || 0), Number(line.quantity)].join(':')).sort().join('|');
             const eventHash = require('node:crypto').createHash('sha256').update(eventSnapshot).digest('hex').slice(0, 32);
@@ -1278,7 +1290,10 @@ exports.confirmOrderDelivery = async function(req, res, next) {
             invoice.da_tru_ton_kho = true;
             await invoice.save({ session });
 
-            if (parsedVatChua.vatChuaId && parsedVatChua.qty > 0) {
+            if (multi && multiParsed.hasItems) {
+                const customerName = order.khach_hang_id ? (await KhachHang.findById(order.khach_hang_id).session(session).select('ten_khach_hang').lean())?.ten_khach_hang : '';
+                await orderContainers.exportDelivery(order, invoice, {...containerData, khach_hang_ten:customerName || '',vat_chua_operation_key:eventKey,nguoi_tao_id:req.user?._id},session);
+            } else if (parsedVatChua.vatChuaId && parsedVatChua.qty > 0) {
                 const customerName = order.khach_hang_id
                     ? (await KhachHang.findById(order.khach_hang_id).session(session).select('ten_khach_hang').lean())?.ten_khach_hang : '';
                 await exportVatChuaWithOrderDelivery(order, invoice, Object.assign({}, containerData, {
@@ -1286,7 +1301,7 @@ exports.confirmOrderDelivery = async function(req, res, next) {
                     khach_hang_ten: customerName || '', vat_chua_operation_key: eventKey, nguoi_tao_id: req.user?._id
                 }), session);
             }
-            if (order.vat_chua_config) order.vat_chua_config = undefined;
+
             // Reuse each detail instance for duplicate CT entries in one request.
             const updatedDetails = new Map();
             for (const line of deliveryLines) {
@@ -1305,6 +1320,7 @@ exports.confirmOrderDelivery = async function(req, res, next) {
             for (const detail of updatedDetails.values()) await detail.save({ session });
             const allDetails = await CTDonHang.find({ don_hang_id: order._id }).session(session);
             const allDelivered = allDetails.length > 0 && allDetails.every(item => Number(item.so_luong_con_thieu || 0) <= 0);
+            if (order.vat_chua_config) order.vat_chua_config = multi ? orderContainers.remainingPlan(order.vat_chua_config, multiParsed.lines, allDelivered) : undefined;
             const anyDelivered = allDetails.some(item => Number(item.so_luong_da_giao || 0) > 0);
             const anyMissing = allDetails.some(item => Number(item.so_luong_con_thieu || 0) > 0);
             order.kho_id = kho_id;

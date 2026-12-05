@@ -1,4 +1,5 @@
 'use strict';
+const internalLedger = require('./giaoDichSoQuyNoiBo.service');
 
 // The purchase endpoint is the only caller which accepts the array contract in this phase.
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
@@ -34,7 +35,9 @@ function parseLines(value) {
   return { lines, total, quantity };
 }
 function parsePurchaseContainers(data = {}, options = {}) {
+  if (!options.allowInternalBook && (own(data, 'vat_chua_che_do_ghi_so') || own(data, 'vat_chua_so_quy_noi_bo_id'))) throw new Error('Chế độ ghi sổ mới chỉ áp dụng cho nhập hàng và trả hàng nhập.');
   if (!hasArray(data)) {
+    if (own(data, 'vat_chua_che_do_ghi_so') || ref(data.vat_chua_so_quy_noi_bo_id)) throw new Error('Chế độ ghi sổ mới yêu cầu danh sách vật chứa.');
     const legacy = require('./vatChuaImport.service');
     const parsed = legacy.parseVatChuaImportInput(data);
     if (options.validate !== false) legacy.assertVatChuaImportInput(parsed);
@@ -50,10 +53,20 @@ function parsePurchaseContainers(data = {}, options = {}) {
   if (!parsed.recognizeCash && (parsed.payment.tien_mat || parsed.payment.chuyen_khoan)) {
     throw new Error('Bật Ghi vào Thu chi nếu có thanh toán vật chứa.');
   }
+  const explicit = own(data, 'vat_chua_che_do_ghi_so');
+  const mode = explicit ? data.vat_chua_che_do_ghi_so : (parsed.recognizeCash ? 'thuc_te' : 'none');
+  const bookId = ref(data.vat_chua_so_quy_noi_bo_id).toLowerCase();
+  if (!['none', 'thuc_te', 'noi_bo'].includes(mode)) throw new Error('Chế độ ghi sổ vật chứa không hợp lệ.');
+  if (explicit && parsed.recognizeCash !== (mode === 'thuc_te')) throw new Error('Chế độ ghi sổ và thông tin Thu chi không khớp.');
+  if (mode === 'noi_bo') {
+    if (!lines.length || total <= 0 || !/^[a-f0-9]{24}$/.test(bookId)) throw new Error('Vui lòng chọn sổ nội bộ và nhập giá trị vật chứa lớn hơn 0.');
+  } else if (bookId) throw new Error('Không gửi sổ nội bộ cho chế độ ghi sổ khác.');
+  if (explicit && mode !== 'thuc_te' && (parsed.payment.so_quy_tien_mat_id || parsed.payment.so_quy_chuyen_khoan_id)) throw new Error('Không gửi sổ tiền thực tế khi không ghi Thu chi.');
   const config = lines.length ? { vat_chua_items: lines, vat_chua_ghi_nhan_thu_chi: parsed.recognizeCash,
-    vat_chua_thanh_toan: parsed.payment } : undefined;
+    vat_chua_thanh_toan: parsed.payment, ...(explicit ? { vat_chua_che_do_ghi_so: mode } : {}),
+    ...(mode === 'noi_bo' ? { vat_chua_so_quy_noi_bo_id: bookId } : {}) } : undefined;
   return { isMulti: true, hasItems: lines.length > 0, lines, total, quantity, config,
-    recognizeCash: parsed.recognizeCash, payment: parsed.payment };
+    recognizeCash: parsed.recognizeCash, payment: parsed.payment, mode, bookId };
 }
 function lineSignature(lines) {
   return JSON.stringify((lines || []).map(line => [ref(line.vat_chua_id).toLowerCase(), Number(line.so_luong || 0), Number(line.don_gia_giao_dich || 0)])
@@ -72,7 +85,7 @@ async function syncPurchaseContainers(purchase, data, session) {
   const linked = require('./vatChuaLinkedMoney.service');
   if (!session) return linked.inTransaction(null, activeSession => syncPurchaseContainers(purchase, data, activeSession));
   if (!purchase || !purchase._id || !purchase.cua_hang_id || purchase.trang_thai !== 'completed') return null;
-  const parsed = parsePurchaseContainers(data);
+  const parsed = parsePurchaseContainers(data, { allowInternalBook: true });
   if (!parsed.isMulti) throw new Error('Thiếu danh sách vật chứa.');
   const storeId = ref(purchase.cua_hang_id), sourceId = ref(purchase._id), partyId = ref(purchase.nha_cung_cap_id);
   const options = { storeId, sourceId, sourceType: 'phieu_nhap', recognizeCash: parsed.recognizeCash,
@@ -82,14 +95,20 @@ async function syncPurchaseContainers(purchase, data, session) {
     trang_thai: 'active', deleted_at: null }).session(session);
   if (docs.length > 1) throw new Error('Phiếu nhập có nhiều chứng từ vật chứa cũ; cần đối soát trước khi sửa.');
   const existing = docs[0];
-  const changed = !existing || lineSignature(existing.items) !== lineSignature(parsed.lines)
+  const existingMode = existing && (existing.che_do_ghi_so || (existing.ghi_nhan_thu_chi ? 'thuc_te' : 'none'));
+  const changed = !existing || existingMode !== parsed.mode || ref(existing.so_quy_noi_bo_id) !== parsed.bookId || lineSignature(existing.items) !== lineSignature(parsed.lines)
     || Boolean(existing.ghi_nhan_thu_chi) !== parsed.recognizeCash || ref(existing.doi_tuong_id) !== partyId;
+  if (existingMode === 'noi_bo' && changed) throw new Error('Vật chứa đã ghi sổ nội bộ. Không thể sửa trực tiếp; cần hủy phiếu theo nghiệp vụ hiện có.');
   if (!parsed.hasItems) {
     if (existing) await require('./vatChuaImport.service').cancelNhapVatChuaBySource(storeId, 'phieu_nhap', sourceId, session);
     return null;
   }
   if (existing && changed) await linked.assertLinkedCashCanChange(existing, 'nhap', session);
   if (existing && !changed) {
+    if (parsed.mode === 'noi_bo') {
+      await internalLedger.recordPurchaseImport(existing, parsed.bookId, options.userId, session);
+      return existing;
+    }
     const cash = await linked.loadLinkedCash(existing, 'nhap', session, true);
     if (cash.length && !(parsed.payment.tien_mat + parsed.payment.chuyen_khoan)) throw new Error('Vật chứa đã phát sinh Thu chi. Không được thay đổi khoản thanh toán đã ghi nhận.');
     await linked.createLinkedContainerReceipt(existing, 'nhap', options, session);
@@ -112,6 +131,7 @@ async function syncPurchaseContainers(purchase, data, session) {
   const values = { cua_hang_id: storeId, source_type: 'phieu_nhap', source_id: sourceId, source_code: purchase.ma_phieu_nhap || '',
     loai_nhap: 'kem_phieu_nhap_hang', doi_tuong_type: partyId ? 'nha_cung_cap' : 'none', doi_tuong_id: partyId || undefined,
     doi_tuong_ten: partyName, operation_key: linked.operationKey(options), ghi_nhan_thu_chi: parsed.recognizeCash,
+    che_do_ghi_so: parsed.mode, so_quy_noi_bo_id: parsed.bookId || undefined,
     items, tong_so_luong: parsed.quantity, tong_tien: 0, ghi_chu: 'Nhập kèm phiếu nhập ' + (purchase.ma_phieu_nhap || ''), trang_thai: 'active' };
   const deltas = quantityDeltas(existing && existing.items, items);
   for (const [id, delta] of deltas) {
@@ -122,10 +142,11 @@ async function syncPurchaseContainers(purchase, data, session) {
   let doc;
   if (existing) { Object.assign(existing, values); await existing.save({ session }); doc = existing; }
   else {
-    const code = await require('./vatChuaImport.service').makeNhapVatChuaCode(storeId, session);
+    const code = await require('./vatChuaImport.service').makeNhapVatChuaCode(storeId, session, 'phieu_nhap');
     [doc] = await NhapVatChua.create([{ ...values, ma_nhap_vat_chua: code }], { session });
   }
-  await linked.createLinkedContainerReceipt(doc, 'nhap', options, session);
+  if (parsed.mode === 'noi_bo') await internalLedger.recordPurchaseImport(doc, parsed.bookId, options.userId, session);
+  else await linked.createLinkedContainerReceipt(doc, 'nhap', options, session);
   return doc;
 }
 module.exports = { hasArray, parseLines, parsePurchaseContainers, lineSignature, quantityDeltas, syncPurchaseContainers };

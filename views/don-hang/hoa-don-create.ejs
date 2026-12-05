@@ -503,21 +503,6 @@
       margin-bottom: 8px
     }
 
-    .invoice-date-row {
-      margin: 0 0 12px 32px;
-      display: grid;
-      grid-template-columns: 92px minmax(0, 1fr);
-      gap: 10px;
-      align-items: center;
-      color: #667085;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .invoice-date-row .line-input {
-      width: 100%;
-    }
-
     .customer-search {
       position: relative;
       margin-bottom: 16px
@@ -852,8 +837,9 @@
       cursor: pointer
     }
   </style>
-  <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
-  <script src="/javascripts/vat-chua-linked-payment.js"></script>
+  <link rel="stylesheet" href="/stylesheets/purchase-containers.css">
+  <link rel="stylesheet" href="/stylesheets/order-create-layout.css">
+  <script src="/javascripts/purchase-containers.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
   <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
@@ -904,14 +890,9 @@
         </div>
       </section>
       <section class="middle">
-        <div class="mid-head"><strong id="storeName"><%= currentStore?.ten_cua_hang || 'Cửa hàng' %></strong><span>
-            <%= new Date().toLocaleString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit',
-              minute:'2-digit' }) %>
-          </span></div>
-        <div class="invoice-date-row">
-          <label for="invoiceDate">Ng&#224;y h&#243;a &#273;&#417;n</label>
-          <input id="invoiceDate" class="line-input" type="datetime-local">
-        </div>
+        <div class="order-side-scroll">
+        <div class="mid-head"><strong id="storeName"><%= currentStore?.ten_cua_hang || 'Cửa hàng' %></strong><input
+            id="invoiceDate" class="order-date-input" type="datetime-local" aria-label="Ngày hóa đơn"></div>
         <input type="hidden" id="customerId">
         <input type="hidden" id="storeId" value="<%= currentStoreId || '' %>">
         <div class="section-line">
@@ -944,10 +925,56 @@
                   <% }) %>
               </select><input id="recipientPhone" class="line-input" placeholder="Số điện thoại"></div>
             <input type="hidden" id="recipientAddressId">
-            <input id="recipientAddress" class="line-input" style="width:100%;margin-top:12px"
-              placeholder="Địa chỉ nhận hàng"><input id="recipientArea" class="line-input"
+            <div class="order-recipient-address">
+              <input id="recipientAddress" class="line-input" placeholder="Địa chỉ nhận hàng">
+              <button type="button" class="order-shipping-toggle" title="Tự giao hàng" aria-label="Tự giao hàng" aria-haspopup="dialog" aria-expanded="false" aria-controls="orderShippingFields" onclick="toggleOrderShipping(this)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h12v12H3zM15 9h4l3 4v4h-7z"/><circle cx="7.5" cy="18" r="2" fill="white"/><circle cx="18.5" cy="18" r="2" fill="white"/></svg></button>
+            </div>
+            <input id="recipientArea" class="line-input"
               style="width:100%;margin-top:12px" placeholder="Khu vực"><input id="recipientWard" class="line-input"
               style="width:100%;margin-top:12px" placeholder="Phường/Xã">
+            <dialog class="order-shipping-card order-shipping-modal" id="orderShippingFields" aria-labelledby="orderShippingTitle" aria-modal="true" onclose="handleOrderShippingClose()" onclick="dismissOrderShippingBackdrop(event)">
+        <div class="order-shipping-modal-header">
+          <h2 id="orderShippingTitle">Tự giao hàng</h2>
+          <button type="button" class="order-shipping-modal-close" aria-label="Đóng thông tin giao hàng" onclick="closeOrderShipping()">×</button>
+        </div>
+        <div class="right-body">
+          <div class="delivery-row">
+            <label>Đối tác giao hàng</label>
+            <input type="hidden" id="partnerId">
+            <div class="partner-picker" id="partnerPicker">
+              <button class="partner-trigger empty" type="button" onclick="togglePartnerMenu()">
+                <span id="partnerLabel">Chọn đối tác</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="partner-menu">
+                <% partners.forEach(p=> { %>
+                  <div class="partner-option" data-partner-id="<%= p._id %>" onclick="selectPartner('<%= p._id %>', '<%= String(p.ten_doi_tac || '').replace(/'/g, '&#39;') %>')">
+                    <%= p.ten_doi_tac %>
+                  </div>
+                <% }) %>
+              </div>
+            </div>
+          </div>
+          <div class="delivery-row">
+            <label>Người trả phí giao hàng</label>
+            <select id="shippingFeePayer" class="delivery-input" onchange="handleShippingFeePayerChange()">
+              <option value="khach">Khách trả</option>
+              <option value="cua_hang">Cửa hàng trả</option>
+            </select>
+          </div>
+          <div class="delivery-row">
+            <label>Phí giao hàng</label>
+            <span class="money-input-wrap"><input id="shippingFee" class="delivery-input" value="0" inputmode="numeric" oninput="handleManualShippingFee()"><span class="money-unit">VNĐ</span></span>
+            <div class="delivery-help" id="shippingFeeHelp">Nhập trực tiếp phí giao hàng.</div>
+          </div>
+        </div>
+        <div class="order-shipping-modal-footer">
+          <button type="button" onclick="closeOrderShipping()">Xong</button>
+        </div>
+            </dialog>
+            <section id="orderContainerEditor" class="purchase-container-editor pc-editor-compact">
+              <select data-vc-options hidden><% (locals.vatChuaList || []).forEach(function(vc){ %><option value="<%= vc._id %>" data-vc-average-cost="<%= Number(vc.gia_von_binh_quan)||0 %>"><%= vc.ten_vat_chua || '---' %></option><% }) %></select>
+            </section>
             <div class="middle-payment">
               <div class="payment-title">Chi tiết thanh toán</div>
               <div class="middle-payment-row"><span>Tiền mặt</span><span class="money-input-wrap"><input id="cashCustomerGiven" class="payment-input" value="0" inputmode="numeric" oninput="handleCustomerPaymentInput(this, 'cash')"><span class="money-unit">VNĐ</span><button type="button" class="btn-pay-all" onclick="fillOrderPaymentAll('cash')">Tất cả</button></span></div>
@@ -969,53 +996,6 @@
             </div>
           </div>
         </div>
-      </section>
-      <section class="right">
-        <div class="tabs">
-          <div class="tab"><i class="fa-solid fa-user-gear"></i> Tự giao hàng</div>
-        </div>
-        <div class="right-body">
-          <div class="delivery-row">
-            <label>Đối tác giao hàng</label>
-            <input type="hidden" id="partnerId">
-            <div class="partner-picker" id="partnerPicker">
-              <button class="partner-trigger empty" type="button" onclick="togglePartnerMenu()">
-                <span id="partnerLabel">Chọn đối tác</span>
-                <i class="fa-solid fa-chevron-down"></i>
-              </button>
-              <div class="partner-menu">
-                <% partners.forEach(p=> { %>
-                  <div class="partner-option" data-partner-id="<%= p._id %>" onclick="selectPartner('<%= p._id %>', '<%= String(p.ten_doi_tac || '').replace(/'/g, '&#39;') %>')">
-                    <%= p.ten_doi_tac %>
-                  </div>
-                <% }) %>
-              </div>
-            </div>
-          </div>
-          <div class="delivery-row" style="margin-top:16px">
-            <label>Người trả phí giao hàng</label>
-            <select id="shippingFeePayer" class="delivery-input" onchange="handleShippingFeePayerChange()">
-              <option value="khach">Khách trả</option>
-              <option value="cua_hang">Cửa hàng trả</option>
-            </select>
-          </div>
-          <div class="delivery-row" style="margin-top:16px">
-            <label>Phí giao hàng</label>
-            <span class="money-input-wrap"><input id="shippingFee" class="delivery-input" value="0" inputmode="numeric" oninput="handleManualShippingFee()"><span class="money-unit">VNĐ</span></span>
-            <div class="delivery-help" id="shippingFeeHelp">Nhập trực tiếp phí giao hàng.</div>
-          </div>
-          <div class="delivery-row" style="margin-top:16px" data-vat-chua-payment data-vc-id="invoiceVatChuaId" data-vc-qty="invoiceVatChuaQty" data-vc-direction="thu">
-            <label>Vật chứa</label>
-            <div class="delivery-vat-chua-combo">
-              <select id="invoiceVatChuaId" class="delivery-input" name="vat_chua_id" title="Chọn vật chứa">
-                <option value="">— Chọn —</option>
-                <% (vatChuaList || []).forEach(function(vc) { %>
-                  <option value="<%= vc._id %>" data-vc-average-cost="<%= Number(vc.gia_von_binh_quan) || 0 %>"><%= vc.ten_vat_chua || '---' %></option>
-                <% }) %>
-              </select>
-              <input id="invoiceVatChuaQty" class="delivery-input delivery-vat-chua-qty" name="vat_chua_so_luong" value="" inputmode="numeric" placeholder="SL" title="Số lượng vật chứa">
-            </div>
-          </div>
         </div>
         <div class="place-order"><button id="payButton" onclick="saveOrder()" type="button">THANH TOÁN</button></div>
       </section>
@@ -1025,6 +1005,46 @@
     <%- include('../partials/global-loading') %>
     <script src="/javascripts/global-loading.js"></script>
     <script>
+      function revealOrderShippingIfConfigured() {
+        const button = document.querySelector('.order-shipping-toggle');
+        if (button && (document.getElementById('partnerId').value || num(document.getElementById('shippingFee').value) > 0)) {
+          button.title = 'Tự giao hàng (đã có thông tin)';
+        }
+      }
+      function toggleOrderShipping(button) {
+        const dialog = document.getElementById('orderShippingFields');
+        if (dialog.open) return closeOrderShipping();
+        dialog.show();
+        button.setAttribute('aria-expanded', 'true');
+      }
+      function closeOrderShipping() {
+        document.getElementById('orderShippingFields').close();
+      }
+      function handleOrderShippingClose() {
+        document.querySelector('.order-shipping-toggle').setAttribute('aria-expanded', 'false');
+        document.getElementById('partnerPicker')?.classList.remove('open');
+      }
+      function dismissOrderShippingBackdrop(event) {
+        const dialog = event.currentTarget;
+        if (!dialog.open) return;
+        const rect = dialog.getBoundingClientRect();
+        const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+        if (!inside) closeOrderShipping();
+      }
+      document.addEventListener('mousedown', function(event) {
+        const dialog = document.getElementById('orderShippingFields');
+        const toggle = document.querySelector('.order-shipping-toggle');
+        if (!dialog || !dialog.open) return;
+        if (dialog.contains(event.target) || (toggle && toggle.contains(event.target))) return;
+        closeOrderShipping();
+      });
+      document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+          const dialog = document.getElementById('orderShippingFields');
+          if (dialog?.open) closeOrderShipping();
+        }
+      });
+      let orderContainerEditor;
       let cart = [];
       const stockRequestKey = window.crypto && window.crypto.randomUUID
         ? window.crypto.randomUUID() : 'invoice-' + Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -2044,13 +2064,7 @@
       function togglePartnerMenu() { partnerPicker.classList.toggle('open'); }
       function selectPartner(id, name) { partnerId.value = id; partnerLabel.textContent = name; document.querySelector('.partner-trigger').classList.remove('empty'); document.querySelectorAll('.partner-option').forEach(item => item.classList.toggle('active', item.dataset.partnerId === id)); partnerPicker.classList.remove('open'); scheduleShippingFee(); }
       function validateInvoiceVatChuaExport() {
-        const vatChuaId = String(document.getElementById('invoiceVatChuaId')?.value || '').trim();
-        const qtyRaw = String(document.getElementById('invoiceVatChuaQty')?.value || '').trim();
-        if (!vatChuaId && !qtyRaw) return '';
-        if (!vatChuaId) return 'Vui lòng chọn vật chứa';
-        const qty = Number(qtyRaw);
-        if (!Number.isFinite(qty) || qty <= 0) return 'Số lượng vật chứa phải lớn hơn 0';
-        return window.KVVatChuaPayment.validate('invoiceVatChuaId');
+        return orderContainerEditor ? orderContainerEditor.validate() : 'Chưa tải được danh sách vật chứa. Vui lòng tải lại trang.';
       }
       async function saveOrder() {
         const payButton = document.getElementById('payButton');
@@ -2077,8 +2091,6 @@
         const paymentFields = buildPaymentSubmitFields();
         const recipientCustomer = customers.find(x => x._id === recipientCustomerId.value);
         const noteInput = document.getElementById('deliveryNote');
-        const invoiceVatChuaId = document.getElementById('invoiceVatChuaId');
-        const invoiceVatChuaQty = document.getElementById('invoiceVatChuaQty');
         const data = {
           khach_hang_id: customerId.value,
           ngay_ban: invoiceDateInput ? invoiceDateInput.value : '',
@@ -2135,9 +2147,7 @@
           thu_ho_cod: false,
           cod_enabled: false,
           cod_amount: 0,
-          vat_chua_id: invoiceVatChuaId ? invoiceVatChuaId.value : '',
-          vat_chua_so_luong: invoiceVatChuaQty ? invoiceVatChuaQty.value : '',
-          ...window.KVVatChuaPayment.payload('invoiceVatChuaId'),
+          ...orderContainerEditor.payload(),
           ...paymentFields
         };
         let didNavigate = false;
@@ -2265,6 +2275,7 @@
         if (option) selectPartner(id, option.textContent.trim());
       }
       document.addEventListener('DOMContentLoaded', async () => {
+        orderContainerEditor = window.KVPurchaseContainers.mount(document.getElementById('orderContainerEditor'), { editorMode: 'order-delivery' });
         if (copyFromError) alert(copyFromError);
         const invoiceDateInput = document.getElementById('invoiceDate');
         if (invoiceDateInput && !invoiceDateInput.value) invoiceDateInput.value = formatDateTimeLocal(new Date());
@@ -2277,6 +2288,7 @@
         await loadPaymentCashBooks();
         await prefillFromSourceOrder();
         await prefillFromCopyInvoice();
+        revealOrderShippingIfConfigured();
         renderPaymentSummary();
       });
       function hideQtyWarningTooltip() {

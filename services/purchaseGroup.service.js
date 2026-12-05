@@ -108,6 +108,7 @@ async function cancelPurchaseGroup({ groupId, storeId, userId, note } = {}) {
   if (!validId(userId)) throw httpError(403, 'Vui lòng đăng nhập để tách phiếu tổng hợp.');
   return runTransaction(null, async session => {
     await acquirePurchaseGroupMutationLock(storeId, session);
+    if (await require('../models/kiot.model').XuatVatChua.exists({ cua_hang_id: storeId, source_type: 'phieu_nhap_tong_hop', source_id: groupId, trang_thai: 'active' }).session(session)) throw httpError(409, 'Phiếu tổng hợp đã có trả vật chứa trực tiếp, không thể tách nhóm khi chứng từ còn hiệu lực.');
     const group = await PhieuNhapTongHop.findOneAndUpdate(
       { _id: refId(groupId), cua_hang_id: refId(storeId), trang_thai: 'active' },
       { $set: { trang_thai: 'cancelled', nguoi_huy_id: refId(userId), ngay_huy: new Date(), ly_do_huy: String(note || '').trim() } },

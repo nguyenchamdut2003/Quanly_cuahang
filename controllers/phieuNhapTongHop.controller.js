@@ -118,6 +118,10 @@ exports.returnToSource = async function(req, res, next) {
   } catch (error) { return fail(res, error); }
 };
 
+exports.containerHistory = async function(req,res){ try { return res.json({success:true,data:await require('../services/purchaseGroupContainers.service').history(groupId(req),await storeScope(req))}); } catch(error){return fail(res,error);} };
+exports.containerLedger = async function(req,res){ try { return res.json({success:true,data:await require('../services/purchaseGroupContainers.service').ledgerHistory(groupId(req),await storeScope(req))}); } catch(error){return fail(res,error);} };
+exports.containerReturn = async function(req,res){ try { return res.json({success:true,data:await require('../services/purchaseGroupContainers.service').create({groupId:groupId(req),storeId:await storeScope(req),userId:req.user?._id,data:req.body||{}})}); } catch(error){return fail(res,error);} };
+
 exports.createReturn = function(req, res, next) {
   return require('./traHangNhap.controller').createGroupSubmit(req, res, next);
 };

@@ -186,7 +186,7 @@
     .po-detail-row td{padding:0;background:#fff}
     .po-detail{border-top:1px solid #dbe4ee;background:#fff}
     .purchase-group-row+.po-detail-row>td>.po-detail{width:100cqw;max-width:100%;box-sizing:border-box;position:sticky;left:0}
-    .po-detail-tabs{display:flex;gap:18px;padding:10px 12px 0;border-bottom:1px solid #e6edf5}
+    .po-detail-tabs{display:flex;flex-wrap:wrap;gap:18px;padding:10px 12px 0;border-bottom:1px solid #e6edf5}
     .po-detail-tab{border:0;background:none;padding:8px 0;font-size:13px;font-weight:700;color:#667085;cursor:pointer;border-bottom:2px solid transparent}
     .po-detail-tab.is-active{color:#0070f4;border-color:#0070f4}
     .po-detail-pane{display:none;padding:12px}
@@ -523,7 +523,7 @@
 
         <% if (locals.historicalPurchaseGroup) { %>
           <section class="detail-card" aria-label="Lịch sử phiếu tổng hợp đã tách">
-            <%- include('_group-detail', { group: locals.historicalPurchaseGroup, fmt: fmt, fmtMoney: fmtMoney, formatDate: formatDate, statusBadge: statusBadge, statusLabel: statusLabel, lotLabel: lotLabel, detailGroups: detailGroups, detailRowsForGroup: detailRowsForGroup, refLink: refLink }) %>
+            <%- include('_group-detail', { group: locals.historicalPurchaseGroup, purchaseContainerTabs: true, fmt: fmt, fmtMoney: fmtMoney, formatDate: formatDate, statusBadge: statusBadge, statusLabel: statusLabel, lotLabel: lotLabel, detailGroups: detailGroups, detailRowsForGroup: detailRowsForGroup, refLink: refLink }) %>
           </section>
         <% } %>
         <div class="po-table-wrap kv-list-table-scroll">
@@ -555,7 +555,7 @@
                   <% if (t.record_type === 'group') { %>
                     <tr class="expand-row purchase-group-row" data-expand-id="<%= t._id %>" data-purchase-group-id="<%= t._id %>">
                       <td class="check-col"></td>
-                      <td class="cell-ellipsis"><a class="ref-link group-code-link" href="/nhap-hang?group=<%= encodeURIComponent(String(t._id)) %>"><%= t.ma_phieu_nhap || t.ma_phieu_tong_hop %></a><small style="display:block;color:#667085">Tổng hợp <%= Number(t.source_count || (t.phieu_nguon_ids || []).length || 0) %> phiếu nguồn</small></td>
+                      <td class="cell-ellipsis"><a class="ref-link group-code-link" href="/nhap-hang?group=<%= encodeURIComponent(String(t._id)) %>"><%= t.ma_phieu_nhap || t.ma_phieu_tong_hop %></a></td>
                       <td class="cell-ellipsis"><%= formatDate(t.ngay_nhap || t.ngay_gop || t.created_at) %></td>
                       <td class="cell-ellipsis">
                         <% if (t.nha_cung_cap_id && t.nha_cung_cap_id._id) { %>
@@ -565,10 +565,10 @@
                         <% } %>
                       </td>
                       <td class="cell-ellipsis"><%= t.nha_cung_cap_id && t.nha_cung_cap_id.ten_ncc || '--' %></td>
-                      <td class="num"><%= fmtMoney(t.tong_tien || 0) %><small style="display:block;color:#667085">Đã nhập: <%= fmtMoney(t.tong_da_nhap || 0) %><br>Phiếu tạm: <%= fmtMoney(t.tong_du_kien || 0) %></small></td>
+                      <td class="num"><%= fmtMoney(t.tong_tien || 0) %></td>
                       <td class="num"><%= fmtMoney(t.da_tra_ncc || 0) %></td>
                       <td class="num"><%= fmtMoney(purchaseRemainDue(t)) %><% if (t.debt_warning) { %> <span title="Có phiếu nguồn quá hạn trả NCC">⚠️</span><% } %></td>
-                      <td><span class="status-badge"><%= t.trang_thai_label || 'Phiếu tổng hợp' %></span><small style="display:block;color:#667085">Kho: <%= t.stock_status_label || 'Theo phiếu nguồn' %></small></td>
+                      <td><span class="status-badge"><%= t.trang_thai_label || 'Phiếu tổng hợp' %></span></td>
                     </tr>
                     <tr class="po-detail-row" id="detail-<%= t._id %>" style="display:none">
                       <td colspan="9" data-purchase-lazy-detail="<%= t._id %>" data-kind="group"><div class="purchase-lazy-status">Chọn phiếu để tải chi tiết.</div></td>
@@ -788,6 +788,7 @@
   <script>document.addEventListener('DOMContentLoaded', function() { if (window.kvInlineBindExpandRows) window.kvInlineBindExpandRows(document); });</script>
   <script src="/javascripts/purchase-group.js"></script>
   <script src="/javascripts/phan-loai-hang.js"></script>
+  <script src="/javascripts/purchase-internal-ledger.js"></script>
   <script id="cashBookData" type="application/json"><%- JSON.stringify(locals.cashBooks || []).replace(/</g, '\\u003c') %></script>
   <script id="vatChuaData" type="application/json"><%- JSON.stringify(locals.vatChuaList || []).replace(/</g, '\\u003c') %></script>
   <script>
@@ -1158,7 +1159,7 @@
           </div>
           <p class="lot-note">${readonly ? 'Phiếu đã hủy: không thể chỉnh sửa.' : 'Phiếu đã nhập hàng: khi đổi số lượng hoặc kho, hệ thống sẽ điều chỉnh tồn kho theo chênh lệch.'}</p>
         `;
-        window.KVPurchaseContainers.mount(document.getElementById('editPurchaseContainers'), vcEdit);
+        window.KVPurchaseContainers.mount(document.getElementById('editPurchaseContainers'), { ...vcEdit, editorMode: 'purchase-import' });
         bindPurchaseEditNumberInputs(body);
         calculatePurchaseEditTotals();
       } catch (error) {
@@ -1659,6 +1660,16 @@
           if (active) {
             var payment = pane.querySelector('[data-purchase-lazy-payment]');
             if (payment) loadPurchasePayment(payment);
+            if (target === 'group-container-returns' && window.PurchaseGroups) window.PurchaseGroups.loadContainerReturns(block);
+            if (target === 'group-container-ledger' && window.PurchaseGroups) window.PurchaseGroups.loadContainerLedger(block);
+            if (target === 'container-returns') {
+              var returns = pane.querySelector('[data-vc-return-lazy-tab]');
+              if (returns && window.KVVatChuaReturn) window.KVVatChuaReturn.loadPanel(returns);
+            }
+            if (target === 'container-internal') {
+              var ledger = pane.querySelector('[data-pil-lazy-tab]');
+              if (ledger && window.KVPurchaseInternalLedger) window.KVPurchaseInternalLedger.load(ledger);
+            }
           }
         });
       });

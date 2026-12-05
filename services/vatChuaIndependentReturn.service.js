@@ -6,7 +6,7 @@ const ref = value => String(value && value._id || value || '');
 const active = row => row && row.trang_thai !== 'cancelled' && row.trang_thai !== 'draft'
   && row.trang_thai_du_lieu !== 'inactive' && !row.deleted_at;
 const SOURCE_MODELS = { phieu_nhap: 'PhieuNhap', hoa_don: 'HoaDonBanHang', don_hang: 'DonHang',
-  tra_hang_ban: 'PhieuTraHang', phieu_tra_hang_nhap: 'PhieuTraHangNhap' };
+  tra_hang_ban: 'PhieuTraHang', phieu_tra_hang_nhap: 'PhieuTraHangNhap', phieu_nhap_tong_hop: 'PhieuNhapTongHop' };
 function fail(message, statusCode = 400) { return Object.assign(new Error(message), { statusCode }); }
 function id(value, label) {
   if (!mongoose.isObjectIdOrHexString(ref(value))) throw fail(label + ' không hợp lệ.');
@@ -53,6 +53,13 @@ function reconcile(sources, returns) {
   for (const doc of returns.filter(active)) {
     for (const line of doc.items || []) {
       const vc = ref(line.vat_chua_id);
+      if (doc.source_type === 'phieu_nhap_tong_hop') {
+        const ids = new Set((doc.root?.phieu_nguon_ids || []).map(ref));
+        for (const row of rows) if (row.vat_chua_id === vc && (!doc.root || ids.has(row.source_id))) {
+          row.reconciled = false; row.warning = 'Đã có lượt trả trực tiếp theo phiếu tổng hợp; đối chiếu tại GPN, không tự phân bổ về PN.';
+        }
+        continue;
+      }
       const allocations = (doc.return_allocations || []).filter(a => ref(a.vat_chua_id) === vc);
       let matches;
       if (allocations.length) {
@@ -68,6 +75,9 @@ function reconcile(sources, returns) {
         const pn = ref(root.phieu_nhap_id), invoice = ref(root.hoa_don_id), order = ref(root.don_hang_id);
         matches = rows.filter(r => r.vat_chua_id === vc && (pn && r.source_type === 'phieu_nhap' && r.source_id === pn
           || invoice && r.hoa_don_id === invoice || !invoice && order && (r.don_hang_id === order || r.source_type === 'don_hang' && r.source_id === order)));
+        // A THN may intentionally return stock not present in its PN. Never
+        // assign that quantity to unrelated purchase sources.
+        if (!matches.length && doc.source_type === 'phieu_tra_hang_nhap' && doc.root && !doc.unresolved) continue;
         if (!matches.length) {
           matches = rows.filter(r => r.vat_chua_id === vc);
           doc.unresolved = 'Không xác định được chứng từ nguồn của lần trả cũ.';
@@ -112,7 +122,7 @@ async function loadBalances(options, session) {
     ...(options.direction === 'supplier' ? { loai_nhap: { $in: ['mua_moi', 'kem_phieu_nhap_hang', 'khac'] } }
       : { loai_xuat: { $in: ['hoa_don', 'ban_hang', 'doi_tra_hang'] } }) }).session(session || null).lean();
   const returns = await Return.find({ ...filter, trang_thai: { $in: ['active', 'cancelled'] }, $or: [{ source_type: 'independent_return' },
-    { source_type: options.direction === 'supplier' ? 'phieu_tra_hang_nhap' : 'tra_hang_ban' },
+    { source_type: { $in: options.direction === 'supplier' ? ['phieu_tra_hang_nhap', 'phieu_nhap_tong_hop'] : ['tra_hang_ban'] } },
     { source_type: 'manual', ...(options.direction === 'supplier' ? { loai_xuat: 'tra_hang_nhap' } : { loai_nhap: { $in: ['khach_tra_lai', 'doi_tra_hang'] } }) }]
   }).session(session || null).lean();
   await attachRoots(sources.concat(returns), store, session);

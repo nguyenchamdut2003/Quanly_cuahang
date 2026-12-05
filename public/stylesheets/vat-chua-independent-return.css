@@ -307,3 +307,32 @@ body .vc-return-history-wrap .vc-return-history-table td:first-child {
 .vc-cancel-return-dialog .vc-cancel-error { margin-top: 10px; color: #b42318; }
 .vc-cancel-return-dialog button:disabled { opacity: .6; cursor: wait; }
 .vc-cancel-return-dialog [hidden] { display: none !important; }
+
+/* Order detail: same card, actions and return history as purchase detail. */
+.order-container-card {
+  box-sizing: border-box;
+  border: 1px solid #e4eaf2;
+  border-radius: 6px;
+  background: #fff;
+  padding: 12px;
+  margin: 0 0 14px;
+  min-width: 0;
+}
+.order-container-card .order-container-table-wrap { overflow-x: auto; max-width: 100%; }
+.order-container-card .kv-section-title { margin: 0 0 10px; }
+.order-container-card .order-container-table { width: 100%; min-width: 680px; border-collapse: collapse; }
+body .order-container-card .order-container-table :is(th, td) {
+  padding: 10px 8px;
+  border: 1px solid #e4eaf2;
+  text-align: left;
+  vertical-align: middle;
+  height: auto;
+  white-space: normal;
+  background: #fff;
+}
+body .order-container-card .order-container-table th { background: #f2f6fb; font-weight: 700; }
+body .order-container-card .order-container-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.order-container-card [data-container-warning]:not([hidden]) { display: block; margin-top: 4px; }
+.order-container-card [hidden], .vc-return-modal [hidden] { display: none !important; }
+.order-container-card [data-vc-independent-return]:disabled { opacity: .5; cursor: not-allowed; }
+.vc-return-status.is-unreconciled { background: #fff4d6; color: #9a6700; }

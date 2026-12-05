@@ -64,15 +64,19 @@
     .supplier-address-select:disabled{background:#f2f4f7;color:#98a2b3;cursor:not-allowed}
     .supplier-products-actions{display:flex;justify-content:flex-end;margin-bottom:8px}
     .btn-add-mini{height:26px;border:0;background:#0070f4;color:#fff;border-radius:6px;padding:0 8px;font-size:12px;cursor:pointer;white-space:nowrap}
-    .supplier-products-list{max-height:210px;overflow:auto}
+    .supplier-products-list{max-height:210px;overflow-y:auto;overflow-x:hidden}
     .supplier-products-empty{font-size:12px;color:#667085;padding:8px 4px}
-    .supplier-product-row{display:grid;grid-template-columns:1fr 64px 50px 54px;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px dashed #e5e9ee}
+    .supplier-product-row{display:grid;grid-template-columns:minmax(0,1fr) 58px 52px 54px;gap:4px;align-items:center;padding:6px 4px;border-bottom:1px dashed #e5e9ee}
     .supplier-product-main{min-width:0}
     .supplier-product-main b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .supplier-product-main span{display:block;font-size:11px;color:#667085;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .supplier-product-price{font-size:12px;text-align:right}
-    .btn-row{height:24px;border-radius:6px;border:1px solid #cfd8e3;background:#fff;font-size:11px;cursor:pointer}
+    .supplier-product-price{font-size:12px;text-align:right;white-space:nowrap}
+    .supplier-product-actions{display:flex;align-items:center;gap:4px;justify-content:flex-start}
+    .btn-row{height:24px;border-radius:6px;border:1px solid #cfd8e3;background:#fff;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;white-space:nowrap}
     .btn-row.primary{background:#0070f4;color:#fff;border-color:#0070f4}
+    .btn-row.icon-btn{width:24px;min-width:24px;padding:0;font-size:12px}
+    .btn-row.icon-btn.danger{border-color:#fda29b;color:#d92d20}
+    .btn-row.icon-btn.danger:disabled{opacity:.45;cursor:not-allowed;color:#98a2b3;border-color:#d0d5dd}
     .supplier-search{position:relative}
     .supplier-search input{width:100%;height:31px;border:1px solid #cfd8e3;border-radius:7px;padding:0 36px 0 10px;font-size:13px;outline:none}
     .supplier-search i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:18px;cursor:pointer;color:#0070f4}
@@ -517,7 +521,7 @@
     const khoIdError = document.getElementById('khoIdError');
     const paymentV2Input = document.getElementById('paymentV2Input');
     const paymentReturnInput = document.getElementById('paymentReturnInput');
-    const purchaseContainers = window.KVPurchaseContainers.mount(document.getElementById('vatChuaRow'));
+    const purchaseContainers = window.KVPurchaseContainers.mount(document.getElementById('vatChuaRow'), { editorMode: 'purchase-import' });
     const payAllBtn = document.getElementById('payAllBtn');
     const payTransferAllBtn = document.getElementById('payTransferAllBtn');
     const discountTypeInput = document.getElementById('discountType');
@@ -953,8 +957,8 @@
       supplierProductsList.innerHTML = visibleProducts.map(p => {
         const price = Number(p.gia_nhap_cuoi || p.gia_von || 0);
         const statusBtn = String(p.trang_thai || 'active') === 'active'
-          ? `<button type="button" class="btn-row" onclick="setInactiveProduct('${p._id}')">Ngưng</button>`
-          : `<button type="button" class="btn-row" disabled>Ngưng</button>`;
+          ? `<button type="button" class="btn-row icon-btn danger" onclick="setInactiveProduct('${p._id}')" title="Ngưng kinh doanh" aria-label="Ngưng kinh doanh"><i class="fa-solid fa-ban"></i></button>`
+          : `<button type="button" class="btn-row icon-btn danger" disabled title="Đã ngưng kinh doanh" aria-label="Đã ngưng kinh doanh"><i class="fa-solid fa-ban"></i></button>`;
         return `<div class="supplier-product-row">
           <div class="supplier-product-main">
             <b>${escapeHtml(p.ma_hang || '')} - ${escapeHtml(p.ten_hang || '')}</b>
@@ -962,8 +966,8 @@
           </div>
           <div class="supplier-product-price">${fmt(price)}</div>
           <button type="button" class="btn-row primary" onclick="pickSupplierProduct('${p._id}')">Chọn</button>
-          <div style="display:flex;gap:4px">
-            <button type="button" class="btn-row" onclick="openQuickEditModal('${p._id}')">Sửa</button>
+          <div class="supplier-product-actions">
+            <button type="button" class="btn-row icon-btn" onclick="openQuickEditModal('${p._id}')" title="Sửa hàng hóa" aria-label="Sửa hàng hóa"><i class="fa-solid fa-pen"></i></button>
             ${statusBtn}
           </div>
         </div>`;

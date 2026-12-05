@@ -9,6 +9,7 @@ var passport = require('./config/passport');
 var { CuaHang } = require('./models/kiot.model');
 var { dbWriteRequestContext } = require('./utils/dbWriteLogger');
 var { createStoreHistoryMiddleware, isStoreHistoryControl } = require('./middlewares/storeHistory.middleware');
+var { findSelectedStoreForSalesRead } = require('./middlewares/salesReadStore.middleware');
 
 var healthRouter = require('./routes/health');
 var indexRouter = require('./routes/index');
@@ -237,6 +238,15 @@ app.use(async (req, res, next) => {
   }
 
   try {
+    const selectedForSalesRead = await findSelectedStoreForSalesRead(req, CuaHang);
+    if (selectedForSalesRead && !selectedForSalesRead.deleted_at) {
+      const selectedId = String(selectedForSalesRead._id);
+      req.user.cua_hang_id = selectedId;
+      if (req.session) req.session.cua_hang_id = selectedId;
+      req.currentStore = res.locals.currentStore = selectedForSalesRead;
+      return next();
+    }
+    // Missing or inactive selection follows the original fallback and guard.
     const stores = (await CuaHang.find({
       trang_thai: 'active',
       $or: [

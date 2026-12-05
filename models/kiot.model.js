@@ -589,6 +589,7 @@ const PhieuTraHangTongHopSchema = new Schema({
   ngay_tra: { type: Date, default: Date.now },
   nguoi_tao_id: { type: ObjectId, ref: 'NguoiDung', required: true },
   ghi_chu: { type: String, default: '' },
+  vat_chua_config: { type: Schema.Types.Mixed, default: undefined },
   trang_thai: { type: String, enum: ['active', 'cancelled'], default: 'active' }
 }, { collection: 'phieu_tra_hang_nhap_tong_hop', timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
 PhieuTraHangTongHopSchema.index({ cua_hang_id: 1, phieu_nhap_tong_hop_id: 1, ngay_tra: -1 });
@@ -2499,6 +2500,8 @@ VatChuaSchema.index(
 );
 
 const NhapVatChuaSchema = new Schema({
+  che_do_ghi_so: { type: String, enum: ['none', 'thuc_te', 'noi_bo'] },
+  so_quy_noi_bo_id: { type: ObjectId, ref: 'SoQuyNoiBo' },
   ghi_nhan_thu_chi: { type: Boolean, default: false },
   operation_key: { type: String, trim: true },
   ma_nhap_vat_chua: {
@@ -2587,6 +2590,8 @@ NhapVatChuaSchema.index(
 );
 
 const XuatVatChuaSchema = new Schema({
+  che_do_ghi_so: { type: String, enum: ['none', 'thuc_te', 'noi_bo'] },
+  so_quy_noi_bo_id: { type: ObjectId, ref: 'SoQuyNoiBo' },
   don_hang_id: { type: ObjectId, ref: 'DonHang' },
   hoa_don_id: { type: ObjectId, ref: 'HoaDonBanHang' },
   ghi_nhan_thu_chi: { type: Boolean, default: false },
@@ -2610,10 +2615,11 @@ const XuatVatChuaSchema = new Schema({
   doi_tuong_ten: { type: String, trim: true },
   source_type: {
     type: String,
-    enum: ['don_hang', 'hoa_don', 'phieu_tra_hang_nhap', 'tra_hang_ban', 'xuat_noi_bo', 'manual', 'khac'],
+    enum: ['don_hang', 'hoa_don', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'tra_hang_ban', 'xuat_noi_bo', 'manual', 'khac'],
     default: 'manual'
   },
   source_id: { type: ObjectId },
+  phieu_tra_tong_hop_id: { type: ObjectId, ref: 'PhieuTraHangTongHop' },
   source_code: { type: String, trim: true },
   items: {
     type: [VatChuaNhapXuatItemSchema],
@@ -2675,6 +2681,8 @@ XuatVatChuaSchema.index(
   { cua_hang_id: 1, trang_thai: 1 },
   { name: 'idx_xuat_vat_chua_status' }
 );
+
+XuatVatChuaSchema.index({ cua_hang_id: 1, phieu_tra_tong_hop_id: 1 }, { unique: true, partialFilterExpression: { phieu_tra_tong_hop_id: { $type: 'objectId' } } });
 
 // Return allocations refer to actual stock movements, never planned order quantities.
 const VatChuaReturnAllocationSchema = new Schema({

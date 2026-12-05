@@ -7,10 +7,13 @@
   const refundSources = returnDetailSources.filter(child => child.trang_thai === 'completed' && supplierRemainDue(child) > 0).map(child => ({ _id: String(child._id), ma_phieu_tra_nhap: child.ma_phieu_tra_nhap, due: supplierRemainDue(child) }));
   const returnedProducts = new Set(returnDetailSources.filter(child => !isReturnGroup || child.trang_thai !== 'cancelled').flatMap(child => (child.detail_rows || []).map(line => String(line.hang_hoa_id && line.hang_hoa_id._id || line.hang_hoa_id || ''))).filter(Boolean));
 %>
-<div class="detail-card" data-return-detail-panel="<%= r._id %>">
+<div class="detail-card" data-return-detail-panel="<%= r._id %>" data-return-history-group="<%= isReturnGroup ? '1' : '0' %>">
   <div class="detail-tabs" role="tablist" aria-label="Chi tiết <%= r.ma_phieu_tra_nhap %>">
     <button class="detail-tab is-active" type="button" role="tab" data-return-tab="info" id="return-tab-<%= r._id %>-info" aria-selected="true" aria-controls="return-pane-<%= r._id %>-info">Thông tin</button>
     <% if (isReturnGroup) { %><button class="detail-tab" type="button" role="tab" data-return-tab="sources" id="return-tab-<%= r._id %>-sources" aria-selected="false" aria-controls="return-pane-<%= r._id %>-sources" tabindex="-1">Phiếu nguồn (<%= returnDetailSources.length %>)</button><% } %>
+    <% ['containers','internal'].forEach(function(kind) { %>
+      <button class="detail-tab" type="button" role="tab" data-return-tab="<%= kind %>" id="return-tab-<%= r._id %>-<%= kind %>" aria-selected="false" aria-controls="return-pane-<%= r._id %>-<%= kind %>" tabindex="-1"><%= kind === 'containers' ? 'Lịch sử trả vật chứa' : 'Lịch sử thu chi nội bộ' %></button>
+    <% }) %>
   </div>
   <div class="is-active" data-return-pane="info" role="tabpanel" id="return-pane-<%= r._id %>-info" aria-labelledby="return-tab-<%= r._id %>-info">
   <div class="detail-head">
@@ -51,6 +54,12 @@
         </div>
       </div>
       <% } %>
+      <% if (returnDetailSources.some(child => child.trang_thai === 'completed' || child.trang_thai === 'cancelled')) { %>
+        <div class="return-vat-chua-box" data-return-history-summary>
+          <div class="return-vat-chua-title">Vật chứa đã xuất</div>
+          <div data-return-history-summary-content style="color:#64748b">Mở tab Lịch sử trả vật chứa để xem chứng từ và số lượng đã xuất.</div>
+        </div>
+      <% } %>
       <div class="return-detail-groups-wrap">
         <% returnDetailSources.forEach(function(sourceReturn) { %>
         <% if (isReturnGroup) { %>
@@ -63,43 +72,6 @@
         <% } %>
         <% if (!(sourceReturn.detail_rows || []).length) { %>
           <table class="mini-table"><tbody><tr><td>Chưa có chi tiết hàng trả.</td></tr></tbody></table>
-        <% } %>
-        <% if (sourceReturn.trang_thai === 'completed' && (sourceReturn.vat_chua_lines || []).length) { %>
-          <div class="return-vat-chua-box">
-            <div class="return-vat-chua-title"><i class="fa-solid fa-box"></i> Vật chứa đã xuất</div>
-            <table class="return-vat-chua-table">
-              <thead>
-                <tr>
-                  <th>Mã chứng từ</th>
-                  <th>Loại</th>
-                  <th>Mã vật chứa</th>
-                  <th>Tên vật chứa</th>
-                  <th class="num">Số lượng</th>
-                  <th>Chứng từ liên kết</th>
-                  <th class="col-time">Thời gian</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% (sourceReturn.vat_chua_lines || []).forEach(function(line) { %>
-                  <tr>
-                    <td><%= line.ma_chung_tu || '--' %></td>
-                    <td><%= line.doc_kind_label || line.loai_label || '--' %></td>
-                    <td><%= line.ma_vat_chua || '--' %></td>
-                    <td><%= line.ten_vat_chua || '--' %></td>
-                    <td class="num"><%= fmt(line.so_luong || 0) %></td>
-                    <td>
-                      <% if (line.source_href && line.source_code) { %>
-                        <a class="ref-link" href="<%= line.source_href %>"><%= line.source_code %></a>
-                      <% } else { %>
-                        <%= line.source_code || '--' %>
-                      <% } %>
-                    </td>
-                    <td class="col-time"><%= formatDate(line.created_at) %></td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
         <% } %>
         <% detailGroupsReturn(sourceReturn.detail_rows || []).forEach(function(group) { %>
           <div class="lot-group-title">
@@ -201,6 +173,11 @@
     <a class="page-actions__link return-open-link" href="/chung-tu-kho/tra-hang-nhap/<%= r._id %>" target="_blank" rel="noopener">Chứng từ kho ↗</a>
   </div><% } %>
   </div>
+  <% ['containers','internal'].forEach(function(kind) { %>
+    <div data-return-pane="<%= kind %>" role="tabpanel" id="return-pane-<%= r._id %>-<%= kind %>" aria-labelledby="return-tab-<%= r._id %>-<%= kind %>" hidden>
+      <div class="return-history-content" data-return-history-content aria-live="polite"></div>
+    </div>
+  <% }) %>
   <% if (isReturnGroup) { %>
     <div data-return-pane="sources" role="tabpanel" id="return-pane-<%= r._id %>-sources" aria-labelledby="return-tab-<%= r._id %>-sources" hidden>
       <table class="return-sources-table">

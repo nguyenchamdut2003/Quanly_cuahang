@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const { cachedFence, rememberFence, phase } = require('./purchaseReturnTransaction.service');
+const returnLotBatch = Symbol('returnLotBatch');
 const { lockWarehouseForWrite } = require('./warehouseWriteGuard.service');
 const { lockProductForStockMovement, withProductStockMovement } = require('./productWriteGuard.service');
 const {
@@ -119,7 +121,7 @@ function finalizeTruTonKho(inventory, allocations = []) {
 }
 
 async function getWarehouse(khoId, session) {
-  const warehouse = await withSessionQuery(Kho.findById(khoId), session);
+  const warehouse = cachedFence(session, Kho.db, 'Kho', khoId, undefined, true) || await withSessionQuery(Kho.findById(khoId), session);
 
   if (!warehouse) {
     throw new Error('Không tìm thấy kho');
@@ -260,10 +262,17 @@ async function lockStockScope(params) {
   }
   await lockProductForStockMovement({ productId: hangHoaId, storeId: warehouse.cua_hang_id,
     warehouseId: khoId, session: params.session, connection: HangHoa.db, params });
-  return TonKho.findOneAndUpdate({ kho_id: khoId, hang_hoa_id: hangHoaId }, {
+  const fenceId = stockRef(khoId) + ':' + stockRef(hangHoaId);
+  const cached = cachedFence(params.session, TonKho.db, 'TonKho', fenceId);
+  // The returned fence document is not used as a stock snapshot: callers read
+  // current quantities separately. Inactive-product authorization above is
+  // intentionally repeated for every movement.
+  if (cached) return cached;
+  const locked = await TonKho.findOneAndUpdate({ kho_id: khoId, hang_hoa_id: hangHoaId }, {
     $inc: { __v: 1 },
     $setOnInsert: { cua_hang_id: warehouse.cua_hang_id, kho_id: khoId, hang_hoa_id: hangHoaId, so_luong: 0 }
-  }, { upsert: true, new: true, setDefaultsOnInsert: true, session: params.session });
+  }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session: params.session });
+  return rememberFence(params.session, TonKho.db, 'TonKho', fenceId, locked);
 }
 
 async function ensureQuyCachStock(params) {
@@ -345,7 +354,7 @@ async function mutateNoLotQuyCach(params, direction) {
     $setOnInsert: { cua_hang_id: state.warehouse.cua_hang_id, kho_id: params.kho_id, hang_hoa_id: params.hang_hoa_id, lo_hang_id: null },
     $set: { ten_quy_cach: name, ten_thuoc_tinh: name, so_luong: after, gia_von: cost, don_gia_nhap: cost, thanh_tien: value,
       ...(params.gia_tri_thuoc_tinh_id ? { gia_tri_thuoc_tinh_id: params.gia_tri_thuoc_tinh_id } : {}) }
-  }, { upsert: direction > 0, new: true, session: params.session });
+  }, { upsert: direction > 0, returnDocument: 'after', session: params.session });
   const synced = await syncTonKhoSauQuyCach(params.kho_id, params.hang_hoa_id, null, state.warehouse, cost, { session: params.session });
   await ghiLichSuKho({ ...params, lo_hang_id: null, ten_quy_cach: name, cap_ton: 'quy_cach',
     so_luong_thay_doi: direction * qty, ton_kho_truoc: before, ton_kho_sau: after,
@@ -370,7 +379,7 @@ async function syncTonKhoSauQuyCach(khoId, hangHoaId, loHangId, warehouse, cost,
     const inventory = await TonKho.findOneAndUpdate({ kho_id: khoId, hang_hoa_id: hangHoaId }, {
       $setOnInsert: { cua_hang_id: warehouse.cua_hang_id, kho_id: khoId, hang_hoa_id: hangHoaId },
       $set: { so_luong: stockQuantity(lotTotal) }
-    }, withSessionOptions({ upsert: true, new: true, setDefaultsOnInsert: true }, session));
+    }, withSessionOptions({ upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }, session));
     return { lotTotal: stockQuantity(lotTotal), productTotal: stockQuantity(lotTotal), inventory };
   }
 
@@ -395,7 +404,7 @@ async function syncTonKhoSauQuyCach(khoId, hangHoaId, loHangId, warehouse, cost,
     await TonKhoLo.findOneAndUpdate(filter, {
       $setOnInsert: { cua_hang_id: warehouse.cua_hang_id, ...filter },
       $set: { so_luong: stockQuantity(group.quantity), gia_von: group.quantity > 0 ? group.value / group.quantity : avgCost }
-    }, withSessionOptions({ upsert: true, new: true, setDefaultsOnInsert: true }, session));
+    }, withSessionOptions({ upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }, session));
   }
 
   const lot = await withSessionQuery(LoHang.findById(loHangId), session);
@@ -428,7 +437,7 @@ async function syncTonKhoSauQuyCach(khoId, hangHoaId, loHangId, warehouse, cost,
         so_luong: productTotal
       }
     },
-    withSessionOptions({ upsert: true, new: true, setDefaultsOnInsert: true }, session)
+    withSessionOptions({ upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }, session)
   );
 
   return { lotTotal, productTotal, inventory };
@@ -483,8 +492,7 @@ async function truTonKhoQuyCach(params, inventory, quantity) {
   const hangHoaId = toObjectId(params.hang_hoa_id, 'hang_hoa_id');
   const loHangId = optionalObjectId(params.lo_hang_id, 'lo_hang_id');
   const qcStockId = optionalObjectId(params.ton_kho_lo_quy_cach_id, 'ton_kho_lo_quy_cach_id');
-  const warehouse = await withSessionQuery(Kho.findById(khoId), session);
-  if (!warehouse) throw new Error('Không tìm thấy kho');
+  const warehouse = await getWarehouse(khoId, session);
   const tenQuyCach = await resolveTenQuyCachFromParams(params);
   if (!tenQuyCach) {
     throw new Error('Chưa chọn phân loại cần trừ tồn');
@@ -542,7 +550,11 @@ async function truTonKhoQuyCach(params, inventory, quantity) {
     if (!qcStock.ten_quy_cach && qcStock.ten_thuoc_tinh) qcStock.ten_quy_cach = qcStock.ten_thuoc_tinh;
     await qcStock.save(withSessionOptions({}, session));
 
-    await syncTonKhoSauQuyCach(khoId, hangHoaId, lotId, warehouse, undefined, { session });
+    const batch = params[returnLotBatch];
+    if (batch) {
+      if (stockRef(lotId) !== batch.lotId) throw new Error('Lô trả không khớp nhóm đồng bộ.');
+      batch.warehouse = warehouse;
+    } else await syncTonKhoSauQuyCach(khoId, hangHoaId, lotId, warehouse, undefined, { session });
 
     pushAllocation(allocations, lot, take);
     remaining -= take;
@@ -647,6 +659,9 @@ async function truTonKhoQuyCach(params, inventory, quantity) {
     }
   }
 
+  // For the explicit fixed-lot return batch the aggregate is intentionally
+  // refreshed once after all detail rows; each history row is QC-level.
+  if (params[returnLotBatch]) return finalizeTruTonKho(inventory, allocations);
   const refreshed = await withSessionQuery(TonKho.findOne({ kho_id: khoId, hang_hoa_id: hangHoaId }), session);
   if (!params.allow_negative && (!refreshed || refreshed.so_luong < 0)) {
     throw new Error('Tồn kho không đủ để trừ');
@@ -709,7 +724,7 @@ async function congTonKhoPhysical(params) {
         so_luong: quantity
       }
     },
-    withSessionOptions({ upsert: true, new: true, setDefaultsOnInsert: true }, session)
+    withSessionOptions({ upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }, session)
   );
 
   if (loHangId) {
@@ -733,7 +748,7 @@ async function congTonKhoPhysical(params) {
           so_luong: quantity
         }
       },
-      withSessionOptions({ upsert: true, new: true, setDefaultsOnInsert: true }, session)
+      withSessionOptions({ upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }, session)
     );
 
     await LoHang.findByIdAndUpdate(loHangId, {
@@ -958,7 +973,7 @@ async function writeWithFifo(params, direction) {
   const variantStock = await withSessionQuery(TonKhoLoQuyCach.findOne({ kho_id: params.kho_id, hang_hoa_id: params.hang_hoa_id,
     lo_hang_id: null, $or: [{ ten_quy_cach: tenQuyCach }, { ten_thuoc_tinh: tenQuyCach }] }), params.session).lean();
   input.fifo_unit_cost = Number(variantStock ? variantStock.gia_von : product && product.gia_von || 0);
-  const movement = await fifo.applyMovement(input, direction);
+  const movement = await phase(params.session, 'fifo_attribution', () => fifo.applyMovement(input, direction));
   const physicalParams = { ...params, so_luong: input.so_luong };
   if (direction > 0 && (params.fifo_restore_key || params.fifo_restore_line_id)) {
     // Restore the value actually deducted by the current costing method.
@@ -967,12 +982,67 @@ async function writeWithFifo(params, direction) {
     physicalParams.gia_von = restoredCost != null ? restoredCost : params.gia_von != null ? params.gia_von : input.fifo_unit_cost;
   }
   const result = await physical(physicalParams);
-  const reconciliation = await fifo.reconcileScope(input);
+  const reconciliation = await phase(params.session, 'fifo_reconcile', () => fifo.reconcileScope(input));
   if (!reconciliation.reconciled) throw new Error('Phân bổ FIFO không khớp biến động tồn kho. Giao dịch đã được hoàn tác.');
   return result;
 }
 async function congTonKho(params) { return writeWithFifo(params, 1); }
 async function truTonKho(params) { return writeWithFifo(params, -1); }
+
+// Only contiguous, explicit-lot, positive QC purchase-return lines qualify.
+// FIFO/non-lot, automatic FEFO, and other stock operations use the old path.
+async function truTonKhoReturnBatch(lines, session) {
+  if (!session?.inTransaction()) throw new Error('Trả hàng theo nhóm cần transaction.');
+  const runLine = row => withProductStockMovement(row, () => truTonKho(row));
+  const eligibleKey = row => row.loai_phieu === 'tra_hang_nhap' && row.lo_hang_id &&
+    row.ten_quy_cach && !row.allow_negative && row.session === session
+    ? [row.kho_id, row.hang_hoa_id, row.lo_hang_id].map(stockRef).join(':') : '';
+  for (let i = 0; i < lines.length;) {
+    const first = lines[i], key = eligibleKey(first);
+    let end = i + 1;
+    while (key && end < lines.length && eligibleKey(lines[end]) === key) end++;
+    if (end - i < 2) { await runLine(first); i++; continue; }
+    const group = lines.slice(i, end);
+    const product = await withSessionQuery(HangHoa.findById(first.hang_hoa_id).select('quan_ly_theo_lo trang_thai'), session).lean();
+    if (!product?.quan_ly_theo_lo || (product.trang_thai != null && product.trang_thai !== 'active')) {
+      for (const row of group) await runLine(row);
+      i = end; continue;
+    }
+    await withProductStockMovement(first, () => lockStockScope(first));
+    const total = stockQuantity(group.reduce((sum, row) => sum + normalizeQuantity(row.so_luong), 0));
+    const inventory = await withSessionQuery(TonKho.findOne({ kho_id: first.kho_id, hang_hoa_id: first.hang_hoa_id }), session);
+    const lot = await withSessionQuery(LoHang.findById(first.lo_hang_id), session);
+    if (!inventory || Number(inventory.so_luong) < total || !lot || Number(lot.so_luong_con_lai) < total) {
+      throw new Error('Tồn kho hoặc lô không đủ để trả theo nhóm.');
+    }
+    // Do not change the behavior of historical inconsistent aggregates: the
+    // old per-line path remains responsible for such data. This also keeps
+    // the deferred aggregate from masking an insufficient later line.
+    const qcRows = await withSessionQuery(TonKhoLoQuyCach.find({ kho_id: first.kho_id,
+      hang_hoa_id: first.hang_hoa_id, lo_hang_id: first.lo_hang_id }).select('so_luong'), session).lean();
+    const lotRows = await withSessionQuery(TonKhoLo.find({ kho_id: first.kho_id,
+      hang_hoa_id: first.hang_hoa_id }).select('lo_hang_id so_luong'), session).lean();
+    const qtySum = rows => stockQuantity(rows.reduce((sum, row) => sum + Number(row.so_luong || 0), 0));
+    const lotStock = qtySum(lotRows.filter(row => stockRef(row.lo_hang_id) === stockRef(first.lo_hang_id)));
+    if (Math.abs(qtySum(qcRows) - lotStock) > STOCK_EPSILON || Math.abs(lotStock - Number(lot.so_luong_con_lai)) > STOCK_EPSILON
+      || Math.abs(qtySum(lotRows) - Number(inventory.so_luong)) > STOCK_EPSILON || qcRows.some(row => Number(row.so_luong) < 0)) {
+      for (const row of group) await runLine(row);
+      i = end; continue;
+    }
+    const beforeProductQty = Number(inventory.so_luong), beforeLotQty = Number(lot.so_luong_con_lai);
+    const batch = { lotId: stockRef(first.lo_hang_id), warehouse: null };
+    for (const row of group) await runLine({ ...row, [returnLotBatch]: batch });
+    if (!batch.warehouse) throw new Error('Không xác định được kho đồng bộ lô trả.');
+    const synced = await phase(session, 'lot_aggregate_sync', () => syncTonKhoSauQuyCach(first.kho_id, first.hang_hoa_id, first.lo_hang_id, batch.warehouse, undefined, { session }));
+    if (synced.productTotal < 0 || synced.lotTotal < 0 ||
+      Math.abs(stockQuantity(beforeProductQty - total) - stockQuantity(synced.productTotal)) > STOCK_EPSILON ||
+      Math.abs(stockQuantity(beforeLotQty - total) - stockQuantity(synced.lotTotal)) > STOCK_EPSILON) {
+      throw new Error('Đồng bộ tồn kho sau trả theo nhóm không khớp.');
+    }
+    i = end;
+  }
+}
+
 
 async function layTonKhoTheoKho(kho_id) {
   const khoId = toObjectId(kho_id, 'kho_id');
@@ -995,6 +1065,7 @@ async function layTonKhoTheoLo(kho_id, hang_hoa_id) {
 }
 
 module.exports = {
+  truTonKhoReturnBatch,
   UNCLASSIFIED,
   lockStockScope,
   ensureQuyCachStock,

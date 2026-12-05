@@ -1,7 +1,14 @@
+<% const useContainerTabs = locals.purchaseContainerTabs === true || locals.lazyPurchasePayment === true || locals.deferPurchaseClassification === true; %>
 <div class="po-detail">
   <div class="po-detail-tabs">
     <button class="po-detail-tab is-active" type="button" data-tab-target="info">Thông tin</button>
     <button class="po-detail-tab" type="button" data-tab-target="payment">Lịch sử thanh toán</button>
+    <% if (useContainerTabs) { %>
+      <button class="po-detail-tab" type="button" data-tab-target="container-returns">Lịch sử trả vật chứa</button>
+      <% if (['completed','cancelled'].includes(t.trang_thai)) { %>
+        <button class="po-detail-tab" type="button" data-tab-target="container-internal">Lịch sử thu chi nội bộ</button>
+      <% } %>
+    <% } %>
   </div>
   <div class="po-detail-pane is-active" data-tab-pane="info">
     <div class="detail-head">
@@ -26,6 +33,7 @@
       </b></div>
       <div class="item" style="grid-column: span 2;">Ghi chú<b><%= t.ghi_chu || '--' %></b></div>
     </div>
+    <% if (!useContainerTabs || (t.trang_thai === 'completed' && (t.vat_chua_lines || []).length)) { %>
     <section class="purchase-container-card" style="border:1px solid #e4eaf2;border-radius:6px;padding:12px;margin:0 0 14px;background:#fff;min-width:0" aria-label="Vật chứa trong phiếu nhập">
         <% if (t.trang_thai === 'completed' && (t.vat_chua_lines || []).length) { %>
           <div class="purchase-vat-chua-imported">
@@ -64,8 +72,24 @@
             </table>
           </div>
         <% } %>
+      <% if (useContainerTabs) { %>
+        <% if ((t.vat_chua_lines || []).length) { %><div data-purchase-return-pending style="color:#64748b;font-size:12px">Mở tab Lịch sử trả vật chứa để tải số đã nhận, đã trả và còn lại.</div><% } %>
+      <% } else { %>
       <div data-vc-return-panel data-purchase-container-panel data-direction="supplier" data-source-type="phieu_nhap" data-source-id="<%= t._id %>" data-party-id="<%= t.nha_cung_cap_id && (t.nha_cung_cap_id._id || t.nha_cung_cap_id) || '' %>" data-has-linked-containers="<%= (t.vat_chua_lines || []).length ? '1' : '0' %>" aria-live="polite">Đang chờ tải vật chứa...</div>
+      <% if (['completed','cancelled'].includes(t.trang_thai)) { %>
+      <div class="purchase-container-history" data-purchase-internal-ledger="<%= t._id %>">
+        <div class="purchase-container-actions" style="gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-light" data-pil-action="history">Lịch sử thu chi nội bộ</button>
+          <% if (t.trang_thai === 'completed' && (t.vat_chua_lines || []).length && locals.showPurchaseActions !== false) { %>
+          <button type="button" class="btn btn-primary" data-pil-action="create">Tạo phiếu chi nội bộ</button>
+          <% } %>
+        </div>
+        <div data-pil-content hidden style="margin-top:10px" aria-live="polite"></div>
+      </div>
+      <% } %>
+      <% } %>
     </section>
+    <% } %>
     <div class="detail-body">
       <div>
         <% if (!(t.detail_rows || []).length) { %>
@@ -151,4 +175,25 @@
       <%- include('_purchase-payment', { t: t }) %>
     <% } %>
   </div>
+  <% if (useContainerTabs) { %>
+  <div class="po-detail-pane" data-tab-pane="container-returns">
+    <section class="purchase-container-card" aria-label="Lịch sử trả vật chứa">
+      <div data-vc-return-panel data-purchase-container-panel data-vc-return-lazy-tab data-direction="supplier" data-source-type="phieu_nhap" data-source-id="<%= t._id %>" data-party-id="<%= t.nha_cung_cap_id && (t.nha_cung_cap_id._id || t.nha_cung_cap_id) || '' %>" data-has-linked-containers="<%= (t.vat_chua_lines || []).length ? '1' : '0' %>" aria-live="polite">Chọn tab để tải lịch sử trả vật chứa.</div>
+    </section>
+  </div>
+  <% if (['completed','cancelled'].includes(t.trang_thai)) { %>
+  <div class="po-detail-pane" data-tab-pane="container-internal">
+    <section class="purchase-container-card" aria-label="Lịch sử thu chi nội bộ">
+      <div class="purchase-container-history" data-pil-lazy-tab data-purchase-internal-ledger="<%= t._id %>">
+        <div class="purchase-container-actions" style="gap:8px;flex-wrap:wrap">
+          <% if (t.trang_thai === 'completed' && (t.vat_chua_lines || []).length && locals.showPurchaseActions !== false) { %>
+          <button type="button" class="btn btn-primary" data-pil-action="create">Tạo phiếu chi nội bộ</button>
+          <% } %>
+        </div>
+        <div data-pil-content style="margin-top:10px" aria-live="polite">Chọn tab để tải lịch sử thu chi nội bộ.</div>
+      </div>
+    </section>
+  </div>
+  <% } %>
+  <% } %>
 </div>

@@ -15,6 +15,7 @@ router.post('/chuyen-xe/unassign', donHangController.unassignHoaDonFromChuyenXe)
 router.post('/chuyen-xe/:id/assign', donHangController.assignHoaDonToChuyenXe);
 router.patch('/chuyen-xe/:id/trang-thai', donHangController.updateChuyenXeTrangThai);
 router.patch('/chuyen-xe/:id', donHangController.updateChuyenXe);
+router.get('/list-options', donHangController.getListOptions);
 router.get('/', donHangController.index);
 router.get('/export.csv', donHangController.getExportCsv);
 router.get('/export.xlsx', donHangController.getExportXlsx);

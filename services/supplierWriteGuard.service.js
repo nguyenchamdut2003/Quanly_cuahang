@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { cachedFence, rememberFence } = require('./purchaseReturnTransaction.service');
 
 const metadataFields = new Set(['ghi_chu', 'created_at', 'updated_at', '__v']);
 const referenceFields = new Set(['nha_cung_cap_id', 'doi_tuong_id', 'doi_tuong_type', 'loai_doi_tuong', 'source_id', 'source_type',
@@ -12,7 +13,7 @@ const parentFields = {
     phieu_thanh_toan_id: 'PhieuThuChi', nhap_vat_chua_id: 'NhapVatChua', xuat_vat_chua_id: 'XuatVatChua',
     phieu_xuat_id: 'PhieuXuatNoiBo', phieu_nhan_id: 'PhieuNhap'
 };
-const sourceModels = { phieu_nhap: 'PhieuNhap', phieu_tra_hang_nhap: 'PhieuTraHangNhap', xuat_noi_bo: 'PhieuXuatNoiBo' };
+const sourceModels = { phieu_nhap: 'PhieuNhap', phieu_tra_hang_nhap: 'PhieuTraHangNhap', phieu_nhap_tong_hop: 'PhieuNhapTongHop', xuat_noi_bo: 'PhieuXuatNoiBo' };
 const transactionalCollections = new Set(['phieu_nhap', 'phieu_nhap_tong_hop', 'gop_phieu_nhap', 'ct_phieu_nhap',
     'phieu_tra_hang_nhap', 'phieu_tra_hang_nhap_tong_hop', 'ct_phieu_tra_hang_nhap',
     'phieu_tam_ung', 'phieu_thanh_toan_tam_ung', 'cong_no_nha_cung_cap', 'giao_dich_cong_no_nha_cung_cap',
@@ -66,6 +67,9 @@ async function lockSupplierForWrite({ supplierId, storeId, session, connection =
     if (lockStore && storeId) {
         await require('./warehouseWriteGuard.service').lockStoreForWrite(storeId, session, connection, requireActive);
     }
+    const cached = cachedFence(session, connection, 'NhaCungCap', supplierId, (row, proof) =>
+      (!storeId || row.cua_hang_id == null || idText(row.cua_hang_id) === idText(storeId)) && (!requireActive || proof.active === true));
+    if (cached) return cached;
     const filter = { _id: supplierId };
     if (storeId) filter.$or = [{ cua_hang_id: storeId }, { cua_hang_id: null }];
     if (requireActive) filter.trang_thai = 'active';
@@ -73,7 +77,7 @@ async function lockSupplierForWrite({ supplierId, storeId, session, connection =
     if (!supplier) throw error(requireActive
         ? 'Nhà cung cấp không tồn tại, không thuộc phạm vi cửa hàng hoặc đã Ngừng hoạt động.'
         : 'Không tìm thấy nhà cung cấp trong phạm vi cửa hàng.', 'SUPPLIER_UNAVAILABLE', requireActive ? 409 : 404);
-    return supplier;
+    return rememberFence(session, connection, 'NhaCungCap', supplierId, supplier, { active: requireActive });
 }
 
 function valuesAtPath(row, path) {
@@ -92,7 +96,7 @@ async function supplierScopes(model, row, session, visited = new Set(), depth = 
     if (!effectiveStoreId && row.kho_id) {
         if (!model.db.models.Kho) throw error('Không thể xác định cửa hàng của kho liên kết nhà cung cấp.', 'SUPPLIER_SOURCE_NOT_FOUND', 400);
         const warehouseId = row.kho_id._id || row.kho_id;
-        const warehouse = await model.db.models.Kho.findById(warehouseId).select('cua_hang_id').session(session).lean();
+        const warehouse = cachedFence(session, model.db, 'Kho', warehouseId, undefined, true) || await model.db.models.Kho.findById(warehouseId).select('cua_hang_id').session(session).lean();
         if (!warehouse) throw error('Không tìm thấy kho liên kết nhà cung cấp.', 'SUPPLIER_SOURCE_NOT_FOUND', 400);
         effectiveStoreId = warehouse.cua_hang_id;
     }

@@ -1,8 +1,5 @@
 <%
   const safeInvoices = Array.isArray(locals.invoices) ? locals.invoices : [];
-  const safePartners = Array.isArray(locals.partners) ? locals.partners : [];
-  const safeUsers = Array.isArray(locals.users) ? locals.users : [];
-  const safePriceBooks = Array.isArray(locals.priceBooks) ? locals.priceBooks : [];
   const safeFilters = locals.filters || {};
   const safePagination = locals.pagination || { page: 1, totalPages: 1, total: 0, from: 0, to: 0, limit: 10 };
   const pageHref = page => {
@@ -580,13 +577,8 @@
       </div>
     </div>
   </div>
-  <script id="vatChuaData" type="application/json"><%- JSON.stringify(locals.vatChuaList || []).replace(/</g, '\\u003c') %></script>
-  <script id="customerData" type="application/json"><%- JSON.stringify(locals.customers || []).replace(/</g, '\\u003c') %></script>
-  <script id="cashBookData" type="application/json"><%- JSON.stringify(locals.cashBooks || []).replace(/</g, '\\u003c') %></script>
+  <script src="/javascripts/sales-list-options.js"></script>
   <script>
-    const vatChuaList = JSON.parse(document.getElementById('vatChuaData')?.textContent || '[]');
-    const customers = JSON.parse(document.getElementById('customerData')?.textContent || '[]');
-    const cashBooks = JSON.parse(document.getElementById('cashBookData')?.textContent || '[]');
     const invoiceReceiptBookCache = { tien_mat: null, chuyen_khoan: null };
     let invoiceReceiptCashBookId = '';
     let currentInvoiceEditId = '';
@@ -653,18 +645,18 @@
     }
     async function loadInvoiceReceiptBooks(type) {
       if (invoiceReceiptBookCache[type]) return invoiceReceiptBookCache[type];
-      const fallback = (cashBooks || [])
-        .filter(book => String(book.loai_so_quy || 'tien_mat') === type && String(book.trang_thai || 'active') === 'active');
       try {
         const response = await fetch('/api/so-quy/active?loai_so_quy=' + encodeURIComponent(type), {
           headers: { 'Accept': 'application/json' }
         });
         const json = await response.json();
-        const items = json && Array.isArray(json.items) ? json.items : [];
+        if (!response.ok || !json || !Array.isArray(json.items)) throw new Error('Không tải được sổ quỹ');
+        const items = json.items;
         invoiceReceiptBookCache[type] = items
           .filter(book => String(book.loai_so_quy || '') === type && String(book.trang_thai || 'active') === 'active');
       } catch (_) {
-        invoiceReceiptBookCache[type] = fallback;
+        const data = await window.KVSalesListOptions.load('cash');
+        invoiceReceiptBookCache[type] = (data.cashBooks || []).filter(book => String(book.loai_so_quy || 'tien_mat') === type && String(book.trang_thai || 'active') === 'active');
       }
       return invoiceReceiptBookCache[type];
     }
@@ -700,8 +692,7 @@
     }
     async function prepareInvoiceReceiptCashBook() {
       const books = await loadInvoiceReceiptBooks('tien_mat');
-      invoiceReceiptCashBookId = autoSelectedPayBookId(books);
-      return invoiceReceiptCashBookId;
+      return autoSelectedPayBookId(books);
     }
     function balanceInvoiceReceiptPayment(activeEl) {
       const cashEl = document.getElementById('invoiceReceiptPayCash');
@@ -782,12 +773,18 @@
       if (!shouldOpen) return;
       detailRow.classList.add('open');
       row?.classList.add('active');
-      if (detailRow.dataset.loaded === 'true') return;
-      const res = await fetch('/don-hang/hoa-don/' + id + '/detail');
-      const data = await res.json();
-      if (!data.success) return alert(data.message || 'Không tải được hóa đơn');
-      detailRow.querySelector('.invoice-detail').innerHTML = renderInvoiceDetail(data.data);
-      detailRow.dataset.loaded = 'true';
+      if (detailRow.dataset.loaded === 'true' || detailRow.dataset.loading === 'true') return;
+      detailRow.dataset.loading = 'true';
+      const panel = detailRow.querySelector('.invoice-detail');
+      try {
+        const res = await fetch('/don-hang/hoa-don/' + id + '/detail');
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Không tải được hóa đơn');
+        panel.innerHTML = renderInvoiceDetail(data.data);
+        detailRow.dataset.loaded = 'true';
+      } catch (error) {
+        panel.textContent = error.message || 'Không tải được hóa đơn. Vui lòng mở lại để thử lại.';
+      } finally { delete detailRow.dataset.loading; }
     }
 
     function showInvoiceTab(event, id, tab) {
@@ -1018,7 +1015,11 @@
       }
     }
 
+    let invoiceReceiptOpenRequest = 0;
     function openInvoiceReceiptPayModal(invoiceId, dueAmount) {
+      const request = ++invoiceReceiptOpenRequest;
+      const submit = document.querySelector('#invoiceReceiptPayModal [onclick="submitInvoiceReceiptPayModal()"]');
+      if (submit) submit.disabled = true;
       pendingInvoiceReceiptId = invoiceId;
       pendingInvoiceReceiptDue = Math.max(0, Number(dueAmount || 0));
       invoiceReceiptCashBookId = '';
@@ -1042,14 +1043,20 @@
         prepareInvoiceReceiptCashBook(),
         loadInvoiceReceiptBooks('chuyen_khoan')
       ]).then(function(results) {
-        if (String(pendingInvoiceReceiptId) !== String(invoiceId)) return;
+        if (request !== invoiceReceiptOpenRequest || String(pendingInvoiceReceiptId) !== String(invoiceId)) return;
         invoiceReceiptCashBookId = results[0] || '';
         renderInvoiceReceiptTransferBooks(results[1] || []);
         syncInvoiceReceiptTransferBookVisibility();
-      }).catch(function() {});
+        if (submit) submit.disabled = false;
+      }).catch(function(error) {
+        if (request !== invoiceReceiptOpenRequest) return;
+        closeInvoiceReceiptPayModal();
+        alert(error.message || 'Không tải được sổ quỹ. Vui lòng mở lại phiếu thu.');
+      });
     }
 
     function closeInvoiceReceiptPayModal() {
+      ++invoiceReceiptOpenRequest;
       pendingInvoiceReceiptId = '';
       pendingInvoiceReceiptDue = 0;
       invoiceReceiptCashBookId = '';
@@ -1063,7 +1070,12 @@
       if (payment.thuc_thu <= 0) return alert('Thực thu phải lớn hơn 0.');
       if (payment.thuc_thu > pendingInvoiceReceiptDue) return alert('Thực thu không được vượt số còn phải thu.');
       if ((payment.tien_mat > 0 || payment.tien_thua > 0) && !invoiceReceiptCashBookId) {
-        invoiceReceiptCashBookId = await prepareInvoiceReceiptCashBook();
+        const request = invoiceReceiptOpenRequest;
+        try {
+          const book = await prepareInvoiceReceiptCashBook();
+          if (request !== invoiceReceiptOpenRequest) return;
+          invoiceReceiptCashBookId = book;
+        } catch (error) { return alert(error.message || 'Không tải được sổ quỹ'); }
       }
       if ((payment.tien_mat > 0 || payment.tien_thua > 0) && !invoiceReceiptCashBookId) {
         return alert('Chưa có sổ tiền mặt active để thu tiền.');
@@ -1101,6 +1113,7 @@
 
     function closeInvoiceEditModal() {
       document.getElementById('invoiceEditModal')?.classList.remove('open');
+      ++invoiceEditOpenRequest;
       currentInvoiceEditId = '';
     }
 
@@ -1152,22 +1165,32 @@
       return local.toISOString().slice(0, 16);
     }
 
+    let invoiceEditOpenRequest = 0;
     async function openInvoiceEditModal(id) {
+      const request = ++invoiceEditOpenRequest;
       currentInvoiceEditId = id;
       const modal = document.getElementById('invoiceEditModal');
       const title = document.getElementById('invoiceEditModalTitle');
       const body = document.getElementById('invoiceEditModalBody');
       body.innerHTML = 'Đang tải hóa đơn...';
+      const saveButton = modal.querySelector('[onclick="saveInvoiceEdit()"]');
+      if (saveButton) saveButton.disabled = true;
       modal.classList.add('open');
       try {
-        const res = await fetch('/don-hang/hoa-don/' + id + '/detail');
+        const [res, options] = await Promise.all([
+          fetch('/don-hang/hoa-don/' + id + '/detail'), window.KVSalesListOptions.load('invoice')
+        ]);
         const data = await res.json();
-        if (!data.success) throw new Error(data.message || 'Không tải được hóa đơn');
+        if (request !== invoiceEditOpenRequest) return;
+        if (!res.ok || !data.success) throw new Error(data.message || 'Không tải được hóa đơn');
+        const vatChuaList = options.vatChuaList || [];
+        const customers = options.customers || [];
         const ticket = data.data.invoice || {};
         const readonly = (ticket.trang_thai_chuan || ticket.trang_thai) === 'cancelled';
         if (readonly) throw new Error('Hóa đơn đã hủy, không thể chỉnh sửa');
         const items = data.data.items || [];
         const vcEdit = data.data.vat_chua_edit || {};
+        if (vcEdit.multi_locked) throw new Error(vcEdit.lock_reason);
         const vcLines = data.data.vat_chua_lines || [];
         title.textContent = `Chỉnh sửa ${ticket.ma_hoa_don || 'hóa đơn'}`;
         const canEditVatChua = vatChuaList.length > 0 || vcLines.length > 0;
@@ -1254,7 +1277,9 @@
         window.KVVatChuaPayment.hydrate('editInvoiceVatChuaId', vcEdit);
         bindInvoiceEditNumberInputs(body);
         calculateInvoiceEditTotals();
+        if (saveButton) saveButton.disabled = false;
       } catch (error) {
+        if (request !== invoiceEditOpenRequest) return;
         body.innerHTML = `<span style="color:#d92d20">${escapeHtml(error.message || 'Không tải được hóa đơn')}</span>`;
       }
     }

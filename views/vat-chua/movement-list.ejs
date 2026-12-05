@@ -22,7 +22,9 @@
         <input type="search" form="vcmFilter" name="keyword" class="kv-form-control kv-form-control--normal" placeholder="Theo mã phiếu, vật chứa, đối tượng" aria-label="Tìm kiếm phiếu" value="<%= filter.keyword %>">
       </div>
       <div class="kv-list-actions">
-        <% if (config.direction) { %>
+        <% if (config.linkedOnly) { %>
+          <a class="btn btn-light kv-button-text" href="<%= config.direction === 'supplier' ? '/nhap-hang' : '/don-hang' %>">Xem <%= config.direction === 'supplier' ? 'nhập hàng' : 'đơn hàng' %></a>
+        <% } else if (config.direction) { %>
           <button type="button" class="btn btn-primary kv-button-text" data-vc-independent-return data-direction="<%= config.direction %>" <%= readOnly ? 'disabled' : '' %>>+ <%= config.create %></button>
         <% } else { %>
           <button type="button" class="btn btn-primary kv-button-text" data-vcm-open <%= readOnly ? 'disabled' : '' %>>+ <%= config.create %></button>
@@ -53,29 +55,29 @@
       </aside>
       <section class="xvc-content kv-list-content">
         <% if (warning || readOnly) { %><div class="xvc-warning" role="status"><%= warning || 'Đang tra cứu lịch sử cửa hàng (chỉ đọc).' %></div><% } %>
-        <% if (!config.direction) { %><p class="vcm-note kv-body-text">Danh sách chứng từ <%= type === 'kiem-kho' ? 'điều chỉnh tồn sau kiểm kho' : 'xuất hủy' %> đã ghi nhận. Mỗi dòng vật chứa tạo một chứng từ riêng theo nghiệp vụ hiện có<%= type === 'kiem-kho' ? '; kiểm kho không chênh lệch không phát sinh chứng từ' : '' %>.</p><% } %>
+        <% if (config.linkedOnly) { %><p class="vcm-note kv-body-text">Danh sách chứng từ phát sinh kèm <%= config.direction === 'supplier' ? 'phiếu nhập hàng' : 'đơn hàng, hóa đơn hoặc trả hàng bán' %>. Chỉ tra cứu, không sửa hoặc tạo lại chứng từ tại đây.</p><% } else if (!config.direction) { %><p class="vcm-note kv-body-text">Danh sách chứng từ <%= type === 'kiem-kho' ? 'điều chỉnh tồn sau kiểm kho' : 'xuất hủy' %> đã ghi nhận. Mỗi dòng vật chứa tạo một chứng từ riêng theo nghiệp vụ hiện có<%= type === 'kiem-kho' ? '; kiểm kho không chênh lệch không phát sinh chứng từ' : '' %>.</p><% } %>
         <p data-vcm-feedback role="status" class="vcm-feedback" hidden></p>
         <div class="xvc-table-box">
           <div class="xvc-table-scroll kv-list-table-scroll">
             <table class="xvc-table kv-table-text kv-table-text--standard">
-              <thead><tr><th>Mã phiếu</th><th>Thời gian</th><th><%= config.direction ? (config.direction === 'supplier' ? 'Nhà cung cấp' : 'Khách hàng') : 'Loại biến động' %></th><th>Vật chứa</th><th class="number">Số lượng</th><th class="number">Giá trị ghi sổ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>Mã phiếu</th><th>Thời gian</th><th><%= config.direction ? (config.direction === 'supplier' ? 'Nhà cung cấp' : 'Khách hàng') : 'Loại biến động' %></th><th>Vật chứa</th><th class="number">Số lượng</th><th class="number"><%= config.linkedOnly ? 'Giá trị giao dịch' : 'Giá trị ghi sổ' %></th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 <% if (!rows.length) { %><tr><td colspan="8" class="xvc-empty">Không có chứng từ phù hợp.</td></tr><% } %>
                 <% rows.forEach(function(doc, i) { const code = doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua; const label = config.direction ? (doc.doi_tuong_ten || '—') : (type === 'xuat-huy' ? 'Xuất hủy' : doc.listKind === 'nhap' ? 'Điều chỉnh tăng' : 'Điều chỉnh giảm'); %>
-                  <tr><td><button type="button" class="xvc-code" data-vcm-detail="vcmDetail<%= i %>" aria-expanded="false"><%= code %></button></td><td><%= formatDate(doc.listDate) %></td><td><%= label %></td>
+                  <tr><td><button type="button" class="xvc-code" data-vcm-detail="vcmDetail<%= i %>" aria-expanded="false"><%= code %></button><% if (config.linkedOnly && doc.source_code) { %><small class="xvc-secondary"><%= doc.source_code %></small><% } %></td><td><%= formatDate(doc.listDate) %></td><td><%= label %></td>
                     <td><%= (doc.items || []).map(x => x.ten_vat_chua || x.ma_vat_chua || '—').join(', ') %></td>
                     <td class="number"><%= type === 'kiem-kho' ? (doc.listKind === 'nhap' ? '+' : '−') : '' %><%= formatNumber(doc.tong_so_luong) %></td>
-                    <td class="number"><%= formatNumber(doc.tong_tien) %></td>
+                    <td class="number"><%= config.linkedOnly ? formatNumber((doc.items || []).reduce((sum, item) => sum + Number(item.thanh_tien_giao_dich ?? (Number(item.so_luong || 0) * Number(item.don_gia_giao_dich || 0))), 0)) : formatNumber(doc.tong_tien) %></td>
                     <td><span class="xvc-status <%= doc.trang_thai === 'cancelled' ? 'is-cancelled' : 'is-active' %>"><%= doc.trang_thai === 'cancelled' ? 'Đã hủy' : 'Hoàn thành' %></span></td>
                     <td><button type="button" class="xvc-action-link" data-vcm-detail="vcmDetail<%= i %>" aria-expanded="false">Chi tiết</button></td></tr>
                   <tr id="vcmDetail<%= i %>" hidden class="vcm-detail"><td colspan="8">
                     <div class="vcm-detail-inner"><h3 class="kv-section-title">Chi tiết <%= code %></h3><p>Ghi chú: <%= doc.ghi_chu || '—' %></p>
                       <% if (doc.source_code) { %><p>Chứng từ nguồn: <%= doc.source_code %></p><% } %>
                       <% if (doc.ly_do_huy) { %><p>Lý do hủy: <%= doc.ly_do_huy %></p><% } %>
-                      <div class="kv-list-table-scroll"><table class="admin-table kv-table-text vcm-lines"><thead><tr><th>Mã vật chứa</th><th>Tên vật chứa</th><th class="number">Số lượng</th><th class="number">Giá vốn</th><th class="number">Thành tiền ghi sổ</th></tr></thead><tbody>
-                        <% (doc.items || []).forEach(function(item) { %><tr><td><%= item.ma_vat_chua || '—' %></td><td><%= item.ten_vat_chua || '—' %></td><td class="number"><%= formatNumber(item.so_luong) %></td><td class="number"><%= formatNumber(item.gia_von) %></td><td class="number"><%= formatNumber(item.thanh_tien) %></td></tr><% }) %>
+                      <div class="kv-list-table-scroll"><table class="admin-table kv-table-text vcm-lines"><thead><tr><th>Mã vật chứa</th><th>Tên vật chứa</th><th class="number">Số lượng</th><th class="number"><%= config.linkedOnly ? 'Đơn giá giao dịch' : 'Giá vốn' %></th><th class="number"><%= config.linkedOnly ? 'Thành tiền giao dịch' : 'Thành tiền ghi sổ' %></th></tr></thead><tbody>
+                        <% (doc.items || []).forEach(function(item) { %><tr><td><%= item.ma_vat_chua || '—' %></td><td><%= item.ten_vat_chua || '—' %></td><td class="number"><%= formatNumber(item.so_luong) %></td><td class="number"><%= formatNumber(config.linkedOnly ? item.don_gia_giao_dich : item.gia_von) %></td><td class="number"><%= formatNumber(config.linkedOnly ? (item.thanh_tien_giao_dich ?? (Number(item.so_luong || 0) * Number(item.don_gia_giao_dich || 0))) : item.thanh_tien) %></td></tr><% }) %>
                       </tbody></table></div>
-                      <% if (config.direction) { %><% if (doc.source_type === 'independent_return') { %><p>Ghi nhận thu/chi: <%= doc.ghi_nhan_thu_chi ? 'Có' : 'Không' %></p><% } else { %><p>Phiếu trả thủ công theo chứng từ cũ. Xem thông tin thanh toán tại chứng từ nguồn.</p><% if (doc.source_id) { %><a href="/vat-chua?<%= config.direction === 'supplier' ? 'nhap' : 'xuat' %>_vat_chua=<%= doc.source_id %>">Xem chứng từ nguồn</a><% } %><% } %>
+                      <% if (config.direction && !config.linkedOnly) { %><% if (doc.source_type === 'independent_return') { %><p>Ghi nhận thu/chi: <%= doc.ghi_nhan_thu_chi ? 'Có' : 'Không' %></p><% } else { %><p>Phiếu trả thủ công theo chứng từ cũ. Xem thông tin thanh toán tại chứng từ nguồn.</p><% if (doc.source_id) { %><a href="/vat-chua?<%= config.direction === 'supplier' ? 'nhap' : 'xuat' %>_vat_chua=<%= doc.source_id %>">Xem chứng từ nguồn</a><% } %><% } %>
                         <% if ((doc.return_allocations || []).length) { %><h4 class="kv-form-label">Phân bổ chứng từ nguồn</h4><ul><% doc.return_allocations.forEach(function(a) { %><li><%= a.source_code || 'Chứng từ vật chứa' %> — <%= formatNumber(a.so_luong) %> <a href="/vat-chua?<%= config.direction === 'supplier' ? 'nhap' : 'xuat' %>_vat_chua=<%= a.movement_id %>">Xem nguồn</a></li><% }) %></ul><% } %>
                         <% if (!readOnly && doc.source_type === 'independent_return' && doc.trang_thai === 'active' && doc.doi_tuong_id) { %><button type="button" class="btn btn-light kv-button-text" data-cancel-independent-return="<%= doc._id %>" data-direction="<%= config.direction %>" data-party-id="<%= doc.doi_tuong_id %>">Hủy phiếu</button><% } %>
                       <% } %>
@@ -90,7 +92,7 @@
         </div>
       </section>
     </div>
-    <% if (!config.direction && !readOnly) { %>
+    <% if (!config.linkedOnly && !config.direction && !readOnly) { %>
       <div class="xvc-overlay" id="vcmCreateDialog" role="dialog" aria-modal="true" aria-labelledby="vcmCreateTitle" hidden>
         <div class="xvc-dialog vcm-create-dialog">
           <div class="xvc-dialog-header"><h2 id="vcmCreateTitle" class="kv-modal-title"><%= config.title %></h2><button type="button" class="xvc-close" data-vcm-close aria-label="Đóng">×</button></div>

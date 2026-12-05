@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
-const { PhieuNhap, PhieuNhapTongHop, PhieuTraHangNhap, PhieuTraHangTongHop, CTPhieuTraHangNhap, PhieuThuChi, Counter } = require('../models/kiot.model');
+const { runReturnTransaction, phase } = require('./purchaseReturnTransaction.service');
+const { PhieuNhap, PhieuNhapTongHop, PhieuTraHangNhap, PhieuTraHangTongHop, CTPhieuTraHangNhap, PhieuThuChi, Counter, XuatVatChua } = require('../models/kiot.model');
 const { acquirePurchaseGroupMutationLock } = require('./purchaseGroup.service');
 const { loadPurchaseSourceBalances } = require('./purchaseGroupQuery.service');
 const { buildReceiptPaymentInfo } = require('./paymentCashBook.service');
@@ -23,18 +24,19 @@ async function transaction(storeId, userId, operation) {
   const session = await mongoose.startSession();
   try {
     let result;
-    await session.withTransaction(async () => {
-      await acquirePurchaseGroupMutationLock(storeId, session);
+    await runReturnTransaction(session, async () => {
+      await phase(session, 'group_lock', () => acquirePurchaseGroupMutationLock(storeId, session));
       result = await operation(session);
-    });
+    }, 'group');
     return result;
   } finally { await session.endSession(); }
 }
 async function nextGroupCode(session) {
   const last = await PhieuTraHangTongHop.findOne({ ma_phieu_tra_tong_hop: /^THG\d+$/ }).sort({ ma_phieu_tra_tong_hop: -1 }).session(session).lean();
   const maximum = Number(String(last && last.ma_phieu_tra_tong_hop || '').replace(/^THG/, '')) || 0;
-  await Counter.updateOne({ _id: 'phieu_tra_hang_nhap_tong_hop' }, { $max: { seq: maximum } }, { upsert: true, session });
-  const counter = await Counter.findOneAndUpdate({ _id: 'phieu_tra_hang_nhap_tong_hop' }, { $inc: { seq: 1 } }, { upsert: true, new: true, session }).lean();
+  const counter = await Counter.findOneAndUpdate({ _id: 'phieu_tra_hang_nhap_tong_hop' },
+    [{ $set: { seq: { $add: [{ $max: [{ $ifNull: ['$seq', 0] }, maximum] }, 1] } } }],
+    { upsert: true, returnDocument: 'after', updatePipeline: true, session }).lean();
   return 'THG' + String(counter.seq).padStart(6, '0');
 }
 async function purchaseContext(groupId, storeId, session, allowHistorical = false) {
@@ -63,11 +65,11 @@ function resultOf(group, children, receipt) {
     redirect: '/tra-hang-nhap?q=' + encodeURIComponent(group.ma_phieu_tra_tong_hop),
     tong_tien_tra: children.reduce((sum, child) => sum + Number(child.tong_tien_tra || 0), 0) };
 }
-async function createRefundReceipt(group, allocations, paymentBody, userId, session) {
+async function createRefundReceipt(group, allocations, paymentBody, userId, session, preparedPayment) {
   const amount = allocations.reduce((sum, row) => sum + Number(row.so_tien || 0), 0);
   if (!amount) return null;
   const payload = Object.assign({}, paymentBody, { loai_phieu: 'thu', gia_tri: amount, payment_v2: paymentBody.payment_v2 !== false });
-  const paymentInfo = await buildReceiptPaymentInfo(payload, { cuaHangId: group.cua_hang_id, session });
+  const paymentInfo = preparedPayment || await buildReceiptPaymentInfo(payload, { cuaHangId: group.cua_hang_id, session });
   if (Number(paymentInfo.gia_tri) !== amount) throw fail('Tổng phân bổ hoàn tiền phải bằng tiền mặt và chuyển khoản thực nhận.');
   if (Number(paymentInfo.chi_tiet_thanh_toan && paymentInfo.chi_tiet_thanh_toan.tien_tra_khach || 0) > 0) {
     throw fail('Tiền trả khách không áp dụng cho thanh toán nhà cung cấp.');
@@ -126,10 +128,10 @@ function sameRefundRequest(receipt, data) {
     && ['so_quy_tien_mat_id', 'so_quy_chuyen_khoan_id'].every(key => !input[key] || ref(input[key]) === ref(actual[key]));
 }
 async function applyChildEffects(child, rows, source, operations, userId, session) {
-  await operations.completeInventory(child, rows, userId, { session });
+  await phase(session, 'inventory', () => operations.completeInventory(child, rows, userId, { session }));
   const offset = Number(child.gia_tri_can_tru_cong_no || 0);
   if (offset > 0) {
-    await operations.applySupplierDebt(child, { session, debtAmount: offset });
+    await phase(session, 'supplier_debt', () => operations.applySupplierDebt(child, { session, debtAmount: offset }));
     const current = source.payment_current || {};
     // Legacy return reductions are still projected separately by supplier
     // reports. Persist only explicit THG offsets in the source header cache.
@@ -147,8 +149,13 @@ async function createPurchaseGroupReturn({ groupId, storeId, userId, data = {} }
   if (!Array.isArray(entries) || !entries.length) throw fail('Vui lòng chọn hàng trả từ ít nhất một phiếu nguồn.');
   const ids = entries.map(row => ref(row.phieu_nhap_id));
   if (ids.some(id => !valid(id)) || new Set(ids).size !== ids.length) throw fail('Phiếu nguồn không hợp lệ hoặc bị trùng.');
-  // A shared container row belongs to one actual THN, never to its THG header.
-  if (data.vat_chua_id && entries.some(entry => entry.vat_chua_id)) throw fail('Chỉ chọn vật chứa chung hoặc vật chứa theo phiếu nguồn.');
+  // New requests carry a single container configuration at THG level.
+  const hasContainerInput = value => Boolean(value.vat_chua_id) || Object.prototype.hasOwnProperty.call(value, 'vat_chua_items');
+  if (entries.some(hasContainerInput)) throw fail('Vật chứa phải nhập chung theo GPN. Vui lòng tải lại biểu mẫu.');
+  const groupContainerConfig = hasContainerInput(data) ? require('./purchaseContainers.service').parsePurchaseContainers(data, {allowInternalBook:true}).config : undefined;
+  if (groupContainerConfig && !Array.isArray(groupContainerConfig.vat_chua_items)) throw fail('Vui lòng tải lại biểu mẫu vật chứa tổng hợp.');
+  if (groupContainerConfig) await XuatVatChua.init();
+  if (data.submitMode === 'completed' && [data, ...entries].some(row => row.vat_chua_che_do_ghi_so === 'noi_bo')) await require('./giaoDichSoQuyNoiBo.service').ensureReady();
   const requestKey = String(data.request_key || '').trim();
   if (!requestKey || requestKey.length > 120) throw fail('Mã yêu cầu không hợp lệ. Vui lòng tải lại biểu mẫu trả hàng.');
   return transaction(storeId, userId, async session => {
@@ -169,31 +176,29 @@ async function createPurchaseGroupReturn({ groupId, storeId, userId, data = {} }
     for (const entry of entries) {
       const source = sources.find(row => ref(row._id) === ref(entry.phieu_nhap_id));
       assertSource(source, group);
-      const rows = await ops.validateReturnItems({ items: ops.parseItems(entry.items_json || entry.items), storeId, khoId: ref(group.kho_id),
-        phieuNhapId: ref(source._id), purchaseGroupId: ref(group._id), session });
+      const rows = await phase(session, 'validate_items', () => ops.validateReturnItems({ items: ops.parseItems(entry.items_json || entry.items), storeId, khoId: ref(group.kho_id),
+        phieuNhapId: ref(source._id), purchaseGroupId: ref(group._id), session }));
       const discountType = entry.kieu_giam_gia === 'percent' ? 'percent' : 'vnd';
       const totals = ops.computeTotals(rows, nonnegative(entry.giam_gia, 'Giảm giá'), discountType);
       const offset = nonnegative(entry.gia_tri_can_tru_cong_no, 'Cấn trừ công nợ');
       const refund = nonnegative(entry.ncc_da_tra, 'NCC hoàn tiền');
-      const containerInput = entry.vat_chua_id ? entry : (entry === entries[0] && data.vat_chua_id ? data : null);
-      let vatChuaConfig;
-      if (containerInput) {
-        const container = ops.parseVatChuaImportInput(containerInput);
-        ops.assertVatChuaImportInput(container);
-        vatChuaConfig = ops.vatChuaConfigFromParsed(container);
-      }
       const debt = Number(source.payment_current ? source.payment_current.debt : source.con_no_ncc) || 0;
       if (offset > debt || offset + refund > totals.tong_tien_tra) throw fail('Cấn trừ không được vượt nợ PN; cấn trừ và tiền hoàn không được vượt giá trị trả.');
-      planned.push({ source, rows, totals, offset, refund, discountType, vatChuaConfig });
+      planned.push({ source, rows, totals, offset, refund, discountType });
     }
-    if (ops.assertCombinedReturnInventory) await ops.assertCombinedReturnInventory(planned.flatMap(row => row.rows), { khoId: ref(group.kho_id), session });
+    if (ops.assertCombinedReturnInventory) await phase(session, 'inventory_check', () => ops.assertCombinedReturnInventory(planned.flatMap(row => row.rows), { khoId: ref(group.kho_id), session }));
+    if (mode === 'completed') await phase(session, 'container_check', () => ops.assertReturnContainerAvailability(storeId, [groupContainerConfig], session));
     const refundTotal = planned.reduce((sum, row) => sum + row.refund, 0);
     const payment = ops.normalizePaymentDetail(data, refundTotal);
     if (payment.amount !== refundTotal) throw fail('Tổng phân bổ hoàn tiền phải bằng tiền mặt và chuyển khoản thực nhận.');
+    const preparedPayment = mode === 'completed' && refundTotal > 0
+      ? await buildReceiptPaymentInfo(Object.assign({}, data, { loai_phieu: 'thu', gia_tri: refundTotal, payment_v2: data.payment_v2 !== false }), { cuaHangId: group.cua_hang_id, session })
+      : null;
+    if (preparedPayment && (Number(preparedPayment.gia_tri) !== refundTotal || Number(preparedPayment.chi_tiet_thanh_toan?.tien_tra_khach || 0) > 0)) throw fail('Tiền hoàn không khớp chi tiết thanh toán.');
     const groupRows = await PhieuTraHangTongHop.create([{
-      ma_phieu_tra_tong_hop: await nextGroupCode(session), request_key: requestKey || undefined,
+      ma_phieu_tra_tong_hop: await phase(session, 'return_code', () => nextGroupCode(session)), request_key: requestKey || undefined,
       phieu_nhap_tong_hop_id: group._id, cua_hang_id: ref(storeId), kho_id: group.kho_id, nha_cung_cap_id: group.nha_cung_cap_id,
-      ngay_tra: dateOf(data.ngay_tra), nguoi_tao_id: ref(userId), ghi_chu: String(data.ghi_chu || '').trim(), trang_thai: 'active'
+      ngay_tra: dateOf(data.ngay_tra), nguoi_tao_id: ref(userId), ghi_chu: String(data.ghi_chu || '').trim(), vat_chua_config: groupContainerConfig, trang_thai: 'active'
     }], { session });
     const returnGroup = groupRows[0];
     const children = [], allocations = [], remainingCash = { value: Number(payment.detail.tien_mat || 0) };
@@ -203,7 +208,7 @@ async function createPurchaseGroupReturn({ groupId, storeId, userId, data = {} }
       const childRows = await PhieuTraHangNhap.create([{
         cua_hang_id: ref(storeId), kho_id: group.kho_id, nha_cung_cap_id: group.nha_cung_cap_id,
         phieu_nhap_id: plan.source._id, phieu_tra_tong_hop_id: returnGroup._id,
-        ma_phieu_tra_nhap: await ops.makeReturnCode(session), ngay_tra: returnGroup.ngay_tra,
+        ma_phieu_tra_nhap: await phase(session, 'return_code', () => ops.makeReturnCode(session)), ngay_tra: returnGroup.ngay_tra,
         tong_tien_hang: plan.totals.tong_tien_hang, tong_tien_tra: plan.totals.tong_tien_tra,
         giam_gia: plan.totals.giam_gia, kieu_giam_gia: plan.discountType,
         gia_tri_can_tru_cong_no: plan.offset, tinh_vao_cong_no: plan.offset > 0,
@@ -213,18 +218,16 @@ async function createPurchaseGroupReturn({ groupId, storeId, userId, data = {} }
         chi_tiet_hoan_du_kien: mode === 'draft' ? plannedDetail : undefined,
         so_quy_id: !payment.isV2 && valid(data.so_quy_id) ? ref(data.so_quy_id) : undefined,
         chi_tiet_thanh_toan: mode === 'completed' ? plannedDetail : { tien_mat: 0, chuyen_khoan: 0, tien_tra_khach: 0 },
-        vat_chua_config: plan.vatChuaConfig,
         trang_thai: mode, ghi_chu: returnGroup.ghi_chu, nguoi_tao_id: ref(userId), nguoi_tra_id: ref(userId)
       }], { session });
       const child = childRows[0];
-      const persistedRows = await ops.persistDetails(child._id, plan.rows, { session });
+      const persistedRows = await phase(session, 'persist_details', () => ops.persistDetails(child._id, plan.rows, { session, isNew: true }));
       if (mode === 'completed') await applyChildEffects(child, persistedRows, plan.source, ops, userId, session);
-      if (mode === 'completed' && child.vat_chua_config) await ops.exportVatChuaWithPurchaseReturn(child,
-        Object.assign({}, child.vat_chua_config, { nguoi_tao_id: ref(userId) }), session);
       if (plan.refund > 0) allocations.push(refundAllocation(child, plan.source, plan.refund, child.ncc_can_tra));
       children.push(child);
     }
-    const receipt = mode === 'completed' ? await createRefundReceipt(returnGroup, allocations, data, userId, session) : null;
+    if (mode === 'completed' && groupContainerConfig) await phase(session, 'container_write', () => require('./purchaseGroupContainers.service').createForReturnGroup(returnGroup,userId,session));
+    const receipt = mode === 'completed' ? await phase(session, 'refund_receipt', () => createRefundReceipt(returnGroup, allocations, data, userId, session, preparedPayment)) : null;
     if (receipt) {
       const actualPayment = { detail: receipt.chi_tiet_thanh_toan || {} };
       const actualCash = { value: Number(actualPayment.detail.tien_mat || 0) };
@@ -245,6 +248,9 @@ async function createPurchaseGroupReturn({ groupId, storeId, userId, data = {} }
 async function completePurchaseGroupReturn({ returnGroupId, storeId, userId, data = {} } = {}, { operations } = {}) {
   const ops = requireOperations(operations);
   if (!valid(returnGroupId)) throw fail('Phiếu trả tổng hợp không hợp lệ.');
+  // Initialize indexes outside the transaction, including for saved drafts.
+  const draftHeader = await PhieuTraHangTongHop.findOne({_id:ref(returnGroupId),cua_hang_id:ref(storeId)}).select('vat_chua_config').lean();
+  if (draftHeader?.vat_chua_config) {await XuatVatChua.init();if(draftHeader.vat_chua_config.vat_chua_che_do_ghi_so==='noi_bo') await require('./giaoDichSoQuyNoiBo.service').ensureReady();}
   return transaction(storeId, userId, async session => {
     const group = await PhieuTraHangTongHop.findOne({ _id: ref(returnGroupId), cua_hang_id: ref(storeId), trang_thai: 'active' }).session(session).lean();
     if (!group) throw fail('Không tìm thấy phiếu trả tổng hợp còn hiệu lực.', 404);
@@ -261,14 +267,17 @@ async function completePurchaseGroupReturn({ returnGroupId, storeId, userId, dat
       const debt = Number(source.payment_current ? source.payment_current.debt : source.con_no_ncc) || 0;
       if (Number(child.gia_tri_can_tru_cong_no || 0) > debt) throw fail('Công nợ PN đã thay đổi, không đủ để cấn trừ phiếu trả tạm.');
       const savedRows = await CTPhieuTraHangNhap.find({ phieu_tra_nhap_id: child._id }).session(session).lean();
-      const rows = await ops.validateReturnItems({ items: savedRows, storeId, khoId: ref(group.kho_id), phieuNhapId: ref(source._id),
-        returnId: child._id, purchaseGroupId: ref(purchaseGroup._id), session });
+      const rows = await phase(session, 'validate_items', () => ops.validateReturnItems({ items: savedRows, storeId, khoId: ref(group.kho_id), phieuNhapId: ref(source._id),
+        returnId: child._id, purchaseGroupId: ref(purchaseGroup._id), session }));
       const refund = plannedRefund(child);
       if (refund > Number(child.ncc_can_tra || 0)) throw fail('Tiền hoàn dự kiến vượt số NCC cần trả của phiếu tạm.');
       plans.push({ child, source, rows, refund });
       if (refund > 0) allocations.push(refundAllocation(child, source, refund, child.ncc_can_tra));
     }
-    if (ops.assertCombinedReturnInventory) await ops.assertCombinedReturnInventory(plans.flatMap(row => row.rows), { khoId: ref(group.kho_id), session });
+    if (ops.assertCombinedReturnInventory) await phase(session, 'inventory_check', () => ops.assertCombinedReturnInventory(plans.flatMap(row => row.rows), { khoId: ref(group.kho_id), session }));
+    if (group.vat_chua_config && purchaseGroup.trang_thai !== 'active') throw fail('GPN đã tách, không thể hoàn thành phiếu trả vật chứa chung.');
+    if (group.vat_chua_config && plans.some(row=>row.child.vat_chua_config)) throw fail('Phiếu tạm có cả vật chứa chung và vật chứa theo nguồn; cần đối chiếu.');
+    await phase(session, 'container_check', () => ops.assertReturnContainerAvailability(storeId, [group.vat_chua_config,...plans.map(row => row.child.vat_chua_config)], session));
     const savedPayment = { tien_mat: 0, chuyen_khoan: 0, tien_tra_khach: 0 };
     children.forEach(child => {
       const detail = child.chi_tiet_hoan_du_kien || child.chi_tiet_thanh_toan || {};
@@ -282,7 +291,7 @@ async function completePurchaseGroupReturn({ returnGroupId, storeId, userId, dat
     if (payment.amount !== refundTotal) throw fail('Tổng phân bổ hoàn tiền phải bằng tiền mặt và chuyển khoản thực nhận.');
     // One shared receipt is written in the same transaction as the inventory,
     // debt and child balances; a failed cash book check leaves the draft intact.
-    const receipt = await createRefundReceipt(group, allocations, paymentBody, userId, session);
+    const receipt = await phase(session, 'refund_receipt', () => createRefundReceipt(group, allocations, paymentBody, userId, session));
     const actualPayment = receipt ? { detail: receipt.chi_tiet_thanh_toan || {} } : payment;
     const remainingCash = { value: Number(actualPayment.detail.tien_mat || 0) };
     for (const plan of plans) {
@@ -294,9 +303,10 @@ async function completePurchaseGroupReturn({ returnGroupId, storeId, userId, dat
       plan.child.chi_tiet_hoan_du_kien = undefined;
       plan.child.trang_thai = 'completed'; plan.child.nguoi_tra_id = ref(userId);
       await plan.child.save({ session });
-      if (plan.child.vat_chua_config) await ops.exportVatChuaWithPurchaseReturn(plan.child,
-        Object.assign({}, plan.child.vat_chua_config, { nguoi_tao_id: ref(userId) }), session);
+      if (plan.child.vat_chua_config) await phase(session, 'container_write', () => ops.exportVatChuaWithPurchaseReturn(plan.child,
+        Object.assign({}, plan.child.vat_chua_config, { nguoi_tao_id: ref(userId) }), session));
     }
+    if(group.vat_chua_config) await phase(session,'container_write',()=>require('./purchaseGroupContainers.service').createForReturnGroup(group,userId,session));
     return resultOf(group, children, receipt);
   });
 }

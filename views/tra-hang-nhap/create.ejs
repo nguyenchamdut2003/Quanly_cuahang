@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/stylesheets/global-loading.css">
   <style>
     body.admin-body{overflow:hidden;background:#f3f6f9}
-    .create-page{height:calc(100vh - 60px);width:min(100%,1992px);margin:0 auto;background:#f3f6f9;display:grid;grid-template-columns:minmax(0,1450px) 360px}
+    .create-page{height:calc(100vh - 60px);width:min(100%,1992px);margin:0 auto;background:#f3f6f9;display:grid;grid-template-columns:minmax(0,1fr) 400px}
     .left{min-width:0;display:flex;flex-direction:column}
     .topline{height:52px;display:flex;align-items:center;gap:12px;position:relative}
     .back{width:28px;text-align:center;font-size:24px;color:#111827;text-decoration:none;line-height:1}
@@ -48,7 +48,7 @@
     .lot-select{display:block;width:260px;max-width:100%;height:25px;margin-top:5px;border:1px solid #cfd8e3;border-radius:5px;font-size:12px;color:#475467}
     .empty{height:calc(100vh - 210px);display:flex;align-items:center;justify-content:center;flex-direction:column;color:#111827}
     .empty small{color:#0070f4;margin-top:12px}
-    .right{min-height:0;background:#fff;border-left:1px solid #dbe4ee;display:flex;flex-direction:column;overflow:hidden}
+    .right{min-height:0;min-width:0;background:#fff;border-left:1px solid #dbe4ee;display:flex;flex-direction:column;overflow:hidden}
     .right-scroll{flex:1;min-height:0;overflow-y:auto;padding:16px 14px 10px;display:flex;flex-direction:column;gap:12px}
     .mini-tools{display:flex;justify-content:flex-start;gap:6px}
     .tool{width:29px;height:29px;border:1px solid #cfd8e3;background:#fff;border-radius:5px}
@@ -60,9 +60,33 @@
     .discount-combo .control{min-width:0}
     .discount-type{width:68px;min-width:68px;height:31px;border:1px solid #cfd8e3;border-radius:6px;padding:0 6px;font-size:13px;background:#fff}
     .btn-pay-all{height:31px;border:1px solid #0070f4;background:#fff;color:#0070f4;border-radius:7px;padding:0 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
-    .vat-chua-combo{display:flex;gap:6px;justify-content:flex-end;align-items:center;width:100%}
-    .vat-chua-combo .control{min-width:0}
-    .vat-chua-qty{width:72px;text-align:right;flex:0 0 72px}
+    #vatChuaRow{display:grid;gap:10px;min-width:0;margin-inline:0}
+    /* Cột thông tin rộng hơn; ưu tiên tên vật chứa và đơn giá, SL gọn.
+       Giữ bảng trong khung kể cả khi thêm nhiều dòng. */
+    #vatChuaRow .pc-editor-compact{grid-template-columns:minmax(0,1fr)}
+    #vatChuaRow .pc-table-scroll{min-width:0;max-width:100%;position:relative}
+    #vatChuaRow .pc-table{width:calc(100% - 2px);min-width:0;table-layout:fixed}
+    #vatChuaRow .pc-col-type{width:42%}
+    #vatChuaRow .pc-col-qty{width:20%}
+    #vatChuaRow .pc-col-price{width:auto}
+    #vatChuaRow .pc-col-action{width:32px}
+    #vatChuaRow .pc-table .pc-action{padding-inline:2px}
+    #vatChuaRow .pc-table .pc-remove{width:26px;max-width:100%}
+    #vatChuaRow .pc-table th:nth-child(-n+3),#vatChuaRow .pc-table .pc-row>td:nth-child(-n+3){padding-inline:3px}
+    #vatChuaRow .pc-table .pc-row>td{vertical-align:top;border-bottom:0;padding-bottom:0}
+    #vatChuaRow .pc-table .pc-row select,#vatChuaRow .pc-table .pc-row input:not([type=hidden]){display:block;width:100%;height:32px;min-height:32px;min-width:0;box-sizing:border-box}
+    #vatChuaRow .pc-table .pc-row .pc-remove{height:32px}
+    #vatChuaRow .pc-table .return-vc-stock-row>td{padding:7px 3px 9px;vertical-align:top}
+    #vatChuaRow .return-vc-stock-row[hidden]{display:none!important}
+    .return-vc-source-title{font-size:13px;color:#0070f4;margin:0 0 6px;font-weight:700}
+    .return-vc-help{font-size:12px;color:#667085;margin:0}
+    #vatChuaRow .return-vc-stock{display:block;font-size:11px;line-height:1.35;margin:0;color:#475467;overflow-wrap:anywhere}
+    #vatChuaRow .return-vc-stock[hidden]{display:none!important}
+    #vatChuaRow .return-vc-reference{display:block;font-size:11px;line-height:1.35;color:#475467;margin-top:3px;overflow-wrap:anywhere}
+    #vatChuaRow .return-vc-reference[hidden]{display:none!important}
+    #vatChuaRow .return-vc-reference.is-warning{color:#946200;font-weight:600}
+    #vatChuaRow .return-vc-stock.is-short{color:#b42318;font-weight:600}
+    #vatChuaRow .pc-row [data-qty].return-vc-invalid{border-color:#d92d20!important;box-shadow:0 0 0 1px #fda29b}
     .supplier-link{height:31px;border:1px solid #cfd8e3;border-radius:6px;background:#f8fafc;padding:0 9px;display:flex;align-items:center;color:#0070f4;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .supplier-link.is-empty{color:#667085;font-weight:400;pointer-events:none}
     .readonly{height:31px;display:flex;align-items:center;justify-content:flex-end;color:#111827}
@@ -75,10 +99,10 @@
     .footer-actions{flex:0 0 auto;padding:12px 14px;background:#fff;border-top:1px solid #e5e9ee;box-shadow:0 -8px 18px rgba(15,23,42,.06)}
     .danger{color:#dc2626;border:0;background:transparent;cursor:pointer}
     .error{display:none;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:6px;padding:8px;font-size:13px}
-    @media(max-width:1100px){.create-page{width:100%;grid-template-columns:minmax(0,1fr) 330px}.search{width:330px}.product-pop{left:120px;width:420px}}
+    @media(max-width:1100px){.create-page{width:100%;grid-template-columns:minmax(0,1fr) 370px}.search{width:330px}.product-pop{left:120px;width:420px}}
   </style>
-  <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
-  <script src="/javascripts/vat-chua-linked-payment.js"></script>
+  <link rel="stylesheet" href="/stylesheets/purchase-containers.css">
+  <script src="/javascripts/purchase-containers.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
   <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
 </head>
@@ -193,18 +217,16 @@
           <button type="button" class="btn-pay-all" id="payTransferAllBtn">Tất cả</button>
         </div>
       </div>
-      <div class="field" id="vatChuaRow" data-vat-chua-payment data-vc-id="vatChuaId" data-vc-qty="vatChuaQty" data-vc-direction="thu">
-        <label>Vật chứa</label>
-        <div class="vat-chua-combo">
-          <select id="vatChuaId" class="control" name="vat_chua_id" title="Chọn vật chứa">
-            <option value="">— Chọn —</option>
+      <div id="vatChuaRow"></div>
+      <template id="returnVatChuaTemplate">
+        <div class="purchase-container-editor pc-editor-compact">
+          <select data-vc-options hidden>
             <% (vatChuaList || []).forEach(function(vc) { %>
-              <option value="<%= vc._id %>" data-vc-average-cost="<%= Number(vc.gia_von_binh_quan) || 0 %>"><%= vc.ten_vat_chua || '---' %></option>
+              <option value="<%= vc._id %>" data-vc-average-cost="<%= Number(vc.gia_von_binh_quan) || 0 %>" data-vc-stock="<%= Math.max(0, Number(vc.so_luong_ton || 0)) %>"><%= vc.ten_vat_chua || '---' %></option>
             <% }) %>
           </select>
-          <input id="vatChuaQty" class="control vat-chua-qty" name="vat_chua_so_luong" value="" inputmode="numeric" placeholder="SL" title="Số lượng vật chứa">
         </div>
-      </div>
+      </template>
       <textarea id="ghiChu" class="note" placeholder="Ghi chú"></textarea>
       </div>
       <div class="page-actions page-actions--grid2 footer-actions">
@@ -230,6 +252,144 @@
     let loadingPurchaseDetail = false;
     const defaultReturnCode = <%- JSON.stringify(nextCode || '').replace(/</g, '\\u003c') %>;
     const idOf = value => String(value && value._id || value || '');
+    const returnContainerEditors = new Map();
+    // VatChua.so_luong_ton belongs to the store, shared by all source PNs.
+    const returnStockFormat = n => Number(n).toLocaleString('vi-VN');
+    const returnStockWrapper = document.getElementById('vatChuaRow');
+    let returnContainerStock = new Map(Array.from(document.getElementById('returnVatChuaTemplate').content.querySelectorAll('[data-vc-options] option'), option => [option.value, {
+      ten_vat_chua: option.textContent.trim(), so_luong_ton: Number(option.dataset.vcStock)
+    }]));
+    let returnContainerReferences = null;
+    let groupContainerReferences = null;
+    let purchaseListAbort = null, purchaseDetailAbort = null;
+    let submittingReturn = false;
+    const returnBookCache = new Map();
+    function fetchReturnBooks(type) {
+      if (!returnBookCache.has(type)) {
+        const request = fetch('/api/so-quy/active?loai_so_quy=' + encodeURIComponent(type), { credentials: 'same-origin' })
+          .then(async response => {
+            const json = await response.json();
+            if (!response.ok || !json.success) throw new Error(json.message || 'Không tải được sổ quỹ.');
+            return json.items || [];
+          }).catch(error => { returnBookCache.delete(type); throw error; });
+        returnBookCache.set(type, request);
+      }
+      return returnBookCache.get(type);
+    }
+    function applyContainerContext(context) {
+      returnContainerReferences = context && context.sources || null;
+      groupContainerReferences = context && context.group_rows || null;
+      if (context && Array.isArray(context.stock)) {
+        returnContainerStock = new Map(context.stock.map(row => [idOf(row._id), {
+          ten_vat_chua: row.ten_vat_chua || '', so_luong_ton: Number(row.so_luong_ton || 0)
+        }]));
+      }
+      renderReturnContainerStock();
+    }
+    function returnContainerLines() {
+      return Array.from(returnContainerEditors.values()).flatMap(editor => editor.payload().vat_chua_items || []);
+    }
+    function summarizeReturnContainerStock(lines) {
+      const totals = new Map();
+      for (const line of lines) {
+        const id = idOf(line.vat_chua_id);
+        if (!id) continue;
+        const qty = Number.isSafeInteger(line.so_luong) && line.so_luong > 0 ? line.so_luong : 0;
+        totals.set(id, (totals.get(id) || 0) + qty);
+      }
+      const results = new Map();
+      for (const [id, qty] of totals) {
+        const stock = returnContainerStock && returnContainerStock.get(id);
+        const known = Boolean(stock && Number.isFinite(stock.so_luong_ton));
+        const name = stock && stock.ten_vat_chua || id;
+        const ton = known ? stock.so_luong_ton : null;
+        const short = !known || qty > ton;
+        const message = !known ? (returnContainerStock ? 'Vật chứa không còn hoạt động hoặc không xác định được tồn.' : 'Chưa kiểm tra được tồn vật chứa.')
+          : short ? 'Tồn vật chứa không đủ: ' + name + ' (còn ' + returnStockFormat(ton) + ', cần ' + returnStockFormat(qty) + ')' : '';
+        results.set(id, { qty, ton, known, short, message });
+      }
+      return results;
+    }
+    function renderReturnContainerStock() {
+      const results = summarizeReturnContainerStock(returnContainerLines());
+      // Remove orphaned stock rows when the shared editor deletes a container row.
+      for (const stockRow of returnStockWrapper.querySelectorAll('.return-vc-stock-row')) {
+        if (!stockRow.previousElementSibling?.classList.contains('pc-row')) stockRow.remove();
+      }
+      for (const row of returnStockWrapper.querySelectorAll('.pc-row')) {
+        const select = row.querySelector('select');
+        const qty = row.querySelector('[data-qty]');
+        let stockRow = row.nextElementSibling;
+        if (!stockRow || !stockRow.classList.contains('return-vc-stock-row')) {
+          stockRow = document.createElement('tr');
+          stockRow.className = 'return-vc-stock-row';
+          const cell = document.createElement('td');
+          cell.colSpan = 4;
+          const hint = document.createElement('small');
+          hint.className = 'return-vc-stock';
+          hint.setAttribute('aria-live', 'polite');
+          cell.appendChild(hint);
+          const reference = document.createElement('small');
+          reference.className = 'return-vc-reference';
+          reference.setAttribute('aria-live', 'polite');
+          cell.appendChild(reference);
+          stockRow.appendChild(cell);
+          row.after(stockRow);
+        }
+        const hint = stockRow.querySelector('.return-vc-stock');
+        const result = results.get(select.value);
+        stockRow.hidden = !result;
+        hint.hidden = !result;
+        hint.classList.toggle('is-short', Boolean(result && result.short));
+        qty.classList.toggle('return-vc-invalid', Boolean(result && result.short));
+        if (result && result.short) qty.setAttribute('aria-invalid', 'true');
+        else qty.removeAttribute('aria-invalid');
+        hint.textContent = !result ? '' : !result.known ? result.message
+          : 'Tồn hiện tại: ' + returnStockFormat(result.ton) + (result.short ? ' · Thiếu ' + returnStockFormat(result.qty - result.ton) : '')
+            + (purchaseGroupReturn ? ' · Tổng trả: ' + returnStockFormat(result.qty) : '');
+        const reference = stockRow.querySelector('.return-vc-reference');
+        const sourceId = row.closest('[data-return-source]')?.dataset.returnSource || document.getElementById('phieuNhapId').value;
+        const sourceRows = purchaseGroupReturn ? groupContainerReferences : returnContainerReferences && returnContainerReferences[sourceId];
+        const selected = sourceRows && sourceRows.find(item => idOf(item.vat_chua_id) === select.value);
+        const imported = Number(selected?.da_nhap || 0), returned = Number(selected?.da_tra || 0);
+        const remaining = purchaseGroupReturn ? imported - returned : Math.max(0, imported - returned);
+        const requested = purchaseGroupReturn && result ? result.qty : Number(String(qty.value || '').replace(/[.,\s]/g, '')) || 0;
+        const over = Math.max(0, requested - Math.max(0, remaining));
+        reference.hidden = !result || !Array.isArray(sourceRows);
+        reference.classList.toggle('is-warning', over > 0);
+        reference.textContent = 'Đã nhập: ' + returnStockFormat(imported) + ' · Đã trả: ' + returnStockFormat(returned)
+          + (purchaseGroupReturn ? ' · Còn theo GPN: ' : ' · Còn theo phiếu: ') + returnStockFormat(remaining)
+          + (over > 0 ? (purchaseGroupReturn ? ' · Vượt theo GPN ' : ' · Vượt phiếu gốc ') + returnStockFormat(over) + ' (vẫn được trả nếu đủ tồn)' : '');
+      }
+    }
+    // Delegation runs after the shared editor updates its rows; no effect on NH/đơn hàng.
+    ['input', 'change', 'click'].forEach(event => returnStockWrapper.addEventListener(event, renderReturnContainerStock));
+
+    function mountReturnContainerEditors(context) {
+      const wrapper = document.getElementById('vatChuaRow');
+      const template = document.getElementById('returnVatChuaTemplate');
+      wrapper.replaceChildren();
+      returnContainerEditors.clear();
+      if (context) {
+        const help = document.createElement('p');
+        help.className = 'return-vc-help';
+        help.textContent = 'Vật chứa trả chung theo GPN, không phân bổ về từng phiếu nhập nguồn.';
+        wrapper.appendChild(help);
+      }
+      const section = document.createElement('section');
+      if (context) {
+        const heading = document.createElement('h3');
+        heading.className = 'return-vc-source-title';
+        heading.textContent = 'Vật chứa — ' + (context.ma_phieu_tong_hop || idOf(context._id));
+        section.appendChild(heading);
+      }
+      const editor = template.content.firstElementChild.cloneNode(true);
+      section.appendChild(editor);
+      wrapper.appendChild(section);
+      returnContainerEditors.set('', window.KVPurchaseContainers.mount(editor, { editorMode: 'purchase-return', loadPaymentBooks: fetchReturnBooks }));
+      renderReturnContainerStock();
+    }
+    mountReturnContainerEditors(null);
     let copyDraft = null;
     (function() {
       var el = document.getElementById('copy-draft-embed');
@@ -308,19 +468,19 @@
       if (defaults.length) select.value = defaults[0]._id;
       else if (rows.length === 1) select.value = rows[0]._id;
     }
-    async function loadPaymentBooks() {
-      try {
-        const [cashRes, bankRes] = await Promise.all([
-          fetch('/api/so-quy/active?loai_so_quy=tien_mat'),
-          fetch('/api/so-quy/active?loai_so_quy=chuyen_khoan')
-        ]);
-        const cashData = await cashRes.json();
-        const bankData = await bankRes.json();
-        autoSelectBook(document.getElementById('cashBookCashId'), cashData.items || []);
-        autoSelectBook(document.getElementById('cashBookBankId'), bankData.items || []);
-      } catch (error) {
-        showError('Không tải được danh sách sổ quỹ đang hoạt động');
+    const mainBookLoads = new Map();
+    function loadPaymentBooks(type, select) {
+      if (!mainBookLoads.has(type)) {
+        const request = fetchReturnBooks(type).then(rows => {
+          autoSelectBook(select, rows);
+          renderTotals();
+        }).catch(() => {
+          mainBookLoads.delete(type);
+          showError('Không tải được danh sách sổ quỹ đang hoạt động. Vui lòng thử lại.');
+        });
+        mainBookLoads.set(type, request);
       }
+      return mainBookLoads.get(type);
     }
 
     function currentKho(){ return document.getElementById('khoId').value; }
@@ -349,13 +509,16 @@
       document.getElementById('returnTitle').textContent = context ? 'Trả hàng ' + context.ma_phieu_tong_hop : 'Trả hàng nhập';
       document.getElementById('returnItemsGrid').classList.toggle('is-group-return', Boolean(context));
       document.querySelectorAll('[data-group-return-field]').forEach(field => { field.hidden = !context; });
-      document.getElementById('vatChuaRow').style.display = context ? 'none' : '';
+      mountReturnContainerEditors(context);
       const code = document.getElementById('maPhieu');
       code.readOnly = Boolean(context);
       code.value = context ? '' : defaultReturnCode;
     }
     function resetReturnState(options = {}) {
       purchaseDetailSequence += 1;
+      if (purchaseDetailAbort) purchaseDetailAbort.abort();
+      returnContainerReferences = null;
+      groupContainerReferences = null;
       loadingPurchaseDetail = false;
       window.__returnAllowNoPurchase = false;
       setGroupReturnContext(null);
@@ -368,8 +531,6 @@
       document.getElementById('nccDaTra').value = 0;
       document.getElementById('paymentCash').value = 0;
       document.getElementById('paymentTransfer').value = 0;
-      document.getElementById('vatChuaId').value = '';
-      document.getElementById('vatChuaQty').value = '';
       document.getElementById('cashBookId').value = '';
       ['cashBookCashId', 'cashBookBankId'].forEach(id => {
         const el = document.getElementById(id);
@@ -389,6 +550,7 @@
     }
     function applyGroupReturn(context) {
       setGroupReturnContext(context);
+      applyContainerContext(context.container_context);
       const supplier = context.nha_cung_cap || context.nha_cung_cap_id;
       selectedPurchaseSupplierId = idOf(supplier);
       setSupplierLink(supplier && supplier._id ? supplier : { _id: selectedPurchaseSupplierId });
@@ -420,6 +582,8 @@
     async function loadPurchasesByWarehouse(khoId) {
       const select = document.getElementById('phieuNhapId');
       const request = ++purchaseListSequence;
+      if (purchaseListAbort) purchaseListAbort.abort();
+      const abort = purchaseListAbort = new AbortController();
       if (!khoId) {
         setPurchasePlaceholder('Chọn kho trước', true);
         loadingPurchases = false;
@@ -428,7 +592,7 @@
       loadingPurchases = true;
       setPurchasePlaceholder('Đang tải phiếu nhập...', true);
       try {
-        const res = await fetch('/api/phieu-nhap?kho_id=' + encodeURIComponent(khoId));
+        const res = await fetch('/api/phieu-nhap?kho_id=' + encodeURIComponent(khoId), { signal: abort.signal });
         const data = await res.json();
         if (request !== purchaseListSequence || khoId !== currentKho()) return false;
         if (!data.success) {
@@ -449,7 +613,6 @@
           return `<option value="${escapeHtml(idOf(row._id))}" data-record-type="${row.record_type === 'group' ? 'group' : 'purchase'}" data-ncc="${escapeHtml(idOf(row.nha_cung_cap_id))}" data-kho="${escapeHtml(idOf(row.kho_id))}">${escapeHtml(label)}</option>`;
         }).join('');
         select.disabled = false;
-        return true;
         return true;
       } catch (error) {
         if (request !== purchaseListSequence || khoId !== currentKho()) return false;
@@ -701,6 +864,8 @@
       const bankBook = document.getElementById('cashBookBankId');
       const requiredMark = document.getElementById('cashBookRequiredMarkV2');
       const bankRequiredMark = document.getElementById('bankBookRequiredMark');
+      if (tienMat > 0 && cashBook) void loadPaymentBooks('tien_mat', cashBook);
+      if (chuyenKhoan > 0 && bankBook) void loadPaymentBooks('chuyen_khoan', bankBook);
       if (cashBook) {
         cashBook.disabled = tienMat <= 0;
         cashBook.classList.toggle('field-invalid', tienMat > 0 && !String(cashBook.value || '').trim());
@@ -720,29 +885,13 @@
     }
 
     function validateVatChuaExport(mode) {
-      const id = String(document.getElementById('vatChuaId')?.value || '').trim();
-      const rawQty = String(document.getElementById('vatChuaQty')?.value || '').replace(/\./g, '').replace(/,/g, '').trim();
-      const qty = Math.floor(Number(rawQty || 0));
-      if (id && qty <= 0) {
-        document.getElementById('vatChuaQty')?.focus();
-        showError('Số lượng vật chứa phải lớn hơn 0.');
-        return false;
-      }
-      if (!id && rawQty && qty > 0) {
-        document.getElementById('vatChuaId')?.focus();
-        showError('Vui lòng chọn vật chứa.');
-        return false;
-      }
-      if (rawQty) {
-        const qtyInput = document.getElementById('vatChuaQty');
-        if (qtyInput) qtyInput.value = String(qty);
-      }
-      const error = window.KVVatChuaPayment.validate('vatChuaId', { draft: mode !== 'completed' });
+      const error = returnContainerEditors.get('').validate(false);
       if (error) { showError(error); return false; }
       return true;
     }
 
     async function submitReturn(mode) {
+      if (submittingReturn) return;
       clearError();
       if (loadingPurchases || loadingPurchaseDetail) return showError('Vui lòng chờ tải xong phiếu nhập');
       const sendItems = items.filter(it => Number(it.so_luong || 0) > 0);
@@ -784,7 +933,7 @@
         kho_id: document.getElementById('khoId').value,
         nha_cung_cap_id: document.getElementById('nccId').value,
         phieu_nhap_id: document.getElementById('phieuNhapId').value,
-        ma_phieu_tra_nhap: document.getElementById('maPhieu').value,
+        ma_phieu_tra_nhap: document.getElementById('maPhieu').value === defaultReturnCode ? '' : document.getElementById('maPhieu').value,
         ngay_tra: document.getElementById('ngayTra').value,
         giam_gia: document.getElementById('giamGia').value,
         kieu_giam_gia: document.getElementById('kieuGiamGia').value,
@@ -798,9 +947,7 @@
           tien_tra_khach: 0
         },
         ghi_chu: document.getElementById('ghiChu').value,
-        vat_chua_id: document.getElementById('vatChuaId')?.value || '',
-        vat_chua_so_luong: document.getElementById('vatChuaQty')?.value || '',
-        ...window.KVVatChuaPayment.payload('vatChuaId'),
+        ...returnContainerEditors.get('').payload(),
         items_json: JSON.stringify(sendItems.map(it => ({
           ct_phieu_nhap_id: it.ct_phieu_nhap_id,
           phieu_nhap_id: purchaseId || it.phieu_nhap_id || '',
@@ -830,8 +977,6 @@
           giam_gia: allocation.giam_gia, kieu_giam_gia: allocation.kieu_giam_gia,
           gia_tri_can_tru_cong_no: allocation.gia_tri_can_tru_cong_no, ncc_da_tra: allocation.ncc_da_tra
         }));
-        if (payload.sources.length) Object.assign(payload.sources[0], { vat_chua_id: payload.vat_chua_id, vat_chua_so_luong: payload.vat_chua_so_luong }, window.KVVatChuaPayment.payload('vatChuaId'));
-        ['vat_chua_id', 'vat_chua_so_luong', 'vat_chua_don_gia_giao_dich', 'vat_chua_ghi_nhan_thu_chi', 'vat_chua_thanh_toan', 'vat_chua_request_key'].forEach(key => delete payload[key]);
         delete payload.items_json;
         delete payload.phieu_nhap_id;
       }
@@ -843,8 +988,19 @@
       const completeBtn = document.getElementById('saveCompleteBtn');
       if (draftBtn) draftBtn.disabled = true;
       if (completeBtn) completeBtn.disabled = true;
+      submittingReturn = true;
       let shouldNavigate = false;
       try {
+        const containerLines = payload.vat_chua_items || [];
+        if (mode === 'completed' && containerLines.length) {
+          const invalid = Array.from(summarizeReturnContainerStock(containerLines).values()).find(result => result.short);
+          if (invalid) {
+            showError(invalid.message);
+            const field = returnStockWrapper.querySelector('.return-vc-invalid');
+            if (field) { field.scrollIntoView({ block: 'nearest' }); field.focus(); }
+            return;
+          }
+        }
         const res = await fetch(purchaseGroupReturn ? '/nhap-hang/tong-hop/' + encodeURIComponent(purchaseGroupReturn._id) + '/return' : '/tra-hang-nhap', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -868,6 +1024,7 @@
         showError('Lỗi kết nối khi lưu phiếu trả hàng nhập');
       } finally {
         if (!shouldNavigate) {
+          submittingReturn = false;
           if (window.hideGlobalLoading) window.hideGlobalLoading();
           if (draftBtn) draftBtn.disabled = false;
           if (completeBtn) completeBtn.disabled = false;
@@ -939,13 +1096,14 @@
       }
       resetReturnState({ preservePurchase: true });
       const request = ++purchaseDetailSequence;
+      const abort = purchaseDetailAbort = new AbortController();
       if (!purchaseId) return;
       loadingPurchaseDetail = true;
       search.disabled = true;
       const isCurrent = () => request === purchaseDetailSequence && warehouseId === currentKho() && purchaseId === select.value;
       try {
         const prefix = isGroup ? '/api/phieu-nhap/tong-hop/' : '/api/phieu-nhap/';
-        const res = await fetch(prefix + encodeURIComponent(purchaseId) + '/chi-tiet-tra-hang?kho_id=' + encodeURIComponent(warehouseId));
+        const res = await fetch(prefix + encodeURIComponent(purchaseId) + '/chi-tiet-tra-hang?kho_id=' + encodeURIComponent(warehouseId), { signal: abort.signal, cache: 'no-store' });
         const data = await res.json();
         if (!isCurrent()) return;
         if (!data.success) return showError(data.message || 'Không thể tải chi tiết phiếu nhập');
@@ -955,6 +1113,7 @@
           if (!context || idOf(context._id) !== purchaseId || idOf(context.kho_id) !== warehouseId) return showError('Phiếu tổng hợp không thuộc kho trả đã chọn');
           applyGroupReturn(context);
         } else {
+          applyContainerContext(payload.container_context);
           const ticket = payload.phieu_nhap || {};
           const supplier = payload.nha_cung_cap || ticket.nha_cung_cap || null;
           if (ticket.kho_id && idOf(ticket.kho_id) !== warehouseId) return showError('Phiếu nhập không thuộc kho trả đã chọn');
@@ -1020,10 +1179,10 @@
       items = copyDraft.items.map(function(row) { return Object.assign({}, row); });
       renderItems();
       renderTotals();
+      applyContainerContext(copyDraft.container_context);
     }
     (async function boot() {
       updateCurrentReturnTime();
-      await loadPaymentBooks();
       if (initialPurchaseGroupReturn) {
         const context = initialPurchaseGroupReturn;
         const warehouseId = idOf(context.kho_id);

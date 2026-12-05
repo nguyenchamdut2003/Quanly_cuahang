@@ -14,6 +14,8 @@ router.get('/', vatChuaController.index);
 router.get('/nhap', vatChuaController.importIndex);
 
 var movementLists = require('../controllers/vatChuaMovementLists.controller');
+router.get('/nhap-tu-ncc', movementLists.index('nhap-tu-ncc'));
+router.get('/xuat-tu-khach-hang', movementLists.index('xuat-tu-khach-hang'));
 router.get('/tra-ncc', movementLists.index('tra-ncc'));
 router.get('/khach-tra', movementLists.index('khach-tra'));
 router.get('/kiem-kho', movementLists.index('kiem-kho'));

@@ -4,6 +4,8 @@ var router = express.Router();
 var { isAuthenticated } = require('../middlewares/auth.middleware');
 var apiSoQuyController = require('../controllers/soquycontroller/api.controller');
 
+var internalController = require('../controllers/soquycontroller/internal.controller');
+
 var upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -15,6 +17,12 @@ var upload = multer({
 
 router.use(isAuthenticated);
 router.get('/', apiSoQuyController.index);
+router.get('/management', internalController.listManagement);
+router.get('/internal/active', internalController.listActive);
+router.get('/internal/filter-options', internalController.listFilterOptions);
+router.get('/internal/ledger/:id', internalController.getLedgerDetail);
+router.post('/internal', upload.single('anh_so_quy'), internalController.create);
+router.put('/internal/:id', upload.single('anh_so_quy'), internalController.update);
 router.get('/active', apiSoQuyController.getActive);
 router.post('/', upload.single('anh_so_quy'), apiSoQuyController.create);
 router.put('/:id', upload.single('anh_so_quy'), apiSoQuyController.putId);

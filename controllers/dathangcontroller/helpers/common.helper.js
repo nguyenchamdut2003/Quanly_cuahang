@@ -2632,6 +2632,8 @@ async function mergeInvoicesInSession(req, session) {
     const invoiceById = new Map(invoices.map(invoice => [String(invoice._id), invoice]));
     const receivingInvoice = invoiceById.get(receivingInvoiceId);
     const sourceInvoices = sourceInvoiceIds.map(id => invoiceById.get(id));
+    const multiContainer = await XuatVatChua.findOne({trang_thai:'active',deleted_at:null,'items.1':{$exists:true},$or:[{hoa_don_id:{$in:invoiceIds}},{source_type:'hoa_don',source_id:{$in:invoiceIds}}]}).session(session).select('_id').lean();
+    if (multiContainer) throw Object.assign(new Error('Hóa đơn có nhiều vật chứa; chưa hỗ trợ gộp an toàn.'),{status:400});
     if (new Set(invoices.map(invoice => Boolean(invoice.da_tru_ton_kho))).size > 1) {
         throw Object.assign(new Error('Không thể gộp hóa đơn đã xuất kho với hóa đơn nháp chưa xuất kho. Vui lòng xử lý riêng các chứng từ này.'),
             { status: 409, statusCode: 409 });
@@ -3305,6 +3307,8 @@ async function loadInvoiceVatChuaEditState(invoiceId, orderId, storeId) {
     if (!xuatDoc || !Array.isArray(xuatDoc.items) || !xuatDoc.items.length) {
         return { vat_chua_id: '', so_luong: 0 };
     }
+    if (xuatDoc.che_do_ghi_so === 'noi_bo') return { vat_chua_id:'', so_luong:0, locked:true, multi_locked:true, lock_reason:'Hóa đơn đã ghi sổ nội bộ. Không thể chỉnh sửa qua form hiện tại.' };
+    if (xuatDoc.items.length > 1) return { vat_chua_id:'', so_luong:0, locked:true, multi_locked:true, lock_reason:'Hóa đơn có nhiều vật chứa. Form chỉnh sửa hóa đơn hiện chưa hỗ trợ nhiều dòng.' };
     const receipts = await PhieuThuChi.find({ cua_hang_id: store, xuat_vat_chua_id: xuatDoc._id }).lean();
     return buildVatChuaEditState(xuatDoc, receipts);
 }
@@ -3628,6 +3632,10 @@ async function mergeOrdersInSession(req, session) {
         }
     }
 
+    if (orders.some(order => require('../../../services/orderContainers.service').isMulti(order.vat_chua_config))) {
+        try { receivingOrder.vat_chua_config = require('../../../services/orderContainers.service').mergePlans(orders.map(order=>order.vat_chua_config)); }
+        catch (error) { error.status=400; throw error; }
+    }
     const allPaidBefore = orders.reduce((sum, order) => sum + Number(order.khach_thanh_toan || 0), 0);
     const allGoodsBefore = orders.reduce((sum, order) => sum + Number(order.tong_tien_hang || order.tong_thanh_toan || order.tong_tien || 0), 0);
     const receivingLines = detailMap[receivingOrderId] || [];

@@ -353,6 +353,11 @@ exports.index = async function(req, res, next) {
     if (focusedGroupId && !groups.some(function(group) { return String(group._id) === focusedGroupId; })) {
       var historicalGroups = await loadPurchaseGroupDetails([focusedGroupId], storeId);
       historicalPurchaseGroup = historicalGroups.find(function(group) { return group.trang_thai === 'cancelled'; }) || null;
+      if (historicalPurchaseGroup) {
+        const sourceRows = historicalPurchaseGroup.sources || [];
+        const vcMap = await loadPurchasesLinkedVatChuaMap(sourceRows.map(row => row._id), storeId);
+        historicalPurchaseGroup.sources = sourceRows.map(row => Object.assign({}, row, { vat_chua_lines: vcMap[String(row._id)] || [] }));
+      }
     }
     var managementList = buildPurchaseManagementList(sourceRows, groups, filter);
     var importSlips = managementList.items;
@@ -1185,6 +1190,7 @@ exports.createSubmit = async function(req, res, next) {
       return res.redirect('/nhap-hang?error=invalid_store');
     }
     var purchase;
+    if (req.body && req.body.vat_chua_che_do_ghi_so === 'noi_bo') await require('../services/giaoDichSoQuyNoiBo.service').ensureReady();
     session = await mongoose.startSession();
     await session.withTransaction(async function() {
       purchase = await purchaseService.createPurchase(Object.assign({}, req.body || {}, {
@@ -1239,6 +1245,28 @@ exports.listDetailPanel = async function(req, res, next) {
     }), [source]);
   } catch (error) { next(error); }
 };
+// Internal ledger only: same financial access policy as the Sổ quỹ page.
+exports.purchaseInternalLedger = async function(req,res) {
+  try {
+    const storeId = await require('../utils/storeScope').resolveCurrentStoreId(req);
+    res.set('Cache-Control','no-store');
+    const data = await require('../services/purchaseInternalLedger.service').context(req.params.id,storeId,req.storeHistory === true);
+    return res.json({success:true,data});
+  } catch(error) { return res.status(error.statusCode || 400).json({success:false,message:error.message || 'Không tải được lịch sử nội bộ.'}); }
+};
+exports.recordPurchaseInternalLedger = async function(req,res) {
+  let session;
+  try {
+    const storeId = await require('../utils/storeScope').resolveCurrentStoreId(req,{write:true});
+    await require('../services/giaoDichSoQuyNoiBo.service').ensureReady();
+    session=await mongoose.startSession();
+    let row;
+    await session.withTransaction(async()=>{ row=await require('../services/purchaseInternalLedger.service').record(req.params.id,storeId,req.body?.so_quy_noi_bo_id,req.user._id,session); });
+    return res.json({success:true,data:{ma_phieu:row.ma_phieu,gia_tri:row.gia_tri}});
+  } catch(error) { return res.status(error.statusCode || 400).json({success:false,message:error.code===11000?'Giao dịch đã tồn tại hoặc trùng mã. Vui lòng tải lại.':error.message || 'Không ghi được sổ nội bộ.'}); }
+  finally { if(session) await session.endSession(); }
+};
+
 exports.listPaymentPanel = async function(req, res, next) {
   try {
     const storeId = await resolveStoreId(req);
@@ -1281,6 +1309,8 @@ exports.detail = async function(req, res, next) {
         thanh_tien_giao_dich: Number(savedVc.vat_chua_don_gia_giao_dich || 0) * Math.abs(Number(savedVc.vat_chua_so_luong || 0)),
         ghi_nhan_thu_chi: savedVc.vat_chua_ghi_nhan_thu_chi === true,
         vat_chua_thanh_toan: savedVc.vat_chua_thanh_toan || {},
+        vat_chua_che_do_ghi_so: savedVc.vat_chua_che_do_ghi_so,
+        vat_chua_so_quy_noi_bo_id: savedVc.vat_chua_so_quy_noi_bo_id,
         ...(hasArray(savedVc) ? { vat_chua_items: savedVc.vat_chua_items } : {}) };
     }
     var storeOid = storeId || ticketObj.cua_hang_id;
@@ -1297,6 +1327,14 @@ exports.detail = async function(req, res, next) {
           nhap_vat_chua_id: nhapVatChua._id }).lean();
         vatChuaEdit = buildVatChuaEditState(nhapVatChua, cashRows);
         vatChuaEdit.vat_chua_items = linkedDocs.flatMap(doc => doc.items || []).map(line => ({ vat_chua_id: String(line.vat_chua_id), so_luong: Number(line.so_luong), don_gia_giao_dich: Number(line.don_gia_giao_dich || 0), ten_vat_chua: line.ten_vat_chua }));
+        if (nhapVatChua.che_do_ghi_so === 'noi_bo') {
+          vatChuaEdit.vat_chua_che_do_ghi_so = 'noi_bo';
+          vatChuaEdit.vat_chua_so_quy_noi_bo_id = String(nhapVatChua.so_quy_noi_bo_id || '');
+          const book = await require('../models/soQuyNoiBo.model').findById(nhapVatChua.so_quy_noi_bo_id).select('ten_so_quy').lean();
+          vatChuaEdit.vat_chua_so_quy_noi_bo_ten = book && book.ten_so_quy || 'Sổ nội bộ đã ghi nhận';
+          vatChuaEdit.locked = true;
+          vatChuaEdit.lock_reason = 'Đã ghi sổ nội bộ. Không sửa trực tiếp thông tin vật chứa đã ghi nhận.';
+        }
         if (linkedDocs.length > 1) { vatChuaEdit.locked = true; vatChuaEdit.lock_reason = 'Có nhiều chứng từ vật chứa cũ; cần đối soát trước khi chỉnh sửa.'; }
       }
     }
@@ -1677,6 +1715,7 @@ exports.save = async function(req, res, next) {
   try {
     var storeId = await resolveStoreId(req);
     if (!mongoose.Types.ObjectId.isValid(String(storeId || ''))) throw purchaseSourceEditError(400, 'Chưa chọn cửa hàng làm việc hợp lệ.');
+    if (req.body && req.body.vat_chua_che_do_ghi_so === 'noi_bo') await require('../services/giaoDichSoQuyNoiBo.service').ensureReady();
     session = await mongoose.startSession();
     await session.withTransaction(() => require('../services/productWriteGuard.service').withProductDocumentCorrection({
       sourceType: 'phieu_nhap', sourceId: req.params.id, storeId: storeId, session: session
@@ -1723,7 +1762,8 @@ exports.save = async function(req, res, next) {
     }
     if (hasVatChuaInput && hasArray(oldTicket.vat_chua_config) && !hasArray(body)) throw purchaseSourceEditError(400, 'Phiếu có nhiều vật chứa. Vui lòng tải lại màn hình.');
     if (!hasVatChuaInput && supplierId !== oldSupplierId && oldTicket.trang_thai === 'completed' && await NhapVatChua.exists({ cua_hang_id: storeId, source_type: 'phieu_nhap', source_id: loaded.ticket._id, trang_thai: 'active', deleted_at: null }).session(session)) throw purchaseSourceEditError(400, 'Không thể đổi nhà cung cấp khi thông tin vật chứa đang khóa hoặc chưa được gửi.');
-    var parsedVatChua = parsePurchaseContainers(body);
+    var parsedVatChua = parsePurchaseContainers(body, { allowInternalBook: true });
+    if (parsedVatChua.mode === 'noi_bo') await require('../services/giaoDichSoQuyNoiBo.service').assertActiveBook(parsedVatChua.bookId, session);
     if (oldTicket.trang_thai === 'completed' && hasVatChuaInput && !parsedVatChua.isMulti) {
       await require('../services/vatChuaLinkedMoney.service').assertLinkedContainerChange({
         storeId: storeId, sourceType: 'phieu_nhap', sourceId: loaded.ticket._id,

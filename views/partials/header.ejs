@@ -1,3 +1,5 @@
+<link rel="stylesheet" href="/stylesheets/kv-toast.css">
+<script src="/javascripts/kv-toast.js" defer></script>
 <link rel="stylesheet" href="/stylesheets/kv-delete-confirm.css">
 <link rel="stylesheet" href="/stylesheets/vat-chua-independent-return.css">
 <script src="/javascripts/kv-delete-confirm.js" defer></script>
@@ -105,16 +107,24 @@
                 <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
               </button>
             </form>
+            <% if (locals.user && locals.user.vai_tro === 'super_admin') { %>
             <div class="reset-data-modal" id="resetDataModal" aria-hidden="true">
-              <div class="reset-data-dialog" role="dialog" aria-modal="true" aria-labelledby="resetDataTitle">
-                <h3 id="resetDataTitle">Cảnh báo</h3>
-                <p>reset sẽ làm sạch hoàn toàn dữ liệu</p>
+              <form class="reset-data-dialog" id="resetDataForm" role="dialog" aria-modal="true" aria-labelledby="resetDataTitle" autocomplete="off">
+                <h3 id="resetDataTitle">Xác nhận reset dữ liệu</h3>
+                <p class="reset-data-warning">Thao tác này sẽ xóa toàn bộ dữ liệu của hệ thống và không thể hoàn tác.</p>
+                <p>Bao gồm tất cả cửa hàng, hàng hóa, tồn kho, chứng từ, công nợ, sổ quỹ và tài khoản. Hãy sao lưu dữ liệu trước khi thực hiện.</p>
+                <label for="resetDataPassword">Mật khẩu Super Admin</label>
+                <input id="resetDataPassword" type="password" autocomplete="current-password" required>
+                <label for="resetDataPhrase">Nhập RESET để xác nhận</label>
+                <input id="resetDataPhrase" type="text" placeholder="RESET" autocomplete="off" spellcheck="false" required>
+                <p id="resetDataError" role="alert" aria-live="polite"></p>
                 <div class="reset-data-actions">
-                  <button type="button" class="btn btn-danger" id="resetDataConfirm">Đồng ý</button>
-                  <button type="button" class="btn btn-light" id="resetDataCancel">Không</button>
+                  <button type="button" class="btn btn-light" id="resetDataCancel">Bỏ qua</button>
+                  <button type="submit" class="btn btn-danger" id="resetDataConfirm" disabled>Reset dữ liệu</button>
                 </div>
-              </div>
+              </form>
             </div>
+            <% } %>
           </div>
             <div class="change-password-modal<%= locals.forcePasswordChange ? ' is-open' : '' %>" id="changePasswordModal" aria-hidden="<%= locals.forcePasswordChange ? 'false' : 'true' %>" data-force="<%= locals.forcePasswordChange ? '1' : '0' %>">
               <div class="change-password-dialog" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle">
@@ -183,10 +193,12 @@
             <a href="/vat-chua" class="nav-mega-item">Vật chứa hàng hóa</a>
             <a href="/vat-chua/nhap" class="nav-mega-item">Nhập vật chứa</a>
             <a href="/vat-chua/xuat" class="nav-mega-item">Xuất vật chứa</a>
-            <a href="/vat-chua/tra-ncc" class="nav-mega-item">Trả vật chứa NCC</a>
-            <a href="/vat-chua/khach-tra" class="nav-mega-item">Nhận vật chứa khách trả</a>
             <a href="/vat-chua/kiem-kho" class="nav-mega-item">Kiểm kho vật chứa</a>
             <a href="/vat-chua/xuat-huy" class="nav-mega-item">Xuất hủy vật chứa</a>
+            <a href="/vat-chua/nhap-tu-ncc" class="nav-mega-item nav-mega-item--separated">Nhập vật chứa từ NCC</a>
+            <a href="/vat-chua/tra-ncc" class="nav-mega-item">Trả vật chứa từ NCC</a>
+            <a href="/vat-chua/khach-tra" class="nav-mega-item nav-mega-item--separated">Nhập vật chứa từ khách hàng</a>
+            <a href="/vat-chua/xuat-tu-khach-hang" class="nav-mega-item">Xuất vật chứa từ khách hàng</a>
           </div>
           <div class="nav-mega-col">
             <a href="/hang-hoa" class="nav-mega-item">Danh sách hàng hóa</a>
@@ -436,52 +448,89 @@
       });
     }
 
-    function setResetDataModalOpen(open) {
-      if (!resetDataModal) return;
-      resetDataModal.classList.toggle('is-open', open);
-      resetDataModal.setAttribute('aria-hidden', open ? 'false' : 'true');
-    }
-
-    if (resetDataOpen) {
-      resetDataOpen.addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        setResetDataModalOpen(true);
-      });
-    }
-
-    if (resetDataCancel) {
-      resetDataCancel.addEventListener('click', function(e) {
-        e.preventDefault();
-        setResetDataModalOpen(false);
-      });
-    }
-
-    if (resetDataModal) {
-      resetDataModal.addEventListener('click', function(e) {
-        if (e.target === resetDataModal) setResetDataModalOpen(false);
-      });
-    }
-
-    if (resetDataConfirm) {
-      resetDataConfirm.addEventListener('click', async function(e) {
-        e.preventDefault();
-        resetDataConfirm.disabled = true;
-        resetDataConfirm.textContent = 'Đang reset...';
+    const resetDataForm = document.getElementById('resetDataForm');
+    if (resetDataForm && resetDataOpen) {
+      const password = document.getElementById('resetDataPassword');
+      const phrase = document.getElementById('resetDataPhrase');
+      const errorText = document.getElementById('resetDataError');
+      let resetToken = '', busy = false, generation = 0;
+      // Detach from the dropdown so closing the menu cannot hide the modal.
+      document.body.appendChild(resetDataModal);
+      function updateResetButton() {
+        resetDataConfirm.disabled = busy || !resetToken || !password.value || phrase.value !== 'RESET';
+      }
+      async function loadResetToken() {
+        const version = ++generation;
+        resetToken = '';
+        updateResetButton();
         try {
-          const res = await fetch('/system/reset-data', {
-            method: 'POST',
-            headers: { Accept: 'application/json' }
-          });
-          const data = await res.json().catch(function() { return {}; });
-          if (!res.ok || !data.success) {
-            throw new Error(data.message || 'Không reset được dữ liệu');
-          }
-          window.location.href = data.redirect || '/';
+          const response = await fetch('/system/reset-data/challenge', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.message || 'Không tạo được xác nhận reset.');
+          if (version === generation) resetToken = result.token;
         } catch (error) {
-          alert(error.message || 'Không reset được dữ liệu');
-          resetDataConfirm.disabled = false;
-          resetDataConfirm.textContent = 'Đồng ý';
+          if (version === generation) errorText.textContent = error.message || 'Không tạo được xác nhận reset.';
+        }
+        updateResetButton();
+      }
+      function closeResetModal() {
+        if (busy) return;
+        ++generation;
+        resetToken = '';
+        resetDataForm.reset();
+        errorText.textContent = '';
+        resetDataModal.classList.remove('is-open');
+        resetDataModal.setAttribute('aria-hidden', 'true');
+        updateResetButton();
+      }
+      resetDataOpen.addEventListener('click', function(event) {
+        event.preventDefault(); event.stopPropagation();
+        if (busy) return;
+        if (dropdownMenu) dropdownMenu.classList.remove('show');
+        resetDataForm.reset();
+        errorText.textContent = '';
+        resetDataModal.classList.add('is-open');
+        resetDataModal.setAttribute('aria-hidden', 'false');
+        password.focus();
+        loadResetToken();
+      });
+      resetDataCancel.addEventListener('click', closeResetModal);
+      resetDataModal.addEventListener('click', function(event) {
+        if (event.target === resetDataModal) closeResetModal();
+      });
+      document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape' && resetDataModal.classList.contains('is-open')) closeResetModal();
+      });
+      resetDataForm.addEventListener('input', updateResetButton);
+      resetDataForm.addEventListener('submit', async function(event) {
+        event.preventDefault();
+        if (busy || resetDataConfirm.disabled || !resetDataForm.reportValidity()) return;
+        if (window.showGlobalLoading && window.showGlobalLoading('Đang reset dữ liệu...') === false) return;
+        busy = true;
+        updateResetButton();
+        resetDataCancel.disabled = true;
+        resetDataConfirm.textContent = 'Đang reset...';
+        errorText.textContent = '';
+        const payload = { password: password.value, confirmation: phrase.value, token: resetToken };
+        password.value = '';
+        password.disabled = phrase.disabled = true;
+        try {
+          const response = await fetch('/system/reset-data', {
+            method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const result = await response.json().catch(function() { return {}; });
+          if (!response.ok || !result.success) throw new Error(result.message || 'Không xác nhận được kết quả reset. Hãy kiểm tra dữ liệu trước khi thử lại.');
+          window.location.href = result.redirect || '/';
+          return;
+        } catch (error) {
+          if (window.hideGlobalLoading) window.hideGlobalLoading();
+          busy = false;
+          password.disabled = phrase.disabled = resetDataCancel.disabled = false;
+          resetDataConfirm.textContent = 'Reset dữ liệu';
+          errorText.textContent = error.message;
+          password.focus();
+          await loadResetToken();
         }
       });
     }

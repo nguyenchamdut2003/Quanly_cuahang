@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { cachedFence, rememberFence } = require('./purchaseReturnTransaction.service');
 const { guardSupplierRows, supplierRelatedSchema, supplierUpdateRelevant } = require('./supplierWriteGuard.service');
 const { guardProductRows, productRelatedSchema, productUpdateRelevant } = require('./productWriteGuard.service');
 const { guardAddressTypeRows, addressTypeRelatedSchema, addressTypeUpdateRelevant } = require('./addressTypeWriteGuard.service');
@@ -19,7 +20,7 @@ const parentFields = {
 };
 const sourceModels = {
   phieu_nhap: 'PhieuNhap', don_hang: 'DonHang', hoa_don: 'HoaDonBanHang',
-  tra_hang_ban: 'PhieuTraHang', phieu_tra_hang_nhap: 'PhieuTraHangNhap', xuat_noi_bo: 'PhieuXuatNoiBo'
+  tra_hang_ban: 'PhieuTraHang', phieu_tra_hang_nhap: 'PhieuTraHangNhap', phieu_nhap_tong_hop: 'PhieuNhapTongHop', xuat_noi_bo: 'PhieuXuatNoiBo'
 };
 const pendingStates = new Set(['draft', 'pending', 'processing', 'confirmed', 'shipping', 'moi', 'cho_xac_nhan', 'da_xac_nhan', 'dang_giao', 'chua_giao', 'giao_thieu']);
 const metadataFields = new Set(['ghi_chu', 'created_at', 'updated_at', '__v']);
@@ -32,10 +33,12 @@ function idText(value) { return String(value && value._id || value || ''); }
 
 async function lockStoreForWrite(storeId, session, connection, requireActive = true) {
   if (!storeId || !mongoose.isObjectIdOrHexString(storeId)) throw guardError('Cửa hàng của kho không hợp lệ.', 'INVALID_STORE', 400);
+  if (cachedFence(session, connection, 'CuaHang', storeId, (row, proof) => !requireActive || proof.active === true)) return;
   const filter = { _id: storeId };
   if (requireActive) filter.trang_thai = 'active';
   const store = await connection.model('CuaHang').findOneAndUpdate(filter, { $inc: { __v: 1 } }, { session, returnDocument: 'after' });
   if (!store) throw guardError('Cửa hàng không tồn tại hoặc đã Ngừng hoạt động.', 'STORE_UNAVAILABLE', requireActive ? 409 : 404);
+  rememberFence(session, connection, 'CuaHang', storeId, store, { active: requireActive });
 }
 
 // Both lifecycle decisions and every warehouse writer increment this same row
@@ -47,7 +50,9 @@ async function lockWarehouseForWrite({ warehouseId, storeId, session, requireAct
     throw guardError('Mã kho hoặc cửa hàng không hợp lệ.', 'INVALID_WAREHOUSE', 400);
   }
   const db = connection || mongoose.connection;
-  let effectiveStoreId = storeId;
+  const cached = cachedFence(session, db, 'Kho', warehouseId, (row, proof) =>
+    (!storeId || idText(row.cua_hang_id) === idText(storeId)) && (!requireActive || proof.active === true));
+  let effectiveStoreId = storeId || (cached && cached.cua_hang_id);
   if (!effectiveStoreId) {
     const scope = await db.model('Kho').findById(warehouseId).select('cua_hang_id').session(session).lean();
     if (!scope) throw guardError('Không tìm thấy kho.', 'WAREHOUSE_UNAVAILABLE', 404);
@@ -57,12 +62,13 @@ async function lockWarehouseForWrite({ warehouseId, storeId, session, requireAct
   // common fence also serializes manual container movements with lifecycle
   // decisions for warehouses linked to those container types.
   await lockStoreForWrite(effectiveStoreId, session, db, requireActive);
+  if (cached) return cached;
   const filter = { _id: warehouseId };
   if (storeId) filter.cua_hang_id = storeId;
   if (requireActive) filter.trang_thai = 'active';
-  const warehouse = await db.model('Kho').findOneAndUpdate(filter, { $inc: { __v: 1 } }, { session, new: true });
+  const warehouse = await db.model('Kho').findOneAndUpdate(filter, { $inc: { __v: 1 } }, { session, returnDocument: 'after' });
   if (!warehouse) throw guardError(requireActive ? 'Kho không tồn tại, không thuộc cửa hàng hoặc đã Ngừng hoạt động.' : 'Không tìm thấy kho thuộc cửa hàng.', 'WAREHOUSE_UNAVAILABLE', requireActive ? 409 : 404);
-  return warehouse;
+  return rememberFence(session, db, 'Kho', warehouseId, warehouse, { active: requireActive });
 }
 
 async function withWarehouseTransaction(work, connection = mongoose.connection) {

@@ -33,16 +33,8 @@ async function createOne(model, doc, session) {
   return rows[0];
 }
 
-async function makeNhapVatChuaCode(storeId, session) {
-  const regex = /^NVC\d+$/;
-  const last = await withSessionQuery(
-    NhapVatChua.findOne({ cua_hang_id: storeId, ma_nhap_vat_chua: regex }).sort({ ma_nhap_vat_chua: -1 }),
-    session
-  ).lean();
-  const next = last && last.ma_nhap_vat_chua
-    ? Number(String(last.ma_nhap_vat_chua).replace(/\D/g, '')) + 1
-    : 1;
-  return 'NVC' + String(next).padStart(6, '0');
+async function makeNhapVatChuaCode(storeId, session, sourceType = 'manual') {
+  return require('./vatChuaCode.service').nextCode('nhap', storeId, session, sourceType);
 }
 
 function parseVatChuaImportInput(data = {}) {
@@ -219,7 +211,7 @@ async function createNhapVatChuaAndIncreaseStock(options = {}, session) {
   }
   const thanhTien = zeroCost ? 0 : Math.round(giaVon * qty);
   const transactionPrice = money(options.transactionPrice ?? giaVon ?? 0);
-  const maNhap = existing ? existing.ma_nhap_vat_chua : await makeNhapVatChuaCode(storeId, session);
+  const maNhap = existing ? existing.ma_nhap_vat_chua : await makeNhapVatChuaCode(storeId, session, options.sourceType);
   const values = {
     ma_nhap_vat_chua: maNhap,
     return_allocations: returnAllocations,
@@ -329,6 +321,9 @@ async function cancelNhapVatChuaBySource(storeId, sourceType, sourceId, session)
       if (!vatChuaId || qty <= 0) continue;
       const updated = await withSessionQuery(VatChua.updateOne({ _id: vatChuaId, cua_hang_id: store, so_luong_ton: { $gte: qty } }, { $inc: { so_luong_ton: -qty } }), session);
       if (!updated || Number(updated.modifiedCount || 0) < 1) throw new Error('Tồn vật chứa không đủ để hủy phiếu nhập.');
+    }
+    if (sourceType === 'phieu_nhap' && nhapDoc.che_do_ghi_so === 'noi_bo') {
+      await require('./giaoDichSoQuyNoiBo.service').cancelPurchaseImport(nhapDoc, session);
     }
     nhapDoc.trang_thai = 'cancelled';
     await nhapDoc.save(withSessionOptions({}, session));
@@ -492,7 +487,7 @@ async function importDirectVatChuaFromSupplier(data = {}, options = {}) {
   }
 }
 
-async function loadAverageCostByVatChuaIds(storeId, vatChuaIds = []) {
+async function loadAverageCostByVatChuaIds(storeId, vatChuaIds = [], session = null) {
   const map = {};
   if (!storeId || !Array.isArray(vatChuaIds) || vatChuaIds.length === 0) return map;
 
@@ -502,7 +497,7 @@ async function loadAverageCostByVatChuaIds(storeId, vatChuaIds = []) {
     .map(function(id) { return new mongoose.Types.ObjectId(id); });
   if (!objectIds.length) return map;
 
-  const rows = await NhapVatChua.aggregate([
+  const query = NhapVatChua.aggregate([
     {
       $match: {
         cua_hang_id: new mongoose.Types.ObjectId(String(storeId)),
@@ -526,6 +521,7 @@ async function loadAverageCostByVatChuaIds(storeId, vatChuaIds = []) {
     }
   ]);
 
+  const rows = await (session ? query.session(session) : query);
   rows.forEach(function(row) {
     const qty = Number(row.totalQty || 0);
     map[String(row._id)] = qty > 0 ? Math.round(Number(row.totalAmount || 0) / qty) : 0;

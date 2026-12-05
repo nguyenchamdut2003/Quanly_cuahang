@@ -1,6 +1,15 @@
 (function () {
   'use strict';
   const instances = new WeakMap();
+  let internalBooksRequest;
+  function fetchInternalBooks() {
+    if (!internalBooksRequest) internalBooksRequest = fetch('/api/so-quy/internal/active', {credentials:'same-origin'}).then(async response => {
+      const json = await response.json();
+      if (!response.ok || !json.success || !Array.isArray(json.items)) throw new Error(json.message || 'Không tải được sổ nội bộ.');
+      return json.items;
+    }).catch(error => { internalBooksRequest = undefined; throw error; });
+    return internalBooksRequest;
+  }
   const fmt = n => Number(n || 0).toLocaleString('vi-VN');
   const ref = value => String(value && value._id || value || '');
   function int(value, optional) {
@@ -68,6 +77,12 @@
     const seed = host.querySelector('[data-vc-options]');
     const options = Array.from(seed ? seed.options : []).filter(o => o.value).map(o => ({ id:o.value, label:o.textContent, price:Number(o.dataset.vcAverageCost || 0) }));
     const rows = Array.isArray(data.vat_chua_items) ? data.vat_chua_items : data.vat_chua_id ? [{vat_chua_id:data.vat_chua_id, so_luong:data.so_luong || data.vat_chua_so_luong, don_gia_giao_dich:data.don_gia_giao_dich || data.vat_chua_don_gia_giao_dich || 0}] : [];
+    const importing = data.editorMode === 'purchase-import';
+    const planning = data.editorMode === 'order-plan';
+    const returning = data.editorMode === 'purchase-return';
+    const deliveryBooks = data.editorMode === 'order-delivery' && data.enableBookModes === true;
+    const bookModes = importing || returning || deliveryBooks;
+    const selling = data.editorMode === 'order-delivery' || returning;
     const locked = data.locked === true || data.has_cash_transactions === true;
     const payment = data.vat_chua_thanh_toan || {};
     const key = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'vc-' + Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -79,7 +94,26 @@
       hidden[name] = node('input', null, {type:'hidden', name}); host.appendChild(hidden[name]);
       if (locked) hidden[name].disabled = true;
     }
-    q('flag').checked = data.ghi_nhan_thu_chi === true || data.vat_chua_ghi_nhan_thu_chi === true;
+    let internalState = 'idle';
+    let mode = data.vat_chua_che_do_ghi_so || ((data.ghi_nhan_thu_chi === true || data.vat_chua_ghi_nhan_thu_chi === true) ? 'thuc_te' : 'none');
+    if (bookModes) {
+      const toggle = host.querySelector('.pc-toggle');
+      toggle.hidden = true;
+      toggle.insertAdjacentHTML('afterend', '<fieldset class="pc-book-modes"><legend>Ghi nhận giá trị vật chứa</legend><label><input type="radio" value="none"> Không ghi vào sổ quỹ</label><label><input type="radio" value="thuc_te"> Ghi vào sổ quỹ thực tế</label><label><input type="radio" value="noi_bo"> Ghi vào sổ quỹ nội bộ</label></fieldset><div class="pc-internal" hidden><label>Chọn sổ quỹ nội bộ<select data-pc-internal-book><option value="">Chọn sổ nội bộ</option></select></label><div class="pc-internal-total"><span>Giá trị ghi nhận</span><strong data-pc-internal-total>0 VNĐ</strong></div><p class="pc-help">Ghi tăng giá trị nội bộ, không phát sinh tiền thực chi hoặc công nợ NCC.</p></div>');
+      if (returning) host.querySelector('.pc-internal .pc-help').textContent = 'Ghi giảm giá trị nội bộ, không phát sinh tiền thực thu hoặc công nợ NCC.';
+      if (deliveryBooks) host.querySelector('.pc-internal .pc-help').textContent = 'Ghi giảm giá trị nội bộ theo đơn giá giao dịch; không phát sinh tiền thực thu hoặc công nợ khách hàng.';
+      host.querySelectorAll('.pc-book-modes input').forEach(radio => { radio.name = 'pc-mode-' + key; radio.checked = radio.value === mode; radio.addEventListener('change', () => { if (!radio.checked) return; mode = radio.value; error(''); refresh(); if (mode === 'thuc_te') loadBooks(); if (mode === 'noi_bo') loadInternalBooks(); }); });
+      for (const name of ['vat_chua_che_do_ghi_so','vat_chua_so_quy_noi_bo_id']) {
+        hidden[name] = node('input', null, {type:'hidden', name}); host.appendChild(hidden[name]); if (locked) hidden[name].disabled = true;
+      }
+      const saved = ref(data.vat_chua_so_quy_noi_bo_id);
+      if (saved) { q('internal-book').appendChild(node('option', data.vat_chua_so_quy_noi_bo_ten || 'Sổ nội bộ đã lưu', {value:saved})); q('internal-book').value = saved; }
+      q('internal-book').addEventListener('change', () => error(''));
+    }
+    if (planning) { host.querySelector('.pc-toggle').hidden = true; host.querySelector(':scope > .pc-help').textContent = 'Vật chứa dự kiến giao. Chưa trừ tồn, chưa ghi Thu/Chi khi đặt hàng.'; }
+    if (selling) { q('cash').parentElement.firstChild.textContent = 'Thực thu tiền mặt'; q('bank').parentElement.firstChild.textContent = 'Thực thu chuyển khoản'; host.querySelector(':scope > .pc-help').textContent = 'Nhập số lượng giao thực tế. Thanh toán vật chứa tách riêng tiền hàng.'; }
+    if (returning) host.querySelector(':scope > .pc-help').textContent = 'Trả theo tồn cửa hàng. Số lượng theo phiếu nhập gốc chỉ để đối chiếu. Thanh toán vật chứa tách riêng tiền hàng.';
+    q('flag').checked = !planning && (data.ghi_nhan_thu_chi === true || data.vat_chua_ghi_nhan_thu_chi === true);
     q('cash').value = fmt(payment.tien_mat); q('bank').value = fmt(payment.chuyen_khoan);
     [q('cash'),q('bank')].forEach(el => bindNumber(el));
     let booksState = 'idle';
@@ -122,6 +156,7 @@
       fields.forEach(name=>q(name).disabled=true);
       try {
         const all=await Promise.all(['tien_mat','chuyen_khoan'].map(async type=>{
+          if (returning && typeof data.loadPaymentBooks === 'function') return data.loadPaymentBooks(type);
           const res=await fetch('/api/so-quy/active?loai_so_quy='+encodeURIComponent(type),{credentials:'same-origin'});
           const json=await res.json(); if(!res.ok||!json.success)throw new Error(json.message||'Không tải được sổ quỹ vật chứa.');return json.items||[];
         }));
@@ -131,10 +166,26 @@
       } catch(e){booksState='error';error(e.message+' Tắt/bật Ghi vào Thu chi để thử lại.');}
       finally{fields.forEach(name=>q(name).disabled=locked||!q('flag').checked||booksState!=='ready');}
     }
+    async function loadInternalBooks() {
+      if (!bookModes || locked || internalState === 'loading' || internalState === 'ready') return;
+      internalState = 'loading'; refresh();
+      try {
+        const books = await fetchInternalBooks();
+        if (!host.isConnected) return;
+        const select = q('internal-book'), keep = select.value;
+        select.replaceChildren(node('option','Chọn sổ nội bộ',{value:''}));
+        for (const book of books) select.appendChild(node('option',book.ten_so_quy,{value:ref(book._id)}));
+        if (books.some(book => ref(book._id) === keep)) select.value = keep;
+        internalState = 'ready';
+        if (mode === 'noi_bo') error(books.length ? '' : 'Chưa có sổ nội bộ đang sử dụng.');
+      } catch (e) { internalState = 'error'; if (mode === 'noi_bo') error(e.message + ' Đổi chế độ rồi chọn lại để thử lại.'); }
+      finally { refresh(); }
+    }
     function payload() {
       if(locked)return {};
-      const enabled=q('flag').checked;
+      const enabled=!planning && (bookModes ? mode === 'thuc_te' : q('flag').checked);
       return {vat_chua_items:getRows(),vat_chua_request_key:key,vat_chua_ghi_nhan_thu_chi:enabled,
+        ...(bookModes ? {vat_chua_che_do_ghi_so:mode,vat_chua_so_quy_noi_bo_id:mode==='noi_bo'?q('internal-book').value:''} : {}),
         vat_chua_thanh_toan:{tien_mat:enabled?int(q('cash').value,true):0,chuyen_khoan:enabled?int(q('bank').value,true):0,
           so_quy_tien_mat_id:enabled?q('cash-book').value:'',so_quy_chuyen_khoan_id:enabled?q('bank-book').value:'',tien_tra_khach:0}};
     }
@@ -146,11 +197,19 @@
       q('quantity').textContent=fmt(lines.reduce((sum,line)=>sum+(line.vat_chua_id && Number.isSafeInteger(line.so_luong) && line.so_luong>0 ? line.so_luong : 0),0));
       q('empty').hidden=lines.length>0;
       q('total').textContent=fmt(getTotal(lines))+' VNĐ';
+      if(bookModes) {
+        if(!lines.length) mode='none';
+        q('flag').checked=mode==='thuc_te';
+        host.querySelectorAll('.pc-book-modes input').forEach(radio=>{radio.checked=radio.value===mode;radio.disabled=locked||!lines.length;});
+        host.querySelector('.pc-internal').hidden=mode!=='noi_bo';
+        q('internal-total').textContent=fmt(getTotal(lines))+' VNĐ';
+        q('internal-book').disabled=locked||mode!=='noi_bo'||internalState!=='ready';
+      }
       if(!lines.length)q('flag').checked=false;
       host.querySelector('.pc-money').hidden=!q('flag').checked;
-      add.disabled=locked||lines.length>=50; q('flag').disabled=locked||!lines.length;
+      add.disabled=locked||lines.length>=50; q('flag').disabled=planning||locked||!lines.length;
       ['cash-book','bank-book'].forEach(name=>q(name).disabled=locked||!q('flag').checked||booksState!=='ready');
-      const p=payload(); if(!locked){hidden.vat_chua_items.value=JSON.stringify(p.vat_chua_items);hidden.vat_chua_request_key.value=key;hidden.vat_chua_ghi_nhan_thu_chi.value=String(p.vat_chua_ghi_nhan_thu_chi);hidden.vat_chua_thanh_toan.value=JSON.stringify(p.vat_chua_thanh_toan);}
+      const p=payload(); if(!locked){hidden.vat_chua_items.value=JSON.stringify(p.vat_chua_items);hidden.vat_chua_request_key.value=key;hidden.vat_chua_ghi_nhan_thu_chi.value=String(p.vat_chua_ghi_nhan_thu_chi);hidden.vat_chua_thanh_toan.value=JSON.stringify(p.vat_chua_thanh_toan);if(bookModes){hidden.vat_chua_che_do_ghi_so.value=p.vat_chua_che_do_ghi_so;hidden.vat_chua_so_quy_noi_bo_id.value=p.vat_chua_so_quy_noi_bo_id;}}
     }
     function validate(draft=false) {
       if(locked)return '';
@@ -158,15 +217,16 @@
       for(const line of lines){if(!line.vat_chua_id){message='Vui lòng chọn vật chứa hoặc bỏ dòng trống.';break;}if(ids.has(line.vat_chua_id)){message='Mỗi loại vật chứa chỉ được chọn một lần.';break;}ids.add(line.vat_chua_id);if(!Number.isSafeInteger(line.so_luong)||line.so_luong<=0||!Number.isSafeInteger(line.don_gia_giao_dich)||line.don_gia_giao_dich<0){message='Số lượng phải là số nguyên dương, đơn giá không âm.';break;}}
       const total=getTotal(lines), pay=p.vat_chua_thanh_toan, paid=pay.tien_mat+pay.chuyen_khoan;
       if(!message&&(!Number.isSafeInteger(total)))message='Tổng tiền vật chứa vượt giới hạn.';
-      if(!message&&p.vat_chua_ghi_nhan_thu_chi){if(total<=0||!Number.isSafeInteger(paid)||paid>total)message='Tiền chi vật chứa phải hợp lệ và không vượt tổng tiền vật chứa.';else if(!draft&&paid>0&&booksState!=='ready')message='Chưa tải được sổ quỹ vật chứa.';else if(!draft&&((pay.tien_mat>0&&!pay.so_quy_tien_mat_id)||(pay.chuyen_khoan>0&&!pay.so_quy_chuyen_khoan_id)))message='Vui lòng chọn sổ quỹ cho tiền vật chứa.';}
+      if(!message&&p.vat_chua_ghi_nhan_thu_chi){if(total<=0||!Number.isSafeInteger(paid)||paid>total)message=(selling?'Tiền thu':'Tiền chi')+' vật chứa phải hợp lệ và không vượt tổng tiền vật chứa.';else if(!draft&&paid>0&&booksState!=='ready')message='Chưa tải được sổ quỹ vật chứa.';else if(!draft&&((pay.tien_mat>0&&!pay.so_quy_tien_mat_id)||(pay.chuyen_khoan>0&&!pay.so_quy_chuyen_khoan_id)))message='Vui lòng chọn sổ quỹ cho tiền vật chứa.';}
+      if(!message&&bookModes&&mode==='noi_bo'){if(total<=0)message='Giá trị ghi sổ nội bộ phải lớn hơn 0.';else if(internalState!=='ready')message='Chưa tải được danh sách sổ nội bộ.';else if(!p.vat_chua_so_quy_noi_bo_id)message='Vui lòng chọn sổ nội bộ.';}
       error(message);refresh();return message;
     }
     rows.forEach(addRow);
     add.addEventListener('click',()=>{if(!locked&&getRows().length<50){addRow();refresh();list.lastElementChild.querySelector('select').focus();}});
-    host.addEventListener('input',refresh);host.addEventListener('change',refresh);
+    host.addEventListener('input',event=>{if(!bookModes||event.target.type!=='radio')refresh();});host.addEventListener('change',refresh);
     q('flag').addEventListener('change',()=>{if(q('flag').checked)loadBooks();});
-    if(locked){host.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);host.querySelector('.pc-help').textContent=data.lock_reason||'Vật chứa đã phát sinh Thu chi. Giữ nguyên các dòng và thanh toán; xử lý chứng từ tiền trước khi chỉnh sửa.';}
-    refresh();if(q('flag').checked&&!locked)loadBooks();
+    if(locked){host.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);host.querySelector(':scope > .pc-help').textContent=data.lock_reason||'Vật chứa đã phát sinh Thu chi. Giữ nguyên các dòng và thanh toán; xử lý chứng từ tiền trước khi chỉnh sửa.';}
+    refresh();if(q('flag').checked&&!locked)loadBooks();if(bookModes&&mode==='noi_bo'&&!locked)loadInternalBooks();
     const api={payload,validate,locked};instances.set(host,api);return api;
   }
   window.KVPurchaseContainers={mount,get:host=>instances.get(host),bindNumber,formatInput};

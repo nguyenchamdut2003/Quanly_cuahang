@@ -3,8 +3,8 @@ const models = require('../models/kiot.model');
 const { buildReceiptPaymentInfo } = require('./paymentCashBook.service');
 const { taoPhieuThuChi } = require('./soQuy.service');
 
-const LINKED_SOURCES = new Set(['phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban']);
-const SOURCE_MODELS = { phieu_nhap: 'PhieuNhap', phieu_tra_hang_nhap: 'PhieuTraHangNhap', don_hang: 'DonHang', hoa_don: 'HoaDonBanHang', tra_hang_ban: 'PhieuTraHang' };
+const LINKED_SOURCES = new Set(['phieu_nhap', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'don_hang', 'hoa_don', 'tra_hang_ban']);
+const SOURCE_MODELS = { phieu_nhap: 'PhieuNhap', phieu_nhap_tong_hop: 'PhieuNhapTongHop', phieu_tra_hang_nhap: 'PhieuTraHangNhap', don_hang: 'DonHang', hoa_don: 'HoaDonBanHang', tra_hang_ban: 'PhieuTraHang' };
 function ref(value) { return String(value && value._id || value || '').trim(); }
 function valid(value) { return mongoose.Types.ObjectId.isValid(ref(value)); }
 function effectiveCash(row) { return row && !['cancelled', 'inactive'].includes(row.trang_thai) && row.trang_thai_du_lieu !== 'inactive' && !row.deleted_at; }
@@ -145,7 +145,7 @@ async function validateLinkedPayment(detail, storeId, direction, total, session)
   }
   return buildReceiptPaymentInfo({ loai_phieu: direction, payment_v2: true, chi_tiet_thanh_toan: { ...detail, tien_tra_khach: 0 } }, { cuaHangId: storeId, session });
 }
-async function assertLinkedContainerChange({ storeId, sourceType, sourceId, data = {}, direction, relatedOrderId } = {}, session) {
+async function assertLinkedContainerChange({ storeId, sourceType, sourceId, data = {}, direction, relatedOrderId, allowMultiCancel = false } = {}, session) {
   if (!valid(storeId) || !valid(sourceId) || !LINKED_SOURCES.has(sourceType)) throw new Error('Chứng từ nguồn vật chứa không hợp lệ.');
   const requestedId = ref(data.vat_chua_id);
   const qty = Math.abs(Number(String(data.vat_chua_so_luong ?? '').replace(/[.,\s]/g, '')) || 0);
@@ -170,7 +170,12 @@ async function assertLinkedContainerChange({ storeId, sourceType, sourceId, data
   }
   for (let index = 0; index < rows.length; index++) for (const doc of rows[index]) {
     const oldKind = index === 0 ? 'nhap' : 'xuat';
-    if ((doc.items || []).length > 1) throw new Error('Chứng từ có nhiều vật chứa; vui lòng dùng màn hình hỗ trợ nhiều dòng.');
+    if ((doc.items || []).length > 1) {
+      if (allowMultiCancel && sourceType === 'hoa_don' && oldKind === 'xuat' && !requestedId && Object.keys(data).length === 0) {
+        await assertLinkedCashCanChange(doc, oldKind, session); continue;
+      }
+      throw new Error('Chứng từ có nhiều vật chứa; vui lòng dùng màn hình hỗ trợ nhiều dòng.');
+    }
     const line = (doc.items || [])[0] || {};
     const requestedParty = Object.prototype.hasOwnProperty.call(data, 'khach_hang_id') ? ref(data.khach_hang_id)
       : Object.prototype.hasOwnProperty.call(data, 'nha_cung_cap_id') ? ref(data.nha_cung_cap_id) : undefined;

@@ -40,6 +40,7 @@ const LOAI_XUAT_LABEL = {
 const SOURCE_TYPE_LABEL = {
   independent_return: 'Trả vật chứa độc lập',
   phieu_nhap: 'Phiếu nhập hàng',
+  phieu_nhap_tong_hop: 'Phiếu nhập tổng hợp',
   don_hang: 'Đơn hàng',
   hoa_don: 'Hóa đơn',
   tra_hang_ban: 'Trả hàng bán',
@@ -52,6 +53,7 @@ const SOURCE_TYPE_LABEL = {
 function buildSourceHref(sourceType, sourceId, loaiXuat, sourceCode) {
   const id = cleanId(sourceId);
   if (!id) return '';
+  if (sourceType === 'phieu_nhap_tong_hop') return '/nhap-hang?group=' + encodeURIComponent(id);
   if (sourceType === 'phieu_nhap') return '/nhap-hang?purchase=' + encodeURIComponent(id);
   if (sourceType === 'don_hang') return '/don-hang/' + id;
   if (sourceType === 'hoa_don') return '/don-hang/hoa-don/' + id;
@@ -97,7 +99,7 @@ function documentHref(kind, id) {
   return id ? '/vat-chua?' + (kind === 'xuat' ? 'xuat_vat_chua' : 'nhap_vat_chua') + '=' + encodeURIComponent(refId(id)) : '';
 }
 function transactionLine(line, doc) {
-  const linked = ['phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type);
+  const linked = ['phieu_nhap', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type);
   const qty = Math.abs(Number(line.so_luong || 0));
   const price = line.don_gia_giao_dich != null ? money(line.don_gia_giao_dich) : (linked ? 0 : money(line.gia_von));
   const total = line.don_gia_giao_dich != null ? Math.round(price * qty)
@@ -144,7 +146,7 @@ function mapMovement(row, kind, vatChuaId, receipts, returnedMap) {
   const linkedReceipts = receipts.filter(receipt => receiptAmountForDocument(receipt, row, kind, true) > 0);
   const paid = linkedReceipts.reduce((sum, receipt) => sum + receiptAmountForDocument(receipt, row, kind), 0);
   const returned = money(returnedMap && returnedMap.get(refId(row._id)));
-  const manual = row.source_type !== 'independent_return' && (!row.source_type || !['phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(row.source_type));
+  const manual = row.source_type !== 'independent_return' && (!row.source_type || !['phieu_nhap', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(row.source_type));
   const tradeTotal = values.reduce((sum, value) => sum + value.thanh_tien_giao_dich, 0);
   const costTotal = lines.reduce((sum, line) => sum + money(line.thanh_tien), 0) || money(row.tong_tien);
   const samePrice = values.every(value => value.don_gia_giao_dich === (values[0] || {}).don_gia_giao_dich);
@@ -318,8 +320,8 @@ async function loadVatChuaDetailContext(vatChuaId, storeId) {
   }
   documents.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
   await attachSourceTraces(documents, store);
-  const manualDocuments = documents.filter(doc => !['independent_return', 'phieu_nhap', 'phieu_tra_hang_nhap', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type));
-  const purchaseDocuments = documents.filter(doc => ['phieu_nhap', 'phieu_tra_hang_nhap'].includes(doc.source_type) || doc.source_type === 'independent_return' && doc.doc_kind === 'xuat');
+  const manualDocuments = documents.filter(doc => !['independent_return', 'phieu_nhap', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type));
+  const purchaseDocuments = documents.filter(doc => ['phieu_nhap', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop'].includes(doc.source_type) || doc.source_type === 'independent_return' && doc.doc_kind === 'xuat');
   const salesDocuments = documents.filter(doc => ['don_hang', 'hoa_don', 'tra_hang_ban'].includes(doc.source_type) || doc.source_type === 'independent_return' && doc.doc_kind === 'nhap');
   const cashDocuments = mapCashDocuments(receiptRows, documents, rawById);
   const cashTotals = cashDocuments.filter(doc => doc.is_valid).reduce((totals, doc) => {

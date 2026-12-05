@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { cachedFence, rememberFence } = require('./purchaseReturnTransaction.service');
 const { AsyncLocalStorage } = require('node:async_hooks');
 
 const movementContext = new AsyncLocalStorage();
@@ -57,6 +58,9 @@ async function lockProductForWrite({ productId, storeId, session, connection = m
     throw guardError('Hàng hóa hoặc cửa hàng không hợp lệ.', 'PRODUCT_INVALID', 400);
   }
   if (lockStore && storeId) await require('./warehouseWriteGuard.service').lockStoreForWrite(storeId, session, connection, requireActive);
+  const cached = cachedFence(session, connection, 'HangHoa', productId, (row, proof) =>
+    (!storeId || row.cua_hang_id == null || idText(row.cua_hang_id) === idText(storeId)) && (!requireActive || proof.active === true));
+  if (cached) return cached;
   const filter = { _id: productId };
   if (storeId) filter.$or = [{ cua_hang_id: storeId }, { cua_hang_id: null }];
   if (requireActive) filter.trang_thai = { $in: ['active', null] };
@@ -67,7 +71,7 @@ async function lockProductForWrite({ productId, storeId, session, connection = m
   if (!product) throw guardError(requireActive
     ? 'Hàng hóa không tồn tại, không thuộc cửa hàng hoặc đã Ngừng kinh doanh.'
     : 'Không tìm thấy hàng hóa trong phạm vi cửa hàng.', 'PRODUCT_UNAVAILABLE', requireActive ? 409 : 404);
-  return product;
+  return rememberFence(session, connection, 'HangHoa', productId, product, { active: requireActive });
 }
 
 function valuesAtPath(value, path) {
@@ -181,7 +185,7 @@ async function resolveScope(model, row, session, inherited = {}) {
     if (!shipment && !originalSale) warehouseId = warehouseId || parent.kho_id;
   }
   if (warehouseId && model.db.models.Kho) {
-    const warehouse = await findOne(model.db, 'Kho', { _id: warehouseId }, session);
+    const warehouse = cachedFence(session, model.db, 'Kho', warehouseId, undefined, true) || await findOne(model.db, 'Kho', { _id: warehouseId }, session);
     if (!warehouse || storeId && idText(warehouse.cua_hang_id) !== idText(storeId)) throw sourceUnavailable();
     storeId = storeId || warehouse.cua_hang_id;
   }

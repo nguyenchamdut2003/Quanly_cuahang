@@ -87,16 +87,8 @@ async function reverseSupplierDebtForXuatVatChua(xuatDoc, session) {
   }
 }
 
-async function makeXuatVatChuaCode(storeId, session) {
-  const regex = /^XVC\d+$/;
-  const last = await withSessionQuery(
-    XuatVatChua.findOne({ cua_hang_id: storeId, ma_xuat_vat_chua: regex }).sort({ ma_xuat_vat_chua: -1 }),
-    session
-  ).lean();
-  const next = last && last.ma_xuat_vat_chua
-    ? Number(String(last.ma_xuat_vat_chua).replace(/\D/g, '')) + 1
-    : 1;
-  return 'XVC' + String(next).padStart(6, '0');
+async function makeXuatVatChuaCode(storeId, session, sourceType = 'manual') {
+  return require('./vatChuaCode.service').nextCode('xuat', storeId, session, sourceType);
 }
 
 /**
@@ -172,7 +164,7 @@ async function createXuatVatChuaAndDecreaseStock(options = {}, session) {
     throw new Error('Thiếu thông tin xuất vật chứa');
   }
   const existing = linked ? await loadLinkedMovement(XuatVatChua, { ...options, storeId, vatChuaId, qty }, 'xuat', session) : null;
-  const returnAllocations = linked ? await require('./vatChuaIndependentReturn.service').allocateGoodsReturn({ ...options, storeId, vatChuaId, qty }, 'xuat', existing, session) : undefined;
+  const returnAllocations = options.sourceType === 'phieu_tra_hang_nhap' ? existing?.return_allocations : linked ? await require('./vatChuaIndependentReturn.service').allocateGoodsReturn({ ...options, storeId, vatChuaId, qty }, 'xuat', existing, session) : undefined;
 
   const vatChua = await withSessionQuery(
     VatChua.findOne({
@@ -199,7 +191,7 @@ async function createXuatVatChuaAndDecreaseStock(options = {}, session) {
       : Math.max(0, Number(costMap[String(vatChuaId)] || 0));
   const thanhTien = Math.round(giaVon * qty);
   const transactionPrice = money(options.transactionPrice ?? giaVon);
-  const maXuat = existing ? existing.ma_xuat_vat_chua : await makeXuatVatChuaCode(storeId, session);
+  const maXuat = existing ? existing.ma_xuat_vat_chua : await makeXuatVatChuaCode(storeId, session, options.sourceType);
   const values = {
     ma_xuat_vat_chua: maXuat,
     return_allocations: returnAllocations,
@@ -290,6 +282,10 @@ async function exportVatChuaWithOrderDelivery(order, invoice, data = {}, session
 async function exportVatChuaWithPurchaseReturn(returnDoc, data = {}, session) {
   if (!returnDoc || !returnDoc._id || !returnDoc.cua_hang_id) return null;
   if (['draft', 'cancelled'].includes(returnDoc.trang_thai)) return null;
+
+  if (Object.prototype.hasOwnProperty.call(data, 'vat_chua_items')) {
+    return require('./purchaseReturnContainers.service').exportPurchaseReturnContainers(returnDoc, data, session);
+  }
 
   const parsed = parseVatChuaImportInput(data);
   assertVatChuaImportInput(parsed);
@@ -392,6 +388,7 @@ async function cancelXuatVatChuaBySource(storeId, sourceType, sourceId, session)
 
   for (const xuatDoc of xuatRows) {
     await assertLinkedCashCanChange(xuatDoc, 'xuat', session);
+    if (xuatDoc.che_do_ghi_so === 'noi_bo') await require('./giaoDichSoQuyNoiBo.service').cancelPurchaseReturn(xuatDoc, session);
     const items = Array.isArray(xuatDoc.items) ? xuatDoc.items : [];
     for (const item of items) {
       const vatChuaId = cleanId(item.vat_chua_id);
@@ -679,6 +676,7 @@ async function cancelManualXuatVatChua(id, storeId) {
 }
 
 module.exports = {
+  makeXuatVatChuaCode,
   exportVatChuaWithOrderDelivery,
   exportVatChuaWithPurchaseReturn,
   exportVatChuaWithInvoice,

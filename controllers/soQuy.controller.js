@@ -33,6 +33,7 @@ const {
     attachScopedAmounts
 } = require('../services/cashbookListScope.service');
 const { resolveCurrentStoreId: resolveStoreId } = require('../utils/storeScope');
+const internalList = require('../services/internalCashbookList.service');
 
 function isObjectId(value) {
     return /^[0-9a-fA-F]{24}$/.test(String(value || ''));
@@ -265,7 +266,7 @@ async function attachMissingDocRefs(receipt) {
             .select('ma_nhap_vat_chua tong_tien created_at doi_tuong_ten trang_thai')
             .lean();
         if (row) receipt.nhap_vat_chua_id = row;
-    } else if (/^XVC/i.test(code) && !receipt.xuat_vat_chua_id) {
+    } else if (/^(?:XVC|TVC)/i.test(code) && !receipt.xuat_vat_chua_id) {
         const row = await XuatVatChua.findOne({ ma_xuat_vat_chua: code, cua_hang_id: storeId })
             .select('ma_xuat_vat_chua tong_tien created_at doi_tuong_ten trang_thai')
             .lean();
@@ -321,7 +322,7 @@ async function enrichReceiptListDocRefs(list, storeId) {
         else if (isCustomerReturnDocCode(code)) customerReturnCodes.push(code);
         else if (/^DH/i.test(code)) orderCodes.push(code);
         else if (/^NVC/i.test(code)) nhapVatChuaCodes.push(code);
-        else if (/^XVC/i.test(code)) xuatVatChuaCodes.push(code);
+        else if (/^(?:XVC|TVC)/i.test(code)) xuatVatChuaCodes.push(code);
         else if (isPayrollDocCode(code)) payrollCodes.push(normalizePayrollDocCode(code), code);
         else if (isAdvanceDocCode(code)) advanceCodes.push(code.toUpperCase());
     });
@@ -343,10 +344,10 @@ async function enrichReceiptListDocRefs(list, storeId) {
             ? DonHang.find({ ma_don_hang: { $in: unique(orderCodes) } }).select('_id ma_don_hang').lean()
             : [],
         unique(nhapVatChuaCodes).length
-            ? NhapVatChua.find({ ma_nhap_vat_chua: { $in: unique(nhapVatChuaCodes) } }).select('_id ma_nhap_vat_chua').lean()
+            ? NhapVatChua.find({ cua_hang_id: storeId, ma_nhap_vat_chua: { $in: unique(nhapVatChuaCodes) } }).select('_id ma_nhap_vat_chua').lean()
             : [],
         unique(xuatVatChuaCodes).length
-            ? XuatVatChua.find({ ma_xuat_vat_chua: { $in: unique(xuatVatChuaCodes) } }).select('_id ma_xuat_vat_chua').lean()
+            ? XuatVatChua.find({ cua_hang_id: storeId, ma_xuat_vat_chua: { $in: unique(xuatVatChuaCodes) } }).select('_id ma_xuat_vat_chua').lean()
             : [],
         unique(payrollCodes).length
             ? BangLuong.find(Object.assign(
@@ -422,6 +423,14 @@ exports.index = async (req, res, next) => {
     try {
         const storeId = await resolveStoreId(req);
         if (!storeId) return res.status(400).send('Chưa chọn cửa hàng');
+        // The internal ledger never participates in actual cashbook totals or receipts.
+        if (internalList.isInternalScope(req.query.so_quy_id)) {
+            const [view, cashBooks] = await Promise.all([
+                internalList.load(req.query, storeId),
+                SoQuy.find({ trang_thai: 'active' }).select('ten_so_quy loai_so_quy thong_tin_ngan_hang').sort({ ten_so_quy: 1 }).lean()
+            ]);
+            return res.render('so-quy/index', { ...view, cashBooks, relatedCode, internalSourceLabel: internalList.sourceLabel });
+        }
         const filter = await buildFullFilter(req.query, storeId);
 
         if (req.query?.nguoi_tao && req.query.nguoi_tao.trim() !== '' && !filter.nguoi_tao_id) {
@@ -523,6 +532,12 @@ exports.getExportCsv = async (req, res, next) => {
     try {
         const storeId = await resolveStoreId(req);
         if (!storeId) return res.status(400).send('Chưa chọn cửa hàng');
+        if (internalList.isInternalScope(req.query.so_quy_id)) {
+            const csv = await internalList.exportCsv(req.query, storeId);
+            res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+            res.setHeader('Content-Disposition', 'attachment; filename="so-quy-noi-bo.csv"');
+            return res.send(csv);
+        }
         const cashBookScope = resolveCashBookFilterScope(req.query);
         const cashBookMeta = await buildCashBookMeta(cashBookScope);
         const list = await PhieuThuChi.find(await buildFullFilter(req.query, storeId)).populate('so_quy_id')

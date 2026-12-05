@@ -48,7 +48,14 @@
     function updateSelection() {
       el('purchaseMergeSelectionCount').textContent = 'Đã chọn ' + selected.size + ' phiếu';
       preview.disabled = busy || selected.size < 2;
-      submit.disabled = busy || selected.size < 2 || signature() !== previewed;
+      var ready = selected.size >= 2 && signature() === previewed;
+      submit.disabled = busy || selected.size < 2;
+      submit.textContent = busy ? 'Đang xử lý…' : (ready ? 'Xác nhận tạo phiếu tổng hợp' : 'Tạo phiếu tổng hợp');
+      submit.title = selected.size < 2 ? 'Chọn ít nhất 2 phiếu nhập.' : (ready ? 'Tạo phiếu tổng hợp từ các phiếu đã xem trước.' : 'Xem trước tổng giá trị trước khi xác nhận tạo phiếu.');
+      submit.style.opacity = submit.disabled ? '0.55' : '';
+      submit.style.cursor = submit.disabled ? 'not-allowed' : '';
+      preview.style.opacity = preview.disabled ? '0.55' : '';
+      preview.style.cursor = preview.disabled ? 'not-allowed' : '';
       checkAll.checked = rows.length > 0 && rows.every(function(row) { return selected.has(id(row._id)); });
       checkAll.indeterminate = rows.some(function(row) { return selected.has(id(row._id)); }) && !checkAll.checked;
       el('purchaseMergePrev').disabled = busy || page <= 1;
@@ -165,8 +172,10 @@
       rows.forEach(function(row) { choose(row, checked); });
       renderRows();
     });
-    preview.addEventListener('click', async function() {
-      if (busy || selected.size < 2) return;
+    async function runPreview() {
+      if (busy || selected.size < 2) return false;
+      previewed = '';
+      el('purchaseMergePreview').style.display = 'none';
       busy = true;
       updateSelection();
       var requested = signature();
@@ -178,11 +187,22 @@
         el('purchaseMergePreview').textContent = 'Tổng giá trị: ' + money(totals.tong_tien) + ' · Đã nhập thực tế: ' + money(totals.tong_da_nhap) + ' · Dự kiến (phiếu tạm): ' + money(totals.tong_du_kien) + ' · Đã trả NCC: ' + money(totals.da_tra_ncc) + ' · Cần trả NCC: ' + money(totals.con_no_ncc);
         el('purchaseMergePreview').style.display = 'block';
         previewed = requested;
-      } catch (error) { errorAt(el('purchaseMergeAlert'), error.message); }
+        el('purchaseMergePreview').textContent += ' · Kiểm tra thông tin rồi bấm Xác nhận tạo phiếu tổng hợp.';
+        return true;
+      } catch (error) { errorAt(el('purchaseMergeAlert'), error.message); return false; }
       finally { busy = false; updateSelection(); }
-    });
+    }
+    preview.addEventListener('click', runPreview);
     submit.addEventListener('click', async function() {
-      if (busy || !previewed || previewed !== signature()) return;
+      if (busy || selected.size < 2) return;
+      if (!previewed || previewed !== signature()) {
+        if (await runPreview()) {
+          if (global.KvToast && typeof global.KvToast.show === 'function') {
+            global.KvToast.show({ icon: 'info', text: 'Đã xem trước. Kiểm tra tổng giá trị rồi bấm Xác nhận tạo phiếu tổng hợp.' });
+          }
+        }
+        return;
+      }
       busy = true;
       updateSelection();
       errorAt(el('purchaseMergeAlert'), '');
@@ -407,5 +427,69 @@
       } catch (error) { global.alert(error.message); busy = false; cancel.disabled = false; }
     });
   }
-  global.PurchaseGroups = { initMerge: initMerge, initDetail: initDetail };
+  function groupUrl(block, suffix) {return '/nhap-hang/tong-hop/'+encodeURIComponent(block.dataset.purchaseGroupDetail)+'/'+suffix;}
+  function toast(icon,text){if(global.KvToast)global.KvToast.show({icon,text});else global.alert(text);}
+  function retry(host, fn, error){host.textContent=error.message;var b=document.createElement('button');b.type='button';b.className='btn btn-light';b.textContent='Thử lại';b.onclick=fn;host.appendChild(b);}
+  async function loadContainerLedger(block){
+    var host=block.querySelector('[data-group-container-ledger]');if(!host||host._loading||host.dataset.loaded==='1')return;
+    host._loading=true;host.textContent='Đang tải lịch sử thu chi nội bộ…';
+    try{var r=await json(groupUrl(block,'container-ledger'));host.innerHTML=global.KVPurchaseInternalLedger.renderHistory(r.data);host.dataset.loaded='1';}
+    catch(e){retry(host,()=>loadContainerLedger(block),e);}finally{host._loading=false;}
+  }
+  async function loadContainerReturns(block){
+    var panel=block.querySelector('[data-group-container-history]'),table=block.querySelector('[data-group-container-summary]');
+    if(!panel||panel._loading||panel.dataset.loaded==='1')return;
+    var host=panel.querySelector('[data-group-container-history-content]');panel._loading=true;host.textContent='Đang tải lịch sử trả vật chứa…';
+    try{
+      var data=(await json(groupUrl(block,'container-returns'))).data;var rows=new Map(data.rows.map(r=>[id(r.id),r]));
+      if(table){
+        // The receipt table is grouped by PN/NVC; history rows are grouped by container.
+        // A return against GPN is not an allocation against any particular PN/NVC.
+        var comparison=block.querySelector('[data-group-container-comparison]');
+        var needsComparison=false;
+        var visible=new Map();
+        for(var tr of table.querySelectorAll('[data-group-container-id]')){
+          var vc=tr.dataset.groupContainerId;
+          var quantity=Number(tr.dataset.groupContainerQuantity||0);
+          visible.set(vc,(visible.get(vc)||0)+quantity);
+        }
+        for(var r of data.rows){if(Number(r.returned)!==0||Number(r.received)!==(visible.get(id(r.id))||0))needsComparison=true;}
+        for(var tr of table.querySelectorAll('[data-group-container-id]')){
+          var vc=tr.dataset.groupContainerId, quantity=Number(tr.dataset.groupContainerQuantity||0), r=rows.get(vc);
+          var known=!!r&&Number(r.returned)===0&&Number(r.received)===visible.get(vc);
+          var returned=tr.querySelector('[data-group-container-returned]'),remaining=tr.querySelector('[data-group-container-remaining]');
+          returned.textContent=known?'0':'—';remaining.textContent=known?quantity.toLocaleString('vi-VN'):'—';
+          returned.title=remaining.title=known?'':'Xem đối chiếu theo nhóm bên dưới; không phân bổ tự động về phiếu nguồn.';
+          if(!known)needsComparison=true;
+        }
+        var trTotal=data.rows.reduce((sum,r)=>sum+Number(r.returned||0),0),remainingTotal=data.rows.reduce((sum,r)=>sum+Number(r.remaining||0),0);
+        table.querySelector('[data-group-container-total-returned]').textContent=trTotal.toLocaleString('vi-VN');
+        table.querySelector('[data-group-container-total-remaining]').textContent=remainingTotal.toLocaleString('vi-VN');
+        block.querySelector('[data-group-container-hint]').textContent='Đối chiếu theo nhóm phiếu (không phải tồn thực tế). '+(needsComparison?'Số đã trả và còn lại của loại vật chứa có phát sinh trả được đối chiếu riêng bên dưới, không tự phân bổ về PN. ':'')+(data.warning||'');
+        if(comparison){
+          comparison.hidden=!needsComparison;
+          comparison.innerHTML=needsComparison?'<div class="purchase-vat-chua-title">Đối chiếu vật chứa theo nhóm phiếu</div><table class="mini-table purchase-vat-chua-table"><thead><tr><th>Tên vật chứa</th><th class="num">Đã nhận</th><th class="num">Đã trả</th><th class="num">Còn lại</th></tr></thead><tbody>'+data.rows.map(r=>'<tr><td>'+escape(r.name)+(Number(r.remaining)<0?' <span class="kv-form-error">Trả vượt nhóm phiếu</span>':'')+'</td><td class="num">'+Number(r.received).toLocaleString('vi-VN')+'</td><td class="num">'+Number(r.returned).toLocaleString('vi-VN')+'</td><td class="num">'+Number(r.remaining).toLocaleString('vi-VN')+'</td></tr>').join('')+'</tbody></table>':'';
+        }
+      }
+      host.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h4 class="kv-section-title">Lịch sử trả vật chứa (tổng hợp)</h4>'+(data.allowed?'<button type="button" class="btn btn-primary" data-gvc-open>Trả vật chứa cho NCC</button>':'')+'</div>'+(data.warning?'<p style="color:#b45309">'+escape(data.warning)+'</p>':'')+'<div data-gvc-form></div>'+(data.history.length?data.history.map(d=>'<section style="border:1px solid #dbe4ee;border-radius:7px;padding:12px;margin-top:10px"><strong><a href="/vat-chua?xuat_vat_chua='+encodeURIComponent(id(d._id))+'">'+escape(d.ma_xuat_vat_chua)+'</a> · '+(d.trang_thai==='active'?'Đã xuất':'Đã hủy')+'</strong><p>'+escape(d.source_code||'')+' · '+escape(new Date(d.created_at).toLocaleString('vi-VN'))+'</p><table class="mini-table"><thead><tr><th>Vật chứa</th><th class="num">SL</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead><tbody>'+(d.items||[]).map(i=>'<tr><td>'+escape(i.ten_vat_chua||i.ma_vat_chua)+'</td><td class="num">'+Number(i.so_luong).toLocaleString('vi-VN')+'</td><td class="num">'+money(i.don_gia_giao_dich)+'</td><td class="num">'+money(Number(i.so_luong)*Number(i.don_gia_giao_dich||0))+'</td></tr>').join('')+'</tbody></table></section>').join(''):'<div class="purchase-container-empty">Chưa có lịch sử trả vật chứa.</div>');
+      var open=host.querySelector('[data-gvc-open]');if(open)open.onclick=()=>returnForm(block,host,data);
+      panel.dataset.loaded='1';
+    }catch(e){retry(host,()=>loadContainerReturns(block),e);}finally{panel._loading=false;}
+  }
+  function returnForm(block,host,data){
+    var box=host.querySelector('[data-gvc-form]');if(box.firstChild)return;
+    var byId=new Map(data.rows.map(r=>[id(r.id),r]));var key=global.crypto.randomUUID?global.crypto.randomUUID():Array.from(global.crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    box.innerHTML='<section style="padding:12px;border:1px solid #dbe4ee;border-radius:7px;margin:10px 0"><h4>Trả vật chứa cho NCC</h4><p>Đơn giá gợi ý là giá nhập bình quân theo nhóm, có thể sửa. Chỉ giới hạn theo tồn cửa hàng. Khi đã trả trực tiếp, không thể tách nhóm khi chứng từ còn hiệu lực.</p><table class="mini-table"><thead><tr><th>Vật chứa</th><th>Tồn</th><th>Còn theo nhóm</th><th>SL trả</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>'+data.catalog.map(c=>{var r=byId.get(id(c._id))||{remaining:0,price:0};return '<tr data-gvc-id="'+escape(id(c._id))+'" data-stock="'+Number(c.so_luong_ton||0)+'" data-remaining="'+Number(r.remaining)+'"><td>'+escape(c.ten_vat_chua||c.ma_vat_chua)+'</td><td>'+Number(c.so_luong_ton||0)+'</td><td>'+Number(r.remaining)+'</td><td><input aria-label="Số lượng trả" data-qty type="number" min="0" step="1" value="0" style="width:90px"></td><td><input aria-label="Đơn giá" data-price type="number" min="0" step="1" value="'+Number(r.price)+'" style="width:115px"></td><td data-total>0</td></tr>';}).join('')+'</tbody></table><p data-gvc-warning style="color:#b45309"></p><p><b>Tổng giá trị trả: <span data-gvc-total>0 VNĐ</span></b></p><div style="display:flex;gap:16px;flex-wrap:wrap"><label><input type="radio" name="gvc-'+key+'" value="none" checked> Không ghi sổ</label><label><input type="radio" name="gvc-'+key+'" value="thuc_te"> Sổ thực tế</label><label><input type="radio" name="gvc-'+key+'" value="noi_bo"> Sổ nội bộ</label></div><div data-gvc-pay></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="btn btn-light" data-gvc-close>Bỏ qua</button><button type="button" class="btn btn-primary" data-gvc-submit>Hoàn thành trả vật chứa</button></div></section>';
+    var pay=box.querySelector('[data-gvc-pay]'),submit=box.querySelector('[data-gvc-submit]'),busy=false,seq=0,books={};
+    function lines(){return [...box.querySelectorAll('[data-gvc-id]')].map(tr=>({vat_chua_id:tr.dataset.gvcId,so_luong:Number(tr.querySelector('[data-qty]').value),don_gia_giao_dich:Number(tr.querySelector('[data-price]').value),stock:Number(tr.dataset.stock),remaining:Number(tr.dataset.remaining)}));}
+    function refresh(){var all=lines(),total=0,warnings=[];all.forEach((i,j)=>{var value=i.so_luong*i.don_gia_giao_dich;total+=value;box.querySelectorAll('[data-total]')[j].textContent=money(value);if(i.so_luong>i.stock)warnings.push('Không đủ tồn ở dòng '+(j+1));else if(i.so_luong>Math.max(0,i.remaining))warnings.push('Dòng '+(j+1)+' trả vượt nhóm (vẫn được phép nếu đủ tồn).');});box.querySelector('[data-gvc-total]').textContent=money(total);box.querySelector('[data-gvc-warning]').textContent=warnings.join(' · ');return total;}
+    box.addEventListener('input',refresh);
+    function options(items){return '<option value="">Chọn sổ</option>'+items.map(b=>'<option value="'+escape(id(b._id))+'">'+escape(b.ten_so_quy)+'</option>').join('');}
+    var mode=()=>box.querySelector('input[type=radio]:checked').value;
+    async function payment(){var current=mode(),n=++seq;pay.textContent='';if(current==='none')return;pay.textContent='Đang tải sổ…';submit.disabled=true;try{if(current==='noi_bo'){books.internal=books.internal|| (await json('/api/so-quy/internal/active')).items;if(n!==seq)return;pay.innerHTML='<label>Sổ nội bộ <select data-gvc-book>'+options(books.internal)+'</select></label><p>Ghi giảm toàn bộ giá trị, không phát sinh tiền thực thu.</p>';}else{books.cash=books.cash||(await json('/api/so-quy/active?loai_so_quy=tien_mat')).items;books.bank=books.bank||(await json('/api/so-quy/active?loai_so_quy=chuyen_khoan')).items;if(n!==seq)return;pay.innerHTML='<label>Thực thu tiền mặt <input type="number" min="0" value="0" data-gvc-cash></label> <select data-gvc-cashbook>'+options(books.cash)+'</select><br><label>Thực thu chuyển khoản <input type="number" min="0" value="0" data-gvc-bank></label> <select data-gvc-bankbook>'+options(books.bank)+'</select>';}}catch(e){if(n===seq)pay.textContent=e.message;}finally{if(n===seq)submit.disabled=false;}}
+    box.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>{submit.disabled=false;payment();});
+    box.querySelector('[data-gvc-close]').onclick=()=>{if(!busy)box.replaceChildren();};
+    submit.onclick=async()=>{if(busy)return;var all=lines();if(all.some(i=>!Number.isSafeInteger(i.so_luong)||i.so_luong<0||i.so_luong>i.stock||!Number.isSafeInteger(i.don_gia_giao_dich)||i.don_gia_giao_dich<0))return toast('warning','Kiểm tra số lượng, đơn giá và tồn vật chứa.');var chosen=all.filter(i=>i.so_luong>0).map(({vat_chua_id,so_luong,don_gia_giao_dich})=>({vat_chua_id,so_luong,don_gia_giao_dich}));if(!chosen.length)return toast('warning','Vui lòng nhập số lượng trả.');var m=mode(),payload={request_key:key,vat_chua_items:chosen,vat_chua_che_do_ghi_so:m,vat_chua_ghi_nhan_thu_chi:m==='thuc_te'};if(m==='noi_bo'){payload.vat_chua_so_quy_noi_bo_id=pay.querySelector('[data-gvc-book]')?.value;if(!payload.vat_chua_so_quy_noi_bo_id||refresh()<=0)return toast('warning','Chọn sổ nội bộ và nhập giá trị lớn hơn 0.');}if(m==='thuc_te'){if(!pay.querySelector('[data-gvc-cash]'))return toast('warning','Chưa tải được danh sách sổ.');payload.vat_chua_thanh_toan={tien_mat:Number(pay.querySelector('[data-gvc-cash]').value),chuyen_khoan:Number(pay.querySelector('[data-gvc-bank]').value),so_quy_tien_mat_id:pay.querySelector('[data-gvc-cashbook]').value,so_quy_chuyen_khoan_id:pay.querySelector('[data-gvc-bankbook]').value};}busy=true;submit.disabled=true;box.querySelectorAll('input,select').forEach(i=>i.disabled=true);try{await json(groupUrl(block,'container-returns'),payload);toast('success','Đã trả vật chứa cho NCC.');var panel=host.closest('[data-group-container-history]');delete panel.dataset.loaded;var ledger=block.querySelector('[data-group-container-ledger]');if(ledger){delete ledger.dataset.loaded;ledger.textContent='Chọn tab để tải lại lịch sử thu chi nội bộ.';}await loadContainerReturns(block);}catch(e){toast('error',e.message);box.querySelectorAll('input,select').forEach(i=>i.disabled=false);}finally{busy=false;submit.disabled=false;}};
+  }
+  global.PurchaseGroups={initMerge:initMerge,initDetail:initDetail,loadContainerReturns:loadContainerReturns,loadContainerLedger:loadContainerLedger};
 })(window);

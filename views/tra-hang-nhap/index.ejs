@@ -152,9 +152,9 @@
     .status-badge.draft,.detail-status.draft{background:#fff4d6;color:#9a6700}
     .status-badge.cancelled,.detail-status.cancelled{background:#eef2f7;color:#667085}
     .return-row,.return-group-row{cursor:pointer}
-    .return-row.is-open,.return-group-row.is-open{outline:2px solid #0070f4;outline-offset:-2px;background:#eef6ff}
-    .detail-row>td{height:auto;padding:0;background:#fff;border-bottom:2px solid #0070f4;word-break:break-word;vertical-align:top;width:100%;box-sizing:border-box}
-    .detail-card{border:2px solid #0070f4;border-top:0;padding:10px 12px 12px;background:#fff;box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+    .return-row.is-open,.return-group-row.is-open{outline:none;background:#eef6ff}
+    .detail-row>td{height:auto;padding:0;background:#fff;border-bottom:1px solid #dbe4ee;word-break:break-word;vertical-align:top;width:100%;box-sizing:border-box}
+    .detail-card{border:0;padding:10px 12px 12px;background:#fff;box-sizing:border-box;width:100%;max-width:100%;min-width:0}
     .return-detail-split{display:flex;flex-wrap:wrap;align-items:flex-start;gap:30px;margin-top:12px;width:100%;min-width:0;box-sizing:border-box}
     .return-detail-main{flex:1 1 0%;min-width:0;overflow-x:auto}
     .return-summary-box{flex:0 0 240px;width:240px;max-width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;background:#fafcff;align-self:flex-start;min-width:min(240px,100%)}
@@ -162,10 +162,18 @@
     .return-summary-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;line-height:1.3;margin:8px 0;color:#374151}
     .return-summary-row span:first-child{text-align:left;flex-shrink:1}
     .return-summary-row .summary-val{text-align:right;font-weight:700;color:#111827;white-space:nowrap;font-variant-numeric:tabular-nums}
-    .detail-tabs{display:flex;align-items:center;justify-content:flex-start;gap:18px;height:auto;border-bottom:1px solid #dbe4ee;margin:-2px -12px 12px;padding:0 12px}
+    .detail-tabs{display:flex;align-items:center;justify-content:flex-start;gap:18px;flex-wrap:wrap;height:auto;border-bottom:1px solid #dbe4ee;margin:-2px -12px 12px;padding:0 12px}
     .detail-tab{font:inherit;font-size:12px;font-weight:700;color:#667085;background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 0;cursor:pointer}
     .detail-tab.is-active{color:#0070f4;border-bottom-color:#0070f4}
     [data-return-pane][hidden]{display:none}
+    .return-history-content{padding:10px 2px 14px;min-width:0}
+    .return-history-content .mini-table{table-layout:auto;min-width:460px}
+    .return-history-content .mini-table th,.return-history-content .mini-table td{width:auto!important;font-size:inherit;border:1px solid #e4eaf2;padding:9px;text-align:left}
+    .return-history-content .mini-table th{background:#f4f8fc;font-weight:700}
+    .return-history-content .mini-table .num{text-align:right;white-space:nowrap}
+    .return-history-content .return-vat-chua-table{min-width:650px}
+    .return-history-empty{padding:24px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cfd8e3;border-radius:6px;margin-top:10px}
+
     .return-sources-table{width:100%;border-collapse:collapse;font-size:12px}
     .return-sources-table>thead>tr>th,.return-sources-table>tbody>tr.return-source-row>td{border:1px solid #e4eaf2;padding:10px 8px;text-align:left;vertical-align:middle}
     .return-sources-table>thead>tr>th{background:#f4f8fc;font-weight:700}
@@ -726,6 +734,8 @@
     </div>
   </div>
   <script src="/js/kv-inline-detail.js"></script>
+  <script src="/javascripts/purchase-internal-ledger.js"></script>
+  <script src="/javascripts/purchase-return-detail-history.js"></script>
   <script>
     function submitReturnFilters() {
       var pageInput = document.getElementById('returnPageInput');
@@ -780,6 +790,7 @@
           pane.hidden = pane.dataset.returnPane !== name;
           pane.classList.toggle('is-active', !pane.hidden);
         });
+        window.KVReturnDetailHistory.load(panel, name);
       }
       document.querySelectorAll('[data-return-detail-panel]').forEach(function(panel) {
         var tabs = Array.from(panel.querySelectorAll('[data-return-tab]')).filter(function(tab) { return tab.closest('[data-return-detail-panel]') === panel; });

@@ -19,11 +19,14 @@
   };
   const timeFilterActive = safeFilters.time_type === 'this_month' || !!(safeFilters.date_from || safeFilters.date_to);
   const soQuyFilterValue = String(safeFilters.so_quy_id || 'all').trim() || 'all';
+  const internalView = locals.internalView === true;
+  const internalSpecific = internalView && soQuyFilterValue.startsWith('noi_bo:');
+  const internalAll = internalView && !internalSpecific;
   const cashBookFilterActive = soQuyFilterValue !== 'all';
   const cashBookModeAll = soQuyFilterValue === 'all';
   const cashBookModeCash = soQuyFilterValue === 'tien_mat';
   const cashBookModeBank = soQuyFilterValue === 'chuyen_khoan';
-  const cashBookModeSpecific = !cashBookModeAll && !cashBookModeCash && !cashBookModeBank && soQuyFilterValue !==
+  const cashBookModeSpecific = !internalView && !cashBookModeAll && !cashBookModeCash && !cashBookModeBank && soQuyFilterValue !==
   'unassigned';
   const cashBookOptionLabel = book => {
   if (!book) return '';
@@ -766,6 +769,10 @@
                   flex-shrink: 0
                 }
 
+                @media (min-width:901px) and (max-width:1200px) {
+                  .cashbook-form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+                }
+
                 @media (max-width:900px) {
                   #receiptModal .receipt-form-grid {
                     grid-template-columns: 1fr 1fr
@@ -1066,9 +1073,11 @@
 
                 .cashbook-form-grid {
                   display: grid;
-                  grid-template-columns: repeat(4, minmax(0, 1fr));
+                  grid-template-columns: repeat(5, minmax(0, 1fr));
                   gap: 12px 14px
                 }
+
+                .cashbook-form .field[hidden] { display: none !important; }
 
                 .cashbook-form .field label {
                   font-size: 13px;
@@ -1198,32 +1207,34 @@
                 }
 
                 .cashbook-table th:nth-child(2) {
-                  width: 8%
+                  width: 6%
                 }
 
                 .cashbook-table th:nth-child(3) {
-                  width: 12%
+                  width: 10%
                 }
 
                 .cashbook-table th:nth-child(4) {
-                  width: 20%
+                  width: 11%
                 }
 
                 .cashbook-table th:nth-child(5) {
-                  width: 14%
+                  width: 17%
                 }
 
                 .cashbook-table th:nth-child(6) {
-                  width: 9%
+                  width: 12%
                 }
 
                 .cashbook-table th:nth-child(7) {
-                  width: 11%
+                  width: 8%
                 }
 
                 .cashbook-table th:nth-child(8) {
                   width: 10%
                 }
+
+                .cashbook-table th:nth-child(9) { width: 10% }
 
                 .cashbook-actions {
                   display: flex;
@@ -1792,6 +1803,18 @@
       outline-offset: 4px;
       border-radius: 3px;
     }
+    .internal-ledger-main-row{cursor:pointer}
+    .internal-ledger-main-row:hover td{background:#f5f9ff}
+    .internal-ledger-detail-toggle{border:0;background:transparent;padding:0;font:inherit;color:#006dff;cursor:pointer;text-align:left}
+    .internal-ledger-detail-toggle:hover{text-decoration:underline}
+    .internal-ledger-detail-toggle:focus-visible{outline:2px solid #0070f4;outline-offset:3px}
+    .internal-ledger-detail-row .receipt-inline-fields{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+    .internal-ledger-detail-row .receipt-inline-note{white-space:pre-wrap;overflow-wrap:anywhere}
+    .internal-ledger-note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#475467;font-size:13px;padding:0 0 10px}
+    .internal-ledger-note strong{color:#111827;font-size:14px}
+    .internal-ledger-paging{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid #dbe3ed}
+    .internal-filter-divider{border-top:1px solid #e1e7ef;margin:10px 0}
+    .internal-filter-message{display:block;color:#667085;font-size:12px;margin-top:4px}
     body.so-quy-page .cash-header-filter-portals {
       height: 0;
       flex: 0 0 0;
@@ -1859,19 +1882,22 @@
         <h1 class="kv-page-title kv-store-list-title">Sổ quỹ</h1>
                                 <div class="toolbar-left">
                                   <div class="search kv-list-search"><i class="fa-solid fa-magnifying-glass"></i><input name="q"
-                                      value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu"></div>
+                                      value="<%= safeFilters.q || '' %>" placeholder="<%= internalView ? 'Theo mã phiếu hoặc chứng từ' : 'Theo mã phiếu' %>"></div>
                                 </div>
-                                <div class="actions kv-list-actions"><button type="button" class="btn primary"
+                                <div class="actions kv-list-actions"><% if (!internalView) { %><button type="button" class="btn primary"
                                     onclick="openReceiptModal('thu')"><i class="fa-solid fa-plus"></i> Phiếu
                                     thu</button><button type="button" class="btn primary"
                                     onclick="openReceiptModal('chi')"><i class="fa-solid fa-plus"></i> Phiếu
-                                    chi</button><button type="button" class="btn" onclick="openCashBookManageModal()"><i
+                                    chi</button><% } %><button type="button" class="btn" onclick="openCashBookManageModal()"><i
                                       class="fa-solid fa-book"></i> Xem sổ quỹ</button><a class="btn"
                                     href="/so-quy/export.csv<%= exportQuery ? '?' + exportQuery : '' %>"><i
                                       class="fa-solid fa-file-export"></i> Xuất file</a></div>
                               </div>
 
 <main class="main">
+                              <% if (internalView) { %>
+                                <%- include('_internal-ledger', { fmtMoney, fmtDate, timeFilterActive, exportQuery }) %>
+                              <% } else { %>
                               
                               <div class="summary">
                                 <div><label>Đầu kỳ</label><strong>
@@ -1983,6 +2009,7 @@
                                   </table>
                                 </div>
                               </div>
+                              <% } %>
                             </main>
 <div class="cash-header-filter-portals" aria-label="Bộ lọc bảng sổ quỹ">
 <div class="cash-time-filter-panel" id="cashTimeFilterPanel"><label><input
@@ -2004,7 +2031,7 @@
                                             </div>
 <div class="cash-time-filter-panel" id="cashBookFilterPanel"><label><input
                                                   type="radio" name="cashbook_mode" value="all" <%=cashBookModeAll
-                                                  ? 'checked' : '' %>> Tất cả quỹ</label><label><input type="radio"
+                                                  ? 'checked' : '' %>> Tất cả sổ thực tế</label><label><input type="radio"
                                                   name="cashbook_mode" value="tien_mat" <%=cashBookModeCash ? 'checked'
                                                   : '' %>> Tiền mặt</label><label><input type="radio"
                                                   name="cashbook_mode" value="chuyen_khoan" <%=cashBookModeBank
@@ -2033,6 +2060,16 @@
                                                     <% }) %>
                                                 </optgroup>
                                               </select>
+                                              <div class="internal-filter-divider"></div>
+                                              <label><input type="radio" name="cashbook_mode" value="noi_bo" <%= internalAll ? 'checked' : '' %>> Tất cả sổ nội bộ</label>
+                                              <label><input type="radio" name="cashbook_mode" value="internal_specific" <%= internalSpecific ? 'checked' : '' %>> Sổ nội bộ cụ thể</label>
+                                              <select id="cashBookInternalSelect" class="cashbook-specific-select" <%= internalSpecific ? '' : 'disabled' %>>
+                                                <option value="">Chọn sổ nội bộ</option>
+                                                <% (locals.internalBooks || []).forEach(book => { %>
+                                                  <option value="<%= book._id %>" <%= internalSpecific && soQuyFilterValue === 'noi_bo:' + String(book._id) ? 'selected' : '' %>><%= book.ten_so_quy %><%= book.trang_thai === 'inactive' ? ' (Ngừng sử dụng)' : '' %></option>
+                                                <% }) %>
+                                              </select>
+                                              <span id="cashBookInternalFilterMessage" role="status" class="internal-filter-message"></span>
                                               <div class="cash-time-filter-actions"><button type="button" class="btn"
                                                   id="cashBookFilterClear">Xóa lọc</button><button type="button"
                                                   class="btn primary" id="cashBookFilterApply">Áp dụng</button></div>
@@ -2047,17 +2084,27 @@
                         <button type="button" class="modal-close" onclick="closeCashBookManageModal()">&times;</button>
                       </div>
                       <div class="modal-body cashbook-manage-body">
-                        <p class="cashbook-note">Tên sổ được tự sinh theo loại và thông tin ngân hàng. Thay đổi danh mục
-                          không cập nhật lại số dư cũ.</p>
+                        <p class="cashbook-note">Sổ thực tế có tên tự sinh theo loại và ngân hàng. Sổ nội bộ được đặt tên riêng, chỉ phục vụ theo dõi nội bộ; chưa dùng để thanh toán.</p>
                         <span id="cashBookMessage" class="cashbook-message"></span>
                         <form id="cashBookForm" class="cashbook-form">
                           <div class="cashbook-form-grid">
                             <div class="field">
+                              <label for="cashBookNatureInput">Tính chất sổ quỹ</label>
+                              <select id="cashBookNatureInput" name="tinh_chat_so_quy">
+                                <option value="thuc_te">Sổ quỹ thực tế</option>
+                                <option value="noi_bo">Sổ quỹ nội bộ</option>
+                              </select>
+                            </div>
+                            <div class="field" id="cashBookTypeField">
                               <label>Loại sổ</label>
                               <select id="cashBookTypeInput" name="loai_so_quy">
                                 <option value="tien_mat">Tiền mặt</option>
                                 <option value="chuyen_khoan">Chuyển khoản</option>
                               </select>
+                            </div>
+                            <div class="field" id="cashBookNameField" hidden>
+                              <label for="cashBookNameInput">Tên sổ nội bộ *</label>
+                              <input id="cashBookNameInput" name="ten_so_quy" maxlength="160" placeholder="VD: Chi phí vật chứa" disabled>
                             </div>
                             <div class="field">
                               <label>Trạng thái</label>
@@ -2066,7 +2113,7 @@
                                 <option value="inactive">Ngừng sử dụng</option>
                               </select>
                             </div>
-                            <div class="field">
+                            <div class="field" id="cashBookDefaultField">
                               <label>Mặc định</label>
                               <label class="cashbook-default-row"><input type="checkbox" id="cashBookDefaultInput"
                                   name="mac_dinh"> Sử dụng mặc định</label>
@@ -2099,6 +2146,11 @@
                         </form>
                         <div class="cashbook-toolbar">
                           <div class="cashbook-filters">
+                            <select id="cashBookNatureFilter" aria-label="Lọc tính chất sổ">
+                              <option value="all">Tất cả tính chất</option>
+                              <option value="thuc_te">Thực tế</option>
+                              <option value="noi_bo">Nội bộ</option>
+                            </select>
                             <select id="cashBookTypeFilter" aria-label="Lọc loại sổ">
                               <option value="all">Tất cả loại sổ</option>
                               <option value="tien_mat">Tiền mặt</option>
@@ -2118,6 +2170,7 @@
                               <tr>
                                 <th>Tên sổ</th>
                                 <th>Ảnh</th>
+                                <th>Tính chất</th>
                                 <th>Loại sổ</th>
                                 <th>Ngân hàng/Tài khoản</th>
                                 <th>Chủ tài khoản</th>
@@ -2129,6 +2182,7 @@
                             <thead>
                               <tr>
                                 <th>Tên sổ</th>
+                                <th>Tính chất</th>
                                 <th>Loại sổ</th>
                                 <th>Ngân hàng/Tài khoản</th>
                                 <th>Chủ tài khoản</th>
@@ -2139,7 +2193,7 @@
                             </thead>
                             <tbody id="cashBookRows">
                               <tr>
-                                <td colspan="8" class="cashbook-empty">Đang tải danh sách sổ quỹ...</td>
+                                <td colspan="9" class="cashbook-empty">Đang tải danh sách sổ quỹ...</td>
                               </tr>
                             </tbody>
                           </table>
@@ -2334,11 +2388,13 @@
                     return options;
                   }
                   function showCashBookMessage(message, type = 'success') { const el = document.getElementById('cashBookMessage'); if (!el) return; el.textContent = message; el.className = 'cashbook-message show ' + type; setTimeout(() => { el.className = 'cashbook-message' }, 3000) }
-                  function cashBookTypeLabel(value) { return value === 'chuyen_khoan' ? 'Chuyển khoản' : 'Tiền mặt' }
+                  function cashBookTypeLabel(value) { return value === 'noi_bo' ? '—' : value === 'chuyen_khoan' ? 'Chuyển khoản' : 'Tiền mặt' }
                   function cashBookStatusLabel(value) { return value === 'inactive' ? 'Ngừng sử dụng' : 'Đang sử dụng' }
                   function cashBookFormEls() {
                     return {
                       form: document.getElementById('cashBookForm'),
+                      nature: document.getElementById('cashBookNatureInput'),
+                      name: document.getElementById('cashBookNameInput'),
                       type: document.getElementById('cashBookTypeInput'),
                       status: document.getElementById('cashBookStatusInput'),
                       def: document.getElementById('cashBookDefaultInput'),
@@ -2357,7 +2413,16 @@
                   let editingCashBookId = '';
                   function toggleCashBookBankFields() {
                     const el = cashBookFormEls();
-                    const isBank = el.type && el.type.value === 'chuyen_khoan';
+                    const internal = el.nature.value === 'noi_bo';
+                    document.getElementById('cashBookTypeField').hidden = internal;
+                    document.getElementById('cashBookNameField').hidden = !internal;
+                    document.getElementById('cashBookDefaultField').hidden = internal;
+                    el.type.disabled = internal;
+                    el.name.disabled = !internal;
+                    el.name.required = internal;
+                    el.def.disabled = internal;
+                    if (internal) el.def.checked = false;
+                    const isBank = !internal && el.type && el.type.value === 'chuyen_khoan';
                     if (el.bankWrap) el.bankWrap.classList.toggle('is-hidden', !isBank);
                     [el.bankName, el.accountNo, el.accountOwner, el.bankBranch].forEach(input => { if (input) input.disabled = !isBank });
                     if (!isBank) [el.bankName, el.accountNo, el.accountOwner, el.bankBranch].forEach(input => { if (input) input.value = '' });
@@ -2366,6 +2431,8 @@
                     const el = cashBookFormEls();
                     editingCashBookId = '';
                     if (el.form) el.form.reset();
+                    el.nature.disabled = false;
+                    el.nature.value = 'thuc_te';
                     updateCashBookImagePreview(null);
                     if (el.type) el.type.value = 'tien_mat';
                     if (el.status) el.status.value = 'active';
@@ -2381,6 +2448,9 @@
                     const el = cashBookFormEls();
                     const bank = row.thong_tin_ngan_hang || {};
                     editingCashBookId = String(row._id || '');
+                    el.nature.value = row.tinh_chat_so_quy === 'noi_bo' ? 'noi_bo' : 'thuc_te';
+                    el.nature.disabled = true;
+                    el.name.value = el.nature.value === 'noi_bo' ? row.ten_so_quy || '' : '';
                     if (el.type) el.type.value = row.loai_so_quy === 'chuyen_khoan' ? 'chuyen_khoan' : 'tien_mat';
                     if (el.status) el.status.value = row.trang_thai === 'inactive' ? 'inactive' : 'active';
                     if (el.def) el.def.checked = !!row.mac_dinh;
@@ -2394,12 +2464,15 @@
                     if (el.saveBtn) el.saveBtn.textContent = 'Lưu thay đổi';
                     if (el.cancelBtn) el.cancelBtn.style.display = '';
                     toggleCashBookBankFields();
-                    if (el.type) el.type.focus();
+                    if (el.nature.value === 'noi_bo') el.name.focus();
+                    else if (el.type) el.type.focus();
                   }
                   function readCashBookPayload() {
                     const el = cashBookFormEls();
                     const payload = {
-                      loai_so_quy: el.type && el.type.value === 'chuyen_khoan' ? 'chuyen_khoan' : 'tien_mat',
+                      tinh_chat_so_quy: el.nature.value,
+                      ten_so_quy: el.nature.value === 'noi_bo' ? el.name.value.trim() : '',
+                      loai_so_quy: el.nature.value === 'noi_bo' ? 'noi_bo' : el.type && el.type.value === 'chuyen_khoan' ? 'chuyen_khoan' : 'tien_mat',
                       trang_thai: el.status && el.status.value === 'inactive' ? 'inactive' : 'active',
                       mac_dinh: !!(el.def && el.def.checked)
                     };
@@ -2437,6 +2510,7 @@
                     return form;
                   }
                   function validateCashBookPayload(payload) {
+                    if (payload.tinh_chat_so_quy === 'noi_bo' && !payload.ten_so_quy) { showCashBookMessage('Vui lòng nhập tên sổ nội bộ.', 'error'); cashBookFormEls().name.focus(); return false; }
                     if (payload.loai_so_quy !== 'chuyen_khoan') return true;
                     const el = cashBookFormEls();
                     const bank = payload.thong_tin_ngan_hang || {};
@@ -2458,23 +2532,23 @@
                   }
                   function renderCashBookDataRow(row) {
                     const id = String(row._id || '');
-                    const type = row.loai_so_quy === 'chuyen_khoan' ? 'chuyen_khoan' : 'tien_mat';
+                    const type = row.tinh_chat_so_quy === 'noi_bo' ? 'noi_bo' : row.loai_so_quy === 'chuyen_khoan' ? 'chuyen_khoan' : 'tien_mat';
                     const status = row.trang_thai === 'inactive' ? 'inactive' : 'active';
                     const bank = row.thong_tin_ngan_hang || {};
-                    return `<tr data-cashbook-id="${cashEscape(id)}"><td><strong>${cashEscape(row.ten_so_quy || '')}</strong></td><td><span class="cashbook-badge cashbook-type ${type === 'chuyen_khoan' ? 'bank' : 'cash'}">${cashBookTypeLabel(type)}</span></td><td>${cashBookBankCell(row)}</td><td>${cashEscape(type === 'chuyen_khoan' ? (bank.chu_tai_khoan || '--') : '--')}</td><td>${row.mac_dinh ? '<span class="cashbook-badge cashbook-default">Mặc định</span>' : '--'}</td><td><span class="cashbook-badge cashbook-status ${status}">${cashBookStatusLabel(status)}</span></td><td class="cashbook-actions"><button type="button" class="mini-btn primary js-cashbook-edit" data-id="${cashEscape(id)}">Sửa</button><button type="button" class="mini-btn danger js-cashbook-delete" data-id="${cashEscape(id)}">Xóa</button></td></tr>`;
+                    return `<tr data-cashbook-id="${cashEscape(id)}"><td><strong>${cashEscape(row.ten_so_quy || '')}</strong></td><td>${type === 'noi_bo' ? 'Nội bộ' : 'Thực tế'}</td><td><span class="cashbook-badge cashbook-type ${type === 'noi_bo' ? '' : type === 'chuyen_khoan' ? 'bank' : 'cash'}">${cashBookTypeLabel(type)}</span></td><td>${cashBookBankCell(row)}</td><td>${cashEscape(type === 'chuyen_khoan' ? (bank.chu_tai_khoan || '--') : '--')}</td><td>${row.mac_dinh ? '<span class="cashbook-badge cashbook-default">Mặc định</span>' : '--'}</td><td><span class="cashbook-badge cashbook-status ${status}">${cashBookStatusLabel(status)}</span></td><td class="cashbook-actions"><button type="button" class="mini-btn primary js-cashbook-edit" data-id="${cashEscape(id)}">Sửa</button><button type="button" class="mini-btn danger js-cashbook-delete" data-id="${cashEscape(id)}">Xóa</button></td></tr>`;
                   }
                   renderCashBookDataRow = function (row) {
                     const id = String(row._id || '');
-                    const type = row.loai_so_quy === 'chuyen_khoan' ? 'chuyen_khoan' : 'tien_mat';
+                    const type = row.tinh_chat_so_quy === 'noi_bo' ? 'noi_bo' : row.loai_so_quy === 'chuyen_khoan' ? 'chuyen_khoan' : 'tien_mat';
                     const status = row.trang_thai === 'inactive' ? 'inactive' : 'active';
                     const bank = row.thong_tin_ngan_hang || {};
-                    return `<tr data-cashbook-id="${cashEscape(id)}"><td><strong>${cashEscape(row.ten_so_quy || '')}</strong></td><td>${cashBookImageCell(row)}</td><td><span class="cashbook-badge cashbook-type ${type === 'chuyen_khoan' ? 'bank' : 'cash'}">${cashBookTypeLabel(type)}</span></td><td>${cashBookBankCell(row)}</td><td>${cashEscape(type === 'chuyen_khoan' ? (bank.chu_tai_khoan || '--') : '--')}</td><td>${row.mac_dinh ? '<span class="cashbook-badge cashbook-default">Mặc định</span>' : '--'}</td><td><span class="cashbook-badge cashbook-status ${status}">${cashBookStatusLabel(status)}</span></td><td class="cashbook-actions"><button type="button" class="mini-btn primary js-cashbook-edit" data-id="${cashEscape(id)}">Sửa</button><button type="button" class="mini-btn danger js-cashbook-delete" data-id="${cashEscape(id)}">Xóa</button></td></tr>`;
+                    return `<tr data-cashbook-id="${cashEscape(id)}"><td><strong>${cashEscape(row.ten_so_quy || '')}</strong></td><td>${cashBookImageCell(row)}</td><td>${type === 'noi_bo' ? 'Nội bộ' : 'Thực tế'}</td><td><span class="cashbook-badge cashbook-type ${type === 'noi_bo' ? '' : type === 'chuyen_khoan' ? 'bank' : 'cash'}">${cashBookTypeLabel(type)}</span></td><td>${cashBookBankCell(row)}</td><td>${cashEscape(type === 'chuyen_khoan' ? (bank.chu_tai_khoan || '--') : '--')}</td><td>${row.mac_dinh ? '<span class="cashbook-badge cashbook-default">Mặc định</span>' : '--'}</td><td><span class="cashbook-badge cashbook-status ${status}">${cashBookStatusLabel(status)}</span></td><td class="cashbook-actions"><button type="button" class="mini-btn primary js-cashbook-edit" data-id="${cashEscape(id)}">Sửa</button><button type="button" class="mini-btn danger js-cashbook-delete" data-id="${cashEscape(id)}">Xóa</button></td></tr>`;
                   }
                   function renderCashBooks(rows) {
                     const body = document.getElementById('cashBookRows');
                     if (!body) return;
                     if (!rows.length) {
-                      body.innerHTML = `<tr><td colspan="8" class="cashbook-empty"><strong>Chưa có sổ quỹ nào.</strong>Tạo sổ bằng form phía trên.</td></tr>`;
+                      body.innerHTML = `<tr><td colspan="9" class="cashbook-empty"><strong>Chưa có sổ quỹ nào.</strong>Tạo sổ bằng form phía trên.</td></tr>`;
                       return;
                     }
                     body.innerHTML = (rows || []).map(renderCashBookDataRow).join('');
@@ -2483,6 +2557,8 @@
                     const params = new URLSearchParams();
                     const type = document.getElementById('cashBookTypeFilter')?.value || 'all';
                     const status = document.getElementById('cashBookStatusFilter')?.value || 'all';
+                    const nature = document.getElementById('cashBookNatureFilter')?.value || 'all';
+                    if (nature !== 'all') params.set('tinh_chat_so_quy', nature);
                     if (type !== 'all') params.set('loai_so_quy', type);
                     if (status !== 'all') params.set('trang_thai', status);
                     const query = params.toString();
@@ -2497,7 +2573,8 @@
                     const el = cashBookFormEls();
                     if (el.saveBtn) el.saveBtn.disabled = true;
                     try {
-                      const url = editingCashBookId ? '/api/so-quy/' + encodeURIComponent(editingCashBookId) : '/api/so-quy';
+                      const baseUrl = payload.tinh_chat_so_quy === 'noi_bo' ? '/api/so-quy/internal' : '/api/so-quy';
+                      const url = editingCashBookId ? baseUrl + '/' + encodeURIComponent(editingCashBookId) : baseUrl;
                       const method = editingCashBookId ? 'PUT' : 'POST';
                       const res = await fetch(url, cashBookFetchOptions(method, buildCashBookSubmitBody(payload)));
                       const result = await parseApiResponse(res, 'Không lưu được sổ quỹ');
@@ -2505,7 +2582,7 @@
                       showCashBookMessage(result.message || (editingCashBookId ? 'Sửa thành công' : 'Thêm sổ quỹ thành công'), 'success');
                       resetCashBookForm();
                       await loadCashBooks();
-                      await reloadActiveCashBookDropdown();
+                      if (payload.tinh_chat_so_quy !== 'noi_bo') await reloadActiveCashBookDropdown();
                     } catch (error) {
                       showCashBookMessage(error.message || 'Không lưu được sổ quỹ', 'error');
                     } finally {
@@ -2514,15 +2591,15 @@
                   }
                   async function loadCashBooks() {
                     const body = document.getElementById('cashBookRows');
-                    if (body) body.innerHTML = '<tr><td colspan="8" class="cashbook-empty">Đang tải danh sách sổ quỹ...</td></tr>';
+                    if (body) body.innerHTML = '<tr><td colspan="9" class="cashbook-empty">Đang tải danh sách sổ quỹ...</td></tr>';
                     try {
-                      const res = await fetch('/api/so-quy' + cashBookFilterQuery(), cashBookFetchOptions('GET'));
+                      const res = await fetch('/api/so-quy/management' + cashBookFilterQuery(), cashBookFetchOptions('GET'));
                       const json = await parseApiResponse(res, 'Không tải được danh sách sổ quỹ');
                       if (!json.success) throw new Error(json.message || 'Không tải được danh sách sổ quỹ');
                       cashBookState = Array.isArray(json.data) ? json.data : (json.items || []);
                       renderCashBooks(cashBookState);
                     } catch (error) {
-                      if (body) body.innerHTML = `<tr><td colspan="8" class="cashbook-empty"><strong>Không tải được danh sách sổ quỹ</strong>${cashEscape(error.message || '')}</td></tr>`;
+                      if (body) body.innerHTML = `<tr><td colspan="9" class="cashbook-empty"><strong>Không tải được danh sách sổ quỹ</strong>${cashEscape(error.message || '')}</td></tr>`;
                     }
                   }
                   function renderCashBookTrashPreview(preview) {
@@ -2717,13 +2794,13 @@
                     if (deleteBtn) { event.preventDefault(); openCashBookTrashModal(deleteBtn.getAttribute('data-id')) }
                   });
                   document.addEventListener('change', function (event) {
-                    if (event.target && event.target.id === 'cashBookTypeInput') toggleCashBookBankFields();
+                    if (event.target && ['cashBookTypeInput', 'cashBookNatureInput'].includes(event.target.id)) toggleCashBookBankFields();
                     if (event.target && event.target.id === 'cashBookImageInput') {
                       const file = event.target.files && event.target.files[0] ? event.target.files[0] : null;
                       if (file) updateCashBookImagePreview({ url: URL.createObjectURL(file) });
                       else updateCashBookImagePreview(null);
                     }
-                    if (event.target && ['cashBookTypeFilter', 'cashBookStatusFilter'].includes(event.target.id)) loadCashBooks();
+                    if (event.target && ['cashBookTypeFilter', 'cashBookStatusFilter', 'cashBookNatureFilter'].includes(event.target.id)) loadCashBooks();
                   });
                   document.addEventListener('DOMContentLoaded', function () {
                     const el = cashBookFormEls();
@@ -2936,10 +3013,34 @@
                       btn.setAttribute('aria-expanded', 'false');
                     });
                   })();
+                  let internalFilterLoaded = <%= internalView ? 'true' : 'false' %>;
+                  let internalFilterPending = null;
+                  async function loadInternalFilterOptions() {
+                    if (internalFilterLoaded || internalFilterPending) return internalFilterPending;
+                    const select = document.getElementById('cashBookInternalSelect');
+                    const msg = document.getElementById('cashBookInternalFilterMessage');
+                    msg.textContent = 'Đang tải danh sách sổ nội bộ…';
+                    internalFilterPending = (async () => {
+                      try {
+                        const response = await fetch('/api/so-quy/internal/filter-options', cashBookFetchOptions('GET'));
+                        const data = await parseApiResponse(response, 'Không tải được sổ nội bộ.');
+                        if (!response.ok || !data.success || !Array.isArray(data.items)) throw new Error(data.message || 'Không tải được sổ nội bộ.');
+                        select.replaceChildren(new Option('Chọn sổ nội bộ', ''));
+                        data.items.forEach(book => select.add(new Option(book.ten_so_quy + (book.trang_thai === 'inactive' ? ' (Ngừng sử dụng)' : ''), book._id)));
+                        internalFilterLoaded = true;
+                        msg.textContent = data.items.length ? '' : 'Chưa có sổ nội bộ.';
+                      } catch (err) { msg.textContent = err.message || 'Không tải được sổ nội bộ. Chọn lại để thử lại.'; }
+                      finally { internalFilterPending = null; }
+                    })();
+                    return internalFilterPending;
+                  }
                   function syncCashBookFilterMode() {
                     const mode = document.querySelector('input[name="cashbook_mode"]:checked')?.value || 'all';
                     const select = document.getElementById('cashBookSpecificSelect');
                     if (select) select.disabled = mode !== 'specific';
+                    const internal = document.getElementById('cashBookInternalSelect');
+                    if (internal) internal.disabled = mode !== 'internal_specific';
+                    if (mode === 'internal_specific') loadInternalFilterOptions();
                   }
                   function applyCashBookFilter(clear) {
                     const form = document.querySelector('form.page');
@@ -2961,6 +3062,10 @@
                         return;
                       }
                       soQuyInput.value = selected;
+                    } else if (mode === 'internal_specific') {
+                      const select = document.getElementById('cashBookInternalSelect');
+                      if (!select?.value) { alert('Vui lòng chọn sổ nội bộ cụ thể.'); select?.focus(); return; }
+                      soQuyInput.value = 'noi_bo:' + select.value;
                     } else if (mode === 'all') {
                       soQuyInput.value = '';
                     } else {
@@ -2982,7 +3087,7 @@
                       event.stopPropagation();
                       const opened = panel.classList.toggle('is-open');
                       btn.setAttribute('aria-expanded', opened ? 'true' : 'false');
-                      if (opened) positionCashHeaderFilter(btn, panel);
+                      if (opened) { syncCashBookFilterMode(); positionCashHeaderFilter(btn, panel); }
                       const timePanel = document.getElementById('cashTimeFilterPanel');
                       if (timePanel) timePanel.classList.remove('is-open');
                       const timeBtn = document.getElementById('cashTimeFilterBtn');
@@ -3297,7 +3402,7 @@
                       const select = document.getElementById(id);
                       if (select) select.addEventListener('change', updateReceiptPaymentSummary);
                     });
-                    reloadActiveCashBookDropdown();
+                    if (<%= internalView ? 'false' : 'true' %>) reloadActiveCashBookDropdown();
                     const id = new URLSearchParams(location.search).get('receipt');
                     if (id) showReceipt(id);
                   })

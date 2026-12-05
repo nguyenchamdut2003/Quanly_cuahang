@@ -1,0 +1,53 @@
+<% const internalRows = Array.isArray(locals.internalRows) ? locals.internalRows : [];
+   const internalSummary = locals.internalSummary || {};
+   const currentPage = locals.internalPage || 1;
+   const pageHref = page => '/so-quy?' + exportQuery + '&internal_page=' + page;
+   const sourceLabel = locals.internalSourceLabel || (value => value || 'Khác');
+   const sourceHref = row => row.source_type === 'nhap_vat_chua' ? '/vat-chua?nhap_vat_chua=' + encodeURIComponent(String(row.source_id)) : row.source_type === 'xuat_vat_chua' ? '/vat-chua?xuat_vat_chua=' + encodeURIComponent(String(row.source_id)) : '';
+%>
+<div class="internal-ledger-note"><strong><i class="fa-solid fa-book-open" aria-hidden="true"></i> Sổ quỹ nội bộ</strong><span>Giá trị theo dõi nội bộ, không tính vào tiền thực tế. Phiếu đã hủy không cộng vào tổng.</span></div>
+<div class="summary" id="internalLedgerSummary">
+  <div><label>Giá trị đầu kỳ</label><strong><%= fmtMoney(internalSummary.opening) %></strong></div>
+  <div><label>Tổng tăng</label><strong class="blue"><%= fmtMoney(internalSummary.increase) %></strong></div>
+  <div><label>Tổng giảm</label><strong class="red"><%= fmtMoney(internalSummary.decrease) %></strong></div>
+  <div><label>Giá trị lũy kế</label><strong><%= fmtMoney(internalSummary.balance) %></strong></div>
+</div>
+<div class="cash-list-panel">
+  <div class="table-wrap kv-list-table-scroll">
+    <table class="table internal-ledger-table" id="internalLedgerTable">
+      <thead><tr>
+        <th>Mã phiếu</th>
+        <th class="th-time-col"><button type="button" class="th-filter-toggle cash-time-filter-trigger <%= timeFilterActive ? 'is-active' : '' %>" id="cashTimeFilterBtn" aria-controls="cashTimeFilterPanel" aria-expanded="false" title="Lọc theo thời gian">Thời gian <i class="fa-solid fa-filter" aria-hidden="true"></i></button></th>
+        <th>Loại thu chi</th><th>Người nộp/nhận</th><th>Nhóm</th><th>Chứng từ liên quan</th>
+        <th class="th-cashbook-col"><button type="button" class="th-filter-toggle cash-time-filter-trigger is-active" id="cashBookFilterBtn" aria-controls="cashBookFilterPanel" aria-expanded="false" title="Lọc theo sổ quỹ">Sổ quỹ <i class="fa-solid fa-filter" aria-hidden="true"></i></button></th>
+        <th>Phương thức</th><th class="num">Giá trị</th>
+      </tr></thead>
+      <tbody>
+      <% internalRows.forEach(row => { const link = sourceHref(row); const increase = row.loai_giao_dich === 'tang'; const code = row.ma_phieu || 'Chưa cấp mã'; const sourceCode = row.source_code || String(row.source_id); %>
+        <tr class="internal-ledger-main-row" data-internal-id="<%= row._id %>">
+          <td><button type="button" class="internal-ledger-detail-toggle ref-link" aria-expanded="false"><%= code %></button></td>
+          <td><%= fmtDate(row.ngay_giao_dich) %></td>
+          <td><span class="type <%= increase ? 'thu' : 'chi' %>"><%= sourceLabel(row.source_type) %> · <%= increase ? 'Tăng nội bộ' : 'Giảm nội bộ' %></span><% if (row.trang_thai === 'cancelled') { %> <span class="cancel-badge">Đã hủy</span><% } %></td>
+          <td><%= row.nha_cung_cap_id?.ten_ncc || row.khach_hang_id?.ten_khach_hang || '—' %></td>
+          <td><%= row.nha_cung_cap_id ? 'Nhà cung cấp' : row.khach_hang_id ? 'Khách hàng' : '—' %></td>
+          <td><% if (link) { %><a class="ref-link" href="<%= link %>"><%= sourceCode %></a><% } else { %><%= sourceCode %><% } %></td>
+          <td><%= row.so_quy_noi_bo_id?.ten_so_quy || 'Sổ không còn trong danh mục' %></td>
+          <td>Nội bộ</td>
+          <td class="num <%= increase ? 'blue' : 'red' %>"><%= increase ? '+' : '-' %> <%= fmtMoney(row.gia_tri) %></td>
+        </tr>
+      <% }); if (!internalRows.length) { %>
+        <tr><td colspan="9" class="empty"><div class="empty-box"><strong>Không tìm thấy giao dịch nội bộ phù hợp</strong></div></td></tr>
+      <% } %>
+      </tbody>
+    </table>
+  </div>
+  <% if (currentPage > 1 || locals.internalHasNext) { %>
+    <div class="internal-ledger-paging">
+      <% if (currentPage > 1) { %><a class="btn" href="<%= pageHref(currentPage-1) %>">Trước</a><% } %>
+      <span>Trang <%= currentPage %></span>
+      <% if (locals.internalHasNext) { %><a class="btn" href="<%= pageHref(currentPage+1) %>">Sau</a><% } %>
+    </div>
+  <% } %>
+</div>
+
+<script defer src="/javascripts/internal-ledger-detail.js"></script>

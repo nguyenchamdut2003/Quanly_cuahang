@@ -66,6 +66,32 @@
         amount: Number(item.thanh_tien ?? Math.floor(quantity * price)), line };
     });
   };
+  // Actual posted container receipts only. Grouping never creates inventory movements.
+  const containerSources = [];
+  const seenContainerSources = new Set();
+  sources.forEach(source => {
+    const sid = idOf(source._id);
+    if (!sid || seenContainerSources.has(sid) || source.trang_thai !== 'completed' || source.trang_thai_du_lieu === 'inactive' || source.deleted_at) return;
+    seenContainerSources.add(sid);
+    const docs = new Map();
+    (source.vat_chua_lines || []).forEach(line => {
+      const vc = idOf(line.vat_chua_id), doc = idOf(line.doc_id);
+      if (!vc || !doc || line.doc_kind !== 'nhap' || line.trang_thai !== 'active') return;
+      if (!docs.has(doc)) docs.set(doc, { id: doc, code: line.ma_chung_tu, date: line.created_at, rows: new Map() });
+      const receipt = docs.get(doc);
+      // Preserve each historical transaction price; do not average different prices.
+      const price = line.don_gia_giao_dich != null && line.don_gia_giao_dich !== '' && Number.isFinite(Number(line.don_gia_giao_dich)) ? Number(line.don_gia_giao_dich) : null;
+      const rowKey = JSON.stringify([vc, price]);
+      if (!receipt.rows.has(rowKey)) receipt.rows.set(rowKey, { id: vc, name: line.ten_vat_chua || line.ma_vat_chua || '--', price, quantity: 0, amount: 0 });
+      const row = receipt.rows.get(rowKey);
+      row.quantity += Number(line.so_luong || 0);
+      row.amount += Number(line.thanh_tien_giao_dich || 0);
+    });
+    const receipts = [...docs.values()].map(doc => ({ ...doc, rows: [...doc.rows.values()] }));
+    const rowCount = receipts.reduce((sum, doc) => sum + doc.rows.length, 0);
+    if (rowCount) containerSources.push({ id: sid, code: source.ma_phieu_nhap, receipts, rowCount });
+  });
+  const containerRows = containerSources.flatMap(source => source.receipts.flatMap(doc => doc.rows));
   const totalQuantity = lines.reduce((sum, line) => sum + Number(line.so_luong || 0), 0);
   const sourceDiscount = sources.reduce((sum, source) => sum + Math.max(0, Number(source.tong_tien_hang ?? source.tong_tien ?? 0) - Number(source.tong_tien || 0)), 0);
 %>
@@ -75,6 +101,7 @@
     <button class="po-detail-tab" type="button" data-tab-target="payment">Lịch sử thanh toán</button>
     <button class="po-detail-tab" type="button" data-tab-target="sources">Phiếu nguồn (<%= Number(ticket.source_count || sources.length) %>)</button>
     <button class="po-detail-tab" type="button" data-tab-target="returns">Lịch sử trả hàng (<%= returnHistory.length %>)</button>
+    <% if (containerRows.length) { %><button class="po-detail-tab" type="button" data-tab-target="group-container-returns">Lịch sử trả vật chứa</button><button class="po-detail-tab" type="button" data-tab-target="group-container-ledger">Lịch sử thu chi nội bộ</button><% } %>
   </div>
   <div class="po-detail-pane is-active" data-tab-pane="info">
     <div class="detail-head">
@@ -90,6 +117,36 @@
       <div class="item">Mã NCC<b><%- supplier._id ? refLink('supplier', supplier, supplier.ma_ncc || '--') : (supplier.ma_ncc || '--') %></b></div>
       <div class="item" style="grid-column:span 2">Ghi chú<b><%= ticket.ghi_chu || '--' %></b></div>
     </div>
+    <% if (containerRows.length) { %>
+    <section class="purchase-container-card" aria-label="Vật chứa đã nhập tổng hợp">
+      <div class="purchase-vat-chua-imported">
+        <div class="purchase-vat-chua-title">Vật chứa đã nhập (tổng hợp)</div>
+        <table class="mini-table purchase-vat-chua-table" data-group-container-summary>
+          <thead><tr><th>Mã chứng từ</th><th>Phiếu nguồn</th><th>Tên vật chứa</th><th class="num">Đơn giá</th><th class="num">Số lượng</th><th class="num">Đã nhận</th><th class="num">Đã trả</th><th class="num">Còn lại</th><th class="num">Giá trị nhập</th><th>Thời gian</th></tr></thead>
+          <tbody>
+          <% containerSources.forEach(source => { %>
+            <% source.receipts.forEach((doc, docIndex) => { %>
+              <% doc.rows.forEach((row, rowIndex) => { %>
+                <tr data-group-container-id="<%= row.id %>" data-group-container-quantity="<%= row.quantity %>">
+                  <% if (rowIndex === 0) { %><td rowspan="<%= doc.rows.length %>" style="text-align:center;vertical-align:middle;white-space:normal"><%- refLink('nhap_vat_chua', { _id: doc.id }, doc.code || '--') %></td><% } %>
+                  <% if (docIndex === 0 && rowIndex === 0) { %><td rowspan="<%= source.rowCount %>" style="text-align:center;vertical-align:middle;white-space:normal"><a class="ref-link" data-purchase-source-open="<%= source.id %>" href="/nhap-hang?purchase=<%= encodeURIComponent(source.id) %>"><%= source.code || '--' %></a></td><% } %>
+                  <td><%= row.name %></td>
+                  <td class="num"><%= row.price == null ? "—" : fmtMoney(row.price) %></td>
+                  <td class="num"><%= fmt(row.quantity) %></td><td class="num"><%= fmt(row.quantity) %></td>
+                  <td class="num" data-group-container-returned>—</td><td class="num" data-group-container-remaining>—</td><td class="num"><%= fmtMoney(row.amount) %></td>
+                  <% if (rowIndex === 0) { %><td rowspan="<%= doc.rows.length %>" style="vertical-align:middle"><%= formatDate(doc.date) %></td><% } %>
+                </tr>
+              <% }) %>
+            <% }) %>
+          <% }) %>
+          </tbody>
+          <tfoot><tr><td colspan="4"><strong>Tổng cộng</strong></td><td class="num"><strong><%= fmt(containerRows.reduce((sum, row) => sum + row.quantity, 0)) %></strong></td><td class="num"><strong><%= fmt(containerRows.reduce((sum, row) => sum + row.quantity, 0)) %></strong></td><td class="num" data-group-container-total-returned>—</td><td class="num" data-group-container-total-remaining>—</td><td class="num"><strong><%= fmtMoney(containerRows.reduce((sum, row) => sum + row.amount, 0)) %></strong></td><td></td></tr></tfoot>
+        </table>
+      </div>
+      <div data-group-container-hint style="font-size:12px;color:#64748b">Mở tab Lịch sử trả vật chứa để đối chiếu số đã trả và còn lại theo nhóm phiếu.</div>
+      <div data-group-container-comparison hidden></div>
+    </section>
+    <% } %>
     <div class="detail-body purchase-group-body">
       <div class="purchase-group-goods">
         <% if (!sourceGroups.length) { %><table class="mini-table"><tbody><tr><td>Không có chi tiết hàng.</td></tr></tbody></table><% } %>
@@ -182,12 +239,20 @@
             <td class="num"><%= fmtMoney(effective ? current.debt ?? source.con_no_ncc ?? 0 : 0) %></td>
           </tr>
           <tr class="purchase-source-detail-row" id="<%= detailId %>" data-purchase-source-detail="<%= sourceId %>" hidden>
-            <td colspan="6"><%- include('_purchase-detail', { t: sourceDetail, showPurchaseActions: false, showPurchaseClassification: true }) %></td>
+            <td colspan="6"><%- include('_purchase-detail', { t: sourceDetail, showPurchaseActions: false, showPurchaseClassification: true, purchaseContainerTabs: true }) %></td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
+  <% if (containerRows.length) { %>
+  <div class="po-detail-pane" data-tab-pane="group-container-returns">
+    <section class="purchase-container-card" data-group-container-history data-party-id="<%= idOf(supplier._id || supplier) %>" aria-live="polite">
+      <div data-group-container-history-content>Chọn tab để tải lịch sử trả vật chứa.</div>
+    </section>
+  </div>
+  <% } %>
+  <% if (containerRows.length) { %><div class="po-detail-pane" data-tab-pane="group-container-ledger"><section class="purchase-container-card" data-group-container-ledger>Chọn tab để tải lịch sử thu chi nội bộ.</section></div><% } %>
   <div class="po-detail-pane" data-tab-pane="returns">
     <table class="mini-table"><thead><tr><th>Mã trả hàng</th><th>Ngày trả</th><th>Phiếu nhập nguồn</th><th class="num">Giá trị trả</th><th class="num">Cấn trừ nợ</th><th class="num">NCC đã hoàn</th><th>Trạng thái</th></tr></thead><tbody>
       <% if (!returnHistory.length) { %><tr><td colspan="7">Chưa có phiếu trả hàng.</td></tr><% } %>

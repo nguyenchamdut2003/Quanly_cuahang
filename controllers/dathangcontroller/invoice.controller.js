@@ -1,3 +1,5 @@
+const orderContainers = require('../../services/orderContainers.service');
+const { loadInvoiceListPage } = require('../../services/invoiceListPage.service');
 const { syncInvoiceReservations, adjustOrderDelivery, stockRequestParams, assertNoSalesReturns } = require('../../services/salesFifo.service');
 const { beginStockRequest, finishStockRequest, lookupStockRequest } = require('../../services/stockRequest.service');
 const {
@@ -274,73 +276,20 @@ exports.getHoaDon = async (req, res, next) => {
         const normalizedFilters = normalizeInvoicePageFilters(req.query);
         const debtWarnSettings = normalizeInvoiceDebtWarnSettings(normalizedFilters);
         const filter = await buildInvoiceFilter(normalizedFilters);
-        const rawInvoices = await HoaDonBanHang.find(filter)
-            .populate('khach_hang_id')
-            .populate('don_hang_id')
-            .populate('kho_id')
-            .populate('nguoi_ban_id')
-            .sort({ created_at: -1 });
-        const visibleInvoices = rawInvoices.filter(function(invoice) {
-            return true;
+        // Preserve the current store requirement even though the list filter is unchanged.
+        await resolveStoreId(req);
+        const { invoices, pagination } = await loadInvoiceListPage({
+            Model: HoaDonBanHang, filter, settings: debtWarnSettings,
+            page: parseInvoicePage(req.query), pageSize: INVOICE_PAGE_SIZE,
+            decorate: decorateInvoices, applyWarnings: applyInvoiceDebtWarningList,
+            filterWarnings: filterInvoicesByDebtWarning
         });
-        const storeId = await resolveStoreId(req);
-        const cashBookQuery = storeId
-            ? { trang_thai: 'active', $or: [{ cua_hang_id: storeId }, { cua_hang_id: { $exists: false } }, { cua_hang_id: null }] }
-            : { trang_thai: 'active' };
-        let vatChuaList = [];
-        let customers = [];
-        if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-            vatChuaList = await VatChua.find({ cua_hang_id: storeId, trang_thai: 'active' })
-                .sort({ ten_vat_chua: 1, ma_vat_chua: 1 })
-                .select('ma_vat_chua ten_vat_chua so_luong_ton')
-                .lean();
-            if (vatChuaList.length) await addAverageCostToVatChuaOptions(storeId, vatChuaList);
-            customers = await KhachHang.find({ cua_hang_id: storeId, trang_thai: { $ne: 'inactive' } })
-                .sort({ ten_khach_hang: 1 })
-                .select('ma_khach_hang ten_khach_hang sdt sdt2')
-                .lean();
-        }
-        if (!customers.length) {
-            customers = await KhachHang.find({ trang_thai: { $ne: 'inactive' } })
-                .sort({ ten_khach_hang: 1 })
-                .select('ma_khach_hang ten_khach_hang sdt sdt2')
-                .lean();
-        }
-        const [decoratedInvoices, partners, users, priceBooks, cashBooks] = await Promise.all([
-            decorateInvoices(visibleInvoices),
-            DoiTacGiaoHang.find({ trang_thai: 'active' }).sort({ ten_doi_tac: 1 }),
-            NguoiDung.find().sort({ ho_ten: 1, username: 1 }),
-            BangGia.find({ trang_thai: 'active' }).sort({ ten_bang_gia: 1 }),
-            SoQuy.find(cashBookQuery).sort({ ten_so_quy: 1 }).lean()
-        ]);
-        let invoices = applyInvoiceDebtWarningList(decoratedInvoices, debtWarnSettings);
-        invoices = filterInvoicesByDebtWarning(invoices, debtWarnSettings);
-        let page = parseInvoicePage(req.query);
-        const pageSize = INVOICE_PAGE_SIZE;
-        const total = invoices.length;
-        const totalPages = Math.max(1, Math.ceil(total / pageSize));
-        if (page > totalPages) page = totalPages;
-        const skip = (page - 1) * pageSize;
-        invoices = invoices.slice(skip, skip + pageSize);
         res.render('don-hang/hoa-don', {
             invoices,
-            partners,
-            users,
-            priceBooks,
-            cashBooks,
-            vatChuaList,
-            customers,
             filters: normalizedFilters,
             debtWarnDefaultDays: INVOICE_DEBT_WARN_DEFAULT_DAYS,
             formatFilterMoney: formatInvoiceFilterMoneyDisplay,
-            pagination: {
-                total,
-                page,
-                limit: pageSize,
-                totalPages,
-                from: total === 0 ? 0 : skip + 1,
-                to: Math.min(skip + pageSize, total)
-            },
+            pagination,
             qs: function(overrides) {
                 return buildInvoiceListQueryString(req.query || {}, overrides || {});
             }
@@ -501,10 +450,12 @@ exports.createInvoice = async function(req, res, next) {
         if (rawContainerRequestKey.length > 120) return res.status(400).json({ success: false, message: 'Mã yêu cầu vật chứa không hợp lệ.' });
         const replayCandidate = rawContainerRequestKey ? await HoaDonBanHang.findOne({ cua_hang_id: sessionStoreId,
             vat_chua_event_key: rawContainerRequestKey, don_hang_id: null }).lean() : null;
+        const multiContainerInput = orderContainers.isMulti(req.body || {});
         let parsedVatChua;
-        try { parsedVatChua = parseVatChuaImportInput(req.body || {}); }
+        try { parsedVatChua = multiContainerInput ? orderContainers.parse(req.body || {}) : parseVatChuaImportInput(req.body || {}); }
         catch (error) { throw Object.assign(error, { statusCode: replayCandidate ? 409 : 400 }); }
-        const containerRequestKey = parsedVatChua.vatChuaId ? rawContainerRequestKey : '';
+        const hasContainerItems = multiContainerInput ? parsedVatChua.hasItems : !!parsedVatChua.vatChuaId;
+        const containerRequestKey = hasContainerItems ? rawContainerRequestKey : '';
         const replayContainerInvoice = async (previous, activeSession) => {
             const conflict = message => Object.assign(new Error(message), { statusCode: 409 });
             if (normalizeInvoiceStatus(previous.trang_thai) === 'cancelled'
@@ -516,9 +467,13 @@ exports.createInvoice = async function(req, res, next) {
             if (activeSession) movementQuery = movementQuery.session(activeSession);
             const movement = await movementQuery.lean();
             const line = movement && movement.items && movement.items[0];
-            if (!line || String(line.vat_chua_id) !== String(parsedVatChua.vatChuaId) || Number(line.so_luong) !== parsedVatChua.qty
-                || Number(line.don_gia_giao_dich || 0) !== Number(parsedVatChua.transactionPrice || 0)
-                || Boolean(movement.ghi_nhan_thu_chi) !== Boolean(parsedVatChua.recognizeCash)) {
+            const matchesMovement = multiContainerInput
+                ? orderContainers.matchesInvoiceMovement(movement, parsedVatChua)
+                : !!line && movement.items.length === 1 && String(line.vat_chua_id) === String(parsedVatChua.vatChuaId)
+                    && Number(line.so_luong) === parsedVatChua.qty
+                    && Number(line.don_gia_giao_dich || 0) === Number(parsedVatChua.transactionPrice || 0)
+                    && Boolean(movement.ghi_nhan_thu_chi) === Boolean(parsedVatChua.recognizeCash);
+            if (!matchesMovement) {
                 throw conflict('Mã yêu cầu đã được dùng cho dữ liệu vật chứa khác.');
             }
             const payment = parsedVatChua.payment || {};
@@ -618,11 +573,20 @@ exports.createInvoice = async function(req, res, next) {
         }
 
         try {
-            assertVatChuaImportInput(parsedVatChua);
+            if (!multiContainerInput) assertVatChuaImportInput(parsedVatChua);
         } catch (vatChuaInputError) {
             return res.status(400).json({ success: false, message: vatChuaInputError.message });
         }
-        if (parsedVatChua.vatChuaId && parsedVatChua.qty > 0) {
+        if (multiContainerInput && hasContainerItems) {
+            const rows = await VatChua.find({ _id: { $in: parsedVatChua.lines.map(line => line.vat_chua_id) },
+                cua_hang_id: sessionStoreId, trang_thai: 'active' }).select('so_luong_ton ten_vat_chua').lean();
+            const byId = new Map(rows.map(row => [String(row._id), row]));
+            for (const line of parsedVatChua.lines) {
+                const row = byId.get(line.vat_chua_id);
+                if (!row) return res.status(400).json({ success: false, message: 'Vật chứa không thuộc cửa hàng hoặc đã ngừng sử dụng.' });
+                if (Number(row.so_luong_ton || 0) < line.so_luong) return res.status(400).json({ success: false, message: 'Tồn vật chứa không đủ: ' + (row.ten_vat_chua || line.vat_chua_id) });
+            }
+        } else if (!multiContainerInput && parsedVatChua.vatChuaId && parsedVatChua.qty > 0) {
             const vatChuaRow = await VatChua.findOne({
                 _id: parsedVatChua.vatChuaId,
                 cua_hang_id: sessionStoreId,
@@ -773,12 +737,15 @@ exports.createInvoice = async function(req, res, next) {
             throw Object.assign(stockError, { statusCode: 400 });
         }
 
-        if (parsedVatChua.vatChuaId && parsedVatChua.qty > 0) {
+        if (hasContainerItems) {
             const customerForVatChua = finalCustomerId
                 ? (await KhachHang.findById(finalCustomerId).session(session).select('ten_khach_hang').lean())?.ten_khach_hang
                 : '';
             try {
-                await exportVatChuaWithInvoice(invoice, Object.assign({}, req.body || {}, {
+                if (multiContainerInput) await orderContainers.exportDirectInvoice(invoice, {
+                    ...req.body, khach_hang_ten: customerForVatChua || '', nguoi_tao_id: req.user?._id
+                }, session);
+                else await exportVatChuaWithInvoice(invoice, Object.assign({}, req.body || {}, {
                     vat_chua_id: parsedVatChua.vatChuaId,
                     vat_chua_so_luong: parsedVatChua.qty,
                     khach_hang_ten: customerForVatChua || '',
@@ -927,7 +894,8 @@ exports.createInvoice = async function(req, res, next) {
 
 exports.getHoaDonId = async (req, res, next) => {
     try {
-        const invoice = await HoaDonBanHang.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' })
+        const authorizedStore = await resolveStoreId(req);
+        const invoice = await HoaDonBanHang.findOne({ _id: req.params.id, cua_hang_id: authorizedStore, trang_thai_du_lieu: 'active' })
             .populate('khach_hang_id')
             .populate('don_hang_id')
             .populate('kho_id')
@@ -979,12 +947,10 @@ exports.getHoaDonIdDetail = async (req, res, next) => {
         const payable = Number(invoice.thanh_toan || 0);
         const storeId = String(invoice.cua_hang_id?._id || invoice.cua_hang_id || '').trim();
         const orderId = invoice.don_hang_id?._id || invoice.don_hang_id || null;
-        const vatChuaLines = storeId
-            ? await loadInvoiceLinkedVatChuaLines(invoice._id, orderId, storeId)
-            : [];
-        const vatChuaEdit = storeId
-            ? await loadInvoiceVatChuaEditState(invoice._id, orderId, storeId)
-            : { vat_chua_id: '', so_luong: 0 };
+        const [vatChuaLines, vatChuaEdit] = await Promise.all([
+            storeId ? loadInvoiceLinkedVatChuaLines(invoice._id, orderId, storeId) : [],
+            storeId ? loadInvoiceVatChuaEditState(invoice._id, orderId, storeId) : { vat_chua_id: '', so_luong: 0 }
+        ]);
 
         res.json({
             success: true,
@@ -1020,6 +986,8 @@ exports.postHoaDonIdSave = async (req, res, next) => {
                 throw Object.assign(new Error('Hóa đơn đã hủy, không thể lưu'), { statusCode: 400 });
             }
 
+            const multiMovement = await XuatVatChua.findOne({cua_hang_id:sessionStoreId,trang_thai:'active',deleted_at:null,$and:[{$or:[{'items.1':{$exists:true}},{che_do_ghi_so:'noi_bo'}]},{$or:[{hoa_don_id:invoice._id},{source_type:'hoa_don',source_id:invoice._id}]}]}).session(session).select('_id').lean();
+            if (multiMovement) throw Object.assign(new Error('Hóa đơn có nhiều vật chứa hoặc đã ghi sổ nội bộ. Không thể chỉnh sửa qua form hiện tại.'), {statusCode:400});
             const body = req.body || {};
             const parsedVatChua = parseVatChuaImportInput(body);
             assertVatChuaImportInput(parsedVatChua);
@@ -1382,7 +1350,7 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
             await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'hoa_don', sourceId: invoice._id }, session);
 
             await require('../../services/vatChuaLinkedMoney.service').assertLinkedContainerChange({
-                storeId, sourceType: 'hoa_don', sourceId: invoice._id, data: {}, direction: 'xuat'
+                storeId, sourceType: 'hoa_don', sourceId: invoice._id, data: {}, direction: 'xuat', allowMultiCancel: true
             }, session);
             const [receipts, debts, shipment] = await Promise.all([
                 PhieuThuChi.find({ cua_hang_id: storeId, hoa_don_id: invoice._id, trang_thai: { $ne: 'cancelled' } }).session(session),
@@ -1482,6 +1450,8 @@ exports.postHoaDonDeactivateSelected = async (req, res, next) => {
             if (normalizeInvoiceStatus(invoice.trang_thai) === 'merged') {
                 throw Object.assign(new Error('Hóa đơn đã gộp phải được xử lý qua hóa đơn nhận.'), { statusCode: 400 });
             }
+            const multiMovement = await XuatVatChua.findOne({cua_hang_id:storeId,trang_thai:'active',deleted_at:null,$and:[{$or:[{'items.1':{$exists:true}},{che_do_ghi_so:'noi_bo'}]},{$or:[{hoa_don_id:invoice._id},{source_type:'hoa_don',source_id:invoice._id}]}]}).session(session).select('_id').lean();
+            if (multiMovement) throw Object.assign(new Error('Hóa đơn có nhiều vật chứa hoặc đã ghi sổ nội bộ. Hãy xử lý hủy hóa đơn trước khi xóa.'), {statusCode:400});
             await assertNoSalesReturns(invoice._id, session);
             await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'hoa_don', sourceId: invoice._id }, session);
             if (invoice.da_tru_ton_kho && invoice.kho_id) {
@@ -1525,7 +1495,8 @@ exports.postHoaDonDeactivateSelected = async (req, res, next) => {
 
 exports.postHoaDonIdPhieuThu = async (req, res, next) => {
     try {
-        const invoice = await HoaDonBanHang.findOne({ _id: req.params.id, trang_thai_du_lieu: 'active' });
+        const authorizedStore = await resolveStoreId(req);
+        const invoice = await HoaDonBanHang.findOne({ _id: req.params.id, cua_hang_id: authorizedStore, trang_thai_du_lieu: 'active' });
         if (!invoice) return res.status(404).json({ success: false, message: 'Không tìm thấy hóa đơn' });
         if (invoice.trang_thai === 'cancelled') {
             return res.status(400).json({ success: false, message: 'Hóa đơn đã hủy, không thể thu tiền' });
