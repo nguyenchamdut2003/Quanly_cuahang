@@ -2275,7 +2275,7 @@
         if (option) selectPartner(id, option.textContent.trim());
       }
       document.addEventListener('DOMContentLoaded', async () => {
-        orderContainerEditor = window.KVPurchaseContainers.mount(document.getElementById('orderContainerEditor'), { editorMode: 'order-delivery' });
+        orderContainerEditor = window.KVPurchaseContainers.mount(document.getElementById('orderContainerEditor'), { editorMode: 'order-delivery', enableBookModes: true });
         if (copyFromError) alert(copyFromError);
         const invoiceDateInput = document.getElementById('invoiceDate');
         if (invoiceDateInput && !invoiceDateInput.value) invoiceDateInput.value = formatDateTimeLocal(new Date());

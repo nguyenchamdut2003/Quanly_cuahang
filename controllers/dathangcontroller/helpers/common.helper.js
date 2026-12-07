@@ -3632,7 +3632,7 @@ async function mergeOrdersInSession(req, session) {
         }
     }
 
-    if (orders.some(order => require('../../../services/orderContainers.service').isMulti(order.vat_chua_config))) {
+    if (orders.some(order => require('../../../services/orderContainers.service').isMulti(order.vat_chua_config) || order.vat_chua_config?.vat_chua_id)) {
         try { receivingOrder.vat_chua_config = require('../../../services/orderContainers.service').mergePlans(orders.map(order=>order.vat_chua_config)); }
         catch (error) { error.status=400; throw error; }
     }

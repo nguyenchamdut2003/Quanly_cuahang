@@ -46,7 +46,7 @@ async function recordPurchaseReturn(doc, bookId, userId, purchaseId, session) {
 }
 async function recordSalesDelivery(doc, bookId, userId, session) {
   requireSession(session);
-  if (doc.source_type !== 'hoa_don' || doc.loai_xuat !== 'hoa_don' || !doc.don_hang_id || doc.trang_thai !== 'active' || doc.ghi_nhan_thu_chi || doc.che_do_ghi_so !== 'noi_bo' || !ref(bookId) || ref(doc.so_quy_noi_bo_id) !== ref(bookId)) throw new Error('Chứng từ giao vật chứa không hợp lệ để ghi sổ nội bộ.');
+  if (!['hoa_don','hoa_don_tong_hop'].includes(doc.source_type) || doc.loai_xuat !== 'hoa_don' || (doc.source_type === 'hoa_don' && !doc.don_hang_id && (!ref(doc.hoa_don_id) || ref(doc.hoa_don_id) !== ref(doc.source_id))) || doc.trang_thai !== 'active' || doc.ghi_nhan_thu_chi || doc.che_do_ghi_so !== 'noi_bo' || !ref(bookId) || ref(doc.so_quy_noi_bo_id) !== ref(bookId)) throw new Error('Chứng từ giao vật chứa không hợp lệ để ghi sổ nội bộ.');
   return recordExportDecrease(doc, bookId, userId, undefined, session);
 }
 async function recordExportDecrease(doc, bookId, userId, purchaseId, session) {
@@ -66,7 +66,7 @@ async function recordExportDecrease(doc, bookId, userId, purchaseId, session) {
     source_code: doc.ma_xuat_vat_chua, phieu_nhap_id: purchaseId || undefined,
     nha_cung_cap_id: doc.doi_tuong_type === 'nha_cung_cap' ? doc.doi_tuong_id : undefined,
     khach_hang_id: doc.doi_tuong_type === 'khach_hang' ? doc.doi_tuong_id : undefined,
-    nguoi_tao_id: userId || undefined, ghi_chu: (doc.source_type === 'hoa_don' ? 'Xuất vật chứa khi giao hàng ' : 'Trả vật chứa kèm ') + (doc.source_code || ''), trang_thai: 'active' }], { session });
+    nguoi_tao_id: userId || undefined, ghi_chu: (['hoa_don','hoa_don_tong_hop'].includes(doc.source_type) ? 'Xuất vật chứa khi giao hàng ' : 'Trả vật chứa kèm ') + (doc.source_code || ''), trang_thai: 'active' }], { session });
   return entry;
 }
 async function cancelPurchaseReturn(doc, session) {

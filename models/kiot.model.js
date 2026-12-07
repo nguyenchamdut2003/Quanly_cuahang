@@ -2615,7 +2615,7 @@ const XuatVatChuaSchema = new Schema({
   doi_tuong_ten: { type: String, trim: true },
   source_type: {
     type: String,
-    enum: ['don_hang', 'hoa_don', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'tra_hang_ban', 'xuat_noi_bo', 'manual', 'khac'],
+    enum: ['don_hang', 'hoa_don', 'hoa_don_tong_hop', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'tra_hang_ban', 'xuat_noi_bo', 'manual', 'khac'],
     default: 'manual'
   },
   source_id: { type: ObjectId },

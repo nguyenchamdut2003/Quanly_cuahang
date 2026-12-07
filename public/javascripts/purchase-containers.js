@@ -82,6 +82,7 @@
     const returning = data.editorMode === 'purchase-return';
     const deliveryBooks = data.editorMode === 'order-delivery' && data.enableBookModes === true;
     const bookModes = importing || returning || deliveryBooks;
+    const allowDifferentPrices = planning || data.editorMode === 'order-delivery';
     const selling = data.editorMode === 'order-delivery' || returning;
     const locked = data.locked === true || data.has_cash_transactions === true;
     const payment = data.vat_chua_thanh_toan || {};
@@ -214,7 +215,13 @@
     function validate(draft=false) {
       if(locked)return '';
       const p=payload(), lines=p.vat_chua_items, ids=new Set();let message='';
-      for(const line of lines){if(!line.vat_chua_id){message='Vui lòng chọn vật chứa hoặc bỏ dòng trống.';break;}if(ids.has(line.vat_chua_id)){message='Mỗi loại vật chứa chỉ được chọn một lần.';break;}ids.add(line.vat_chua_id);if(!Number.isSafeInteger(line.so_luong)||line.so_luong<=0||!Number.isSafeInteger(line.don_gia_giao_dich)||line.don_gia_giao_dich<0){message='Số lượng phải là số nguyên dương, đơn giá không âm.';break;}}
+      for(const line of lines){
+        if(!line.vat_chua_id){message='Vui lòng chọn vật chứa hoặc bỏ dòng trống.';break;}
+        if(!Number.isSafeInteger(line.so_luong)||line.so_luong<=0||!Number.isSafeInteger(line.don_gia_giao_dich)||line.don_gia_giao_dich<0){message='Số lượng phải là số nguyên dương, đơn giá không âm.';break;}
+        const key=allowDifferentPrices ? line.vat_chua_id+':'+line.don_gia_giao_dich : line.vat_chua_id;
+        if(ids.has(key)){message=allowDifferentPrices?'Vật chứa cùng đơn giá chỉ được chọn một lần; hãy cộng số lượng.':'Mỗi loại vật chứa chỉ được chọn một lần.';break;}
+        ids.add(key);
+      }
       const total=getTotal(lines), pay=p.vat_chua_thanh_toan, paid=pay.tien_mat+pay.chuyen_khoan;
       if(!message&&(!Number.isSafeInteger(total)))message='Tổng tiền vật chứa vượt giới hạn.';
       if(!message&&p.vat_chua_ghi_nhan_thu_chi){if(total<=0||!Number.isSafeInteger(paid)||paid>total)message=(selling?'Tiền thu':'Tiền chi')+' vật chứa phải hợp lệ và không vượt tổng tiền vật chứa.';else if(!draft&&paid>0&&booksState!=='ready')message='Chưa tải được sổ quỹ vật chứa.';else if(!draft&&((pay.tien_mat>0&&!pay.so_quy_tien_mat_id)||(pay.chuyen_khoan>0&&!pay.so_quy_chuyen_khoan_id)))message='Vui lòng chọn sổ quỹ cho tiền vật chứa.';}

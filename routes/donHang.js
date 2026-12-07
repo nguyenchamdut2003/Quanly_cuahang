@@ -4,6 +4,14 @@ var { isAuthenticated } = require('../middlewares/auth.middleware');
 var donHangController = require('../controllers/dathangcontroller');
 
 router.use(isAuthenticated);
+router.get('/tong-hop/order/:id/delivery', donHangController.getSalesGroupDelivery);
+router.post('/tong-hop/order/:id/action',donHangController.postSalesGroupOrderAction);
+router.post('/tong-hop/order/:id/delivery', donHangController.postSalesGroupDelivery);
+router.get('/tong-hop/:kind', donHangController.getSalesGroupList);
+router.get('/tong-hop/:kind/:id', donHangController.getSalesGroupDetail);
+router.get('/tong-hop/:kind/:id/fragment', donHangController.getSalesGroupFragment);
+router.get('/tong-hop/:kind/:id/history/:tab', donHangController.getSalesGroupHistory);
+router.post('/tong-hop/:kind/:id/split', donHangController.postSalesGroupSplit);
 router.get('/gop-don/candidates', donHangController.getGopDonCandidates);
 router.post('/gop-don', donHangController.postGopDon);
 router.get('/gop-hoa-don/candidates', donHangController.getGopHoaDonCandidates);

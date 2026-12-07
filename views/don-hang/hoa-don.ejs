@@ -161,6 +161,8 @@
   <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
   <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
   <link rel="stylesheet" href="/stylesheets/order-lists-standard.css" media="screen">
+  <link rel="stylesheet" href="/stylesheets/sales-group-inline.css">
+  <script src="/javascripts/sales-group-inline.js" defer></script>
 </head>
 <body class="kv-store-list-ui kv-order-list-page kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
@@ -187,6 +189,12 @@
             <a class="filter-reset kv-button-text" href="/don-hang/hoa-don">Xóa lọc</a>
           </div>
         </div>
+        <div class="filter"><div class="filter-title">Loại chứng từ</div>
+          <select class="control" name="doc_kind" onchange="submitInvoiceFilters()" aria-label="Loại chứng từ">
+            <% for(const [value,label] of [['combined','Phiếu tổng hợp và phiếu độc lập'],['group','Chỉ phiếu tổng hợp'],['source','Tất cả phiếu đơn (kể cả phiếu nguồn)']]) { %>
+              <option value="<%=value%>" <%= (safeFilters.doc_kind||(safeFilters.invoice?'source':'combined'))===value?'selected':''%>><%=label%></option>
+            <% } %>
+          </select></div>
         <div class="filter">
           <div class="filter-title">Thời gian</div>
           <select class="control" name="time_period" onchange="submitInvoiceFilters()">
@@ -231,11 +239,11 @@
         <div class="kv-order-table-card">
           <div class="table-wrap kv-list-table-scroll">
           <table class="table">
-            <thead><tr><th class="check-col"><input class="row-check" type="checkbox"></th><th class="star-col"><i class="fa-regular fa-star"></i></th><th>Mã hóa đơn</th><th>Thời gian</th><th>Mã trả hàng</th><th>Mã KH</th><th>Khách hàng</th><th>Tổng tiền hàng</th><th>Đã trả</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
+            <thead><tr><th class="check-col"><input class="row-check" type="checkbox"></th><th>Mã hóa đơn</th><th>Thời gian</th><th>Mã trả hàng</th><th>Mã KH</th><th>Khách hàng</th><th>Tổng tiền hàng</th><th>Đã trả</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
             <tbody>
               <tr class="customer-summary-row">
                 <td class="check-col"></td>
-                <td class="star-col"></td>
+                
                 <td colspan="5" style="text-align: right; font-weight: bold; color: #1e293b;">Tổng cộng:</td>
                 <td><strong><%= fmtMoney(totalRow.goods) %></strong></td>
                 <td><strong><%= fmtMoney(totalRow.paid) %></strong></td>
@@ -244,11 +252,15 @@
               </tr>
               <% if (safeInvoices.length) { %>
                 <% safeInvoices.forEach(i => { const st = invoiceStatus(i); const debtAmount = invoiceRemainDue(i); const shipStatus = i.van_don?.trang_thai || 'none'; %>
-                  <tr class="invoice-row" data-invoice-row="<%= i._id %>" data-invoice-id="<%= i._id %>" data-invoice-code="<%= i.ma_hoa_don || '' %>" data-invoice-date="<%= new Date(i.ngay_ban || i.created_at).toISOString() %>" data-invoice-status="<%= st %>" data-delivery-status="<%= shipStatus %>" data-has-return="<%= i.phieu_tra_hang ? '1' : '0' %>" data-customer-id="<%= i.khach_hang_id ? i.khach_hang_id._id : '' %>" data-customer-code="<%= i.khach_hang_id ? (i.khach_hang_id.ma_khach_hang || '') : '' %>" data-customer-name="<%= i.khach_hang_id ? (i.khach_hang_id.ten_khach_hang || '') : 'Khách lẻ' %>" data-payable="<%= Number(i.thanh_toan || 0) %>" data-paid="<%= Number(i.khach_da_tra || 0) %>" onclick="toggleInvoiceDetail('<%= i._id %>')"><td class="check-col"><input class="row-check invoice-select-check" type="checkbox" value="<%= i._id %>" onclick="event.stopPropagation()"></td><td class="star-col"><i class="fa-regular fa-star"></i></td><td><%- refLink('invoice', i, i.ma_hoa_don || '', 'onclick="event.stopPropagation()"') %></td><td><%= i.ngay_ban ? new Date(i.ngay_ban).toLocaleString('vi-VN') : '' %></td><td><%= i.phieu_tra_hang?.ma_phieu_tra || '' %></td><td><%- i.khach_hang_id ? refLink('customer', i.khach_hang_id, i.khach_hang_id.ma_khach_hang || '', 'onclick="event.stopPropagation()"') : '' %></td><td><%= i.khach_hang_id ? i.khach_hang_id.ten_khach_hang : 'Khách lẻ' %></td><td><%= fmtMoney(i.tong_tien) %></td><td><%= fmtMoney(i.khach_da_tra) %></td><td class="num"><div class="purchase-debt-cell"><span><%= fmtMoney(debtAmount) %></span><% if (i.debt_warning) { %><button type="button" class="purchase-debt-warn-btn js-purchase-debt-warn" onclick="event.stopPropagation()" aria-label="Cảnh báo nợ quá hạn">⚠️<span class="purchase-debt-warn-tip">Hóa đơn có khoản nợ quá hạn <strong><%= Number(i.so_ngay_no || 0).toLocaleString('vi-VN') %></strong> ngày.<br>Còn nợ: <strong><%= fmt(debtAmount) %> VNĐ</strong>.<br>Mã hóa đơn: <strong><%= i.ma_hoa_don || '--' %></strong>.</span></button><% } %></div></td><td><span class="status <%= statusClass(st) %>"><%= statusText(st) %></span></td></tr>
-                  <tr class="detail-row" data-invoice-detail="<%= i._id %>"><td class="detail-cell" colspan="11"><div class="invoice-detail"><div class="loading-detail">Đang tải thông tin hóa đơn...</div></div></td></tr>
+                  <% if(i.is_sales_group) { %>
+                  <tr class="sales-group-row" data-sales-group-row="<%=i._id%>" data-kind="invoice"><td class="check-col"></td><td><button type="button" class="sales-group-code"><%=i.ma_phieu_tong_hop%></button></td><td><%=new Date(i.created_at).toLocaleString('vi-VN')%></td><td></td><td><%- i.khach_hang_id ? refLink('customer', i.khach_hang_id, i.khach_hang_id.ma_khach_hang || '', 'onclick="event.stopPropagation()"') : '' %></td><td><%=i.khach_hang_id?.ten_khach_hang||'—'%></td><td><%=fmtMoney(i.tong_tien)%></td><td><%=fmtMoney(i.khach_da_tra)%></td><td class="num"><%=fmtMoney(debtAmount)%><% if(i.debt_warning){%> <span title="Có phiếu nguồn cảnh báo nợ">⚠️</span><%}%></td><td><span class="status <%=statusClass(st)%>"><%=st==='mixed'?'Nhiều trạng thái':statusText(st)%></span></td></tr><tr class="detail-row" data-sales-group-detail><td class="detail-cell sales-group-detail-cell" colspan="10"></td></tr>
+                  <% } else { %>
+                  <tr class="invoice-row" data-invoice-row="<%= i._id %>" data-invoice-id="<%= i._id %>" data-invoice-code="<%= i.ma_hoa_don || '' %>" data-invoice-date="<%= new Date(i.ngay_ban || i.created_at).toISOString() %>" data-invoice-status="<%= st %>" data-delivery-status="<%= shipStatus %>" data-has-return="<%= i.phieu_tra_hang ? '1' : '0' %>" data-customer-id="<%= i.khach_hang_id ? i.khach_hang_id._id : '' %>" data-customer-code="<%= i.khach_hang_id ? (i.khach_hang_id.ma_khach_hang || '') : '' %>" data-customer-name="<%= i.khach_hang_id ? (i.khach_hang_id.ten_khach_hang || '') : 'Khách lẻ' %>" data-payable="<%= Number(i.thanh_toan || 0) %>" data-paid="<%= Number(i.khach_da_tra || 0) %>" onclick="toggleInvoiceDetail('<%= i._id %>')"><td class="check-col"><input class="row-check invoice-select-check" type="checkbox" value="<%= i._id %>" onclick="event.stopPropagation()"></td><td><%- refLink('invoice', i, i.ma_hoa_don || '', 'onclick="event.stopPropagation()"') %></td><td><%= i.ngay_ban ? new Date(i.ngay_ban).toLocaleString('vi-VN') : '' %></td><td><%= i.phieu_tra_hang?.ma_phieu_tra || '' %></td><td><%- i.khach_hang_id ? refLink('customer', i.khach_hang_id, i.khach_hang_id.ma_khach_hang || '', 'onclick="event.stopPropagation()"') : '' %></td><td><%= i.khach_hang_id ? i.khach_hang_id.ten_khach_hang : 'Khách lẻ' %></td><td><%= fmtMoney(i.tong_tien) %></td><td><%= fmtMoney(i.khach_da_tra) %></td><td class="num"><div class="purchase-debt-cell"><span><%= fmtMoney(debtAmount) %></span><% if (i.debt_warning) { %><button type="button" class="purchase-debt-warn-btn js-purchase-debt-warn" onclick="event.stopPropagation()" aria-label="Cảnh báo nợ quá hạn">⚠️<span class="purchase-debt-warn-tip">Hóa đơn có khoản nợ quá hạn <strong><%= Number(i.so_ngay_no || 0).toLocaleString('vi-VN') %></strong> ngày.<br>Còn nợ: <strong><%= fmt(debtAmount) %> VNĐ</strong>.<br>Mã hóa đơn: <strong><%= i.ma_hoa_don || '--' %></strong>.</span></button><% } %></div></td><td><span class="status <%= statusClass(st) %>"><%= statusText(st) %></span></td></tr>
+                  <tr class="detail-row" data-invoice-detail="<%= i._id %>"><td class="detail-cell" colspan="10"><div class="invoice-detail"><div class="loading-detail">Đang tải thông tin hóa đơn...</div></div></td></tr>
+                  <% } %>
                 <% }) %>
               <% } else { %>
-                <tr><td colspan="11" class="empty">Chưa có hóa đơn</td></tr>
+                <tr><td colspan="10" class="empty">Chưa có hóa đơn</td></tr>
               <% } %>
             </tbody>
           </table>
@@ -302,7 +314,7 @@
         <button type="button" class="invoice-merge-close" id="invoiceMergeModalClose" aria-label="Đóng">×</button>
       </div>
       <div class="invoice-merge-body">
-        <p class="invoice-merge-desc">Chọn <strong>khách hàng</strong> rồi gộp các hóa đơn <strong>chưa phát sinh trả hàng</strong> của khách đó thành 1 hóa đơn</p>
+        <p class="invoice-merge-desc">Chọn <strong>khách hàng</strong> rồi gộp các hóa đơn <strong>chưa phát sinh trả hàng</strong> của khách đó thành một phiếu hóa đơn tổng hợp, giữ nguyên hóa đơn nguồn. Tối đa 500 phiếu gần nhất</p>
         <div class="invoice-merge-filter">
           <label for="invoiceMergeCustomerSelect">Khách hàng <span style="color:#d92d20">*</span></label>
           <select id="invoiceMergeCustomerSelect" required>
@@ -317,7 +329,7 @@
                 <th>Mã hóa đơn</th>
                 <th>Thời gian</th>
                 <th class="num">Khách cần trả</th>
-                <th class="num">Khách đã trả</th>
+                <th class="num" title="Chỉ tính các phiếu thu liên kết trực tiếp với hóa đơn, không phân bổ tiền trả trước từ đơn hàng">Đã thu theo HĐ</th>
                 <th>Mã khách hàng</th>
                 <th>Tên khách hàng</th>
               </tr>
@@ -769,7 +781,7 @@
       if (!detailRow) return;
       const shouldOpen = !detailRow.classList.contains('open');
       document.querySelectorAll('.detail-row').forEach(item => item.classList.remove('open'));
-      document.querySelectorAll('.invoice-row').forEach(item => item.classList.remove('active'));
+      document.querySelectorAll('.invoice-row,.sales-group-row').forEach(item => item.classList.remove('active'));
       if (!shouldOpen) return;
       detailRow.classList.add('open');
       row?.classList.add('active');
@@ -1544,7 +1556,7 @@
             });
             const data = await res.json();
             if (!data.success) return alert(data.message || 'Không gộp được hóa đơn.');
-            window.location.href = '/don-hang/hoa-don?invoice=' + encodeURIComponent(data.data?.hoa_don_nhan_id || selectedIds[0]);
+            window.location.href = data.data.url;
           } catch (error) {
             alert('Không gộp được hóa đơn.');
           } finally {
@@ -1552,14 +1564,15 @@
           }
         }
 
-        function openModal() {
+        async function openModal() {
           if (!overlay) return;
-          const allRows = Array.from(document.querySelectorAll('.invoice-row'));
-          modalInvoices = allRows.map(readInvoice).filter(isMergeableInvoice);
-          renderCustomerOptions(modalInvoices);
-          if (customerSelect) customerSelect.value = '';
-          refreshModalRows();
-          overlay.style.display = 'flex';
+          overlay.style.display='flex'; modalInvoices=[]; renderRows([], 'Đang tải hóa đơn...', '');
+          try {
+            const response=await fetch('/api/don-hang/gop-hoa-don/candidates'); const result=await response.json();
+            if(!response.ok||!result.success)throw new Error(result.message||'Không tải được hóa đơn.');
+            modalInvoices=result.data.map(r=>({id:r._id,code:r.ma_hoa_don,date:new Date(r.ngay_ban),status:r.trang_thai,customerId:r.khach_hang_id,customerKey:r.khach_hang_id,customerCode:r.ma_khach_hang,customerName:r.ten_khach_hang,payable:r.khach_can_tra,paid:r.khach_thanh_toan}));
+            renderCustomerOptions(modalInvoices); if(customerSelect)customerSelect.value=''; refreshModalRows();
+          } catch(e) {renderRows([], 'Không tải được hóa đơn',e.message); if(window.KvToast?.show)window.KvToast.show({icon:'error',text:e.message});}
         }
 
         function closeModal() {

@@ -3,7 +3,7 @@ const models = require('../models/kiot.model');
 const { buildReceiptPaymentInfo } = require('./paymentCashBook.service');
 const { taoPhieuThuChi } = require('./soQuy.service');
 
-const LINKED_SOURCES = new Set(['phieu_nhap', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'don_hang', 'hoa_don', 'tra_hang_ban']);
+const LINKED_SOURCES = new Set(['phieu_nhap', 'phieu_tra_hang_nhap', 'phieu_nhap_tong_hop', 'don_hang', 'hoa_don', 'hoa_don_tong_hop', 'tra_hang_ban']);
 const SOURCE_MODELS = { phieu_nhap: 'PhieuNhap', phieu_nhap_tong_hop: 'PhieuNhapTongHop', phieu_tra_hang_nhap: 'PhieuTraHangNhap', don_hang: 'DonHang', hoa_don: 'HoaDonBanHang', tra_hang_ban: 'PhieuTraHang' };
 function ref(value) { return String(value && value._id || value || '').trim(); }
 function valid(value) { return mongoose.Types.ObjectId.isValid(ref(value)); }
@@ -73,6 +73,10 @@ async function lockLinkedSource(options, session) {
     const orderLock = await models.DonHang.updateOne({ _id: ref(options.relatedOrderId), cua_hang_id: ref(options.storeId),
       trang_thai: { $ne: 'cancelled' }, trang_thai_du_lieu: { $ne: 'inactive' }, deleted_at: null }, { $currentDate: { updated_at: true } }, { session });
     if (!orderLock || Number(orderLock.matchedCount ?? orderLock.n ?? orderLock.modifiedCount ?? 0) < 1) throw new Error('Đơn hàng nguồn vật chứa không hợp lệ.');
+  }
+  if(options.sourceType==='hoa_don_tong_hop'){
+    const update=await require('../models/salesGroup.model').HoaDonTongHop.updateOne({_id:options.sourceId,cua_hang_id:options.storeId,trang_thai:'active'},{$inc:{__v:1}},{session});
+    if(update.matchedCount!==1)throw new Error('GHD nguồn không hợp lệ.');return;
   }
   const Model = models[SOURCE_MODELS[options.sourceType]];
   const update = await Model.updateOne({ _id: ref(options.sourceId), cua_hang_id: ref(options.storeId),

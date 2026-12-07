@@ -108,10 +108,11 @@
     .order-merge-body{padding:18px 30px 28px;overflow:auto}
     .order-merge-desc{font-size:14px;line-height:1.45;color:#2f343b;margin:0 0 14px}
     .order-merge-desc strong{color:#0070f4}
-    .order-merge-filter{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+    .order-merge-filter{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px}
     .order-merge-filter label{font-size:13px;font-weight:700;color:#111827}
     .order-merge-filter select{height:31px;min-width:260px;border:1px solid #cfd8e3;border-radius:6px;background:#fff;color:#111827;padding:0 9px;font-size:13px;outline:none}
-    .order-merge-table{width:100%;border-collapse:collapse;table-layout:fixed}
+    .order-merge-filter #orderMergeStatusSelect{min-width:190px;margin-right:8px}
+    .order-merge-table{width:100%;min-width:900px;border-collapse:collapse;table-layout:fixed}
     .order-merge-table th{height:37px;background:#f0f1f3;border-bottom:1px solid #cfd4dc;text-align:left;padding:0 10px;color:#202124;font-size:13px;font-weight:800}
     .order-merge-table td{height:38px;border-bottom:1px solid #e5e9ee;padding:0 10px;font-size:13px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .order-merge-table .num{text-align:right}
@@ -240,6 +241,8 @@
       #deliveryConfirmOverlay .delivery-confirm-body { padding: 10px; }
     }
   </style>
+  <link rel="stylesheet" href="/stylesheets/sales-group-inline.css">
+  <script src="/javascripts/sales-group-inline.js" defer></script>
 </head>
 <body class="kv-store-list-ui kv-order-list-page kv-ui-standard kv-app-typography">
   <%- include('../partials/header') %>
@@ -265,6 +268,12 @@
             <a class="filter-reset kv-button-text" href="/don-hang">Xóa lọc</a>
           </div>
         </div>
+        <div class="filter-block"><div class="filter-title">Loại chứng từ</div>
+          <select class="filter-control" name="doc_kind" onchange="submitOrderFilters()" aria-label="Loại chứng từ">
+            <% for(const [value,label] of [['combined','Phiếu tổng hợp và phiếu độc lập'],['group','Chỉ phiếu tổng hợp'],['source','Tất cả phiếu đơn (kể cả phiếu nguồn)']]) { %>
+              <option value="<%=value%>" <%= (safeFilters.doc_kind||(safeFilters.order?'source':'combined'))===value?'selected':''%>><%=label%></option>
+            <% } %>
+          </select></div>
         <div class="filter-block">
           <div class="filter-title">Thời gian</div>
           <label class="radio-line"><input type="radio" name="time_type" value="this_month" <%= safeFilters.time_type !== 'custom' ? 'checked' : '' %> onchange="submitOrderFilters()"><span class="radio-pill">Tháng này <i class="fa-solid fa-chevron-right"></i></span></label>
@@ -293,15 +302,19 @@
         <div class="kv-order-table-card">
           <div class="table-wrap kv-list-table-scroll">
           <table class="table">
-            <thead><tr><th class="check-col"><input class="row-check" type="checkbox"></th><th class="star-col"><i class="fa-regular fa-star"></i></th><th>Mã đặt hàng</th><th>Thời gian</th><th>Mã KH</th><th>Khách hàng</th><th class="num">Khách cần trả</th><th class="num">Khách đã trả</th><th>Trạng thái</th><th>Giao hàng</th></tr></thead>
+            <thead><tr><th class="check-col"><input class="row-check" type="checkbox"></th><th>Mã đặt hàng</th><th>Thời gian</th><th>Mã KH</th><th>Khách hàng</th><th class="num">Khách cần trả</th><th class="num">Khách đã trả</th><th>Trạng thái</th><th>Giao hàng</th></tr></thead>
             <tbody>
               <% if (safeOrders.length) { %>
                 <% safeOrders.forEach(o => { %>
-                  <tr class="order-row" data-order-row="<%= o._id %>" data-order-id="<%= o._id %>" data-order-code="<%= o.ma_don_hang || '' %>" data-order-date="<%= new Date(o.ngay_dat || o.created_at).toISOString() %>" data-order-status="<%= o.trang_thai || '' %>" data-delivery-status="<%= o.trang_thai_giao_hang || 'chua_giao' %>" data-customer-id="<%= o.khach_hang_id ? o.khach_hang_id._id : '' %>" data-customer-code="<%= o.khach_hang_id ? (o.khach_hang_id.ma_khach_hang || '') : '' %>" data-customer-name="<%= o.khach_hang_id ? (o.khach_hang_id.ten_khach_hang || '') : 'Khách lẻ' %>" data-customer-phone="<%= o.khach_hang_id ? (o.khach_hang_id.sdt || o.khach_hang_id.dien_thoai || '') : '' %>" data-payable="<%= Number(o.tong_thanh_toan || o.tong_tien || 0) %>" data-paid="<%= Number(o.khach_thanh_toan || 0) %>" onclick="toggleOrderDetail('<%= o._id %>')"><td class="check-col"><input class="row-check order-select-check" type="checkbox" value="<%= o._id %>" onclick="event.stopPropagation()"></td><td class="star-col"><i class="fa-regular fa-star"></i></td><td><%- refLink('order', o, o.ma_don_hang, 'onclick="event.stopPropagation()"') %></td><td><%= new Date(o.ngay_dat || o.created_at).toLocaleString('vi-VN') %></td><td><%- o.khach_hang_id ? refLink('customer', o.khach_hang_id, o.khach_hang_id.ma_khach_hang, 'onclick="event.stopPropagation()"') : '' %></td><td><%= o.khach_hang_id ? o.khach_hang_id.ten_khach_hang : 'Khách lẻ' %></td><td class="num"><%= fmtMoney(o.tong_thanh_toan || o.tong_tien) %></td><td class="num"><%= fmtMoney(o.khach_thanh_toan || 0) %></td><td><span class="status-badge <%= o.trang_thai %>"><%= statusText(o.trang_thai) %></span></td><td><span class="status-badge <%= o.trang_thai_giao_hang %>"><%= deliveryStatusText(o.trang_thai_giao_hang) %></span></td></tr>
-                  <tr class="detail-row" data-order-detail="<%= o._id %>"><td class="detail-cell" colspan="10"><div class="order-detail"><div class="loading-detail">Đang tải thông tin đơn...</div></div></td></tr>
+                  <% if(o.is_sales_group) { %>
+                  <tr class="sales-group-row" data-sales-group-row="<%=o._id%>" data-kind="order"><td class="check-col"></td><td><button type="button" class="sales-group-code"><%=o.ma_phieu_tong_hop%></button></td><td><%=new Date(o.created_at).toLocaleString('vi-VN')%></td><td><%- o.khach_hang_id ? refLink('customer', o.khach_hang_id, o.khach_hang_id.ma_khach_hang || '', 'onclick="event.stopPropagation()"') : '' %></td><td><%=o.khach_hang_id?.ten_khach_hang||'—'%></td><td class="num"><%=fmtMoney(o.tong_thanh_toan)%></td><td class="num"><%=fmtMoney(o.khach_thanh_toan)%></td><td><span class="status-badge <%=o.trang_thai%>"><%=o.trang_thai==='mixed'?'Nhiều trạng thái':statusText(o.trang_thai)%></span></td><td><span class="status-badge <%=o.trang_thai_giao_hang%>"><%=o.trang_thai_giao_hang==='mixed'?'Nhiều trạng thái':deliveryStatusText(o.trang_thai_giao_hang)%></span></td></tr><tr class="detail-row" data-sales-group-detail><td class="detail-cell sales-group-detail-cell" colspan="9"></td></tr>
+                  <% } else { %>
+                  <tr class="order-row" data-order-row="<%= o._id %>" data-order-id="<%= o._id %>" data-order-code="<%= o.ma_don_hang || '' %>" data-order-date="<%= new Date(o.ngay_dat || o.created_at).toISOString() %>" data-order-status="<%= o.trang_thai || '' %>" data-delivery-status="<%= o.trang_thai_giao_hang || 'chua_giao' %>" data-customer-id="<%= o.khach_hang_id ? o.khach_hang_id._id : '' %>" data-customer-code="<%= o.khach_hang_id ? (o.khach_hang_id.ma_khach_hang || '') : '' %>" data-customer-name="<%= o.khach_hang_id ? (o.khach_hang_id.ten_khach_hang || '') : 'Khách lẻ' %>" data-customer-phone="<%= o.khach_hang_id ? (o.khach_hang_id.sdt || o.khach_hang_id.dien_thoai || '') : '' %>" data-payable="<%= Number(o.tong_thanh_toan || o.tong_tien || 0) %>" data-paid="<%= Number(o.khach_thanh_toan || 0) %>" onclick="toggleOrderDetail('<%= o._id %>')"><td class="check-col"><input class="row-check order-select-check" type="checkbox" value="<%= o._id %>" onclick="event.stopPropagation()"></td><td><%- refLink('order', o, o.ma_don_hang, 'onclick="event.stopPropagation()"') %></td><td><%= new Date(o.ngay_dat || o.created_at).toLocaleString('vi-VN') %></td><td><%- o.khach_hang_id ? refLink('customer', o.khach_hang_id, o.khach_hang_id.ma_khach_hang, 'onclick="event.stopPropagation()"') : '' %></td><td><%= o.khach_hang_id ? o.khach_hang_id.ten_khach_hang : 'Khách lẻ' %></td><td class="num"><%= fmtMoney(o.tong_thanh_toan || o.tong_tien) %></td><td class="num"><%= fmtMoney(o.khach_thanh_toan || 0) %></td><td><span class="status-badge <%= o.trang_thai %>"><%= statusText(o.trang_thai) %></span></td><td><span class="status-badge <%= o.trang_thai_giao_hang %>"><%= deliveryStatusText(o.trang_thai_giao_hang) %></span></td></tr>
+                  <tr class="detail-row" data-order-detail="<%= o._id %>"><td class="detail-cell" colspan="9"><div class="order-detail"><div class="loading-detail">Đang tải thông tin đơn...</div></div></td></tr>
+                  <% } %>
                 <% }) %>
               <% } else { %>
-                <tr><td colspan="10" class="empty"><div class="empty-wrap"><div class="empty-icon"><i class="fa-regular fa-inbox"></i></div><h3>Không tìm thấy kết quả</h3><p>Không tìm thấy giao dịch nào phù hợp trong tháng này.<br>Nhấn vào <a href="/don-hang">đây</a> để tiếp tục tìm kiếm.</p></div></td></tr>
+                <tr><td colspan="9" class="empty"><div class="empty-wrap"><div class="empty-icon"><i class="fa-regular fa-inbox"></i></div><h3>Không tìm thấy kết quả</h3><p>Không tìm thấy giao dịch nào phù hợp trong tháng này.<br>Nhấn vào <a href="/don-hang">đây</a> để tiếp tục tìm kiếm.</p></div></td></tr>
               <% } %>
             </tbody>
           </table>
@@ -355,10 +368,16 @@
         <button type="button" class="order-merge-close" id="orderMergeModalClose" aria-label="Đóng">×</button>
       </div>
       <div class="order-merge-body">
-        <p class="order-merge-desc">Hệ thống hỗ trợ gộp các đơn đặt hàng đang <strong>chưa giao</strong> theo từng khách hàng thành 1 phiếu đặt hàng</p>
+        <p class="order-merge-desc">Chỉ gộp các đơn <strong>chưa giao</strong> (phiếu tạm hoặc đang giao hàng), chưa phát sinh hóa đơn còn hiệu lực, theo cùng khách hàng.</p>
         <div class="order-merge-filter">
           <label for="orderMergeCustomerSelect">Khách hàng</label>
           <select id="orderMergeCustomerSelect"></select>
+          <label for="orderMergeStatusSelect">Trạng thái</label>
+          <select id="orderMergeStatusSelect">
+            <option value="">Tất cả trạng thái hợp lệ</option>
+            <option value="draft">Phiếu tạm</option>
+            <option value="shipping">Đang giao hàng</option>
+          </select>
         </div>
         <div style="overflow:auto">
           <table class="order-merge-table">
@@ -371,6 +390,7 @@
                 <th class="num">Khách đã trả</th>
                 <th>Mã khách hàng</th>
                 <th>Tên khách hàng</th>
+                <th>Trạng thái</th>
               </tr>
             </thead>
             <tbody id="orderMergeRows"></tbody>
@@ -473,15 +493,16 @@
               <input id="deliveryTransferInput" value="0" inputmode="numeric" oninput="refreshDeliveryPaymentSummary()">
               <button type="button" class="btn-pay-all" onclick="fillDeliveryPaymentAll('transfer')">Tất cả</button>
             </div>
+            <label for="deliveryCashBookId">Sổ tiền mặt</label>
+            <select id="deliveryCashBookId">
+              <option value="">Chọn sổ tiền mặt</option>
+            </select>
+            <label for="deliveryBankBookId">Tài khoản CK</label>
+            <select id="deliveryBankBookId">
+              <option value="">Chọn tài khoản chuyển khoản</option>
+            </select>
             <label for="deliveryChangeInput">Tiền thừa</label>
             <input id="deliveryChangeInput" value="0" inputmode="numeric" oninput="refreshDeliveryPaymentSummary()">
-            <label for="deliveryCashBookId">Sổ quỹ</label>
-            <select id="deliveryCashBookId">
-              <option value="">Chọn sổ quỹ</option>
-              <% (cashBooks || []).forEach(function(book) { %>
-                <option value="<%= book._id %>"><%= book.ten_so_quy || 'Sổ quỹ' %></option>
-              <% }) %>
-            </select>
           </div>
         </section>
         <div class="delivery-goods-scroll">
@@ -742,7 +763,7 @@
       if (!detailRow) return;
       const shouldOpen = !detailRow.classList.contains('open');
       document.querySelectorAll('.detail-row').forEach(item => item.classList.remove('open'));
-      document.querySelectorAll('.order-row').forEach(item => item.classList.remove('active'));
+      document.querySelectorAll('.order-row,.sales-group-row').forEach(item => item.classList.remove('active'));
       if (!shouldOpen) return;
       detailRow.classList.add('open');
       row?.classList.add('active');
@@ -1016,7 +1037,9 @@
           : Math.max(Number(order.khach_can_tra ?? (payableAmount - paidAmount)), 0));
       const deliveryComplete = order.trang_thai_giao_hang === 'giao_du'
         || (items.length > 0 && !hasLinesToDeliver);
-      const deliveryProcessActions = deliveryComplete
+      const deliveryProcessActions = order.trang_thai === 'completed'
+        ? `<button type="button" class="btn disabled-action" disabled><i class="fa-solid fa-truck-fast"></i> Xử lý đơn hàng</button><button type="button" class="btn disabled-action" disabled><i class="fa-solid fa-box-open"></i> Xác nhận giao</button>`
+        : deliveryComplete
         ? `<button type="button" class="btn disabled-action" onclick="showLockedAction('Xử lý đơn hàng')"><i class="fa-solid fa-truck-fast"></i> Xử lý đơn hàng</button><button type="button" class="btn disabled-action" onclick="showLockedAction('Xác nhận giao')"><i class="fa-solid fa-box-open"></i> Xác nhận giao</button>`
         : `<button type="button" class="btn solid" onclick="updateOrderStatus('${order._id}','shipping')"><i class="fa-solid fa-truck-fast"></i> Xử lý đơn hàng</button><button type="button" class="btn solid" onclick="confirmDelivery('${order._id}')"><i class="fa-solid fa-box-open"></i> Xác nhận giao</button>`;
       const lockedBlueActions = `${deliveryProcessActions}${invoiceAction}`;
@@ -1181,9 +1204,16 @@
 
     function refreshDeliveryModalTotals() {
       const rows = Array.from(document.querySelectorAll('[data-delivery-line]'));
-      const batchTotal = rows.reduce((sum, row) => sum + calcDeliveryLineTotal(row), 0);
+      let batchTotal = rows.reduce((sum, row) => sum + calcDeliveryLineTotal(row), 0);
       const detail = orderDetailCache[pendingDeliveryOrderId] || null;
-      const dueInfo = computeDeliveryDueFromDetail(detail, batchTotal);
+      let dueInfo = computeDeliveryDueFromDetail(detail, batchTotal);
+      if (detail?.groupSources) {
+        const totals=new Map();
+        const discount=(raw,mode,base)=>Math.min(base,mode==='phan_tram'?base*Math.min(100,Math.max(0,Number(raw)||0))/100:Math.max(0,Number(raw)||0));
+        const itemBy=new Map(detail.items.map(i=>[String(i._id),i]));
+        for(const row of rows){const i=itemBy.get(row.dataset.ctId);if(!i)continue;const base=Math.max(0,(Number(String(row.querySelector('[data-delivery-qty]').value).replace(',','.'))||0)*num(row.querySelector('[data-delivery-price]').value));const net=base-discount(i.chiet_khau,i.kieu_chiet_khau,base);row.querySelector('[data-delivery-line-total]').textContent=money(net);totals.set(String(i.don_hang_id),(totals.get(String(i.don_hang_id))||0)+net);}
+        dueInfo={batchTotal:0,prepaymentCredit:0,amountDue:0};for(const o of detail.groupSources){const v=totals.get(o.id)||0;const payable=Math.max(0,v-(o.goodsTotal>0?Math.round(o.discount*v/o.goodsTotal):0));const credit=Math.min(payable,o.credit);dueInfo.batchTotal+=payable;dueInfo.prepaymentCredit+=credit;dueInfo.amountDue+=payable-credit;}
+      }
       pendingDeliveryBatchPayable = dueInfo.batchTotal;
       pendingDeliveryPrepaidCredit = dueInfo.prepaymentCredit;
       pendingDeliveryPaymentDue = dueInfo.amountDue;
@@ -1197,6 +1227,10 @@
       refreshDeliveryPaymentSummary();
     }
     let deliveryOpenRequest = 0;
+    window.confirmSalesGroupDelivery=async function(id,button){
+      if(button.disabled)return;button.disabled=true;
+      try{const res=await fetch('/api/don-hang/tong-hop/order/'+encodeURIComponent(id)+'/delivery');const result=await res.json();if(!res.ok||!result.success)throw new Error(result.message||'Không tải được dữ liệu GDH.');orderDetailCache[id]=result.data;await confirmDelivery(id);}catch(e){notifyDelivery(e.message,'error');}finally{button.disabled=false;}
+    };
     async function confirmDelivery(id) {
       const request = ++deliveryOpenRequest;
       const detail = orderDetailCache[id];
@@ -1205,13 +1239,15 @@
       const items = detail.items || [];
       const khoId = order.kho_id?._id || order.kho_id;
       if (!khoId) return alert('Đơn chưa có kho giao hàng.');
+      let lastSource="";
       const rows = items.map(item => {
-        const missing = Number(item.so_luong_con_thieu || item.so_luong_dat || item.so_luong || 0);
+        const missing = Number(item.so_luong_con_thieu ?? item.so_luong_dat ?? item.so_luong ?? 0);
         if (missing <= 0) return '';
         const product = item.hang_hoa_id || {};
         const attributeLabel = item.ten_thuoc_tinh || item.ten_quy_cach || 'Không có';
         const unitPrice = Number(item.don_gia_ban || 0);
-        return `<tr data-delivery-line
+        const heading=detail.groupSources&&lastSource!==item.sourceCode?`<tr><td colspan="9" style="background:#e8f3ff;color:#0070f4;font-weight:600">${escapeHtml(item.sourceCode)}</td></tr>`:'';lastSource=item.sourceCode;
+        return heading+`<tr data-delivery-line
           data-ct-id="${escapeHtml(item._id || '')}"
           data-product-id="${escapeHtml(product._id || item.hang_hoa_id || '')}"
           data-lot-id="${escapeHtml(item.lo_hang_id?._id || item.lo_hang_id || '')}">
@@ -1248,8 +1284,11 @@
           else bookPanel.appendChild(el);
         });
         host.prepend(itemPanel, bookPanel);
-        window.KVSalesListOptions.populate('deliveryCashBookId', data.cashBooks, 'Chọn sổ quỹ', 'ten_so_quy');
+        const books = Array.isArray(data.cashBooks) ? data.cashBooks : [];
+        window.KVSalesListOptions.populate('deliveryCashBookId', books.filter(book => book.loai_so_quy === 'tien_mat'), 'Chọn sổ tiền mặt', 'ten_so_quy');
+        window.KVSalesListOptions.populate('deliveryBankBookId', books.filter(book => book.loai_so_quy === 'chuyen_khoan'), 'Chọn tài khoản chuyển khoản', 'ten_so_quy');
       } catch (error) { if (request === deliveryOpenRequest) alert(error.message || 'Không tải được danh mục giao hàng'); return; }
+      document.getElementById('deliveryConfirmTitle').textContent=detail.groupSources?'Xác nhận giao hàng tổng hợp — GDH':'Xác nhận giao hàng';
       pendingDeliveryOrderId = id;
       pendingDeliveryContainerRequestKey = window.crypto && window.crypto.randomUUID
         ? window.crypto.randomUUID() : 'container-delivery-' + Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -1259,6 +1298,7 @@
       document.getElementById('deliveryTransferInput').value = '0';
       document.getElementById('deliveryChangeInput').value = '0';
       document.getElementById('deliveryCashBookId').value = '';
+      document.getElementById('deliveryBankBookId').value = '';
       // Initialize ordinary delivery fields before the editor is used.
       setDeliveryConfirmSubmitting(false);
       refreshDeliveryPaymentSummary();
@@ -1315,8 +1355,16 @@
       const payment = readCustomerPaymentFields('deliveryCashInput', 'deliveryTransferInput', 'deliveryChangeInput');
       const errors = validateCustomerPayment(payment, pendingDeliveryPaymentDue);
       if (errors.length) return { error: errors.join('. ') };
-      if (payment.tong_khach_dua > 0 && !document.getElementById('deliveryCashBookId')?.value) {
-        return { error: 'Vui lòng chọn sổ quỹ để thu tiền khi giao hàng.' };
+      const cashBookId = (payment.tien_mat > 0 || payment.tien_thua > 0)
+        ? (document.getElementById('deliveryCashBookId')?.value || '') : '';
+      const bankBookId = payment.chuyen_khoan > 0
+        ? (document.getElementById('deliveryBankBookId')?.value || '') : '';
+      if ((payment.tien_mat > 0 || payment.tien_thua > 0) && !cashBookId) {
+        return { error: payment.tien_thua > 0 && payment.tien_mat <= 0
+          ? 'Vui lòng chọn sổ tiền mặt để trả tiền thừa cho khách.' : 'Vui lòng chọn sổ tiền mặt.' };
+      }
+      if (payment.chuyen_khoan > 0 && !bankBookId) {
+        return { error: 'Vui lòng chọn tài khoản chuyển khoản.' };
       }
       return {
         id,
@@ -1326,7 +1374,10 @@
           tien_mat_khach_dua: payment.tien_mat,
           chuyen_khoan_khach_dua: payment.chuyen_khoan,
           tien_thua_tra_khach: payment.tien_thua,
-          so_quy_id: document.getElementById('deliveryCashBookId')?.value || ''
+          payment_v2: true,
+          so_quy_tien_mat_id: cashBookId,
+          so_quy_chuyen_khoan_id: bankBookId,
+          so_quy_id: cashBookId || bankBookId
         }
       };
     }
@@ -1337,33 +1388,44 @@
       const error=editor.validate(false);return error?{error}:editor.payload();
     }
 
+    function notifyDelivery(message, icon = 'warning') {
+      if (window.KvToast?.show) window.KvToast.show({ icon, text: message });
+      else {
+        const errorEl = document.getElementById('deliveryConfirmError');
+        if (errorEl) { errorEl.textContent = message; errorEl.style.display = 'block'; errorEl.scrollIntoView({ block: 'nearest' }); }
+        else alert(message);
+      }
+    }
+
     async function submitDeliveryConfirmModal() {
       if (pendingDeliverySubmitting) return;
       const payload = collectDeliverySubmitPayload();
       if (!payload) return closeDeliveryConfirmModal();
-      if (payload.error) return alert(payload.error);
+      document.getElementById('deliveryConfirmError').style.display = 'none';
+      if (payload.error) return notifyDelivery(payload.error);
       const vatChuaFields = validateDeliveryVatChuaImport();
-      if (vatChuaFields.error) return alert(vatChuaFields.error);
+      if (vatChuaFields.error) return notifyDelivery(vatChuaFields.error);
       const body = Object.assign({}, payload.body, {
         ...vatChuaFields,
         vat_chua_request_key: pendingDeliveryContainerRequestKey
       });
       setDeliveryConfirmSubmitting(true);
       try {
-        const res = await fetch('/don-hang/' + payload.id + '/xac-nhan-giao', {
-          method: 'PUT',
+        const grouped=!!orderDetailCache[payload.id]?.groupSources;
+        const res = await fetch(grouped?'/api/don-hang/tong-hop/order/'+encodeURIComponent(payload.id)+'/delivery':'/don-hang/' + payload.id + '/xac-nhan-giao', {
+          method: grouped?'POST':'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         });
         const data = await res.json();
         if (!data.success) {
           setDeliveryConfirmSubmitting(false);
-          return alert(data.message || 'Không xác nhận giao được.');
+          return notifyDelivery(data.message || 'Không xác nhận giao được.', 'error');
         }
-        location.reload();
+        if(grouped&&data.url)location.assign(data.url);else location.reload();
       } catch (error) {
         setDeliveryConfirmSubmitting(false);
-        alert('Không xác nhận giao được.');
+        notifyDelivery('Không xác nhận giao được.', 'error');
       }
     }
 
@@ -1410,6 +1472,7 @@
       const emptyDescEl = document.getElementById('orderMergeEmptyDesc');
       const footEl = document.getElementById('orderMergeFoot');
       const customerSelect = document.getElementById('orderMergeCustomerSelect');
+      const statusSelect = document.getElementById('orderMergeStatusSelect');
       const modalCheckAll = document.getElementById('orderMergeCheckAll');
       const submitBtn = document.getElementById('orderMergeSubmit');
       const selectAll = document.querySelector('.table thead .row-check');
@@ -1433,7 +1496,7 @@
       }
 
       function isUndeliveredOrder(order) {
-        return order.deliveryStatus === 'chua_giao';
+        return ['draft', 'shipping'].includes(order.status) && order.deliveryStatus === 'chua_giao';
       }
 
       function getModalCustomers(orders) {
@@ -1462,7 +1525,8 @@
 
       function getFilteredModalOrders() {
         const customerKey = customerSelect?.value || '';
-        return customerKey ? modalOrders.filter(order => order.customerKey === customerKey) : modalOrders;
+        const status = statusSelect?.value || '';
+        return modalOrders.filter(order => (!customerKey || order.customerKey === customerKey) && (!status || order.status === status));
       }
 
       function updateModalCheckAll() {
@@ -1484,6 +1548,7 @@
             <td class="num">${moneyText(order.paid)}</td>
             <td>${escapeHtml(order.customerCode)}</td>
             <td>${escapeHtml(order.customerName)}</td>
+            <td><span class="status-badge ${escapeHtml(order.status)}">${escapeHtml(statusLabels[order.status] || order.status)}</span></td>
           </tr>
         `).join('') : '';
         if (emptyTitleEl) emptyTitleEl.textContent = emptyTitle || 'Không có đơn hàng chưa giao';
@@ -1496,13 +1561,17 @@
 
       function refreshModalRows() {
         const filteredOrders = getFilteredModalOrders();
-        renderRows(filteredOrders, 'Không có đơn hàng chưa giao', 'Không có đơn hàng phù hợp với khách hàng đang chọn.');
+        renderRows(filteredOrders, 'Không có đơn hàng phù hợp', 'Không có đơn chưa giao phù hợp với khách hàng và trạng thái đang chọn.');
       }
 
+      function notifyMerge(message, icon = 'warning') {
+        if (window.KvToast?.show) window.KvToast.show({icon,text:message});
+        else alert(message);
+      }
       async function submitMergeOrders() {
         const selectedIds = Array.from(document.querySelectorAll('.order-merge-row-check:checked')).map(cb => cb.value).filter(Boolean);
         if (selectedIds.length < 2) {
-          return alert('Vui lòng chọn ít nhất 2 đơn để gộp.');
+          return notifyMerge('Vui lòng chọn ít nhất 2 đơn để gộp.');
         }
         const selectedCustomerKeys = new Set(
           Array.from(document.querySelectorAll('.order-merge-row-check:checked'))
@@ -1510,7 +1579,7 @@
             .filter(Boolean)
         );
         if (selectedCustomerKeys.size > 1) {
-          return alert('Chỉ được gộp các đơn thuộc cùng một khách hàng.');
+          return notifyMerge('Chỉ được gộp các đơn thuộc cùng một khách hàng.');
         }
         if (submitBtn) submitBtn.disabled = true;
         try {
@@ -1520,23 +1589,26 @@
             body: JSON.stringify({ don_hang_ids: selectedIds })
           });
           const data = await res.json();
-          if (!data.success) return alert(data.message || 'Không gộp được đơn.');
-          window.location.href = '/don-hang?order=' + encodeURIComponent(data.data?.don_nhan_id || selectedIds[0]);
+          if (!data.success) return notifyMerge(data.message || 'Không gộp được đơn.', res.status >= 500 ? 'error' : 'warning');
+          window.location.href = data.data.url;
         } catch (error) {
-          alert('Không gộp được đơn.');
+          notifyMerge('Không gộp được đơn.', 'error');
         } finally {
           if (submitBtn) submitBtn.disabled = false;
         }
       }
 
-      function openModal() {
+      async function openModal() {
         if (!overlay) return;
-        const allRows = Array.from(document.querySelectorAll('.order-row'));
-        modalOrders = allRows.map(readOrder).filter(isUndeliveredOrder);
-        renderCustomerOptions(modalOrders);
-        if (customerSelect) customerSelect.value = '';
-        renderRows(modalOrders, 'Không có đơn hàng chưa giao', 'Danh sách hiện tại không có đơn hàng nào ở trạng thái Chưa giao.');
         overlay.style.display = 'flex';
+        modalOrders = []; renderRows([], 'Đang tải phiếu nguồn...', '');
+        try {
+          const response = await fetch('/api/don-hang/gop-don/candidates');
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.message || 'Không tải được phiếu nguồn.');
+          modalOrders = result.data.map(r=>({id:r._id,code:r.ma_don_hang,date:new Date(r.ngay_dat),status:r.trang_thai,deliveryStatus:r.trang_thai_giao_hang,customerId:r.khach_hang_id,customerKey:r.khach_hang_id,customerCode:r.ma_khach_hang,customerName:r.ten_khach_hang,payable:r.khach_can_tra,paid:r.khach_thanh_toan}));
+          renderCustomerOptions(modalOrders); if(customerSelect)customerSelect.value=''; if(statusSelect)statusSelect.value=''; refreshModalRows();
+        } catch(e) { renderRows([], 'Không tải được phiếu nguồn', e.message); notifyMerge(e.message,'error'); }
       }
 
       function closeModal() {
@@ -1561,6 +1633,7 @@
       if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
       if (submitBtn) submitBtn.addEventListener('click', submitMergeOrders);
       if (customerSelect) customerSelect.addEventListener('change', refreshModalRows);
+      if (statusSelect) statusSelect.addEventListener('change', refreshModalRows);
       if (modalCheckAll) {
         modalCheckAll.addEventListener('change', () => {
           document.querySelectorAll('.order-merge-row-check').forEach(cb => { cb.checked = modalCheckAll.checked; });

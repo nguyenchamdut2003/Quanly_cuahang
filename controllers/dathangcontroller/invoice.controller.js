@@ -1,3 +1,4 @@
+const { loadGroupedSalesPage } = require('../../services/salesGroupListPage.service');
 const orderContainers = require('../../services/orderContainers.service');
 const { loadInvoiceListPage } = require('../../services/invoiceListPage.service');
 const { syncInvoiceReservations, adjustOrderDelivery, stockRequestParams, assertNoSalesReturns } = require('../../services/salesFifo.service');
@@ -277,8 +278,9 @@ exports.getHoaDon = async (req, res, next) => {
         const debtWarnSettings = normalizeInvoiceDebtWarnSettings(normalizedFilters);
         const filter = await buildInvoiceFilter(normalizedFilters);
         // Preserve the current store requirement even though the list filter is unchanged.
-        await resolveStoreId(req);
-        const { invoices, pagination } = await loadInvoiceListPage({
+        const store = await resolveStoreId(req);
+        const grouped = await loadGroupedSalesPage({kind:'invoice',Model:HoaDonBanHang,store,filter,query:normalizedFilters,page:parseInvoicePage(req.query),pageSize:INVOICE_PAGE_SIZE,decorate:decorateInvoices,applyWarnings:applyInvoiceDebtWarningList,filterWarnings:filterInvoicesByDebtWarning,settings:debtWarnSettings});
+        const { invoices, pagination } = grouped ? {invoices:grouped.rows,pagination:grouped.pagination} : await loadInvoiceListPage({
             Model: HoaDonBanHang, filter, settings: debtWarnSettings,
             page: parseInvoicePage(req.query), pageSize: INVOICE_PAGE_SIZE,
             decorate: decorateInvoices, applyWarnings: applyInvoiceDebtWarningList,
@@ -452,7 +454,7 @@ exports.createInvoice = async function(req, res, next) {
             vat_chua_event_key: rawContainerRequestKey, don_hang_id: null }).lean() : null;
         const multiContainerInput = orderContainers.isMulti(req.body || {});
         let parsedVatChua;
-        try { parsedVatChua = multiContainerInput ? orderContainers.parse(req.body || {}) : parseVatChuaImportInput(req.body || {}); }
+        try { parsedVatChua = multiContainerInput ? orderContainers.parse(req.body || {}, { allowInternalBook: true }) : parseVatChuaImportInput(req.body || {}); }
         catch (error) { throw Object.assign(error, { statusCode: replayCandidate ? 409 : 400 }); }
         const hasContainerItems = multiContainerInput ? parsedVatChua.hasItems : !!parsedVatChua.vatChuaId;
         const containerRequestKey = hasContainerItems ? rawContainerRequestKey : '';
@@ -578,13 +580,14 @@ exports.createInvoice = async function(req, res, next) {
             return res.status(400).json({ success: false, message: vatChuaInputError.message });
         }
         if (multiContainerInput && hasContainerItems) {
-            const rows = await VatChua.find({ _id: { $in: parsedVatChua.lines.map(line => line.vat_chua_id) },
+            const quantities = orderContainers.quantitiesById(parsedVatChua.lines);
+            const rows = await VatChua.find({ _id: { $in: [...quantities.keys()] },
                 cua_hang_id: sessionStoreId, trang_thai: 'active' }).select('so_luong_ton ten_vat_chua').lean();
             const byId = new Map(rows.map(row => [String(row._id), row]));
-            for (const line of parsedVatChua.lines) {
-                const row = byId.get(line.vat_chua_id);
+            for (const [id, qty] of quantities) {
+                const row = byId.get(id);
                 if (!row) return res.status(400).json({ success: false, message: 'Vật chứa không thuộc cửa hàng hoặc đã ngừng sử dụng.' });
-                if (Number(row.so_luong_ton || 0) < line.so_luong) return res.status(400).json({ success: false, message: 'Tồn vật chứa không đủ: ' + (row.ten_vat_chua || line.vat_chua_id) });
+                if (Number(row.so_luong_ton || 0) < qty) return res.status(400).json({ success: false, message: 'Tồn vật chứa không đủ: ' + (row.ten_vat_chua || id) + ' (còn ' + Number(row.so_luong_ton || 0) + ', cần ' + qty + ')' });
             }
         } else if (!multiContainerInput && parsedVatChua.vatChuaId && parsedVatChua.qty > 0) {
             const vatChuaRow = await VatChua.findOne({
@@ -667,6 +670,9 @@ exports.createInvoice = async function(req, res, next) {
             invoiceDate = parsedInvoiceDate;
         }
 
+        if (multiContainerInput && parsedVatChua.mode === 'noi_bo') {
+            await require('../../services/giaoDichSoQuyNoiBo.service').ensureReady();
+        }
         session = await mongoose.startSession();
         let committedData;
         await session.withTransaction(async () => {
@@ -982,6 +988,7 @@ exports.postHoaDonIdSave = async (req, res, next) => {
             const invoice = await HoaDonBanHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: sessionStoreId,
                 trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session, timestamps: false });
             if (!invoice) throw Object.assign(new Error('Không tìm thấy hóa đơn'), { statusCode: 404 });
+            if (await require('../../models/salesGroup.model').HoaDonTongHop.exists({cua_hang_id:sessionStoreId,trang_thai:'active',phieu_nguon_ids:invoice._id}).session(session)) throw Object.assign(new Error('Hóa đơn thuộc GHD; không được sửa hoặc hủy riêng.'),{statusCode:409});
             if (normalizeInvoiceStatus(invoice.trang_thai) === 'cancelled') {
                 throw Object.assign(new Error('Hóa đơn đã hủy, không thể lưu'), { statusCode: 400 });
             }
@@ -1339,6 +1346,7 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
             const invoice = await HoaDonBanHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: storeId,
                 trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session, timestamps: false });
             if (!invoice) throw Object.assign(new Error('Không tìm thấy hóa đơn'), { statusCode: 404 });
+            if (await require('../../models/salesGroup.model').HoaDonTongHop.exists({cua_hang_id:storeId,trang_thai:'active',phieu_nguon_ids:invoice._id}).session(session)) throw Object.assign(new Error('Hóa đơn thuộc GHD; không được sửa hoặc hủy riêng.'),{statusCode:409});
             if (normalizeInvoiceStatus(invoice.trang_thai) === 'cancelled') {
                 return { success: true, message: 'Hóa đơn đã hủy' };
             }
@@ -1447,6 +1455,7 @@ exports.postHoaDonDeactivateSelected = async (req, res, next) => {
         }
 
         for (const invoice of invoices) {
+            if (await require('../../models/salesGroup.model').HoaDonTongHop.exists({cua_hang_id:storeId,trang_thai:'active',phieu_nguon_ids:invoice._id}).session(session)) throw Object.assign(new Error('Hóa đơn thuộc GHD; không được sửa hoặc hủy riêng.'),{statusCode:409});
             if (normalizeInvoiceStatus(invoice.trang_thai) === 'merged') {
                 throw Object.assign(new Error('Hóa đơn đã gộp phải được xử lý qua hóa đơn nhận.'), { statusCode: 400 });
             }

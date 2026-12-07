@@ -1,3 +1,4 @@
+const { loadGroupedSalesPage } = require('../../services/salesGroupListPage.service');
 const orderContainers = require('../../services/orderContainers.service');
 const { loadSalesListOptions } = require('../../services/salesListOptions.service');
 const { lockStockScope } = require('../../services/kho.service');
@@ -290,11 +291,13 @@ exports.index = async (req, res, next) => {
 
         let page = parseOrderPage(req.query);
         const pageSize = ORDER_PAGE_SIZE;
-        const total = await DonHang.countDocuments(filter);
+        const store = await resolveStoreId(req);
+        const grouped = await loadGroupedSalesPage({kind:'order',Model:DonHang,store,filter,query:req.query,page,pageSize});
+        const total = grouped ? grouped.pagination.total : await DonHang.countDocuments(filter);
         const totalPages = Math.max(1, Math.ceil(total / pageSize));
         if (page > totalPages) page = totalPages;
         const skip = (page - 1) * pageSize;
-        const orders = await DonHang.find(filter)
+        const orders = grouped ? grouped.rows : await DonHang.find(filter)
             .populate('khach_hang_id')
             .populate('cua_hang_id')
             .populate('nguoi_tao_id')
@@ -315,7 +318,7 @@ exports.index = async (req, res, next) => {
             vatChuaList: [],
             filters: req.query || {},
             exportColumnGroups: getOrderExportColumnGroupsForView(),
-            pagination: {
+            pagination: grouped ? grouped.pagination : {
                 total,
                 page,
                 limit: pageSize,
@@ -776,6 +779,7 @@ exports.putIdDetail = async (req, res, next) => {
         const order = await DonHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: storeId,
             trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session });
         if (!order) throw Object.assign(new Error('Không tìm thấy đơn hàng'), { statusCode: 404 });
+        if (await require('../../models/salesGroup.model').DonHangTongHop.exists({cua_hang_id:storeId,trang_thai:'active',phieu_nguon_ids:order._id}).session(session)) throw Object.assign(new Error('Đơn thuộc GDH; không được sửa hoặc thay đổi trạng thái riêng.'),{statusCode:409});
         if (order.trang_thai === 'cancelled' || order.trang_thai === 'merged') {
             throw Object.assign(new Error('Đơn đã hủy, không thể sửa'), { statusCode: 400 });
         }
@@ -824,6 +828,7 @@ exports.postIdStatus = async (req, res, next) => {
         const order = await DonHang.findOneAndUpdate({ _id: req.params.id, cua_hang_id: storeId,
             trang_thai_du_lieu: 'active' }, { $inc: { __v: 1 } }, { new: true, session });
         if (!order) throw Object.assign(new Error('Không tìm thấy đơn hàng'), { statusCode: 404 });
+        if (await require('../../models/salesGroup.model').DonHangTongHop.exists({cua_hang_id:storeId,trang_thai:'active',phieu_nguon_ids:order._id}).session(session)) throw Object.assign(new Error('Đơn thuộc GDH; không được sửa hoặc thay đổi trạng thái riêng.'),{statusCode:409});
         if (order.trang_thai === 'merged') {
             throw Object.assign(new Error(`Đơn này đã được gộp vào ${order.merged_to_ma_don_hang || 'đơn khác'}, không thể cập nhật trạng thái.`), { statusCode: 400 });
         }
@@ -863,6 +868,7 @@ exports.postDeactivateSelected = async (req, res, next) => {
             const orders = await DonHang.find({ _id: { $in: ids }, cua_hang_id: storeId,
                 trang_thai_du_lieu: 'active' }).sort({ _id: 1 }).session(session);
             for (const order of orders) {
+                if (await require('../../models/salesGroup.model').DonHangTongHop.exists({cua_hang_id:storeId,trang_thai:'active',phieu_nguon_ids:order._id}).session(session)) throw Object.assign(new Error('Đơn thuộc GDH; không được sửa hoặc thay đổi trạng thái riêng.'),{statusCode:409});
                 await require('../../services/vatChuaIndependentReturn.service').assertRootUnreturned({ storeId, sourceType: 'don_hang', sourceId: order._id }, session);
                 order.trang_thai_du_lieu = 'inactive';
                 await order.save({ session });
@@ -1149,14 +1155,37 @@ exports.confirmOrderDelivery = async function(req, res, next) {
         await session.withTransaction(async () => {
             const request = await beginStockRequest({ ...stockRequest, session });
             if (request.replay) { response = request.result; return; }
+            response = await deliverOrderInSession(req, sessionStoreId, session);
+            await finishStockRequest({ ...stockRequest, session, documentId: response.data.hoa_don_id, result: response });
+        });
+        return res.json(response);
+    } catch (error) {
+        if (error.statusCode || /vật chứa|sổ quỹ|sổ tiền|tài khoản|tồn kho|ton kho|Ton kho/i.test(error.message || '')) {
+            return res.status(error.statusCode || 400).json({ success: false, message: error.message,
+                ...(error.shortages ? { shortages: error.shortages } : {}) });
+        }
+        return next(error);
+    } finally {
+        if (session) await session.endSession();
+    }
+};
+
+
+async function deliverOrderInSession(req, sessionStoreId, session, groupId) {
+ const fail = (message, statusCode=400, extras={})=>Object.assign(new Error(message),{statusCode},extras);
+ const body=req.body||{}, {kho_id,items,phuong_thuc_thanh_toan}=body;
+ const deliveryItems=parseItems(items), containerRequestKey=String(body.vat_chua_request_key||'').trim();
+ let response;
             // A real write on the source order serializes its deliveries. A
             // concurrent transaction retries against the latest line progress.
             const order = await DonHang.findOneAndUpdate({
                 _id: req.params.id, cua_hang_id: sessionStoreId, trang_thai_du_lieu: 'active'
             }, { $inc: { __v: 1 } }, { new: true, session });
+            if (order && !groupId && await require('../../models/salesGroup.model').DonHangTongHop.exists({cua_hang_id:sessionStoreId,trang_thai:'active',phieu_nguon_ids:order?._id}).session(session)) throw fail('Đơn đã thuộc GDH. Vui lòng xác nhận giao trên phiếu tổng hợp.',409);
             if (!order) throw fail('Không tìm thấy đơn hàng trong cửa hàng đang làm việc.', 404);
             if (order.trang_thai === 'merged') throw fail(
                 'Đơn này đã được gộp vào ' + (order.merged_to_ma_don_hang || 'đơn khác') + ', không thể xác nhận giao.');
+            if (groupId && !['draft','shipping'].includes(order.trang_thai)) throw fail('Đơn nguồn không còn đủ điều kiện giao.',409);
             if (order.trang_thai === 'cancelled') throw fail('Đơn hàng đã hủy, không thể xác nhận giao.');
             const warehouse = await Kho.findOne({ _id: kho_id, cua_hang_id: sessionStoreId }).session(session);
             if (!warehouse) throw fail('Kho không thuộc cửa hàng đang làm việc.');
@@ -1173,7 +1202,7 @@ exports.confirmOrderDelivery = async function(req, res, next) {
                         khach_thanh_toan: order.khach_thanh_toan, khach_can_tra: order.khach_can_tra,
                         thanh_toan_hoa_don: recorded.thanh_toan
                     }, print_url: '/chung-tu-kho/hoa-don-ban/' + recorded._id };
-                    return;
+                    return response;
                 }
             }
 
@@ -1200,8 +1229,8 @@ exports.confirmOrderDelivery = async function(req, res, next) {
                 const lineDiscount = normalizeDiscount(detail.chiet_khau, detail.kieu_chiet_khau, lineBase);
                 deliveryLines.push({
                     detail, quantity, deliveryPrice, lineDiscount, lineTotal: Math.max(lineBase - lineDiscount, 0),
-                    lo_hang_id: item.lo_hang_id || detail.lo_hang_id,
-                    hang_hoa_id: item.hang_hoa_id || detail.hang_hoa_id
+                    lo_hang_id: groupId ? detail.lo_hang_id : (item.lo_hang_id || detail.lo_hang_id),
+                    hang_hoa_id: groupId ? detail.hang_hoa_id : (item.hang_hoa_id || detail.hang_hoa_id)
                 });
             }
             if (!deliveryLines.length) throw fail('Vui lòng nhập ít nhất một số lượng giao hợp lệ');
@@ -1320,7 +1349,8 @@ exports.confirmOrderDelivery = async function(req, res, next) {
             for (const detail of updatedDetails.values()) await detail.save({ session });
             const allDetails = await CTDonHang.find({ don_hang_id: order._id }).session(session);
             const allDelivered = allDetails.length > 0 && allDetails.every(item => Number(item.so_luong_con_thieu || 0) <= 0);
-            if (order.vat_chua_config) order.vat_chua_config = multi ? orderContainers.remainingPlan(order.vat_chua_config, multiParsed.lines, allDelivered) : undefined;
+            if (groupId) order.vat_chua_config = undefined;
+            else if (order.vat_chua_config) order.vat_chua_config = multi ? orderContainers.remainingPlan(order.vat_chua_config, multiParsed.lines, allDelivered) : undefined;
             const anyDelivered = allDetails.some(item => Number(item.so_luong_da_giao || 0) > 0);
             const anyMissing = allDetails.some(item => Number(item.so_luong_con_thieu || 0) > 0);
             order.kho_id = kho_id;
@@ -1368,17 +1398,8 @@ exports.confirmOrderDelivery = async function(req, res, next) {
                 },
                 print_url: '/chung-tu-kho/hoa-don-ban/' + invoice._id
             };
-            await finishStockRequest({ ...stockRequest, session, documentId: invoice._id, result: response });
-        });
-        return res.json(response);
-    } catch (error) {
-        if (error.statusCode || /vật chứa|sổ quỹ|sổ tiền|tài khoản|tồn kho|ton kho|Ton kho/i.test(error.message || '')) {
-            return res.status(error.statusCode || 400).json({ success: false, message: error.message,
-                ...(error.shortages ? { shortages: error.shortages } : {}) });
-        }
-        return next(error);
-    } finally {
-        if (session) await session.endSession();
-    }
-};
 
+ return response;
+}
+// Internal transaction helper; not an HTTP endpoint.
+exports.deliverOrderInSession=deliverOrderInSession;

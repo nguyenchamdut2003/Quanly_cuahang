@@ -28,7 +28,8 @@ function buildQuery(storeId, filter) {
     { source_type: 'manual' },
     { loai_xuat: { $in: ['ban_hang', 'khac'] } },
     { doi_tuong_type: { $in: ['khach_hang', 'nha_cung_cap'] } },
-    { deleted_at: null }
+    { deleted_at: null },
+    { trang_thai_du_lieu: { $ne: 'inactive' } }
   ];
   if (filter.status !== 'all') conditions.push({ trang_thai: filter.status });
   if (filter.partner !== 'all') conditions.push({ doi_tuong_type: filter.partner });

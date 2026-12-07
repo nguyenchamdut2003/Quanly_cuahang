@@ -10,7 +10,7 @@ function prefixFor(kind, sourceType) {
   }
   if (kind === 'xuat') {
     if (sourceType === 'phieu_tra_hang_nhap' || sourceType === 'phieu_nhap_tong_hop' || sourceType === 'phieu_tra_hang_tong_hop') return 'TVC_TH';
-    if (['hoa_don', 'don_hang', 'tra_hang_ban'].includes(sourceType)) return 'XVC_BH';
+    if (['hoa_don', 'hoa_don_tong_hop', 'don_hang', 'tra_hang_ban'].includes(sourceType)) return 'XVC_BH';
     return 'XVC';
   }
   throw new Error('Loại chứng từ vật chứa không hợp lệ.');

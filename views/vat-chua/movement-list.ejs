@@ -23,7 +23,7 @@
       </div>
       <div class="kv-list-actions">
         <% if (config.linkedOnly) { %>
-          <a class="btn btn-light kv-button-text" href="<%= config.direction === 'supplier' ? '/nhap-hang' : '/don-hang' %>">Xem <%= config.direction === 'supplier' ? 'nhập hàng' : 'đơn hàng' %></a>
+          <a class="btn btn-light kv-button-text" href="<%= config.sourcePage %>">Xem <%= config.sourceLabel %></a>
         <% } else if (config.direction) { %>
           <button type="button" class="btn btn-primary kv-button-text" data-vc-independent-return data-direction="<%= config.direction %>" <%= readOnly ? 'disabled' : '' %>>+ <%= config.create %></button>
         <% } else { %>
@@ -42,6 +42,11 @@
               <% [['all','Tất cả'],['active','Hoàn thành'],['cancelled','Đã hủy']].forEach(function(opt) { %><option value="<%= opt[0] %>" <%= filter.status === opt[0] ? 'selected' : '' %>><%= opt[1] %></option><% }) %>
             </select>
           </div>
+          <% if (config.mixed) { %>
+            <div class="xvc-filter-group"><label class="kv-form-label" for="vcmOrigin">Nguồn phát sinh</label><select id="vcmOrigin" name="origin" class="kv-form-control kv-form-control--normal">
+              <% [['all','Tất cả'],['linked','Kèm chứng từ nghiệp vụ'],['independent','Trả độc lập / thủ công']].forEach(function(opt) { %><option value="<%= opt[0] %>" <%= filter.origin === opt[0] ? 'selected' : '' %>><%= opt[1] %></option><% }) %>
+            </select></div>
+          <% } %>
           <% if (type === 'kiem-kho') { %>
             <div class="xvc-filter-group"><label class="kv-form-label" for="vcmMovement">Chênh lệch</label><select id="vcmMovement" name="movement" class="kv-form-control kv-form-control--normal">
               <% [['all','Tất cả'],['nhap','Điều chỉnh tăng'],['xuat','Điều chỉnh giảm']].forEach(function(opt) { %><option value="<%= opt[0] %>" <%= filter.movement === opt[0] ? 'selected' : '' %>><%= opt[1] %></option><% }) %>
@@ -55,29 +60,31 @@
       </aside>
       <section class="xvc-content kv-list-content">
         <% if (warning || readOnly) { %><div class="xvc-warning" role="status"><%= warning || 'Đang tra cứu lịch sử cửa hàng (chỉ đọc).' %></div><% } %>
-        <% if (config.linkedOnly) { %><p class="vcm-note kv-body-text">Danh sách chứng từ phát sinh kèm <%= config.direction === 'supplier' ? 'phiếu nhập hàng' : 'đơn hàng, hóa đơn hoặc trả hàng bán' %>. Chỉ tra cứu, không sửa hoặc tạo lại chứng từ tại đây.</p><% } else if (!config.direction) { %><p class="vcm-note kv-body-text">Danh sách chứng từ <%= type === 'kiem-kho' ? 'điều chỉnh tồn sau kiểm kho' : 'xuất hủy' %> đã ghi nhận. Mỗi dòng vật chứa tạo một chứng từ riêng theo nghiệp vụ hiện có<%= type === 'kiem-kho' ? '; kiểm kho không chênh lệch không phát sinh chứng từ' : '' %>.</p><% } %>
+        <% if (config.linkedOnly) { %><p class="vcm-note kv-body-text">Danh sách chứng từ phát sinh kèm <%= config.direction === 'supplier' ? 'phiếu nhập hàng' : 'đơn hàng, hóa đơn hoặc trả hàng bán' %>. Chỉ tra cứu, không sửa hoặc tạo lại chứng từ tại đây.</p><% } else if (config.mixed) { %><p class="vcm-note kv-body-text">Bao gồm chứng từ trả kèm nghiệp vụ và trả độc lập. Chứng từ kèm nghiệp vụ chỉ tra cứu tại đây.</p><% } else if (!config.direction) { %><p class="vcm-note kv-body-text">Danh sách chứng từ <%= type === 'kiem-kho' ? 'điều chỉnh tồn sau kiểm kho' : 'xuất hủy' %> đã ghi nhận. Mỗi dòng vật chứa tạo một chứng từ riêng theo nghiệp vụ hiện có<%= type === 'kiem-kho' ? '; kiểm kho không chênh lệch không phát sinh chứng từ' : '' %>.</p><% } %>
         <p data-vcm-feedback role="status" class="vcm-feedback" hidden></p>
         <div class="xvc-table-box">
           <div class="xvc-table-scroll kv-list-table-scroll">
             <table class="xvc-table kv-table-text kv-table-text--standard">
-              <thead><tr><th>Mã phiếu</th><th>Thời gian</th><th><%= config.direction ? (config.direction === 'supplier' ? 'Nhà cung cấp' : 'Khách hàng') : 'Loại biến động' %></th><th>Vật chứa</th><th class="number">Số lượng</th><th class="number"><%= config.linkedOnly ? 'Giá trị giao dịch' : 'Giá trị ghi sổ' %></th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>Mã phiếu</th><% if (config.direction) { %><th>Chứng từ nguồn</th><% } %><th>Thời gian</th><th><%= config.direction ? (config.direction === 'supplier' ? 'Nhà cung cấp' : 'Khách hàng') : 'Loại biến động' %></th><th>Vật chứa</th><th class="number">Số lượng</th><th class="number"><%= config.direction ? 'Giá trị giao dịch' : 'Giá trị ghi sổ' %></th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
-                <% if (!rows.length) { %><tr><td colspan="8" class="xvc-empty">Không có chứng từ phù hợp.</td></tr><% } %>
-                <% rows.forEach(function(doc, i) { const code = doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua; const label = config.direction ? (doc.doi_tuong_ten || '—') : (type === 'xuat-huy' ? 'Xuất hủy' : doc.listKind === 'nhap' ? 'Điều chỉnh tăng' : 'Điều chỉnh giảm'); %>
-                  <tr><td><button type="button" class="xvc-code" data-vcm-detail="vcmDetail<%= i %>" aria-expanded="false"><%= code %></button><% if (config.linkedOnly && doc.source_code) { %><small class="xvc-secondary"><%= doc.source_code %></small><% } %></td><td><%= formatDate(doc.listDate) %></td><td><%= label %></td>
+                <% if (!rows.length) { %><tr><td colspan="<%= config.direction ? 9 : 8 %>" class="xvc-empty">Không có chứng từ phù hợp.</td></tr><% } %>
+                <% rows.forEach(function(doc, i) { const code = doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua; const label = config.direction ? (doc.doi_tuong_ten || (doc.doi_tuong_type === 'none' ? (config.direction === 'customer' ? 'Khách lẻ / không chỉ định' : 'Không chỉ định') : '—')) : (type === 'xuat-huy' ? 'Xuất hủy' : doc.listKind === 'nhap' ? 'Điều chỉnh tăng' : 'Điều chỉnh giảm'); %>
+                  <tr><td><button type="button" class="xvc-code" data-vcm-detail="vcmDetail<%= i %>" aria-expanded="false"><%= code %></button></td><% if (config.direction) { %><td><% if (sourceHref(doc)) { %><a class="xvc-action-link" href="<%= sourceHref(doc) %>"><%= doc.source_code || 'Xem nguồn' %></a><% } else { %><%= doc.source_code || '—' %><% } %><% if (doc.returnGroupHref) { %><small class="xvc-secondary"><a class="xvc-action-link" href="<%= doc.returnGroupHref %>"><%= doc.returnGroupCode %></a></small><% } %><small class="xvc-secondary"><%= originLabel(doc) %></small></td><% } %><td><%= formatDate(doc.listDate) %></td><td><%= label %></td>
                     <td><%= (doc.items || []).map(x => x.ten_vat_chua || x.ma_vat_chua || '—').join(', ') %></td>
                     <td class="number"><%= type === 'kiem-kho' ? (doc.listKind === 'nhap' ? '+' : '−') : '' %><%= formatNumber(doc.tong_so_luong) %></td>
-                    <td class="number"><%= config.linkedOnly ? formatNumber((doc.items || []).reduce((sum, item) => sum + Number(item.thanh_tien_giao_dich ?? (Number(item.so_luong || 0) * Number(item.don_gia_giao_dich || 0))), 0)) : formatNumber(doc.tong_tien) %></td>
+                    <td class="number"><%= formatNumber(config.direction ? documentValue(doc) : doc.tong_tien) %></td>
                     <td><span class="xvc-status <%= doc.trang_thai === 'cancelled' ? 'is-cancelled' : 'is-active' %>"><%= doc.trang_thai === 'cancelled' ? 'Đã hủy' : 'Hoàn thành' %></span></td>
                     <td><button type="button" class="xvc-action-link" data-vcm-detail="vcmDetail<%= i %>" aria-expanded="false">Chi tiết</button></td></tr>
-                  <tr id="vcmDetail<%= i %>" hidden class="vcm-detail"><td colspan="8">
+                  <tr id="vcmDetail<%= i %>" hidden class="vcm-detail"><td colspan="<%= config.direction ? 9 : 8 %>">
                     <div class="vcm-detail-inner"><h3 class="kv-section-title">Chi tiết <%= code %></h3><p>Ghi chú: <%= doc.ghi_chu || '—' %></p>
-                      <% if (doc.source_code) { %><p>Chứng từ nguồn: <%= doc.source_code %></p><% } %>
+                      <% if (config.direction) { %><p>Nguồn: <%= originLabel(doc) %> · <%= ledgerLabel(doc) %></p><% } %>
+                      <% if (doc.source_code || sourceHref(doc)) { %><p>Chứng từ nguồn: <% if (sourceHref(doc)) { %><a class="xvc-action-link" href="<%= sourceHref(doc) %>"><%= doc.source_code || 'Xem nguồn' %></a><% } else { %><%= doc.source_code %><% } %></p><% } %>
+                      <% if (doc.phieu_tra_tong_hop_id && doc.returnGroupHref) { %><p>Phiếu trả tổng hợp: <a class="xvc-action-link" href="<%= doc.returnGroupHref %>"><%= doc.returnGroupCode %></a></p><% } %>
                       <% if (doc.ly_do_huy) { %><p>Lý do hủy: <%= doc.ly_do_huy %></p><% } %>
-                      <div class="kv-list-table-scroll"><table class="admin-table kv-table-text vcm-lines"><thead><tr><th>Mã vật chứa</th><th>Tên vật chứa</th><th class="number">Số lượng</th><th class="number"><%= config.linkedOnly ? 'Đơn giá giao dịch' : 'Giá vốn' %></th><th class="number"><%= config.linkedOnly ? 'Thành tiền giao dịch' : 'Thành tiền ghi sổ' %></th></tr></thead><tbody>
-                        <% (doc.items || []).forEach(function(item) { %><tr><td><%= item.ma_vat_chua || '—' %></td><td><%= item.ten_vat_chua || '—' %></td><td class="number"><%= formatNumber(item.so_luong) %></td><td class="number"><%= formatNumber(config.linkedOnly ? item.don_gia_giao_dich : item.gia_von) %></td><td class="number"><%= formatNumber(config.linkedOnly ? (item.thanh_tien_giao_dich ?? (Number(item.so_luong || 0) * Number(item.don_gia_giao_dich || 0))) : item.thanh_tien) %></td></tr><% }) %>
+                      <div class="kv-list-table-scroll"><table class="admin-table kv-table-text vcm-lines"><thead><tr><th>Mã vật chứa</th><th>Tên vật chứa</th><th class="number">Số lượng</th><th class="number"><%= config.direction ? 'Đơn giá giao dịch' : 'Giá vốn' %></th><th class="number"><%= config.direction ? 'Thành tiền giao dịch' : 'Thành tiền ghi sổ' %></th></tr></thead><tbody>
+                        <% (doc.items || []).forEach(function(item) { %><tr><td><%= item.ma_vat_chua || '—' %></td><td><%= item.ten_vat_chua || '—' %></td><td class="number"><%= formatNumber(item.so_luong) %></td><td class="number"><%= formatNumber(config.direction ? linePrice(doc, item) : item.gia_von) %></td><td class="number"><%= formatNumber(config.direction ? lineValue(doc, item) : item.thanh_tien) %></td></tr><% }) %>
                       </tbody></table></div>
-                      <% if (config.direction && !config.linkedOnly) { %><% if (doc.source_type === 'independent_return') { %><p>Ghi nhận thu/chi: <%= doc.ghi_nhan_thu_chi ? 'Có' : 'Không' %></p><% } else { %><p>Phiếu trả thủ công theo chứng từ cũ. Xem thông tin thanh toán tại chứng từ nguồn.</p><% if (doc.source_id) { %><a href="/vat-chua?<%= config.direction === 'supplier' ? 'nhap' : 'xuat' %>_vat_chua=<%= doc.source_id %>">Xem chứng từ nguồn</a><% } %><% } %>
+                      <% if (config.mixed && !linked(doc)) { %><% if (doc.source_type === 'independent_return') { %><p>Ghi nhận thu/chi: <%= ledgerLabel(doc) %></p><% } else { %><p>Phiếu trả thủ công theo chứng từ cũ. Xem thông tin thanh toán tại chứng từ nguồn.</p><% if (doc.source_id) { %><a href="/vat-chua?<%= config.direction === 'supplier' ? 'nhap' : 'xuat' %>_vat_chua=<%= doc.source_id %>">Xem chứng từ nguồn</a><% } %><% } %>
                         <% if ((doc.return_allocations || []).length) { %><h4 class="kv-form-label">Phân bổ chứng từ nguồn</h4><ul><% doc.return_allocations.forEach(function(a) { %><li><%= a.source_code || 'Chứng từ vật chứa' %> — <%= formatNumber(a.so_luong) %> <a href="/vat-chua?<%= config.direction === 'supplier' ? 'nhap' : 'xuat' %>_vat_chua=<%= a.movement_id %>">Xem nguồn</a></li><% }) %></ul><% } %>
                         <% if (!readOnly && doc.source_type === 'independent_return' && doc.trang_thai === 'active' && doc.doi_tuong_id) { %><button type="button" class="btn btn-light kv-button-text" data-cancel-independent-return="<%= doc._id %>" data-direction="<%= config.direction %>" data-party-id="<%= doc.doi_tuong_id %>">Hủy phiếu</button><% } %>
                       <% } %>

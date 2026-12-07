@@ -13,7 +13,7 @@ function integer(value, label, allowZero = false) {
   if (!Number.isSafeInteger(n) || n < (allowZero ? 0 : 1)) throw new Error(label + ' không hợp lệ.');
   return n;
 }
-function parseLines(value) {
+function parseLines(value, options = {}) {
   if (typeof value === 'string') {
     try { value = JSON.parse(value); } catch (_) { throw new Error('Danh sách vật chứa không hợp lệ.'); }
   }
@@ -24,10 +24,11 @@ function parseLines(value) {
     if (!line || typeof line !== 'object' || Array.isArray(line)) throw new Error('Dòng vật chứa không hợp lệ.');
     const id = ref(line.vat_chua_id).toLowerCase();
     if (!/^[a-f0-9]{24}$/.test(id)) throw new Error('Vui lòng chọn vật chứa hợp lệ.');
-    if (seen.has(id)) throw new Error('Mỗi loại vật chứa chỉ được chọn một lần.');
-    seen.add(id);
     const qty = integer(line.so_luong, 'Số lượng vật chứa');
     const price = integer(line.don_gia_giao_dich ?? 0, 'Đơn giá vật chứa', true);
+    const key = options.allowDifferentPrices ? id + ':' + price : id;
+    if (seen.has(key)) throw new Error(options.allowDifferentPrices ? 'Vật chứa cùng đơn giá chỉ được chọn một lần; hãy cộng số lượng.' : 'Mỗi loại vật chứa chỉ được chọn một lần.');
+    seen.add(key);
     total += qty * price; quantity += qty;
     if (!Number.isSafeInteger(total) || !Number.isSafeInteger(quantity)) throw new Error('Tổng số lượng hoặc thành tiền vật chứa vượt giới hạn.');
     return { vat_chua_id: id, so_luong: qty, don_gia_giao_dich: price };
@@ -47,7 +48,7 @@ function parsePurchaseContainers(data = {}, options = {}) {
   if (ref(data.vat_chua_id) || Number(data.vat_chua_so_luong || 0) || Number(data.vat_chua_don_gia_giao_dich || 0)) {
     throw new Error('Không gửi đồng thời vật chứa dạng cũ và danh sách vật chứa.');
   }
-  const { lines, total, quantity } = parseLines(data.vat_chua_items);
+  const { lines, total, quantity } = parseLines(data.vat_chua_items, options);
   // Existing cash validation applies to the document total, not to each line.
   const parsed = require('./vatChuaLinkedMoney.service').parseLinkedMoney({ ...data, vat_chua_don_gia_giao_dich: total }, 1);
   if (!parsed.recognizeCash && (parsed.payment.tien_mat || parsed.payment.chuyen_khoan)) {
@@ -70,7 +71,7 @@ function parsePurchaseContainers(data = {}, options = {}) {
 }
 function lineSignature(lines) {
   return JSON.stringify((lines || []).map(line => [ref(line.vat_chua_id).toLowerCase(), Number(line.so_luong || 0), Number(line.don_gia_giao_dich || 0)])
-    .sort((a,b) => a[0].localeCompare(b[0])));
+    .sort((a,b) => a[0].localeCompare(b[0]) || a[2] - b[2] || a[1] - b[1]));
 }
 function quantityDeltas(oldLines, nextLines) {
   const map = new Map();
