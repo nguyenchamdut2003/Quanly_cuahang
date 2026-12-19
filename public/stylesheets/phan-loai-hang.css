@@ -1,5 +1,6 @@
 .stock-classify-trigger{white-space:nowrap}
 .classification-line-action{display:grid;gap:5px;margin-top:7px;justify-items:start}
+.classification-line-action [hidden]{display:none!important}
 .classification-line-action small{display:block;max-width:320px;color:#667085;white-space:normal}
 .classification-line-action small:where(:not(.kv-ui-standard *)){font-size:12px;line-height:1.4}
 .classification-overlay{position:fixed;inset:0;z-index:2200;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}

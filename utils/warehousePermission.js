@@ -1,3 +1,4 @@
+const permissionCore = require('../public/javascripts/permission-core');
 const mongoose = require('mongoose');
 
 function warehouseError(message, status, code) {
@@ -14,7 +15,7 @@ function assertWarehouseManagement(req, requestedStoreId) {
     if (!req || typeof req.isAuthenticated !== 'function' || !req.isAuthenticated() || !req.user) {
         throw warehouseError('Vui lòng đăng nhập lại.', 401, 'warehouse_unauthorized');
     }
-    if (req.user.trang_thai !== 'active' || !['super_admin', 'admin'].includes(req.user.vai_tro)) {
+    if (req.user.trang_thai !== 'active' || permissionCore.permissions(req.user).length === 0) {
         throw warehouseError('Bạn không có quyền quản lý kho.', 403, 'warehouse_forbidden');
     }
     const storeId = currentWarehouseStoreId(req);

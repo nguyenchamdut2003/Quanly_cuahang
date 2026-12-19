@@ -155,12 +155,28 @@ async function loadSourceDetailContext(sourceIds, storeId, { session, includePay
   const context = await loadSourceContext(sourceIds, storeId, { session });
   const ids = context.sources.map(source => refId(source._id));
   if (!ids.length) return Object.assign({}, context, { lines: [] });
-  const lines = await scoped(CTPhieuNhap.find({ phieu_nhap_id: { $in: ids } })
+  const rawLines = await scoped(CTPhieuNhap.find({ phieu_nhap_id: { $in: ids } })
     .populate('hang_hoa_id', 'ma_hang ten_hang quan_ly_theo_lo')
     .populate('lo_hang_id', 'ma_lo ten_lo ngay_nhap ngay_san_xuat han_su_dung')
     .populate('don_vi_tinh_id', 'ten_don_vi')
     .populate('gia_tri_thuoc_tinh_id', 'gia_tri ten_gia_tri')
     .sort({ created_at: 1 }), session).lean();
+  const sourcesById = new Map(context.sources.map(source => [refId(source._id), source]));
+  // The group is a view over original receipts, never a new inventory source.
+  // Detailed FIFO/lot eligibility is rechecked by the existing context and write API.
+  const lines = rawLines.map(line => {
+    const source = sourcesById.get(refId(line.phieu_nhap_id));
+    const allowed = Boolean(source && activeData(source) && source.trang_thai === 'completed');
+    const reason = !source || !activeData(source) ? 'Phiếu nhập không còn hiệu lực.'
+      : source.trang_thai !== 'completed' ? 'Chỉ phân loại phiếu nhập đã hoàn thành.' : '';
+    return Object.assign({}, line, { classification: {
+      nguon_thao_tac: 'phieu_nhap', cua_hang_id: storeId,
+      phieu_nhap_id: refId(line.phieu_nhap_id), ct_phieu_nhap_id: refId(line._id),
+      kho_id: refId(source && source.kho_id), hang_hoa_id: refId(line.hang_hoa_id),
+      lo_hang_id: refId(line.lo_hang_id) || null,
+      allowed, reason, eligibility_pending: allowed
+    } });
+  });
   const linesBySource = new Map();
   lines.forEach(line => {
     const sourceId = refId(line.phieu_nhap_id);

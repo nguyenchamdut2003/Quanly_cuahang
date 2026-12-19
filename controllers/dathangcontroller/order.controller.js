@@ -1403,3 +1403,33 @@ async function deliverOrderInSession(req, sessionStoreId, session, groupId) {
 }
 // Internal transaction helper; not an HTTP endpoint.
 exports.deliverOrderInSession=deliverOrderInSession;
+
+// Read-only batch workspace. Actual delivery uses the existing transactional endpoints.
+exports.getBatchDelivery = async (req, res, next) => {
+    try {
+        const store = await resolveStoreId(req);
+        if (!store) return res.status(400).send('Chưa chọn cửa hàng.');
+        const orders = await DonHang.find({cua_hang_id:store,trang_thai_du_lieu:'active',trang_thai:{$in:['draft','shipping']}}).populate('khach_hang_id','ten_khach_hang ma_khach_hang').sort({ngay_dat:-1}).lean();
+        const groups = await require('../../models/salesGroup.model').DonHangTongHop.find({cua_hang_id:store,trang_thai:'active'}).populate('khach_hang_id','ten_khach_hang ma_khach_hang').lean();
+        const grouped = new Set(groups.flatMap(g=>g.phieu_nguon_ids.map(String)));
+        const independent = orders.filter(o=>!grouped.has(String(o._id)));
+        const details = await CTDonHang.find({don_hang_id:{$in:independent.map(o=>o._id)}}).populate('hang_hoa_id','ma_hang ten_hang').lean();
+        const byOrder = new Map();
+        for (const d of details) {const k=String(d.don_hang_id); if(!byOrder.has(k))byOrder.set(k,[]);byOrder.get(k).push(d);}
+        const warehouses = await Kho.find({cua_hang_id:store}).lean();
+        const warehouseNames = new Map(warehouses.map(k=>[String(k._id),k.ten_kho]));
+        const rows=[];
+        const add=(o,items,group,config,error='')=>{
+            const lines=items.map(d=>({id:String(d._id),code:d.hang_hoa_id?.ma_hang||d.ma_hang_snapshot||'',name:d.hang_hoa_id?.ten_hang||d.ten_hang_snapshot||'',variant:d.ten_quy_cach||d.ten_thuoc_tinh||'',source:d.sourceCode||'',ordered:Number(d.so_luong_dat||d.so_luong||0),delivered:Number(d.so_luong_da_giao||0),price:Number(d.don_gia_ban||0)})).map(d=>({...d,remaining:Math.max(0,d.ordered-d.delivered)})).filter(d=>d.remaining>0);
+            if(!lines.length&&!error)return;
+            rows.push({id:String(o._id),group,code:o.ma_phieu_tong_hop||o.ma_don_hang,customer:o.khach_hang_id?.ten_khach_hang||'Khách lẻ',warehouse:String(o.kho_id||''),warehouseName:warehouseNames.get(String(o.kho_id))||'--',lines,blocked:error||(!o.kho_id?'Chưa có kho giao.':'')});
+        };
+        for(const o of independent)add(o,byOrder.get(String(o._id))||[],false,o.vat_chua_config);
+        const activeIds=new Set(orders.map(o=>String(o._id)));
+        for(const g of groups.filter(g=>g.phieu_nguon_ids.some(id=>activeIds.has(String(id))))){
+            try {const d=await require('../../services/salesGroupDelivery.service').preview(g._id,store);add(g,d.items,true,d.order.vat_chua_config);}
+            catch(e){add(g,[],true,null,'Không tải được chi tiết GDH. Vui lòng kiểm tra phiếu riêng.');}
+        }
+        res.render('don-hang/giao-hang-hang-loat',{rows});
+    }catch(e){next(e);}
+};

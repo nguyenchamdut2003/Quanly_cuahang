@@ -1,0 +1,21 @@
+<div class="modal-overlay" id="vehicleCustomersModal" aria-hidden="true">
+  <div class="modal-content vehicle-customers-modal" role="dialog" aria-modal="true" aria-labelledby="vehicleCustomersTitle" aria-describedby="vehicleCustomersContext">
+    <div class="modal-header">
+      <h3 class="kv-modal-title" id="vehicleCustomersTitle">Gán khách hàng</h3>
+      <button type="button" class="modal-close" aria-label="Đóng" data-customer-modal-close>×</button>
+    </div>
+    <div class="modal-body">
+      <p class="kv-form-help" id="vehicleCustomersContext"></p>
+      <div class="vehicle-customer-toolbar">
+        <input type="search" class="kv-form-control kv-form-control--normal" data-customer-search placeholder="Theo mã, tên, số điện thoại" aria-label="Tìm khách hàng">
+        <span class="kv-form-help" data-customer-selection-count>Đã chọn 0 khách hàng</span>
+      </div>
+      <%- include('./_vehicle-customer-table', { selectable: true }) %>
+      <p class="kv-form-error" data-customer-modal-error role="alert" hidden></p>
+    </div>
+    <div class="page-actions modal-footer">
+      <button type="button" class="btn btn-light kv-button-text" data-customer-modal-close>Bỏ qua</button>
+      <button type="button" class="btn btn-primary kv-button-text" data-customer-assign disabled>Gán</button>
+    </div>
+  </div>
+</div>

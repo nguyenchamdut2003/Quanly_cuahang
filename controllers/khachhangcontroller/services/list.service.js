@@ -1,3 +1,4 @@
+const permissionCore = require('../../../public/javascripts/permission-core');
 var { KhachHang } = require('../../../models/kiot.model');
 var {
     normalizeFilterQuery,
@@ -129,7 +130,7 @@ async function loadCustomerListPage(options) {
         addressTypes: addressTypes,
         addressTypeManagement: addressTypeManagement,
         addressTypesAll: addressTypeManagement,
-        canManageAddressTypes: Boolean(options.user && options.user.trang_thai === 'active' && ['super_admin', 'admin'].includes(options.user.vai_tro)
+        canManageAddressTypes: Boolean(options.user && options.user.trang_thai === 'active' && ['create','update','delete'].some(action => permissionCore.can(options.user,'khach_hang.'+action))
             && !(options.req && options.req.storeHistory)),
         summaryTotals: summaryTotals,
         metricsLazyLoad: !needsFinancialFilter && totalCustomers > 0,

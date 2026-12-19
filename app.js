@@ -124,6 +124,9 @@ app.use(session({
 
 app.use(passport.initialize());
 app.use(passport.session());
+// Uses the account already read by Passport; no role lookup on business requests.
+app.use(require('./middlewares/permission.middleware').attach);
+app.use(require('./middlewares/permission.middleware').authorize);
 
 if (isPerformanceEnabled()) {
   app.use(function requestTiming(req, res, next) {
@@ -247,7 +250,11 @@ app.use(async (req, res, next) => {
       return next();
     }
     // Missing or inactive selection follows the original fallback and guard.
+    const scopeFilter = {};
+    const access = require('./public/javascripts/permission-core');
+    if (req.user.vai_tro !== 'super_admin' && req.user.phan_quyen && !req.user.phan_quyen.tat_ca_cua_hang) scopeFilter._id = { $in: req.user.phan_quyen.cua_hang_ids || [] };
     const stores = (await CuaHang.find({
+      ...scopeFilter,
       trang_thai: 'active',
       $or: [
         { deleted_at: null },

@@ -335,4 +335,14 @@ body .order-container-card .order-container-table .num { text-align: right; whit
 .order-container-card [data-container-warning]:not([hidden]) { display: block; margin-top: 4px; }
 .order-container-card [hidden], .vc-return-modal [hidden] { display: none !important; }
 .order-container-card [data-vc-independent-return]:disabled { opacity: .5; cursor: not-allowed; }
+
+.order-detail .detail-tabs { gap: 24px; }
+.order-detail [data-order-panel][hidden],
+.order-detail [data-order-container-summary][hidden] { display: none !important; }
+.invoice-detail [data-panel="containers"] > .purchase-container-card {
+  border: 1px solid #e4eaf2;
+  border-radius: 6px;
+  padding: 12px;
+  min-width: 0;
+}
 .vc-return-status.is-unreconciled { background: #fff4d6; color: #9a6700; }

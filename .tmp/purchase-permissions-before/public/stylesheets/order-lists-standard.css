@@ -1,0 +1,318 @@
+/*
+ * Danh sach Don hang - cung chuan bo cuc voi trang Cua hang.
+ * Chi nap boi bon man: Dat hang, Hoa don, Tra hang, Van don.
+ * Giu nguyen filter name/id, modal, JavaScript nghiep vu va giao dien in.
+ * Tiep tuc su dung typography.css + ui-store-standard.css cho gia tri chung.
+ */
+@media screen {
+  body.kv-order-list-page {
+    --kv-list-filter-width: 236px;
+    --kv-list-gap: 12px;
+  }
+
+  /* Mot canvas chung: toolbar va hai cot co cung le trai/phai. */
+  body.kv-order-list-page :is(.order-page, form.page) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: auto !important;
+    min-height: calc(100vh - 100px);
+    overflow: visible !important;
+    margin: 0;
+    padding: 14px 16px 24px !important;
+    background: #f3f6f9;
+  }
+  body.kv-order-list-page :is(.order-shell, .shell).kv-list-layout {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: var(--kv-list-filter-width) minmax(0, 1fr);
+    gap: var(--kv-list-gap);
+    flex: 0 0 auto;
+    align-items: start;
+    width: 100%;
+    min-height: 0 !important;
+    height: auto;
+    padding: 0 !important;
+    margin: 0;
+    overflow: visible !important;
+    background: transparent;
+  }
+  body.kv-order-list-page :is(.order-shell, .shell) > .sidebar.kv-list-filter {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 718px;
+    max-height: none;
+    height: auto;
+    padding: 14px 12px;
+    margin: 0;
+    overflow: visible;
+    background: #fff;
+    border: 1px solid #edf0f3;
+    border-radius: 8px;
+  }
+  body.kv-order-list-page :is(.order-shell, .shell) > .main.kv-list-content {
+    box-sizing: border-box;
+    display: block;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    background: transparent;
+  }
+
+  /* Tieu de / tim kiem / thao tac: do cao va can le nhu Cua hang. */
+  body.kv-order-list-page .kv-list-toolbar {
+    display: grid;
+    grid-template-columns: var(--kv-list-filter-width) minmax(220px, 1fr) auto;
+    align-items: center;
+    justify-content: initial;
+    gap: 12px;
+    min-width: 0;
+    margin: 0 0 12px;
+    padding: 0;
+  }
+  body.kv-order-list-page .kv-list-toolbar > .kv-page-title {
+    min-width: 0;
+    margin: 0;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-page-title, 22px);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  body.kv-order-list-page .kv-list-toolbar > .search.kv-list-search {
+    position: relative;
+    display: block;
+    flex: initial;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
+  body.kv-order-list-page .kv-list-toolbar .search input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    height: 42px;
+    padding: 0 38px 0 36px;
+    border: 1px solid #cfd8e3;
+    border-radius: 7px;
+    background: #fff;
+    font-family: inherit;
+    font-size: var(--kv-font-size-body, 15px);
+    color: #111827;
+  }
+  body.kv-order-list-page .kv-list-toolbar .search > i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+  }
+  body.kv-order-list-page .kv-list-toolbar .search > button {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+  }
+  body.kv-order-list-page .kv-list-toolbar > .actions.kv-list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  body.kv-order-list-page .kv-list-toolbar > .actions .btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 42px;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: var(--kv-font-size-button, 14px);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  body.kv-order-list-page .kv-list-toolbar > .actions .btn.primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+  }
+
+  /* Bo loc: cac nhom tach bang duong vien nhe. */
+  body.kv-order-list-page .sidebar.kv-list-filter .kv-filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #edf0f3;
+  }
+  body.kv-order-list-page .sidebar.kv-list-filter :is(.filter, .filter-block) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 0 12px;
+  }
+  body.kv-order-list-page .sidebar.kv-list-filter :is(.filter, .filter-block) + :is(.filter, .filter-block) {
+    border-top: 1px solid #edf0f3;
+    padding-top: 16px;
+  }
+  body.kv-order-list-page .sidebar.kv-list-filter :is(.filter-title, .filter-label) {
+    font-family: inherit;
+    font-size: var(--kv-font-size-label, 14px);
+    font-weight: 600;
+    color: #111827;
+  }
+  body.kv-order-list-page .sidebar.kv-list-filter :is(.control,.filter-control,select,input[type="text"],input[type="date"],input[type="number"]) {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: 40px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: var(--kv-font-size-label, 14px);
+  }
+  /* Hai ngay loc se xep doc trong sidebar hep, tranh tran icon lich. */
+  body.kv-order-list-page .sidebar.kv-list-filter .date-range {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 8px;
+  }
+  body.kv-order-list-page .sidebar.kv-list-filter .date-range input[type="date"] {
+    width: 100%;
+  }
+
+  /* Two date fields must not overrun the 236px filter box. */
+  body.kv-order-list-page .sidebar.kv-list-filter :is(.date-range, .range, .date-inputs) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  body.kv-order-list-page .sidebar.kv-list-filter input[type="date"] {
+    min-width: 0;
+    padding-inline: 6px;
+  }
+
+  /* Bang va phan trang thuoc cung mot box, nhu /cua-hang. */
+  body.kv-order-list-page .kv-order-table-card {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #dbe4f0;
+    border-radius: 7px;
+    box-shadow: none;
+  }
+  body.kv-order-list-page .kv-order-table-card > .table-wrap.kv-list-table-scroll {
+    box-sizing: border-box;
+    display: block;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: auto;
+    background: #fff;
+    border: 0;
+    border-radius: 0;
+  }
+  body.kv-order-list-page .kv-order-table-card > .table-wrap > .table {
+    width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+    background: #fff;
+    font-family: inherit;
+    font-size: var(--kv-font-size-table, 14px);
+  }
+  body.kv-order-list-page .kv-order-table-card .table thead th {
+    box-sizing: border-box;
+    height: 50px;
+    padding: 10px 12px;
+    background: #f1f5f9;
+    color: #111827;
+    border-bottom: 2px solid #e2e8f0;
+    font-family: inherit;
+    font-size: var(--kv-font-size-table, 14px);
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  body.kv-order-list-page .kv-order-table-card .table tbody td {
+    box-sizing: border-box;
+    height: auto;
+    padding: 10px 12px;
+    border-bottom: 1px solid #dbe4f0;
+    font-family: inherit;
+    font-size: var(--kv-font-size-table, 14px);
+    line-height: 1.5;
+  }
+  body.kv-order-list-page .kv-order-table-card .table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  body.kv-order-list-page .kv-order-table-card :is(.order-pagination,.return-pagination,.pager) {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 54px;
+    margin: 0;
+    padding: 10px 16px;
+    background: #fff;
+    border-top: 1px solid #dbe4f0;
+    color: #475569;
+    font-family: inherit;
+    font-size: var(--kv-font-size-table, 14px);
+  }
+  body.kv-order-list-page .kv-order-table-card :is(.order-pagination-actions,.return-pagination-actions,.invoice-pagination) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /* 4 trang van cuon ngang bang khi khong du cho - khong ep co cot. */
+  @media (max-width: 1400px) {
+    body.kv-order-list-page .kv-list-toolbar {
+      grid-template-columns: var(--kv-list-filter-width) minmax(0,1fr);
+    }
+    body.kv-order-list-page .kv-list-toolbar > .actions.kv-list-actions {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
+  }
+  @media (max-width: 900px) {
+    body.kv-order-list-page :is(.order-page, form.page) {
+      padding: 10px !important;
+    }
+    body.kv-order-list-page :is(.order-shell,.shell).kv-list-layout,
+    body.kv-order-list-page .kv-list-toolbar {
+      grid-template-columns: minmax(0,1fr);
+    }
+    body.kv-order-list-page .kv-list-toolbar > .actions.kv-list-actions {
+      grid-column: 1;
+      justify-content: flex-start;
+    }
+    body.kv-order-list-page :is(.order-shell,.shell) > .sidebar.kv-list-filter {
+      min-height: 0;
+    }
+  }
+}

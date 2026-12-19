@@ -804,6 +804,7 @@
       const detail = document.querySelector('[data-invoice-detail="' + id + '"]');
       detail.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
       detail.querySelectorAll('.panel').forEach(panel => panel.classList.toggle('active', panel.dataset.panel === tab));
+      if (tab === 'containers') window.KVVatChuaReturn?.loadPanel(detail.querySelector('[data-vc-return-panel]'));
     }
 
     const CHANGE_RECEIPT_TYPE = 'tra_tien_thua_khach';
@@ -952,6 +953,7 @@
           <button type="button" class="tab active" data-tab="info" onclick="showInvoiceTab(event,'${invoice._id}','info')">Thông tin</button>
           <button type="button" class="tab" data-tab="payment" onclick="showInvoiceTab(event,'${invoice._id}','payment')">Thanh toán</button>
           <button type="button" class="tab" data-tab="shipping" onclick="showInvoiceTab(event,'${invoice._id}','shipping')">Giao hàng</button>
+          <button type="button" class="tab" data-tab="containers" onclick="showInvoiceTab(event,'${invoice._id}','containers')">Lịch sử vật chứa</button>
         </div>
         <div class="panel active" data-panel="info">
           <div class="detail-head">
@@ -971,7 +973,6 @@
           </div>
           ${mergedNotice}
           ${renderInvoiceVatChuaBox(data.vat_chua_lines || [])}
-          <div data-vc-return-panel data-direction="customer" data-source-type="hoa_don" data-source-id="${escapeHtml(invoice._id)}"></div>
           <table class="items-table"><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Lô</th><th>Thuộc tính</th><th>Số lượng</th><th>Đơn giá</th><th>Giảm giá</th><th>Thành tiền</th></tr></thead><tbody>${itemRows}</tbody></table>
           <div class="detail-bottom">
             <div class="note">${escapeHtml(invoice.ghi_chu || 'Ghi chú')}</div>
@@ -990,6 +991,13 @@
           </div>
         </div>
         <div class="panel" data-panel="payment">${paymentSummaryHtml(paymentSummary, paid)}<table class="items-table"><thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Người tạo</th><th>Tổng khách đưa / Giá trị</th><th>Tiền mặt</th><th>Chuyển khoản</th><th>Tiền thừa</th><th>Loại</th><th>Tiền thu/chi</th></tr></thead><tbody>${historyRows}</tbody></table></div>
+        <div class="panel" data-panel="containers">
+          <section class="purchase-container-card" aria-label="Lịch sử vật chứa" style="margin-top:14px">
+            <div data-vc-return-panel data-invoice-container-panel data-vc-return-lazy-tab data-direction="customer" data-source-type="hoa_don"
+              data-source-id="${escapeHtml(invoice._id)}" data-party-id="${escapeHtml(customer._id || (typeof invoice.khach_hang_id === 'string' ? invoice.khach_hang_id : ''))}"
+              data-has-linked-containers="${(data.vat_chua_lines || []).length ? '1' : '0'}" aria-live="polite">Chọn tab để tải lịch sử vật chứa.</div>
+          </section>
+        </div>
         ${shipmentPanel}`;
     }
 

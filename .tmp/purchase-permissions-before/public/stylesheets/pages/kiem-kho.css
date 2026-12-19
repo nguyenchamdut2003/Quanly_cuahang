@@ -1,0 +1,741 @@
+/* Screen UI layout for stocktakes. Typography and text controls use the shared foundation. */
+body.kv-stocktake-page.kv-stocktake-list { background:#f8fafc; overflow-x:hidden; }
+.kv-stocktake-page.kv-stocktake-list .kk-page { height:calc(100vh - 58px); display:grid; grid-template-columns:240px minmax(0,1fr); gap:0; padding:0; background:#f8fafc; }
+.kv-stocktake-page.kv-stocktake-list .kk-sidebar { background:#f8fafc; padding:16px 12px; overflow:auto; border-right:1px solid #e2e8f0; }
+.kv-stocktake-page.kv-stocktake-list .kk-main { min-width:0; display:flex; flex-direction:column; padding:10px 12px; background:#f8fafc; }
+.kv-stocktake-page.kv-stocktake-list .kk-top { min-height:36px; display:grid; grid-template-columns:220px minmax(280px,400px) minmax(0,1fr) auto; align-items:center; gap:12px; margin-bottom:8px; }
+.kv-stocktake-page.kv-stocktake-list .kk-title { white-space:nowrap; }
+.kv-stocktake-page.kv-stocktake-list .kk-search { position:relative; display:flex; align-items:center; gap:10px; }
+.kv-stocktake-page.kv-stocktake-list .kk-search button { border:0; background:transparent; color:#344054; cursor:pointer; }
+.kv-stocktake-page.kv-stocktake-list .kk-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
+.kv-stocktake-page.kv-stocktake-list .kk-btn { height:36px; border:1px solid #c7d0dc; background:#fff; border-radius:8px; color:#1f2937; padding:0 13px; text-decoration:none; display:inline-flex; align-items:center; gap:8px; cursor:pointer; white-space:nowrap; }
+.kv-stocktake-page.kv-stocktake-list .kk-btn.primary { border-color:#006dff; color:#006dff; }
+.kv-stocktake-page.kv-stocktake-list .kk-btn.danger { border-color:#fecdca; color:#b42318; }
+.kv-stocktake-page.kv-stocktake-list .kk-btn:disabled { opacity:.55; cursor:not-allowed; }
+.kv-stocktake-page.kv-stocktake-list .kk-actions .kk-delete-btn { display:inline-flex!important; background:#d92d20!important; color:#fff!important; border-color:#d92d20!important; visibility:visible!important; opacity:1!important; }
+.kv-stocktake-page.kv-stocktake-list .kk-actions .kk-delete-btn:hover:not(:disabled) { background:#b42318!important; border-color:#b42318!important; }
+.kv-stocktake-page.kv-stocktake-list .kk-actions .kk-delete-btn:disabled { opacity:.55!important; }
+.kv-stocktake-page.kv-stocktake-list .filter-title { margin:0 0 8px; }
+.kv-stocktake-page.kv-stocktake-list .filter-block { display:grid; gap:8px; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid #f1f5f9; }
+.kv-stocktake-page.kv-stocktake-list .filter-block:last-child { border-bottom:0; }
+.kv-stocktake-page.kv-stocktake-list .radio-row,
+.kv-stocktake-page.kv-stocktake-list .check-row { display:flex; align-items:center; gap:8px; margin:0; }
+.kv-stocktake-page.kv-stocktake-list .radio-row input,
+.kv-stocktake-page.kv-stocktake-list .check-row input { width:14px; height:14px; accent-color:#3b82f6; margin:0; flex:0 0 auto; }
+.kv-stocktake-page.kv-stocktake-list .check-row { min-height:28px; }
+.kv-stocktake-page.kv-stocktake-list span.filter-line { height:36px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; display:flex; align-items:center; justify-content:space-between; padding:0 12px; min-width:0; }
+.kv-stocktake-page.kv-stocktake-list .date-range { display:none; margin:8px 0 0 23px; gap:6px; }
+.kv-stocktake-page.kv-stocktake-list .date-range.show { display:grid; }
+.kv-stocktake-page.kv-stocktake-list .kk-table-wrap { background:#fff; flex:1; overflow-x:auto; overflow-y:auto; border:1px solid #dbe4ef; border-radius:10px 10px 0 0; box-shadow:0 2px 8px rgba(15,23,42,.05); max-width:100%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table { width:100%; table-layout:fixed; border-collapse:collapse; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th { height:38px; background:#f1f6fb; border-bottom:1px solid #dbe4ef; text-align:left; padding:0 10px; white-space:normal; overflow:visible; text-overflow:clip; padding-block:8px; }
+.kv-stocktake-page.kv-stocktake-list .kk-table td { height:42px; border-bottom:1px solid #edf2f7; padding:0 10px; vertical-align:middle; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kv-stocktake-page.kv-stocktake-list .kk-table tbody tr:hover td { background:#f9fbfe; }
+.kv-stocktake-page.kv-stocktake-list .kk-table .num { text-align:right; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(1),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(1) { width:34px; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(2),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(2) { width:14%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(3),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(3) { width:12%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(4),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(4) { width:12%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(5),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(5) { width:9%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(6),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(6) { width:11%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(7),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(7) { width:12%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(8),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(8) { width:10%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(9),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(9) { width:10%; }
+.kv-stocktake-page.kv-stocktake-list .kk-table th:nth-child(10),
+.kv-stocktake-page.kv-stocktake-list .kk-table td:nth-child(10) { width:auto; }
+.kv-stocktake-page.kv-stocktake-list .select-col { text-align:center; }
+.kv-stocktake-page.kv-stocktake-list .row-check { width:14px; height:14px; accent-color:#0070f4; }
+.kv-stocktake-page.kv-stocktake-list .ticket-row { cursor:pointer; }
+.kv-stocktake-page.kv-stocktake-list .ticket-row.active td { background:#f4f9ff; border-top:1px solid #bfdbfe; border-bottom:1px solid #bfdbfe; }
+.kv-stocktake-page.kv-stocktake-list .detail-row { display:none; }
+.kv-stocktake-page.kv-stocktake-list .detail-row.open { display:table-row; }
+.kv-stocktake-page.kv-stocktake-list .detail-cell { padding:0!important; border:0!important; background:#fff; overflow:visible!important; white-space:normal!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-panel { margin:0; background:#fff; padding:0; max-width:100%; overflow:visible; }
+.kv-stocktake-page.kv-stocktake-list .detail-tab { display:inline-flex; height:42px; align-items:center; border-bottom:2px solid #1677ff; color:#1677ff; margin:0 18px; }
+.kv-stocktake-page.kv-stocktake-list .detail-title { display:flex; align-items:center; gap:10px; margin:16px 18px 14px; min-width:0; }
+.kv-stocktake-page.kv-stocktake-list .detail-title span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kv-stocktake-page.kv-stocktake-list .status-pill { color:#047857; background:#dcfce7; border-radius:4px; padding:3px 7px; }
+.kv-stocktake-page.kv-stocktake-list .detail-info-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px 24px; margin:0 18px 18px; }
+.kv-stocktake-page.kv-stocktake-list .detail-info-item { min-width:0; border-bottom:1px solid #e2e8f0; padding-bottom:8px; }
+.kv-stocktake-page.kv-stocktake-list .detail-info-item span { display:block; margin-bottom:6px; }
+.kv-stocktake-page.kv-stocktake-list .detail-info-item strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kv-stocktake-page.kv-stocktake-list .detail-info-item.is-note { grid-column:span 2; }
+.kv-stocktake-page.kv-stocktake-list .detail-meta,
+.kv-stocktake-page.kv-stocktake-list .detail-bottom { display:none; }
+.kv-stocktake-page.kv-stocktake-list .detail-table { width:calc(100% - 36px); max-width:calc(100% - 36px); table-layout:fixed; border-collapse:collapse; margin:22px 18px 0; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th { height:34px; background:#f1f6fb; border-bottom:1px solid #dbe4ef; text-align:left; padding:0 10px; white-space:normal; overflow:visible; text-overflow:clip; padding-block:8px; }
+.kv-stocktake-page.kv-stocktake-list .detail-table td { height:39px; border-bottom:0; padding:0 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kv-stocktake-page.kv-stocktake-list .detail-table .num { text-align:right; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(1),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(1) { width:16%!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(2),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(2) { width:18%!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(3),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(3) { width:12%!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(4),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(4) { width:10%!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(5),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(5) { width:11%!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(6),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(6) { width:10%!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(7),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(7) { width:9%!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-table th:nth-child(8),
+.kv-stocktake-page.kv-stocktake-list .detail-table td:nth-child(8) { width:14%!important; }
+.kv-stocktake-page.kv-stocktake-list .product-code { text-decoration:none; }
+.kv-stocktake-page.kv-stocktake-list .detail-link-btn { min-height:32px; border:1px solid #cbd5e1; background:#fff; border-radius:7px; color:#111827; display:inline-flex; gap:7px; align-items:center; cursor:pointer; text-decoration:none!important; white-space:nowrap; padding:0 12px; }
+.kv-stocktake-page.kv-stocktake-list .detail-link-btn:hover { text-decoration:none!important; }
+.kv-stocktake-page.kv-stocktake-list .small-outline { min-height:32px; border:1px solid #cbd5e1; background:#fff; border-radius:7px; padding:0 12px; display:inline-flex; align-items:center; gap:7px; text-decoration:none!important; white-space:nowrap; }
+.kv-stocktake-page.kv-stocktake-list .small-outline:hover { text-decoration:none!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-actions { gap:10px; flex-wrap:wrap; margin:16px 18px 0; align-items:center; justify-content:flex-end!important; overflow:visible; max-width:calc(100% - 36px); box-sizing:border-box; }
+.kv-stocktake-page.kv-stocktake-list .detail-action-left,
+.kv-stocktake-page.kv-stocktake-list .detail-action-right { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; min-width:0; margin:0!important; }
+.kv-stocktake-page.kv-stocktake-list .detail-action-right { flex:0 1 auto; }
+.kv-stocktake-page.kv-stocktake-list .detail-action-left { flex:0 1 auto; }
+.kv-stocktake-page.kv-stocktake-list .kk-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid #dbe4ef; border-top:0; border-radius:0 0 10px 10px; background:#fff; flex-wrap:wrap; }
+.kv-stocktake-page.kv-stocktake-list .kk-pagination { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.kv-stocktake-page.kv-stocktake-list .kk-page-link { min-width:34px; height:34px; padding:0 10px; border:1px solid #d0d5dd; border-radius:6px; background:#fff; color:#344054; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+.kv-stocktake-page.kv-stocktake-list .kk-page-link.is-disabled { color:#94a3b8; background:#f8fafc; cursor:not-allowed; }
+.kv-stocktake-page.kv-stocktake-list .kk-page-current { display:inline-flex; align-items:center; gap:6px; }
+.kv-stocktake-page.kv-stocktake-list .empty-row { height:140px!important; text-align:center; }
+@media (max-width:1200px) {
+.kv-stocktake-page.kv-stocktake-list .kk-page { grid-template-columns:240px minmax(0,1fr); }
+.kv-stocktake-page.kv-stocktake-list .kk-top { grid-template-columns:1fr; align-items:stretch; }
+.kv-stocktake-page.kv-stocktake-list .kk-actions { justify-content:flex-start; flex-wrap:wrap; }
+.kv-stocktake-page.kv-stocktake-list .detail-info-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.kv-stocktake-page.kv-stocktake-list .detail-info-item.is-note { grid-column:span 2; }
+}
+.kv-stocktake-page.kv-stocktake-list .kk-export-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:1200; align-items:center; justify-content:center; padding:20px; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-modal { background:#fff; border-radius:10px; width:min(720px,calc(100vw - 32px)); max-height:calc(100vh - 40px); display:flex; flex-direction:column; box-shadow:0 18px 44px rgba(15,23,42,.28); }
+.kv-stocktake-page.kv-stocktake-list .kk-export-head { display:flex; align-items:flex-start; justify-content:space-between; padding:20px 24px 12px; border-bottom:1px solid #e5e9ee; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-head h3 { margin:0; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-head p { margin:6px 0 0; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-close { border:0; background:none; font-size:24px; line-height:1; cursor:pointer; color:#667085; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-body { padding:16px 24px; overflow:auto; flex:1; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-group { margin-bottom:18px; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-group-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 24px; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-grid label { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-foot { display:flex; align-items:center; justify-content:space-between; padding:14px 24px 20px; border-top:1px solid #e5e9ee; }
+.kv-stocktake-page.kv-stocktake-list .kk-export-error { color:#d92d20; margin:0 0 10px; display:none; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:1450; align-items:center; justify-content:center; padding:16px; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-overlay.is-open { display:flex; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-modal { width:min(420px,calc(100vw - 24px)); max-height:calc(100vh - 32px); background:#fff; border-radius:12px; box-shadow:0 20px 60px rgba(15,23,42,.28); display:flex; flex-direction:column; overflow:hidden; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-head { display:flex; align-items:center; justify-content:space-between; padding:18px 22px 12px; border-bottom:1px solid #e5e9ee; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-head h3 { margin:0; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-close { border:0; background:transparent; color:#667085; font-size:26px; line-height:1; cursor:pointer; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-body { padding:14px 22px 18px; overflow:auto; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-desc { margin:0 0 12px; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-alert { border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-alert.is-error { border:1px solid #fecdca; background:#fffbfa; color:#b42318; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-alert.is-warn { border:1px solid #fedf89; background:#fffaeb; color:#93370d; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-selected { margin:0 0 12px; padding:0; list-style:none; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-selected li { padding:4px 0; border-bottom:1px dashed #eef2f6; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-table { width:100%; border-collapse:collapse; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-table th { background:#f8fafc; border-bottom:1px solid #e4eaf2; padding:8px 10px; text-align:left; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-table td { border-bottom:1px solid #eef2f6; padding:8px 10px; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-table .num { text-align:right; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-foot { display:flex!important; align-items:center; justify-content:flex-end; gap:8px; padding:12px 22px 18px; border-top:1px solid #e5e9ee; flex:0 0 auto; background:#fff; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-foot .btn { display:inline-flex!important; align-items:center; justify-content:center; min-width:74px; visibility:visible!important; opacity:1!important; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-foot .btn.danger { background:#d92d20; color:#fff; border-color:#d92d20; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-action { height:31px; min-width:74px; border:1px solid #cfd8e3; background:#fff; border-radius:6px; padding:0 12px; color:#111827; display:inline-flex!important; align-items:center; justify-content:center; gap:7px; cursor:pointer; text-decoration:none; visibility:visible!important; opacity:1; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-action.danger { background:#d92d20; border-color:#d92d20; color:#fff; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-action.danger:hover:not(:disabled) { background:#b42318; border-color:#b42318; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-action:disabled { opacity:.55!important; cursor:not-allowed; }
+.kv-stocktake-page.kv-stocktake-list .kk-trash-loading { text-align:center; padding:28px 12px; }
+
+/* Preserve the existing search actions around the shared normal control. */
+.kv-stocktake-page.kv-stocktake-list .kk-search > i { position:absolute; left:14px; pointer-events:none; color:var(--kv-text-muted); }
+.kv-stocktake-page.kv-stocktake-list .kk-search > .kv-form-control { padding-inline:36px 42px; }
+.kv-stocktake-page.kv-stocktake-list .kk-search > button { position:absolute; right:10px; }
+.kv-stocktake-page.kv-stocktake-list div.filter-line { min-width:0; }
+
+/* Keep the existing columns readable by scrolling the list, rather than clipping them. */
+@media (max-width: 1100px) {
+  .kv-stocktake-page.kv-stocktake-list .kk-table { min-width:1040px; }
+}
+@media (max-width: 900px) {
+  .kv-stocktake-page.kv-stocktake-list .kk-page { min-width:0; }
+  .kv-stocktake-page.kv-stocktake-list .kk-sidebar { border-right:0; border-bottom:1px solid #e2e8f0; }
+  .kv-stocktake-page.kv-stocktake-list .kk-main { padding-inline:0; }
+  .kv-stocktake-page.kv-stocktake-list .kk-table-wrap { flex:auto; }
+}
+@media (max-width: 600px) {
+  .kv-stocktake-page.kv-stocktake-list .kk-export-grid { grid-template-columns:minmax(0,1fr); }
+  .kv-stocktake-page.kv-stocktake-list .kk-export-foot { flex-wrap:wrap; gap:12px; }
+  .kv-stocktake-page.kv-stocktake-list .kk-export-head, .kv-stocktake-page.kv-stocktake-list .kk-export-body, .kv-stocktake-page.kv-stocktake-list .kk-export-foot { padding-inline:16px; }
+}
+
+
+/* Stocktake create layout and existing visual states; shared KV classes own text and controls. */
+.kv-stocktake-page.kv-stocktake-create .kiemkho-container {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 350px;
+        gap: 20px;
+        padding: 20px;
+        background-color: #f0f2f5;
+        min-height: calc(100vh - 100px);
+      }
+
+.kv-stocktake-page.kv-stocktake-create .left-panel,
+.kv-stocktake-page.kv-stocktake-create .right-panel {
+        background: #fff;
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+
+  min-width: 0;
+}
+
+.kv-stocktake-page.kv-stocktake-create .search-box {
+        position: relative;
+        margin-bottom: 20px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .search-box .kv-form-control {
+  --kv-control-padding-inline: 40px;
+}
+
+.kv-stocktake-page.kv-stocktake-create .search-box i {
+        position: absolute;
+        left: 15px;
+        top: 50%;
+  transform: translateY(-50%);
+        color: #999;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .kk-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .kk-table th {
+        background: #f8f9fa;
+        padding: 10px;
+        text-align: left;
+        border-bottom: 2px solid #eee;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .kk-table td {
+        padding: 12px 10px;
+        border-bottom: 1px solid #eee;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .input-thuc-te {
+  --kv-control-background: #fffbe6;
+  width: 80px;
+  text-align: right;
+}
+
+.kv-stocktake-page.kv-stocktake-create .lech-positive { color: #52c41a; }
+
+.kv-stocktake-page.kv-stocktake-create .lech-negative { color: #ff4d4f; }
+
+.kv-stocktake-page.kv-stocktake-create .search-results {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: #fff;
+        border: 1px solid #ddd;
+        z-index: 1000;
+        max-height: 250px;
+        overflow-y: auto;
+        display: none;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .search-item {
+        padding: 10px 15px;
+        cursor: pointer;
+        border-bottom: 1px solid #f0f0f0;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .search-item:hover { background: #e6f7ff; }
+
+.kv-stocktake-page.kv-stocktake-create .btn-finish {
+        width: 100%;
+        padding: 15px;
+        background: #52c41a;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        margin-top: 20px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .btn-finish:disabled {
+        opacity: 0.75;
+        cursor: wait;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .btn-print-ton {
+        width: 100%;
+        padding: 12px;
+        background: #fff;
+        color: #1677ff;
+        border: 1px solid #1677ff;
+        border-radius: 6px;
+        cursor: pointer;
+        margin-top: 14px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .btn-print-ton:hover { background: #e6f4ff; }
+
+.kv-stocktake-page.kv-stocktake-create .btn-print-gia-tri {
+        width: 100%;
+        padding: 12px;
+        background: #fff;
+        color: #389e0d;
+        border: 1px solid #389e0d;
+        border-radius: 6px;
+        cursor: pointer;
+        margin-top: 10px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .btn-print-gia-tri:hover { background: #f6ffed; }
+
+.kv-stocktake-page.kv-stocktake-create .kk-groups { display: flex; flex-direction: column; gap: 14px; }
+
+.kv-stocktake-page.kv-stocktake-create .kk-product-group { margin-bottom: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.kv-stocktake-page.kv-stocktake-create .lot-group-title {
+        margin: 0 0 8px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .lot-group-title:first-child { margin-top: 0; }
+
+.kv-stocktake-page.kv-stocktake-create .grouped-lot-table { margin-bottom: 10px;
+  min-width: 820px;
+}
+
+.kv-stocktake-page.kv-stocktake-create .grouped-lot-table th,
+.kv-stocktake-page.kv-stocktake-create .grouped-lot-table td { vertical-align: middle; }
+
+.kv-stocktake-page.kv-stocktake-create .grouped-lot-table .lot-cell {
+        width: 140px;
+        max-width: 180px;
+        vertical-align: top;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .grouped-lot-table .attr-cell { min-width: 100px; }
+
+.kv-stocktake-page.kv-stocktake-create .kk-empty {
+        text-align: center;
+        padding: 40px 16px;
+        border: 1px dashed #ddd;
+        border-radius: 6px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .kk-list-loading {
+        min-height: 128px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        border: 1px dashed #ddd;
+        border-radius: 6px;
+        padding: 40px 16px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .kk-list-loading i {
+        color: #1677ff;
+        font-size: 18px;
+      }
+
+.kv-stocktake-page.kv-stocktake-create .kk-date-input {
+  width: 210px;
+}
+
+.kv-stocktake-page.kv-stocktake-create .kk-create-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 900px) {
+  .kv-stocktake-page.kv-stocktake-create .kiemkho-container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .kv-stocktake-page.kv-stocktake-create .kiemkho-container {
+    padding: 12px;
+    gap: 12px;
+  }
+}
+
+
+/* ==============================================================
+   KIEM KHO - CHUAN HOA THEO GIAO DIEN CUA HANG (MAN HINH DANH SACH)
+   Quy tac o day co do uu tien cao hon CSS cu va CSS dung chung.
+   Khong anh huong man hinh /kiem-kho/create, mau in, JS nghiep vu.
+   ============================================================== */
+@media screen {
+  body.kv-stocktake-page.kv-stocktake-list {
+    background: #f2f5f8;
+    --kv-list-filter-width: 236px;
+    --kv-list-gap: 12px;
+  }
+
+  /* Cu: .kk-page { padding:0; gap:0; height:100vh } lam mat le trang.
+     Moi: canh le 16px, 2 cot va thanh cong cu phu ca 2 cot. */
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page.kv-list-layout {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: calc(100vh - 58px);
+    height: auto;
+    margin: 0;
+    padding: 14px 18px 24px;
+    display: grid;
+    grid-template-columns: var(--kv-list-filter-width) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: var(--kv-list-gap);
+    row-gap: 12px;
+    align-items: start;
+    background: transparent;
+  }
+
+  /* Tieu de - tim kiem - cac nut: 1 hang tren Desktop, giong Cua hang. */
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page > .kk-top.kv-list-toolbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: var(--kv-list-filter-width) minmax(220px, 1fr) auto;
+    align-items: center;
+    justify-content: stretch;
+    gap: var(--kv-list-gap);
+    min-width: 0;
+    min-height: 46px;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top > .kk-title.kv-page-title {
+    margin: 0;
+    color: #111827;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-page-title, 22px);
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: normal;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top > .kk-search.kv-list-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-search > .kv-form-control {
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 46px 0 38px;
+    border: 1px solid #cfd8e3;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow: none;
+    font-size: var(--kv-font-size-body, 15px);
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-search > i {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    z-index: 1;
+    transform: translateY(-50%);
+    color: #667085;
+    pointer-events: none;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-search > button {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    z-index: 1;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #344054;
+    cursor: pointer;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-search > button:hover {
+    background: #f1f5f9;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top > .kk-actions.kv-list-actions {
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-actions .kk-btn {
+    box-sizing: border-box;
+    min-height: 42px;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid #cfd8e3;
+    border-radius: 6px;
+    background: #fff;
+    color: #111827;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-button, 14px);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: none;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-actions .kk-btn.primary {
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #fff;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-actions .kk-btn.primary:hover {
+    background: #1d4ed8;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top .kk-actions .kk-delete-btn:disabled {
+    opacity: .55 !important;
+    cursor: not-allowed;
+  }
+
+  /* Hai khung thang hang: khung loc ben trai, danh sach ben phai. */
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page > .kk-sidebar.kv-list-filter {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: stretch;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 0;
+    min-height: 718px;
+    height: auto;
+    margin: 0;
+    padding: 14px 12px;
+    overflow: visible;
+    border: 1px solid #edf0f3;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: none;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar .kv-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 0 12px;
+    margin: 0;
+    border-bottom: 1px solid #edf0f3;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar .kv-filter-heading {
+    margin: 0;
+    padding: 0;
+    color: #111827;
+    font-size: var(--kv-font-size-section-title, 17px);
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar .filter-block {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 16px 0;
+    border-bottom: 1px solid #edf0f3;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar .filter-block:last-child {
+    border-bottom: none;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar .filter-title {
+    margin: 0 0 4px;
+    color: #111827;
+    font-size: var(--kv-font-size-label, 14px);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar .filter-line,
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar select,
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar input:not([type="checkbox"]):not([type="radio"]) {
+    box-sizing: border-box;
+    max-width: 100%;
+    font-size: var(--kv-font-size-body, 15px);
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar select,
+  body.kv-stocktake-page.kv-stocktake-list .kk-sidebar input[type="date"] {
+    min-height: 42px;
+    border-radius: 6px;
+    border-color: #cfd8e3;
+  }
+
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page > .kk-main.kv-list-content {
+    grid-column: 2;
+    grid-row: 2;
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-list-panel {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #dbe4f0;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow: none;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table-wrap.kv-list-table-scroll {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: visible;
+    flex: none;
+    border: none;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table {
+    width: 100%;
+    min-width: 1140px;
+    table-layout: auto;
+    border-spacing: 0;
+    border-collapse: collapse;
+    font-size: var(--kv-font-size-table, 14px);
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table > thead > tr > th {
+    width: auto;
+    min-width: 0;
+    height: 50px;
+    padding: 10px 12px;
+    border-bottom: 2px solid #e2e8f0;
+    background: #f1f5f9;
+    color: #111827;
+    font-size: var(--kv-font-size-table, 14px);
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: left;
+    white-space: nowrap;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table > tbody > tr > td {
+    width: auto;
+    height: 50px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #dbe4f0;
+    font-size: var(--kv-font-size-table, 14px);
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table > :is(thead, tbody) > tr > .select-col {
+    width: 34px;
+    min-width: 34px;
+    text-align: center;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table > :is(thead, tbody) > tr > .num {
+    text-align: right;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table > tbody > tr > .empty-row {
+    height: 158px !important;
+    padding: 24px 12px;
+    text-align: center;
+  }
+  /* The inline detail panel is kept intact; only allow its content to wrap. */
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table > tbody > tr > .detail-cell {
+    white-space: normal;
+    padding: 0 !important;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table .detail-table {
+    min-width: 0;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table .detail-table th,
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-table .detail-table td {
+    white-space: normal;
+  }
+  /* Pagination is inside the white table card, instead of a separate box. */
+  body.kv-stocktake-page.kv-stocktake-list .kk-main .kk-list-panel > .kk-footer {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 54px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 0;
+    border-top: 1px solid #dbe4f0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+    font-size: var(--kv-font-size-table, 14px);
+  }
+}
+
+@media screen and (max-width: 1200px) {
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page > .kk-top.kv-list-toolbar {
+    grid-template-columns: var(--kv-list-filter-width) minmax(0, 1fr);
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top > .kk-actions.kv-list-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media screen and (max-width: 900px) {
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page.kv-list-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    padding: 10px;
+  }
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page > .kk-top.kv-list-toolbar {
+    grid-column: 1;
+    grid-row: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  body.kv-stocktake-page.kv-stocktake-list .kk-top > .kk-actions.kv-list-actions {
+    grid-column: 1;
+    justify-content: flex-start;
+  }
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page > .kk-sidebar.kv-list-filter,
+  body.kv-stocktake-page.kv-stocktake-list form.kk-page > .kk-main.kv-list-content {
+    grid-column: 1;
+    grid-row: auto;
+    min-height: 0;
+  }
+}

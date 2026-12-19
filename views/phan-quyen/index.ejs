@@ -1,83 +1,83 @@
-<!DOCTYPE html>
-<html lang="vi">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Phân quyền tài khoản</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/stylesheets/style.css">
-    <style>
-      .permission-page { max-width: 1200px; margin: 28px auto; padding: 0 18px; }
-      .permission-panel { background: #fff; border: 1px solid #d8e1ec; border-radius: 8px; overflow: hidden; }
-      .permission-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid #e6edf5; }
-      .permission-head h1 { font-size: 22px; margin: 0; color: #172033; }
-      .permission-table { width: 100%; border-collapse: collapse; }
-      .permission-table th, .permission-table td { padding: 12px 14px; border-bottom: 1px solid #eef2f7; text-align: left; font-size: 14px; }
-      .permission-table th { background: #f6f9fc; color: #344054; font-weight: 700; }
-      .permission-table select { min-width: 140px; height: 36px; border: 1px solid #cfd8e3; border-radius: 6px; padding: 0 8px; background: #fff; }
-      .permission-role-readonly { display: inline-flex; min-width: 140px; height: 36px; align-items: center; padding: 0 10px; border-radius: 6px; background: #eef2f7; color: #344054; font-weight: 700; }
-      .permission-save { height: 36px; border: 0; border-radius: 6px; padding: 0 12px; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
-      .permission-alert { margin: 0 0 14px; padding: 12px 14px; border-radius: 6px; font-size: 14px; }
-      .permission-alert.success { background: #e8f7ef; color: #067647; }
-      .permission-alert.error { background: #fff0f0; color: #c1121f; }
-      @media (max-width: 760px) {
-        .permission-panel { overflow-x: auto; }
-        .permission-table { min-width: 720px; }
-      }
-    </style>
-    <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
-</head>
-  <body class="kv-ui-standard kv-app-typography admin-body">
-    <%- include('../partials/header') %>
-    <main class="permission-page">
-      <% if (success) { %>
-        <div class="permission-alert success">Đã cập nhật phân quyền tài khoản.</div>
-      <% } %>
-      <% if (error) { %>
-        <div class="permission-alert error">
-          <%= error === 'super_admin_locked' ? 'Không được thay đổi vai trò super admin.' : 'Không cập nhật được phân quyền.' %>
+<!doctype html>
+<html lang="vi"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phân quyền tài khoản</title>
+  <link rel="stylesheet" href="/stylesheets/style.css"><link rel="stylesheet" href="/stylesheets/buttons.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css"><%- include('../partials/ui-styles') %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+  <link rel="stylesheet" href="/stylesheets/global-loading.css" media="screen">
+  <link rel="stylesheet" href="/stylesheets/toggle-switch.css" media="screen">
+  <link rel="stylesheet" href="/stylesheets/pages/account-permissions.css" media="screen">
+</head><body class="kv-ui-standard kv-app-typography admin-body">
+<div id="appRoot"><%- include('../partials/header') %>
+<main class="permission-page">
+  <div class="permission-toolbar"><h1 class="kv-page-title">Phân quyền tài khoản</h1><button class="btn btn-primary kv-button-text" type="button" id="permissionCreate">Tạo tài khoản</button></div>
+  <div class="permission-tabs" role="tablist" aria-label="Quản lý phân quyền">
+    <button class="btn btn-light" type="button" id="permissionAccountsTab" role="tab" data-permission-tab="accounts" aria-controls="permissionAccounts" aria-selected="true">Tài khoản</button>
+    <button class="btn btn-light" type="button" id="permissionRolesTab" role="tab" data-permission-tab="roles" aria-controls="permissionRoles" aria-selected="false" tabindex="-1">Phân quyền chức vụ</button>
+  </div>
+  <section id="permissionAccounts" role="tabpanel" aria-labelledby="permissionAccountsTab">
+    <label class="kv-form-group permission-search"><span class="kv-form-label">Tìm tài khoản</span><input id="permissionSearch" class="kv-form-control kv-form-control--normal" type="search" placeholder="Email, họ tên hoặc số điện thoại"></label>
+    <div class="permission-panel"><div class="permission-table-scroll"><table class="admin-table kv-table-text"><thead><tr><th>Tài khoản</th><th>Họ tên</th><th>Điện thoại</th><th>Vai trò</th><th>Cửa hàng mặc định</th><th>Trạng thái</th><th></th></tr></thead><tbody id="permissionAccountRows"></tbody></table></div></div>
+  </section>
+  <section id="permissionRoles" role="tabpanel" aria-labelledby="permissionRolesTab" hidden>
+    <p class="kv-form-help">Quyền mặc định được dùng khi chọn chức vụ hoặc lấy lại quyền mặc định cho tài khoản. Mỗi tài khoản có thể được chỉnh quyền riêng.</p>
+    <div class="permission-panel"><div class="permission-table-scroll"><table class="admin-table kv-table-text"><thead><tr><th>Chức vụ</th><th>Chức năng được xem</th><th>Giá bán</th><th>Giá nhập</th><th>Giá vốn</th><th>Trạng thái</th><th></th></tr></thead><tbody id="permissionRoleRows"></tbody></table></div></div>
+  </section>
+</main>
+<div class="modal-overlay" id="permissionAccountModal" aria-hidden="true">
+  <section class="modal-content permission-modal" role="dialog" aria-modal="true" aria-labelledby="permissionAccountTitle">
+    <header class="modal-header"><h2 class="kv-modal-title" id="permissionAccountTitle">Tạo tài khoản</h2><button type="button" class="modal-close" data-permission-close aria-label="Đóng">×</button></header>
+    <form id="permissionAccountForm" class="modal-body permission-form">
+      <label class="kv-form-group"><span class="kv-form-label">Họ tên *</span><input class="kv-form-control kv-form-control--normal" name="ho_ten" required maxlength="120" autocomplete="name"></label>
+      <label class="kv-form-group"><span class="kv-form-label">Email đăng nhập *</span><input class="kv-form-control kv-form-control--normal" name="email" type="email" required maxlength="254" autocomplete="off"></label>
+      <label class="kv-form-group"><span class="kv-form-label">Số điện thoại</span><input class="kv-form-control kv-form-control--normal" name="sdt" type="tel" maxlength="30" autocomplete="tel"></label>
+      <label class="kv-form-group"><span class="kv-form-label">Trạng thái</span><select class="kv-form-control kv-form-control--normal" name="trang_thai"><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option><option value="blocked">Bị khóa</option></select></label>
+      <div class="kv-form-group" data-account-password>
+        <label class="kv-form-label" for="permissionPassword">Mật khẩu *</label>
+        <div class="permission-password-field">
+          <input class="kv-form-control kv-form-control--normal" id="permissionPassword" name="password" type="password" minlength="8" autocomplete="new-password">
+          <button class="permission-password-toggle" type="button" data-permission-password-toggle="permissionPassword" data-password-label="mật khẩu" aria-controls="permissionPassword" aria-label="Hiện mật khẩu" aria-pressed="false">
+            <svg class="permission-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="permission-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 5.1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-3.1 4M6.3 6.3A20 20 0 0 0 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4M10 10a3 3 0 0 0 4 4"/></svg>
+          </button>
         </div>
-      <% } %>
-      <section class="permission-panel">
-        <div class="permission-head">
-          <h1>Phân quyền tài khoản</h1>
+      </div>
+      <div class="kv-form-group" data-account-password>
+        <label class="kv-form-label" for="permissionConfirmPassword">Nhập lại mật khẩu *</label>
+        <div class="permission-password-field">
+          <input class="kv-form-control kv-form-control--normal" id="permissionConfirmPassword" name="confirm_password" type="password" minlength="8" autocomplete="new-password">
+          <button class="permission-password-toggle" type="button" data-permission-password-toggle="permissionConfirmPassword" data-password-label="mật khẩu xác nhận" aria-controls="permissionConfirmPassword" aria-label="Hiện mật khẩu xác nhận" aria-pressed="false">
+            <svg class="permission-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="permission-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 5.1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-3.1 4M6.3 6.3A20 20 0 0 0 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4M10 10a3 3 0 0 0 4 4"/></svg>
+          </button>
         </div>
-        <table class="permission-table">
-          <thead>
-            <tr>
-              <th>Tài khoản</th>
-              <th>Họ tên</th>
-              <th>Số điện thoại</th>
-              <th>Trạng thái</th>
-              <th>Vai trò</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% users.forEach(function(item) { %>
-              <tr>
-                <td><strong><%= item.email %></strong></td>
-                <td><%= item.ho_ten || '--' %></td>
-                <td><%= item.sdt || '--' %></td>
-                <td><%= item.trang_thai || '--' %></td>
-                <td>
-                  <% if (item.vai_tro === 'super_admin') { %>
-                    <span class="permission-role-readonly">Super admin</span>
-                  <% } else { %>
-                    <form method="post" action="/phan-quyen-tai-khoan/<%= item._id %>/role" style="display:flex;gap:8px;align-items:center;">
-                      <select name="vai_tro">
-                        <% roleOptions.forEach(function(role) { %>
-                          <option value="<%= role.value %>" <%= item.vai_tro === role.value ? 'selected' : '' %>><%= role.label %></option>
-                        <% }) %>
-                      </select>
-                      <button type="submit" class="permission-save">Lưu</button>
-                    </form>
-                  <% } %>
-                </td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table>
-      </section>
-    </main>
-  </body>
-</html>
+      </div>
+      <label class="kv-form-group permission-span"><span class="kv-form-label">Vai trò</span><select class="kv-form-control kv-form-control--normal" name="ma_vai_tro" id="permissionAccountRole"></select></label>
+      <label class="kv-form-group permission-span permission-filter"><span class="kv-form-label">Lọc nhanh nhóm quyền</span><select class="kv-form-control kv-form-control--normal" data-permission-filter="permissionMatrix"><option value="all">Tất cả chức năng</option><option value="phieu_nhap">Phiếu nhập hàng</option></select></label>
+      <div class="permission-span permission-table-scroll permission-matrix"><table class="admin-table kv-table-text"><thead><tr><th>Chức năng</th><th>Xem của mình</th><th>Xem tất cả</th><th>Thêm</th><th>Sửa</th><th>Xóa</th></tr></thead><tbody id="permissionMatrix"></tbody></table></div>
+      <fieldset class="permission-span permission-price-group"><legend class="kv-form-label">Quyền xem giá</legend><div id="permissionAccountPrices" class="permission-price-options"></div></fieldset>
+      <p class="permission-span permission-grant-summary kv-form-help" id="permissionAccountSummary" role="status" aria-live="polite"></p>
+      <p class="kv-form-error permission-span" id="permissionAccountError" role="alert" hidden></p>
+    </form>
+    <footer class="page-actions modal-footer"><button class="btn btn-light" type="button" data-permission-close>Bỏ qua</button><button class="btn btn-primary" type="submit" form="permissionAccountForm">Lưu tài khoản</button></footer>
+  </section>
+</div>
+<div class="modal-overlay" id="permissionRoleModal" aria-hidden="true">
+  <section class="modal-content permission-modal" role="dialog" aria-modal="true" aria-labelledby="permissionRoleTitle">
+    <header class="modal-header"><h2 class="kv-modal-title" id="permissionRoleTitle">Quyền mặc định của chức vụ</h2><button type="button" class="modal-close" data-permission-close aria-label="Đóng">×</button></header>
+    <form id="permissionRoleForm" class="modal-body">
+      <p class="kv-form-help" id="permissionRoleDescription"></p>
+      <label class="kv-form-group permission-filter"><span class="kv-form-label">Lọc nhanh nhóm quyền</span><select class="kv-form-control kv-form-control--normal" data-permission-filter="permissionRoleMatrix"><option value="all">Tất cả chức năng</option><option value="phieu_nhap">Phiếu nhập hàng</option></select></label>
+      <div class="permission-table-scroll permission-matrix"><table class="admin-table kv-table-text"><thead><tr><th>Chức năng</th><th>Xem của mình</th><th>Xem tất cả</th><th>Thêm</th><th>Sửa</th><th>Xóa</th></tr></thead><tbody id="permissionRoleMatrix"></tbody></table></div>
+      <fieldset class="permission-price-group"><legend class="kv-form-label">Quyền xem giá mặc định</legend><div id="permissionRolePrices" class="permission-price-options"></div></fieldset>
+      <p class="kv-form-help" id="permissionRoleEditHelp">Lưu chỉ cập nhật quyền mặc định của chức vụ. Tài khoản đã có giữ quyền riêng; khi tạo tài khoản mới vẫn có thể chỉnh quyền trước khi lưu.</p>
+      <p class="kv-form-error" id="permissionRoleError" role="alert" hidden></p>
+    </form>
+    <footer class="page-actions modal-footer"><button class="btn btn-light" type="button" data-permission-close>Bỏ qua</button><button class="btn btn-primary" type="submit" form="permissionRoleForm" id="permissionRoleSave">Lưu quyền mặc định</button></footer>
+  </section>
+</div>
+<script type="application/json" id="permissionBootstrap"><%- JSON.stringify({users,roles,stores,modules,rolesCatalog,pricePolicy,csrf,defaultStore:locals.defaultStore||null}).replace(/</g,'\\u003c') %></script>
+</div>
+<%- include('../partials/global-loading') %>
+<script src="/javascripts/global-loading.js"></script><script src="/javascripts/account-permissions.js" defer></script>
+</body></html>

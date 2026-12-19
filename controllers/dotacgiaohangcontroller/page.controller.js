@@ -1,6 +1,6 @@
 const {
     DoiTacGiaoHang,
-    VanDon
+    VanDon, XeVanChuyen, KhachHangNhaXe, Counter
 } = require('../../models/kiot.model');
 const { normalizeAddress } = require('../../utils/address');
 
@@ -13,6 +13,7 @@ exports.getDoiTacGiaoHang = async (req, res, next) => {
                 .populate('don_hang_id')
                 .populate('hoa_don_id')
                 .populate('khach_hang_id')
+                .populate('chuyen_xe_id', 'xe_id')
                 .sort({ created_at: -1 })
             : [];
         const shipmentMap = {};
@@ -21,7 +22,8 @@ exports.getDoiTacGiaoHang = async (req, res, next) => {
             const key = String(item.doi_tac_giao_hang_id || '');
             if (shipmentMap[key]) shipmentMap[key].push(item);
         });
-        res.render('don-hang/doi-tac-giao-hang', { partners, shipmentMap });
+        const vehicles = await XeVanChuyen.find({doi_tac_giao_hang_id: {$in: partnerIds}}).sort({ma_xe:1}).lean();
+        res.render('don-hang/doi-tac-giao-hang', { partners, shipmentMap, vehicles, flash: req.query || {} });
     } catch (error) {
         next(error);
     }
@@ -47,10 +49,9 @@ exports.postDoiTacGiaoHangAdd = async (req, res, next) => {
         if (!ten_doi_tac || ten_doi_tac.trim() === '') {
             return res.status(400).json({ success: false, message: 'Tên đối tác là bắt buộc' });
         }
-        const count = await DoiTacGiaoHang.countDocuments();
         const code = ma_doi_tac && ma_doi_tac.trim() !== ''
             ? ma_doi_tac.trim()
-            : 'DTGH' + String(count + 1).padStart(4, '0');
+            : await require('./helpers/code.helper').generatePartnerCode(null);
         const address = normalizeAddress(req.body);
         await DoiTacGiaoHang.create({
             ma_doi_tac: code,
@@ -99,4 +100,54 @@ exports.postDoiTacGiaoHangIdUpdate = async (req, res, next) => {
     } catch (error) {
         next(error);
     }
+};
+
+async function generateVehicleCode(session) {
+    const vehicles = await XeVanChuyen.find({ ma_xe: /^XE\d+$/ })
+        .select('ma_xe').session(session).lean();
+    const currentMax = vehicles.reduce((max, vehicle) => {
+        const number = Number(vehicle.ma_xe.slice(2));
+        return Number.isSafeInteger(number) ? Math.max(max, number) : max;
+    }, 0);
+    await Counter.updateOne(
+        { _id: 'xe_van_chuyen' },
+        { $max: { seq: currentMax } },
+        { upsert: true, session }
+    );
+    const counter = await Counter.findOneAndUpdate(
+        { _id: 'xe_van_chuyen' },
+        { $inc: { seq: 1 } },
+        { new: true, session }
+    ).lean();
+    return 'XE' + String(counter.seq).padStart(5, '0');
+}
+
+exports.saveVehicle = async (req,res,next) => {
+ try {
+  const partner = await DoiTacGiaoHang.findOne({_id:req.params.id,trang_thai:'active'});
+  if (!partner) return res.status(404).json({success:false,message:'Không tìm thấy nhà xe'});
+  const data = {};
+  for (const key of ['ma_xe','ten_xe','bien_so_xe','tai_xe_ten','tai_xe_sdt','tuyen','ghi_chu']) data[key]=String(req.body[key]||'').trim();
+  if (!data.bien_so_xe) return res.status(400).json({success:false,message:'Cần nhập biển số xe'});
+  const inputVehicleCode = data.ma_xe;
+  data.trang_thai=req.body.trang_thai==='inactive'?'inactive':'active';
+  data.mac_dinh=data.trang_thai==='active' && req.body.mac_dinh===true;
+  let savedVehicle;
+  const session=await XeVanChuyen.startSession();
+  try { await session.withTransaction(async()=>{
+  if(!inputVehicleCode){
+   const existing = req.body.xe_id ? await XeVanChuyen.findOne({_id:req.body.xe_id,doi_tac_giao_hang_id:partner._id}).select('ma_xe').session(session).lean() : null;
+   if(req.body.xe_id && !existing)throw Object.assign(new Error('Không tìm thấy xe'),{status:404});
+   data.ma_xe = existing?.ma_xe || await generateVehicleCode(session);
+  }
+  if(data.mac_dinh) await XeVanChuyen.updateMany({doi_tac_giao_hang_id:partner._id,mac_dinh:true},{$set:{mac_dinh:false}},{session});
+  if(req.body.xe_id){
+   const vehicle=await XeVanChuyen.findOneAndUpdate({_id:req.body.xe_id,doi_tac_giao_hang_id:partner._id},{$set:data},{new:true,runValidators:true,session});
+   savedVehicle=vehicle;
+   if(!vehicle)throw Object.assign(new Error("Không tìm thấy xe"),{status:404});
+   if(data.trang_thai==='inactive') await KhachHangNhaXe.updateMany({xe_mac_dinh_id:vehicle._id},{$set:{xe_mac_dinh_id:null}},{session});
+  }else [savedVehicle] = await XeVanChuyen.create([{...data,doi_tac_giao_hang_id:partner._id}],{session});
+  }); } finally {await session.endSession();}
+  res.json({success:true,xe_id:String(savedVehicle._id)});
+ }catch(e){if(e.status)return res.status(e.status).json({success:false,message:e.message});if(e.code===11000)return res.status(409).json({success:false,message:'Mã xe đã tồn tại'});return res.status(500).json({success:false,message:e.code===20?'MongoDB cần replica set để lưu xe an toàn.':'Không lưu được xe: '+e.message});}
 };

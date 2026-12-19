@@ -115,6 +115,7 @@
   <link rel="stylesheet" href="/stylesheets/style.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
   <link rel="stylesheet" href="/stylesheets/phan-loai-hang.css">
+  <link rel="stylesheet" href="/stylesheets/global-loading.css" media="screen">
   <style>
     .po-page{height:calc(100vh - 98px);background:#f3f6f9;display:flex;flex-direction:column}
     .po-shell{flex:1;min-height:0;display:grid;grid-template-columns:236px minmax(0,1fr);gap:12px;padding:14px 30px 0}
@@ -439,6 +440,7 @@
   <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
 </head>
 <body class="kv-store-list-ui kv-ui-standard kv-app-typography admin-body">
+  <div id="appRoot">
   <%- include('../partials/header', { activeMenu: activeMenu, user: user }) %>
 
   <form id="poFilterForm" method="GET" action="/nhap-hang" class="po-page">
@@ -781,6 +783,10 @@
     </div>
   </div>
   <div id="labelPrintArea" style="display:none"></div>
+  </div>
+  <%- include('../partials/global-loading') %>
+  <script src="/javascripts/global-loading.js"></script>
+  <script src="/javascripts/purchase-permissions.js"></script>
   <script id="purchaseData" type="application/json"><%- JSON.stringify(safeTickets || []).replace(/</g, '\\u003c') %></script>
   <script id="supplierData" type="application/json"><%- JSON.stringify(locals.suppliers || []).replace(/</g, '\\u003c') %></script>
   <script id="warehouseData" type="application/json"><%- JSON.stringify(locals.warehouses || []).replace(/</g, '\\u003c') %></script>
@@ -851,8 +857,8 @@
         <tr data-edit-qc-parent="${escapeHtml(rowId)}">
           <td><input data-edit-qc-field="ten_quy_cach" value="${escapeHtml(qc.ten_quy_cach || qc.ten_thuoc_tinh || '')}" oninput="calculatePurchaseEditTotals()" ${disabled ? 'disabled' : ''}></td>
           <td><input data-edit-qc-field="so_luong" class="js-purchase-edit-number" inputmode="decimal" value="${quantityText(qc.so_luong || 0)}" oninput="calculatePurchaseEditTotals()" ${disabled ? 'disabled' : ''}></td>
-          <td><input data-edit-qc-field="don_gia_nhap" class="js-purchase-edit-price" inputmode="decimal" value="${purchaseEditPriceText(qc.don_gia_nhap || qc.gia_von || 0)}" oninput="calculatePurchaseEditTotals()" ${disabled ? 'disabled' : ''}></td>
-          <td class="num" data-edit-qc-total>${moneyText(qc.thanh_tien || ((qc.so_luong || 0) * (qc.don_gia_nhap || qc.gia_von || 0)))}</td>
+          <td data-price-permission="purchase"><input data-edit-qc-field="don_gia_nhap" class="js-purchase-edit-price" inputmode="decimal" value="${purchaseEditPriceText(qc.don_gia_nhap || qc.gia_von || 0)}" oninput="calculatePurchaseEditTotals()" ${disabled ? 'disabled' : ''}></td>
+          <td class="num" data-price-permission="purchase" data-edit-qc-total>${moneyText(qc.thanh_tien || ((qc.so_luong || 0) * (qc.don_gia_nhap || qc.gia_von || 0)))}</td>
           <td><input data-edit-qc-field="ghi_chu" value="${escapeHtml(qc.ghi_chu || '')}" ${disabled ? 'disabled' : ''}></td>
           <td><button type="button" class="kv-btn danger" style="height:28px;padding:0 8px" onclick="removeEditQuyCachRow(this)" ${disabled ? 'disabled' : ''}>Xóa</button></td>
         </tr>`;
@@ -1028,13 +1034,16 @@
         if (source) return source;
       }
     }
-    async function postJson(url, body){
-      const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) });
+    async function postJson(url, body, reuseLoading=false){
+      if(!reuseLoading&&window.showGlobalLoading('Đang xử lý phiếu nhập...')===false)throw new Error('Một thao tác khác đang được xử lý.');
+      try{
+      const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(window.KVPurchaseAccess.payload(body || {})) });
       const text = await res.text();
       let data = {};
       try { data = text ? JSON.parse(text) : {}; } catch (_) { throw new Error(text || 'Backend trả về phản hồi không hợp lệ'); }
       if (!res.ok || !data.success) throw new Error(data.message || 'Thao tác thất bại');
       return data;
+      }finally{if(!reuseLoading)window.hideGlobalLoading();}
     }
     async function cancelPurchase(id){
       if (!(await window.KvDeleteConfirm.ask('Hủy phiếu nhập này? Nếu phiếu đã cộng kho, hệ thống sẽ rollback tồn kho.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
@@ -1121,10 +1130,10 @@
               <td>${escapeHtml(product.ma_hang || '')}</td>
               <td>${escapeHtml(product.ten_hang || '')}</td>
               <td><input data-edit-field="so_luong" class="js-purchase-edit-number" inputmode="decimal" value="${quantityText(row.so_luong || 1)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
-              <td><input data-edit-field="don_gia_nhap" class="js-purchase-edit-price" inputmode="decimal" value="${purchaseEditPriceText(row.don_gia_nhap || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
-              <td><input data-edit-field="giam_gia_dong" class="js-purchase-edit-number" inputmode="numeric" value="${money(row.giam_gia_dong || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
-              <td><select data-edit-field="kieu_giam_gia_dong" onchange="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}><option value="vnd" ${discountType === 'vnd' ? 'selected' : ''}>VND</option><option value="percent" ${discountType === 'percent' ? 'selected' : ''}>%</option></select></td>
-              <td class="num" data-edit-total>${moneyText(row.thanh_tien || 0)}</td>
+              <td data-price-permission="purchase"><input data-edit-field="don_gia_nhap" class="js-purchase-edit-price" inputmode="decimal" value="${purchaseEditPriceText(row.don_gia_nhap || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
+              <td data-price-permission="purchase"><input data-edit-field="giam_gia_dong" class="js-purchase-edit-number" inputmode="numeric" value="${money(row.giam_gia_dong || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
+              <td data-price-permission="purchase"><select data-edit-field="kieu_giam_gia_dong" onchange="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}><option value="vnd" ${discountType === 'vnd' ? 'selected' : ''}>VND</option><option value="percent" ${discountType === 'percent' ? 'selected' : ''}>%</option></select></td>
+              <td class="num" data-price-permission="purchase" data-edit-total>${moneyText(row.thanh_tien || 0)}</td>
               <td><input data-edit-field="ghi_chu" value="${escapeHtml(row.ghi_chu || '')}" ${readonly ? 'disabled' : ''}></td>
             </tr>${qcHtml}`;
         }).join('');
@@ -1139,20 +1148,20 @@
             <div class="edit-field"><label>Nhà cung cấp</label><select id="editSupplier" ${readonly ? 'disabled' : ''}>${supplierOptions}</select></div>
             <div class="edit-field"><label>Kho nhập</label><select id="editWarehouse" ${readonly ? 'disabled' : ''}>${warehouseOptions}</select></div>
             <div class="edit-field"><label>Ngày nhập</label><input id="editImportDate" type="date" value="${toDateInput(ticket.ngay_nhap || ticket.created_at)}" ${readonly ? 'disabled' : ''}></div>
-            <div class="edit-field"><label>Giảm giá phiếu</label><input id="editDiscount" class="js-purchase-edit-number" inputmode="numeric" value="${money(ticket.giam_gia || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></div>
-            <div class="edit-field"><label>Kiểu giảm giá</label><select id="editDiscountType" onchange="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}><option value="vnd" ${ticket.kieu_giam_gia !== 'percent' ? 'selected' : ''}>VND</option><option value="percent" ${ticket.kieu_giam_gia === 'percent' ? 'selected' : ''}>%</option></select></div>
-            <div class="edit-field"><label>Cần trả NCC</label><input id="editPayable" class="js-purchase-edit-number" inputmode="numeric" value="${money(ticket.can_tra_ncc || ticket.tong_tien || 0)}" oninput="this.dataset.touched='1';calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></div>
-            <div class="edit-field"><label>Đã trả NCC</label><input id="editPaid" value="${purchaseEditPriceText(ticket.da_tra_ncc || 0)}" readonly><small>Ghi nhận thanh toán bằng nút Trả NCC.</small></div>
+            <div class="edit-field" data-price-permission="purchase"><label>Giảm giá phiếu</label><input id="editDiscount" class="js-purchase-edit-number" inputmode="numeric" value="${money(ticket.giam_gia || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></div>
+            <div class="edit-field" data-price-permission="purchase"><label>Kiểu giảm giá</label><select id="editDiscountType" onchange="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}><option value="vnd" ${ticket.kieu_giam_gia !== 'percent' ? 'selected' : ''}>VND</option><option value="percent" ${ticket.kieu_giam_gia === 'percent' ? 'selected' : ''}>%</option></select></div>
+            <div class="edit-field" data-price-permission="purchase"><label>Cần trả NCC</label><input id="editPayable" class="js-purchase-edit-number" inputmode="numeric" value="${money(ticket.can_tra_ncc || ticket.tong_tien || 0)}" oninput="this.dataset.touched='1';calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></div>
+            <div class="edit-field" data-price-permission="purchase"><label>Đã trả NCC</label><input id="editPaid" value="${purchaseEditPriceText(ticket.da_tra_ncc || 0)}" readonly><small>Ghi nhận thanh toán bằng nút Trả NCC.</small></div>
             <div class="edit-field full"><label>Ghi chú phiếu</label><textarea id="purchaseNote" ${readonly ? 'disabled' : ''}>${escapeHtml(ticket.ghi_chu || '')}</textarea></div>
           </div>
           ${vatChuaSection}
           <div class="edit-table-wrap">
             <table class="edit-table">
-              <thead><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><th>Đơn giá</th><th>Giảm dòng</th><th>Kiểu</th><th class="num">Thành tiền</th><th>Ghi chú</th></tr></thead>
+              <thead><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><th>Đơn giá</th><th data-price-permission="purchase">Giảm dòng</th><th data-price-permission="purchase">Kiểu</th><th class="num">Thành tiền</th><th>Ghi chú</th></tr></thead>
               <tbody>${itemRows}</tbody>
             </table>
           </div>
-          <div class="edit-total-box">
+          <div class="edit-total-box" data-price-permission="purchase">
             <span>Tổng tiền hàng</span><b id="editGoodsTotal">0 VNĐ</b>
             <span>Tổng cộng / Cần trả NCC</span><b id="editTotal">0 VNĐ</b>
             <span>Nợ NCC</span><b id="editDebt">0 VNĐ</b>
@@ -1232,6 +1241,7 @@
         const actualContainerMoney = Number(payment.tien_mat || 0) + Number(payment.chuyen_khoan || 0);
         if (actualContainerMoney > 0 && !await window.KvConfirm.ask('Hoàn thành phiếu nhập và xác nhận đã chi ' + moneyText(actualContainerMoney) + ' cho vật chứa?', { title: 'Xác nhận hoàn thành phiếu', confirmLabel: 'Hoàn thành' })) return;
       }
+      if(window.showGlobalLoading('Đang lưu phiếu nhập...')===false)return;
       purchaseEditSaving = true;
       const buttons = [document.getElementById('purchaseCompleteBtn'), document.getElementById('purchaseEditSaveBtn')];
       buttons.forEach(button => { if (button) button.disabled = true; });
@@ -1274,14 +1284,15 @@
         };
         const containerEditor = window.KVPurchaseContainers.get(document.getElementById('editPurchaseContainers'));
         if (containerEditor) Object.assign(payload, containerEditor.payload());
-        let data = await postJson('/nhap-hang/' + currentPurchaseId + '/save', payload);
-        if (complete) data = await postJson('/nhap-hang/' + currentPurchaseId + '/complete', {});
-        alert(data.message || 'Đã lưu');
+        let data = await postJson('/nhap-hang/' + currentPurchaseId + '/save', payload,true);
+        if (complete) data = await postJson('/nhap-hang/' + currentPurchaseId + '/complete', {},true);
+        window.KvToast.show({icon:'success',text:data.message || 'Đã lưu'});
         location.reload();
       } catch (error) {
-        alert(error.message || 'Không lưu được phiếu nhập');
+        window.KvToast.show({icon:'error',text:error.message || 'Không lưu được phiếu nhập'});
       } finally {
         purchaseEditSaving = false;
+        window.hideGlobalLoading();
         buttons.forEach(button => { if (button) button.disabled = false; });
       }
     }

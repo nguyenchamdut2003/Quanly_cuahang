@@ -1,3 +1,4 @@
+const permissionCore = require('../public/javascripts/permission-core');
 var bcrypt = require('bcrypt');
 var mongoose = require('mongoose');
 var passport = require('../config/passport');
@@ -33,10 +34,10 @@ function resolveReturnUrl(req) {
 }
 
 function defaultRedirectForUser(user) {
-  if (user && user.trang_thai === 'active' && !['super_admin', 'admin'].includes(user.vai_tro)) {
+  if (user && user.trang_thai === 'active' && permissionCore.permissions(user).length === 0) {
     return '/cho-phan-quyen';
   }
-  return user && user.cua_hang_id ? '/' : '/';
+  return permissionCore.landing(user);
 }
 
 function renderLogin(res, options) {
@@ -172,33 +173,17 @@ exports.postRegister = async function(req, res, next) {
     }
 
     var existed = await NguoiDung.findOne({ email: email }).select('+password_hash');
-    if (existed && existed.password_hash) {
+    if (existed) {
       return renderRegister(res, { status: 409, ho_ten: hoTen, sdt: sdt, email: email, returnUrl: returnUrl, error: 'Email này đã được sử dụng.' });
     }
 
     var passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    var user;
-    if (existed) {
-      existed.password_hash = passwordHash;
-      existed.ho_ten = hoTen || existed.ho_ten;
-      existed.sdt = sdt || existed.sdt || '';
-      existed.vai_tro = existed.vai_tro || 'user';
-      existed.trang_thai = existed.trang_thai || 'active';
-      existed.lan_dang_nhap_cuoi = new Date();
-      await existed.save();
-      user = existed;
-    } else {
-      user = await NguoiDung.create({
-        cua_hang_id: null,
-        email: email,
-        password_hash: passwordHash,
-        ho_ten: hoTen,
-        sdt: sdt,
-        vai_tro: 'user',
-        trang_thai: 'active',
-        lan_dang_nhap_cuoi: new Date()
-      });
-    }
+    // Public registration cannot attach a password to an existing Google account.
+    var user = await NguoiDung.create({
+      cua_hang_id: null, email: email, password_hash: passwordHash,
+      ho_ten: hoTen, sdt: sdt, vai_tro: 'user', trang_thai: 'active',
+      lan_dang_nhap_cuoi: new Date()
+    });
 
     await loginWithFreshSession(req, user);
     if (req.session && req.session.returnUrl) delete req.session.returnUrl;
@@ -226,11 +211,14 @@ exports.postCurrentStore = async function(req, res, next) {
     if (req.user.trang_thai !== 'active') {
       return res.status(403).send('Tài khoản đã bị khóa hoặc ngừng hoạt động.');
     }
-    if (!['super_admin', 'admin'].includes(req.user.vai_tro)) {
+    if (permissionCore.permissions(req.user).length === 0) {
       return res.redirect('/cho-phan-quyen');
     }
 
     var storeId = String(req.body && req.body.cua_hang_id || '').trim();
+    if (!permissionCore.storeAllowed(req.user, storeId)) {
+      return res.status(403).send('Bạn không được truy cập cửa hàng này.');
+    }
     if (!isObjectId(storeId)) {
       return res.status(400).redirect('/?error=invalid_store');
     }
@@ -271,6 +259,7 @@ exports.getGoogleCallback = async function(req, res, next) {
 };
 
 exports.getPendingPermission = function(req, res) {
+  if (permissionCore.permissions(req.user).length) return res.redirect(permissionCore.landing(req.user));
   res.render('auth/pending-permission', {
     user: req.user || null
   });

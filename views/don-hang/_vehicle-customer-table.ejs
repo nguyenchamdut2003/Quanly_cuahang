@@ -1,0 +1,10 @@
+<div class="vehicle-customer-table-scroll">
+  <table class="admin-table kv-table-text vehicle-customer-table">
+    <thead><tr>
+      <% if (selectable) { %><th class="check-cell"><input type="checkbox" data-customer-select-all aria-label="Chọn tất cả khách hàng đang hiển thị"></th><% } %>
+      <th>Mã khách hàng</th><th>Tên khách hàng</th><th>Số điện thoại</th>
+      <th class="num">Số đơn đang chờ vận chuyển</th><th>Ưu tiên</th>
+    </tr></thead>
+    <tbody data-vehicle-customers-body><tr><td colspan="<%= selectable ? 6 : 5 %>" class="detail-empty">Đang tải danh sách khách hàng…</td></tr></tbody>
+  </table>
+</div>

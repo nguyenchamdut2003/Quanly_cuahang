@@ -1,7 +1,8 @@
 (function(window, document) {
   'use strict';
   if (window.KVPhanLoaiHang) return;
-  var base = '/api/kho/phan-loai', active = null, overlay, focusBefore, toastTimer;
+  var base = '/api/kho/phan-loai', active = null, overlay, focusBefore;
+  var purchaseRequests = new Map(), purchaseVersions = new Map();
   function ref(value) { return String(value && value._id || value || ''); }
   function esc(value) { return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function fmt(value) { return Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 6 }); }
@@ -11,17 +12,22 @@
   function key(row) { return ref(row.gia_tri_thuoc_tinh_id) || String(row.ten_quy_cach || '').trim(); }
   function label(row) { return row.ten_quy_cach || row.ten_thuoc_tinh || 'Chưa phân loại'; }
   function option(value, text, selected) { return '<option value="' + esc(value) + '"' + (selected ? ' selected' : '') + '>' + esc(text) + '</option>'; }
+  function businessMessage(value) { return String(value || '').replace(/nguồn\s+FIFO/gi, 'nguồn hàng').replace(/\bFIFO\b/gi, 'nguồn hàng'); }
   async function request(url, options) {
-    var response = await fetch(url, Object.assign({ credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } }, options || {}));
+    var response = await fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } }, options || {}));
     var json; try { json = await response.json(); } catch (_) { throw new Error('Không đọc được phản hồi. Hãy thử lại với cùng dữ liệu.'); }
-    if (!response.ok || json.success === false) throw Object.assign(new Error(json.message || 'Không thể thực hiện phân loại.'), { statusCode: response.status });
-    return json.data !== undefined ? json.data : json;
+    if (!response.ok || json.success === false) throw Object.assign(new Error(businessMessage(json.message || 'Không thể thực hiện phân loại.')), { statusCode: response.status });
+    var data = json.data !== undefined ? json.data : json;
+    if (data && data.purchase_eligibility && data.purchase_eligibility.reason) {
+      data.purchase_eligibility.reason = businessMessage(data.purchase_eligibility.reason);
+    }
+    return data;
   }
   function ensureModal() {
     if (overlay) return;
     overlay = document.createElement('div'); overlay.className = 'classification-overlay'; overlay.hidden = true;
     overlay.innerHTML = '<section class="classification-dialog kv-body-text kv-text-primary" role="dialog" aria-modal="true" aria-labelledby="classificationTitle"><header class="classification-head"><h2 class="kv-modal-title" id="classificationTitle">Phân loại hàng hóa</h2><button type="button" class="classification-close" data-classify-close aria-label="Đóng">×</button></header><div class="classification-body" data-classify-body></div><footer class="classification-foot" data-classify-foot></footer></section>';
-    document.body.appendChild(overlay);
+    (document.getElementById('appRoot') || document.body).appendChild(overlay);
     overlay.addEventListener('click', function(event) { if (event.target === overlay || event.target.closest('[data-classify-close]')) close(); });
     overlay.addEventListener('keydown', function(event) {
       if (event.key === 'Escape') { event.preventDefault(); close(); }
@@ -34,14 +40,57 @@
   }
   function close() { if (active && active.saving) return; if (overlay) { overlay.hidden = true; overlay.querySelector('.classification-head [data-classify-close]').disabled = false; } active = null; if (focusBefore && focusBefore.isConnected) focusBefore.focus(); }
   function status(message, type) { var node = overlay.querySelector('[data-classify-status]'); if (node) { node.textContent = message || ''; node.className = 'classification-status kv-form-help' + (type ? ' is-' + type : ''); } }
-  function toast(message) { var old = document.querySelector('.classification-toast'); if (old) old.remove(); var node = document.createElement('div'); node.className = 'classification-toast kv-form-help'; node.setAttribute('role', 'status'); node.textContent = message; document.body.appendChild(node); clearTimeout(toastTimer); toastTimer = setTimeout(function() { node.remove(); }, 6000); }
+  function toast(message, icon) { if (window.KvToast) window.KvToast.show({ icon: icon || 'success', text: message }); }
+  function beginLoading(message) { return !window.showGlobalLoading || window.showGlobalLoading(message) !== false; }
+  function endLoading() { if (window.hideGlobalLoading) window.hideGlobalLoading(); }
+  function purchaseKey(input) { return [input.phieu_nhap_id, input.ct_phieu_nhap_id].map(ref).join(':'); }
+  function syncPurchaseContext(input, data) {
+    var eligibility = data.purchase_eligibility;
+    if (!eligibility) return;
+    var summary = data.source_summary;
+    var rows = summary && summary.verified !== false ? summary.quy_cach : (!summary && eligibility.allowed ? data.quy_cach : null);
+    var text = rows ? (summary ? 'Còn theo nguồn: ' : 'Tồn theo lô: ') + (rows.filter(function(row) { return Number(row.so_luong) > 0 || Number(row.so_luong_dang_dat) > 0; }).map(function(row) {
+      return label(row) + ' ' + fmt(row.so_luong) + ' (khả dụng ' + fmt(row.so_luong_kha_dung) + ')';
+    }).join('; ') || '0') : '';
+    document.querySelectorAll('[data-classify-open][data-phieu-nhap-id]').forEach(function(trigger) {
+      if (purchaseKey(inputFromTrigger(trigger)) !== purchaseKey(input)) return;
+      trigger.removeAttribute('data-classify-check');
+      trigger.disabled = eligibility.allowed === false;
+      var reason = trigger.parentElement.querySelector('[data-classify-reason]');
+      if (reason) { reason.textContent = trigger.disabled ? eligibility.reason || 'Nguồn nhập không đủ điều kiện.' : ''; reason.hidden = !trigger.disabled; }
+      var current = trigger.parentElement.querySelector('[data-classify-current]');
+      if (current) { current.textContent = text; current.hidden = !text; }
+    });
+  }
+  function readPurchaseContext(input, force) {
+    var identity = purchaseKey(input);
+    if (!force && purchaseRequests.has(identity)) return purchaseRequests.get(identity);
+    var version = (purchaseVersions.get(identity) || 0) + 1;
+    purchaseVersions.set(identity, version);
+    var params = {};
+    ['nguon_thao_tac', 'phieu_nhap_id', 'ct_phieu_nhap_id', 'hang_hoa_id', 'kho_id', 'lo_hang_id'].forEach(function(name) { params[name] = input[name]; });
+    var pending = request(base + '/context?' + contextQuery({ input: params })).then(function(data) {
+      if (purchaseVersions.get(identity) === version) syncPurchaseContext(input, data);
+      return data;
+    }).finally(function() { if (purchaseRequests.get(identity) === pending) purchaseRequests.delete(identity); });
+    purchaseRequests.set(identity, pending);
+    return pending;
+  }
   function contextQuery(state) { var params = new URLSearchParams(); Object.keys(state.input).forEach(function(name) { if (state.input[name] != null && state.input[name] !== '') params.set(name, state.input[name]); }); return params.toString(); }
   async function loadContext(state) {
+    if (!beginLoading('Đang tải điều kiện phân loại...')) return;
     var serial = ++state.serial;
     overlay.querySelector('[data-classify-body]').innerHTML = '<p class="kv-form-help kv-text-muted" role="status">Đang tải tồn và điều kiện phân loại...</p>';
     overlay.querySelector('[data-classify-foot]').innerHTML = '<button type="button" class="classification-btn kv-button-text" data-classify-close>Đóng</button>';
-    try { var data = await request(base + '/context?' + contextQuery(state)); if (active !== state || serial !== state.serial) return; state.context = data; render(state); }
-    catch (error) { if (active !== state || serial !== state.serial) return; overlay.querySelector('[data-classify-body]').innerHTML = '<p class="classification-status is-error kv-form-help" role="alert">' + esc(error.message) + '</p><button type="button" class="classification-btn kv-button-text" data-classify-reload>Thử tải lại</button>'; overlay.querySelector('[data-classify-reload]').onclick = function() { loadContext(state); }; }
+    try { var data = state.input.nguon_thao_tac === 'phieu_nhap' ? await readPurchaseContext(state.input, true) : await request(base + '/context?' + contextQuery(state)); if (active !== state || serial !== state.serial) return; state.context = data; render(state); }
+    catch (error) { if (active !== state || serial !== state.serial) return; overlay.querySelector('[data-classify-body]').innerHTML = '<p class="classification-status is-error kv-form-help" role="alert">' + esc(error.message) + '</p><button type="button" class="classification-btn kv-button-text" data-classify-reload>Thử tải lại</button>'; overlay.querySelector('[data-classify-reload]').onclick = function() { return loadContext(state); }; toast(error.message, 'error'); }
+    finally {
+      endLoading();
+      if (active === state && serial === state.serial) {
+        var focus = overlay.querySelector('[data-classify-source]') || overlay.querySelector('[data-classify-reload]') || overlay.querySelector('[data-classify-close]');
+        if (focus) focus.focus();
+      }
+    }
   }
   function sourceRow(state) { return (state.context.quy_cach || [])[Number(overlay.querySelector('[data-classify-source]').value)] || null; }
   function sourceSelectOptions(state) { return (state.context.quy_cach || []).map(function(row, index) { return option(index, label(row) + ' · khả dụng ' + fmt(row.so_luong_kha_dung), state.preferredSource && label(row) === state.preferredSource); }).join(''); }
@@ -51,7 +100,7 @@
     var rows = summary.quy_cach || [];
     var issued = summary.verified === false ? 'Chưa xác minh' : fmt(summary.so_luong_da_xuat);
     var held = summary.verified === false ? 'Chưa xác minh' : fmt(summary.so_luong_dang_giu);
-    return '<section class="classification-source-summary" aria-label="Nguồn hàng của dòng phiếu nhập"><div class="classification-stats"><span class="kv-form-label">Nhập ban đầu<strong class="kv-body-text">' + fmt(data.purchase_line ? data.purchase_line.so_luong : summary.so_luong_nhap) + '</strong></span><span class="kv-form-label">Đã xuất theo FIFO<strong class="kv-body-text">' + issued + '</strong></span><span class="kv-form-label">Đang giữ theo PN<strong class="kv-body-text">' + held + '</strong></span></div>' + (rows.length ? '<div class="classification-history-table-wrap"><table class="kv-table-text kv-table-text--standard"><caption class="kv-form-label">Số lượng còn lại theo nguồn PN và từng phân loại</caption><thead><tr><th>Phân loại</th><th class="num">Đã chuyển vào (lũy kế)</th><th class="num">Còn theo PN</th><th class="num">Đang giữ</th><th class="num">Khả dụng</th></tr></thead><tbody>' + rows.map(function(row) { return '<tr><td>' + esc(label(row)) + '</td><td class="num">' + fmt(row.classified_in) + '</td><td class="num">' + fmt(row.so_luong) + '</td><td class="num">' + fmt(row.so_luong_dang_dat) + '</td><td class="num">' + fmt(row.so_luong_kha_dung) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</section>';
+    return '<section class="classification-source-summary" aria-label="Nguồn hàng của dòng phiếu nhập"><div class="classification-stats"><span class="kv-form-label">Nhập ban đầu<strong class="kv-body-text">' + fmt(data.purchase_line ? data.purchase_line.so_luong : summary.so_luong_nhap) + '</strong></span><span class="kv-form-label">Đã xuất<strong class="kv-body-text">' + issued + '</strong></span><span class="kv-form-label">Đang giữ theo PN<strong class="kv-body-text">' + held + '</strong></span></div>' + (rows.length ? '<div class="classification-history-table-wrap"><table class="kv-table-text kv-table-text--standard"><caption class="kv-form-label">Số lượng còn lại theo nguồn PN và từng phân loại</caption><thead><tr><th>Phân loại</th><th class="num">Đã chuyển vào (lũy kế)</th><th class="num">Còn theo PN</th><th class="num">Đang giữ</th><th class="num">Khả dụng</th></tr></thead><tbody>' + rows.map(function(row) { return '<tr><td>' + esc(label(row)) + '</td><td class="num">' + fmt(row.classified_in) + '</td><td class="num">' + fmt(row.so_luong) + '</td><td class="num">' + fmt(row.so_luong_dang_dat) + '</td><td class="num">' + fmt(row.so_luong_kha_dung) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</section>';
   }
   function render(state) {
     var data = state.context, product = data.product || {}, warehouse = data.warehouse || {}, lot = data.lot || {}, purchase = data.purchase || data.phieu_nhap || {};
@@ -70,7 +119,7 @@
     body.querySelector('[data-classify-source]').onchange = function() { updateTargets(state); updateSummary(state); };
     body.querySelector('[data-classify-add]').onclick = function() { addTarget(state); };
     var warehouseButton = body.querySelector('[data-classify-at-warehouse]'); if (warehouseButton) warehouseButton.onclick = function() { state.input.nguon_thao_tac = 'ton_kho'; delete state.input.phieu_nhap_id; delete state.input.ct_phieu_nhap_id; state.requestKey = nonce(); loadContext(state); };
-    overlay.querySelector('[data-classify-submit]').onclick = function() { submit(state); };
+    overlay.querySelector('[data-classify-submit]').onclick = function() { return submit(state); };
     addTarget(state); updateSummary(state);
     var focus = body.querySelector('[data-classify-source]'); if (focus) focus.focus();
   }
@@ -110,11 +159,37 @@
     if (active !== state || state.saving) return;
     var error = validate(state); if (error) { status(error, 'error'); return; }
     var src = sourceRow(state), body = Object.assign({}, state.input, { lo_hang_id: state.input.lo_hang_id || null, nguon: { ten_quy_cach: label(src), gia_tri_thuoc_tinh_id: ref(src.gia_tri_thuoc_tinh_id) || null }, dich: readTargets(state).map(function(row) { return { ten_quy_cach: label(row), gia_tri_thuoc_tinh_id: ref(row.gia_tri_thuoc_tinh_id) || null, so_luong: row.so_luong }; }), request_key: state.requestKey, ghi_chu: overlay.querySelector('[data-classify-note]').value.trim() });
+    if (!beginLoading('Đang phân loại hàng hóa...')) return;
     state.saving = true; overlay.querySelectorAll('button,input,select,textarea').forEach(function(node) { node.disabled = true; }); status('Đang phân loại...', 'info');
-    try { var result = await request(base, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) }); state.saving = false; close(); toast('Đã phân loại hàng hóa. Tổng tồn được giữ nguyên.'); document.dispatchEvent(new CustomEvent('stock:classified', { detail: { hang_hoa_id: body.hang_hoa_id, kho_id: body.kho_id, lo_hang_id: body.lo_hang_id, history: result } })); refreshProduct(body.hang_hoa_id); }
-    catch (error) { if (active !== state) return; state.saving = false; overlay.querySelectorAll('button,input,select,textarea').forEach(function(node) { node.disabled = false; }); if (state.input.nguon_thao_tac === 'phieu_nhap') { overlay.querySelector('[data-classify-warehouse]').disabled = true; var lotSelect = overlay.querySelector('[data-classify-lot]'); if (lotSelect && state.input.lo_hang_id) lotSelect.disabled = true; } status(error.message, 'error'); overlay.querySelector('[data-classify-submit]').disabled = Boolean(validate(state)); }
+    try {
+      var result = await request(base, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) });
+      toast('Đã phân loại hàng hóa. Tổng tồn được giữ nguyên.');
+      if (body.nguon_thao_tac === 'phieu_nhap') {
+        try { await readPurchaseContext(body, true); }
+        catch (refreshError) {
+          document.querySelectorAll('[data-classify-open][data-phieu-nhap-id]').forEach(function(trigger) {
+            if (purchaseKey(inputFromTrigger(trigger)) !== purchaseKey(body)) return;
+            var current = trigger.parentElement.querySelector('[data-classify-current]');
+            if (current) { current.textContent = 'Đã lưu phân loại. Mở lại để tải số lượng mới.'; current.hidden = false; }
+          });
+          toast('Phân loại đã lưu nhưng chưa tải được số lượng mới. Mở lại Phân loại để kiểm tra.', 'warning');
+        }
+      }
+      state.saving = false; close();
+      document.dispatchEvent(new CustomEvent('stock:classified', { detail: { hang_hoa_id: body.hang_hoa_id, kho_id: body.kho_id, lo_hang_id: body.lo_hang_id, phieu_nhap_id: body.phieu_nhap_id, ct_phieu_nhap_id: body.ct_phieu_nhap_id, history: result } }));
+      refreshProduct(body.hang_hoa_id);
+    } catch (error) {
+      if (active !== state) return;
+      state.saving = false;
+      overlay.querySelectorAll('button,input,select,textarea').forEach(function(node) { node.disabled = false; });
+      if (state.input.nguon_thao_tac === 'phieu_nhap') { overlay.querySelector('[data-classify-warehouse]').disabled = true; var lotSelect = overlay.querySelector('[data-classify-lot]'); if (lotSelect && state.input.lo_hang_id) lotSelect.disabled = true; }
+      status(error.message, 'error'); toast(error.message, 'error'); overlay.querySelector('[data-classify-submit]').disabled = Boolean(validate(state));
+    } finally {
+      endLoading();
+      if (!active && focusBefore && focusBefore.isConnected) focusBefore.focus();
+    }
   }
-  async function open(input, trigger) { ensureModal(); focusBefore = trigger || document.activeElement; overlay.querySelector('.classification-head [data-classify-close]').disabled = false; active = { input: Object.assign({ nguon_thao_tac: 'ton_kho' }, input), serial: 0, requestKey: nonce(), preferredSource: input.ten_quy_cach || '', purchaseCode: input.purchase_code || '' }; delete active.input.ten_quy_cach; delete active.input.purchase_code; overlay.hidden = false; await loadContext(active); }
+  async function open(input, trigger) { if (active && active.saving || window.isGlobalLoading && window.isGlobalLoading()) return; ensureModal(); focusBefore = trigger || document.activeElement; overlay.querySelector('.classification-head [data-classify-close]').disabled = false; active = { input: Object.assign({ nguon_thao_tac: 'ton_kho' }, input), serial: 0, requestKey: nonce(), preferredSource: input.ten_quy_cach || '', purchaseCode: input.purchase_code || '' }; delete active.input.ten_quy_cach; delete active.input.purchase_code; overlay.hidden = false; await loadContext(active); }
   function inputFromTrigger(trigger) { var panel = trigger.closest('[data-product-id]'); return { hang_hoa_id: trigger.getAttribute('data-hang-hoa-id') || panel && panel.getAttribute('data-product-id') || '', kho_id: trigger.getAttribute('data-kho-id') || '', lo_hang_id: trigger.getAttribute('data-lo-hang-id') || null, nguon_thao_tac: trigger.getAttribute('data-nguon-thao-tac') || 'ton_kho', phieu_nhap_id: trigger.getAttribute('data-phieu-nhap-id') || undefined, ct_phieu_nhap_id: trigger.getAttribute('data-ct-phieu-nhap-id') || undefined, ten_quy_cach: trigger.getAttribute('data-ten-quy-cach') || '', purchase_code: trigger.getAttribute('data-purchase-code') || '' }; }
   function classificationCode(row) { return row.ma_phan_loai || 'PL-' + ref(row); }
   function sourceLink(row) { var purchase = row.phieu_nhap_id; return purchase ? '<a class="kv-table-code" href="/nhap-hang?purchase=' + encodeURIComponent(ref(purchase)) + '">' + esc(purchase.ma_phieu_nhap || row.ma_phieu_nhap || 'Phiếu nhập') + '</a>' : '---'; }
@@ -142,9 +217,15 @@
       if (!trigger.isConnected || trigger.disabled || !trigger.hasAttribute('data-classify-check')) return;
       trigger.removeAttribute('data-classify-check');
       var input = inputFromTrigger(trigger); delete input.ten_quy_cach; delete input.purchase_code;
-      var params = new URLSearchParams(); Object.keys(input).forEach(function(name) { if (input[name]) params.set(name, input[name]); });
-      try { var data = await request(base + '/context?' + params.toString()), eligibility = data.purchase_eligibility; if (!trigger.isConnected || !eligibility) return; var reason = trigger.parentElement.querySelector('[data-classify-reason]'); trigger.disabled = eligibility.allowed === false; if (reason) { reason.textContent = eligibility.allowed === false ? (eligibility.reason || 'Nguồn nhập không đủ điều kiện. Hãy sử dụng Phân loại tại kho.') : ''; reason.hidden = eligibility.allowed !== false; } }
-      catch (error) { if ([400, 403, 404, 409].indexOf(error.statusCode) !== -1 && trigger.isConnected) { trigger.disabled = true; var reason = trigger.parentElement.querySelector('[data-classify-reason]'); if (reason) { reason.textContent = error.message; reason.hidden = false; } } /* Network failures remain retryable by opening the modal. */ }
+      var pending = readPurchaseContext(input), version = purchaseVersions.get(purchaseKey(input));
+      try { await pending; }
+      catch (error) {
+        if (purchaseVersions.get(purchaseKey(input)) !== version) return;
+        if ([400, 403, 404, 409].indexOf(error.statusCode) !== -1 && trigger.isConnected) {
+          syncPurchaseContext(input, { purchase_eligibility: { allowed: false, reason: error.message } });
+        }
+        // Network failures remain retryable by opening the modal.
+      }
     }
     var intersection = window.IntersectionObserver ? new IntersectionObserver(function(entries) { entries.forEach(function(entry) { if (entry.isIntersecting) { intersection.unobserve(entry.target); check(entry.target); } }); }) : null;
     function scan() { document.querySelectorAll('[data-classify-check]').forEach(function(trigger) { if (watched.has(trigger)) return; watched.add(trigger); if (intersection) intersection.observe(trigger); else check(trigger); }); }

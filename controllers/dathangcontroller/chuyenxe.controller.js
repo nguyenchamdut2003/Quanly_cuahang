@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { ChuyenXe } = require('../../models/kiot.model');
+const { ChuyenXe, XeVanChuyen } = require('../../models/kiot.model');
 const {
     HoaDonBanHang,
     DoiTacGiaoHang,
@@ -32,6 +32,8 @@ function formatTripRow(trip) {
     return {
         id: String(trip._id),
         ma_chuyen: trip.ma_chuyen || '',
+        xe_id: trip.xe_id ? String(trip.xe_id) : null,
+        hoa_don_ids: (trip.hoa_don_ids || []).map(String),
         doi_tac_giao_hang_id: partner._id ? String(partner._id) : String(trip.doi_tac_giao_hang_id || ''),
         ten_doi_tac: partner.ten_doi_tac || '',
         ngay_gio_xuat_phat: trip.ngay_gio_xuat_phat || null,
@@ -136,6 +138,13 @@ async function ensureShipmentForInvoice(invoice, trip, options = {}) {
         throw err;
     }
 
+    if (shipment.chuyen_xe_id && String(shipment.chuyen_xe_id) !== String(trip._id)) {
+        const previous = await ChuyenXe.findOne({ _id: shipment.chuyen_xe_id, cua_hang_id: trip.cua_hang_id });
+        if (!previous || previous.trang_thai === 'dang_giao' || shipment.trang_thai === 'completed' || shipment.trang_thai_cod === 'da_doi_soat') {
+            throw Object.assign(new Error('Không thể chuyển hóa đơn đang giao hoặc đã hoàn tất/đối soát.'), { status: 400 });
+        }
+        if (previous.trang_thai === 'draft') await ChuyenXe.updateOne({ _id: previous._id }, { $pull: { hoa_don_ids: invoice._id } });
+    }
     shipment.chuyen_xe_id = trip._id;
     if (trip.doi_tac_giao_hang_id) {
         shipment.doi_tac_giao_hang_id = trip.doi_tac_giao_hang_id;
@@ -149,7 +158,8 @@ async function ensureShipmentForInvoice(invoice, trip, options = {}) {
 }
 
 async function assignInvoicesToTrip(trip, hoaDonIds, options = {}) {
-    const ids = (hoaDonIds || []).map(String).filter(isValidObjectId);
+    const ids = Array.isArray(hoaDonIds) ? [...new Set(hoaDonIds.map(String))] : [];
+    if (ids.some(id => !isValidObjectId(id))) throw Object.assign(new Error('ID hóa đơn không hợp lệ.'), { status: 400 });
     if (!ids.length) {
         const err = new Error('Vui lòng chọn ít nhất 1 hóa đơn.');
         err.status = 400;
@@ -158,6 +168,8 @@ async function assignInvoicesToTrip(trip, hoaDonIds, options = {}) {
 
     const invoices = await HoaDonBanHang.find({
         _id: { $in: ids },
+        cua_hang_id: trip.cua_hang_id,
+        trang_thai: { $nin: ['cancelled', 'merged', 'huy'] },
         trang_thai_du_lieu: 'active'
     }).lean();
 
@@ -170,6 +182,7 @@ async function assignInvoicesToTrip(trip, hoaDonIds, options = {}) {
     const results = [];
     for (const invoice of invoices) {
         const shipment = await ensureShipmentForInvoice(invoice, trip, options);
+        await ChuyenXe.updateOne({ _id: trip._id }, { $addToSet: { hoa_don_ids: invoice._id } });
         results.push({
             hoa_don_id: String(invoice._id),
             ma_hoa_don: invoice.ma_hoa_don || '',
@@ -284,7 +297,11 @@ exports.createChuyenXe = async function(req, res, next) {
             ? body.trang_thai
             : 'draft';
 
+        const vehicleId = body.xe_id;
+        const vehicle = await XeVanChuyen.findOne({ doi_tac_giao_hang_id: partnerId, trang_thai: 'active', ...(vehicleId ? { _id: vehicleId } : { mac_dinh: true }) }).lean();
+        if (vehicleId && !vehicle) return res.status(400).json({ success: false, message: 'Xe không thuộc nhà xe hoặc đã ngừng hoạt động.' });
         const trip = await ChuyenXe.create({
+            xe_id: vehicle?._id || null,
             ma_chuyen: await generateChuyenXeCode(),
             cua_hang_id: storeId,
             doi_tac_giao_hang_id: partnerId,
@@ -292,10 +309,10 @@ exports.createChuyenXe = async function(req, res, next) {
                 || (trangThai === 'dang_giao' ? new Date() : null),
             ngay_gio_du_kien_ve: parseDateInput(body.ngay_gio_du_kien_ve),
             ngay_gio_ket_thuc: parseDateInput(body.ngay_gio_ket_thuc),
-            tai_xe_ten: String(body.tai_xe_ten || '').trim(),
-            tai_xe_sdt: String(body.tai_xe_sdt || '').trim(),
-            bien_so_xe: String(body.bien_so_xe || '').trim(),
-            tuyen: String(body.tuyen || '').trim(),
+            tai_xe_ten: String(body.tai_xe_ten ?? vehicle?.tai_xe_ten ?? '').trim(),
+            tai_xe_sdt: String(body.tai_xe_sdt ?? vehicle?.tai_xe_sdt ?? '').trim(),
+            bien_so_xe: String(body.bien_so_xe ?? vehicle?.bien_so_xe ?? '').trim(),
+            tuyen: String(body.tuyen ?? vehicle?.tuyen ?? '').trim(),
             trang_thai: trangThai,
             trang_thai_du_lieu: 'active',
             ghi_chu: String(body.ghi_chu || '').trim()
@@ -345,8 +362,8 @@ exports.assignHoaDonToChuyenXe = async function(req, res, next) {
         if (!trip) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy chuyến xe.' });
         }
-        if (trip.trang_thai === 'huy' || trip.trang_thai === 'hoan_thanh') {
-            return res.status(400).json({ success: false, message: 'Không thể thêm hóa đơn vào chuyến đã hoàn thành hoặc đã hủy.' });
+        if (trip.trang_thai !== 'draft') {
+            return res.status(400).json({ success: false, message: 'Chỉ được thêm hóa đơn vào chuyến nháp.' });
         }
 
         const assigned = await assignInvoicesToTrip(trip, (req.body || {}).hoa_don_ids, {
@@ -383,7 +400,7 @@ exports.unassignHoaDonFromChuyenXe = async function(req, res, next) {
         };
         if (storeId) invoiceFilter.cua_hang_id = storeId;
 
-        const invoices = await HoaDonBanHang.find(invoiceFilter).select('_id don_hang_id ma_hoa_don').lean();
+        const invoices = await HoaDonBanHang.find(invoiceFilter).select('_id don_hang_id ma_hoa_don cua_hang_id').lean();
         if (!invoices.length) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy hóa đơn.' });
         }
@@ -399,6 +416,9 @@ exports.unassignHoaDonFromChuyenXe = async function(req, res, next) {
             });
             if (!shipment) continue;
 
+            const previous = await ChuyenXe.findOne({ _id: shipment.chuyen_xe_id, cua_hang_id: invoice.cua_hang_id || storeId, trang_thai: 'draft' });
+            if (!previous) continue;
+            await ChuyenXe.updateOne({ _id: previous._id }, { $pull: { hoa_don_ids: invoice._id } });
             shipment.chuyen_xe_id = null;
             shipment.thu_tu_giao = null;
             await shipment.save();

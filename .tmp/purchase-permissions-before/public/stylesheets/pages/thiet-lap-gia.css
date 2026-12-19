@@ -1,0 +1,142 @@
+/* Price setup screen layout and existing states. Shared foundation owns text and control primitives. */
+.kv-price-setup-page.price-setup-body { padding-bottom: 48px; }
+.kv-price-setup-page .price-setup-main { padding-bottom: 8px; }
+.kv-price-setup-page .price-setup-shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 0; min-height: calc(100vh - 120px); align-items: stretch; background: #f0f2f5; }
+.kv-price-setup-page .price-setup-filter { background: #f8fafc; }
+.kv-price-setup-page .price-setup-tag-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.kv-price-setup-page .price-setup-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 12px; border-radius: 4px; background: #e6f4ff; color: #0070f4; border: 1px solid #91caff; }
+.kv-price-setup-page .price-setup-tag-remove { border: 0; background: transparent; color: #0070f4; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; opacity: 0.75; }
+.kv-price-setup-page .price-setup-tag-remove:hover { opacity: 1; }
+.kv-price-setup-page .price-setup-workspace { padding: 12px 16px 20px; background: #f0f2f5; min-width: 0; }
+.kv-price-setup-page .price-setup-page-head { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-bottom: 12px; }
+.kv-price-setup-page .price-setup-title { margin: 0; }
+.kv-price-setup-page .price-setup-head-search { display: flex; justify-content: center; }
+.kv-price-setup-page .price-setup-search-wide { width: 100%; max-width: 520px; }
+.kv-price-setup-page .price-setup-barcode { color: #64748b; font-size: 14px; cursor: default; user-select: none; }
+.kv-price-setup-page .price-setup-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.kv-price-setup-page .btn-outline-kv { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #0070f4; background: #fff; color: #0070f4; cursor: pointer; white-space: nowrap; }
+.kv-price-setup-page .btn-outline-kv:hover { background: #e6f4ff; }
+.kv-price-setup-page .price-setup-btn-icon { display: inline-flex; align-items: center; gap: 6px; }
+.kv-price-setup-page .price-setup-icon-group { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; }
+.kv-price-setup-page .price-setup-icon-btn { width: 34px; height: 34px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; color: #475569; cursor: pointer; font-size: 14px; line-height: 1; }
+.kv-price-setup-page .price-setup-icon-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+.kv-price-setup-page .price-setup-table-card { border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); }
+.kv-price-setup-page .price-setup-table-card--wide { overflow-x: auto; }
+.kv-price-setup-page .price-setup-hint { margin: 8px 0 0; }
+.kv-price-setup-page .price-setup-select { min-width: 110px; --kv-control-padding-inline: 6px; }
+.kv-price-setup-page .price-setup-table .price-setup-col-icon { width: 44px; text-align: center; padding-left: 8px; padding-right: 8px; }
+.kv-price-setup-page .price-setup-col-retail { min-width: 140px; }
+.kv-price-setup-page .price-setup-row-icon { border: 0; background: transparent; cursor: default; opacity: 0.35; font-size: 14px; padding: 4px; }
+.kv-price-setup-page .price-setup-filter-row th { background: #f8fafc; padding: 6px 10px; vertical-align: middle; }
+.kv-price-setup-page .price-setup-filter-row-spacer { border-bottom: 1px solid var(--admin-border, #e5e7eb); }
+.kv-price-setup-page .price-setup-price-input { min-width: 120px; text-align: right; }
+.kv-price-setup-page .price-setup-price-input.is-saved { --kv-control-border-color:#10b981; --kv-control-background:#f0fdf4; }
+.kv-price-setup-page .price-setup-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 12px; padding: 10px 4px 0; }
+.kv-price-setup-page .price-setup-page-size { display: flex; align-items: center; gap: 8px; }
+.kv-price-setup-page .price-setup-pagination { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kv-price-setup-page .price-setup-page-link { color: #0070f4; text-decoration: none; padding: 4px 8px; border-radius: 4px; }
+.kv-price-setup-page .price-setup-page-link:hover { background: #e6f4ff; }
+.kv-price-setup-page .price-setup-page-link.is-disabled { color: #94a3b8; pointer-events: none; }
+.kv-price-setup-page .price-setup-page-current { display: inline-flex; align-items: center; gap: 6px; }
+.kv-price-setup-page .price-setup-page-input { width: 48px; text-align: center; --kv-control-readonly-background:#f1f5f9; }
+.kv-price-setup-page .price-setup-trial-banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 200; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; background: #fffbe6; border-top: 1px solid #ffe58f; color: #614700; text-align: center; }
+.kv-price-setup-page .price-setup-trial-icon { flex: 0 0 auto; font-size: 16px; }
+@media (max-width: 1100px) {
+.kv-price-setup-page .price-setup-page-head { grid-template-columns: 1fr; justify-items: stretch; }
+.kv-price-setup-page .price-setup-head-search { justify-content: stretch; }
+.kv-price-setup-page .price-setup-search-wide { max-width: none; }
+.kv-price-setup-page .price-setup-head-actions { justify-content: flex-start; }
+}
+@media (max-width: 900px) {
+.kv-price-setup-page .price-setup-shell { grid-template-columns: 1fr; }
+.kv-price-setup-page .price-setup-filter { border-right: 0; border-bottom: 1px solid #e2e8f0; }
+}
+.kv-price-setup-page .bang-gia-modal-overlay { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: rgba(15, 23, 42, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.kv-price-setup-page .bang-gia-modal-overlay.is-open { opacity: 1; pointer-events: auto; }
+.kv-price-setup-page .bang-gia-modal { width: 100%; max-width: 640px; max-height: calc(100vh - 80px); overflow: hidden; display: flex; flex-direction: column; background: #fff; border-radius: 10px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22); }
+.kv-price-setup-page .bang-gia-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 12px; border-bottom: 1px solid #f1f5f9; }
+.kv-price-setup-page .bang-gia-modal-title { margin: 0; }
+.kv-price-setup-page .bang-gia-modal-close { width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: #64748b; font-size: 22px; line-height: 1; cursor: pointer; }
+.kv-price-setup-page .bang-gia-modal-close:hover { background: #f1f5f9; color: #334155; }
+.kv-price-setup-page .bang-gia-modal-tabs { display: flex; gap: 0; padding: 0 20px; border-bottom: 1px solid #e2e8f0; }
+.kv-price-setup-page .bang-gia-tab { border: 0; background: transparent; padding: 12px 16px 10px; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.kv-price-setup-page .bang-gia-tab:hover { color: #334155; }
+.kv-price-setup-page .bang-gia-tab.is-active { color: #0070f4; border-bottom-color: #0070f4; }
+.kv-price-setup-page .bang-gia-modal-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.kv-price-setup-page .bang-gia-tab-panel { padding: 16px 20px; overflow-y: auto; flex: 1; }
+.kv-price-setup-page .bang-gia-tab-panel.is-active { display: block; }
+.kv-price-setup-page .bang-gia-field { margin-bottom: 14px; }
+.kv-price-setup-page .bang-gia-label { display: block; margin-bottom: 6px; }
+.kv-price-setup-page .bang-gia-label-sub { display: block; margin-bottom: 6px; }
+.kv-price-setup-page .bang-gia-required { color: #f5222d; }
+.kv-price-setup-page .bang-gia-details { border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 12px; background: #fafbfc; overflow: hidden; }
+.kv-price-setup-page .bang-gia-details-summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; user-select: none; }
+.kv-price-setup-page .bang-gia-details-summary::-webkit-details-marker { display: none; }
+.kv-price-setup-page .bang-gia-details-chevron { font-size: 10px; color: #64748b; transition: transform 0.2s; }
+.kv-price-setup-page .bang-gia-details:not([open]) .bang-gia-details-chevron { transform: rotate(-180deg); }
+.kv-price-setup-page .bang-gia-details-body { padding: 0 14px 14px; background: #fff; border-top: 1px solid #f1f5f9; }
+.kv-price-setup-page .bang-gia-datetime-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.kv-price-setup-page .bang-gia-datetime { flex:1 1 210px; min-width:210px; }
+.kv-price-setup-page .bang-gia-radio-row { display: flex; flex-wrap: wrap; gap: 20px; }
+.kv-price-setup-page .bang-gia-radio { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.kv-price-setup-page .bang-gia-radio-block { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.kv-price-setup-page .bang-gia-radio input { margin-top: 3px; }
+.kv-price-setup-page .bang-gia-hint { margin: 0 0 12px; }
+.kv-price-setup-page .bang-gia-formula-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.kv-price-setup-page .bang-gia-formula-label { white-space: nowrap; }
+.kv-price-setup-page .bang-gia-select { min-width: 160px; flex: 1; }
+.kv-price-setup-page .bang-gia-formula-select { max-width: 220px; }
+.kv-price-setup-page .bang-gia-step-btns { display: flex; gap: 6px; }
+.kv-price-setup-page .bang-gia-step-btn { width: 36px; height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; color: #475569; }
+.kv-price-setup-page .bang-gia-step-btn.is-active { border-color: #0070f4; background: #e6f4ff; color: #0070f4; }
+.kv-price-setup-page .bang-gia-formula-num { width: 88px; flex: 0 0 auto; text-align: right; }
+.kv-price-setup-page .bang-gia-unit-toggle { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; }
+.kv-price-setup-page .bang-gia-unit-btn { height: 36px; padding: 0 14px; border: 0; background: #fff; color: #64748b; cursor: pointer; }
+.kv-price-setup-page .bang-gia-unit-btn + .bang-gia-unit-btn { border-left: 1px solid #cbd5e1; }
+.kv-price-setup-page .bang-gia-unit-btn.is-active { background: #0070f4; color: #fff; }
+.kv-price-setup-page .bang-gia-indent { margin: 6px 0 14px 28px; }
+.kv-price-setup-page .bang-gia-check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.kv-price-setup-page .bang-gia-check input { margin-top: 2px; }
+.kv-price-setup-page .bang-gia-info-icon { display: inline-flex; margin-left: 6px; color: #94a3b8; font-size: 13px; cursor: help; }
+.kv-price-setup-page .bang-gia-cashier-options { padding-top: 4px; }
+.kv-price-setup-page .bang-gia-scope-placeholder { margin: 0; }
+.kv-price-setup-page .bang-gia-modal-footer { gap: 10px; padding: 14px 20px 18px; border-top: 1px solid #e2e8f0; background: #fff; }
+.kv-price-setup-page .bang-gia-btn-skip { min-width: 96px; }
+.kv-price-setup-page .bang-gia-btn-save { min-width: 96px; background: #0070f4 !important; border-color: #0070f4 !important; color: #fff !important; }
+.kv-price-setup-page .bang-gia-btn-save:hover { background: #0062d6 !important; border-color: #0062d6 !important; transform: none; box-shadow: none; }
+.kv-price-setup-page .price-setup-bg-filter .price-setup-bg-picker-wrap { position: relative; }
+.kv-price-setup-page .price-setup-bg-trigger { width: 100%; justify-content: space-between; text-align: left; }
+.kv-price-setup-page .price-setup-bg-popover { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 360; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14); overflow: hidden; }
+.kv-price-setup-page .price-setup-bg-popover.is-open { display: block; }
+.kv-price-setup-page .price-setup-bg-popover-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+.kv-price-setup-page .price-setup-bg-popover-search { display: flex; align-items: center; gap: 8px; margin: 12px; transition: all 0.2s ease; cursor: text; }
+.kv-price-setup-page .price-setup-bg-popover-search:focus-within { --kv-control-background:#fff; }
+.kv-price-setup-page .price-setup-bg-popover-search span { color: #94a3b8; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+.kv-price-setup-page .price-setup-bg-popover-search input { flex: 1; }
+.kv-price-setup-page .price-setup-bg-popover-list { max-height: 220px; overflow-y: auto; padding: 4px 0; }
+.kv-price-setup-page .price-setup-bg-item { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: pointer; }
+.kv-price-setup-page .price-setup-bg-item:hover { background: #f0f7ff; }
+.kv-price-setup-page .price-setup-bg-item input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+.kv-price-setup-page .price-setup-bg-popover-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-top: 1px solid #f1f5f9; background: #fafbfc; }
+.kv-price-setup-page .admin-table.customer-table.price-setup-table { min-width: 1080px; }
+
+/* Keep names and lot captions readable while the existing price columns scroll. */
+.kv-price-setup-page .price-setup-table :is(th, td):nth-child(2) { min-width: 180px; }
+.kv-price-setup-page .price-setup-table :is(th, td):is(:nth-child(3), :nth-child(4)) { min-width: 90px; }
+
+/* Existing search glyphs sit around a single shared normal input. */
+.kv-price-setup-page .price-setup-search-wide { position:relative; height:auto; padding:0; border:0; background:transparent; }
+.kv-price-setup-page .price-setup-search-wide:focus-within { box-shadow:none; }
+.kv-price-setup-page .price-setup-search-wide > span { position:absolute; pointer-events:none; }
+.kv-price-setup-page .price-setup-search-wide > span:first-child { left:14px; }
+.kv-price-setup-page .price-setup-search-wide > .price-setup-barcode { right:14px; }
+.kv-price-setup-page .price-setup-search-wide .kv-form-control { padding-inline:36px 40px; }
+.kv-price-setup-page .price-setup-bg-popover-search { position:relative; --kv-control-background:#f8fafc; }
+.kv-price-setup-page .price-setup-bg-popover-search > span { position:absolute; left:12px; pointer-events:none; }
+.kv-price-setup-page .price-setup-bg-popover-search .kv-form-control { padding-inline-start:36px; }
+
+/* This element is the full-screen backdrop, outside the dialog's width cap. */
+.kv-price-setup-page .bang-gia-modal-overlay,
+.kv-price-setup-page .group-modal-overlay { max-width:none !important; }
+.kv-price-setup-page .bang-gia-modal { width:min(640px, calc(100vw - 32px)) !important; }
+.kv-price-setup-page .group-modal { width:min(520px, calc(100vw - 24px)) !important; }

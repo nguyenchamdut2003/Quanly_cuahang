@@ -1,0 +1,233 @@
+/* Store layout and states. Customer typography comes from typography.css. */
+
+.kv-store-page :is(.kv-page-title, .kv-section-title, .kv-modal-title, .kv-form-label),
+.kv-store-page .kv-table-text :where(th, td),
+.kv-store-page .kv-form-control {
+  color: var(--kv-text-primary);
+}
+
+.kv-store-page .kv-text-muted,
+.kv-store-page .kv-form-control:disabled {
+  color: var(--kv-text-muted);
+}
+
+.kv-store-page .kv-form-control[readonly] {
+  color: var(--kv-text-secondary);
+}
+
+.kv-store-page .kv-form-control::placeholder {
+  color: var(--kv-text-muted);
+  opacity: 1;
+}
+
+/* These buttons represent select values/options, including generated addresses. */
+.kv-store-page :is(.group-manage-trigger, .group-manage-option, .address-combobox-option).kv-button-text {
+  color: var(--kv-text-primary);
+  line-height: var(--kv-line-height);
+}
+
+.kv-store-page .group-manage-trigger {
+  height: var(--kv-control-height-normal);
+}
+
+/* Addresses are secondary table content, rather than low-priority hints. */
+.kv-store-page .store-list-row .muted-line {
+  color: var(--kv-text-secondary);
+}
+
+/* The fetched detail panel must not inherit its enclosing table cell's font. */
+.kv-store-page .store-detail {
+  color: var(--kv-text-primary);
+}
+
+/* Preserve the original modal's measured width as the control font changes.
+   The existing viewport cap, breakpoints and open/close animation still apply. */
+.kv-store-page .store-create-modal {
+  --kv-modal-width: 948px;
+}
+
+@media (max-width: 1100px) {
+  .kv-store-page .store-create-modal {
+    --kv-modal-width: 492px;
+  }
+}
+
+@media (max-width: 760px) {
+  .kv-store-page .store-create-modal {
+    --kv-modal-width: 269px;
+  }
+}
+
+.kv-store-page .store-info-block .kv-text-muted {
+  color: var(--kv-text-secondary);
+}
+
+.kv-store-page .store-import-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.kv-store-page .store-import-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 180px;
+  display: none;
+  z-index: 20;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 14px 30px rgba(16, 24, 40, .15);
+  overflow: hidden;
+}
+
+.kv-store-page .store-import-menu.is-open {
+  display: block;
+}
+
+.kv-store-page .store-import-menu button,
+.kv-store-page .store-import-menu a {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #fff;
+  text-align: left;
+  padding: 10px 14px;
+  color: var(--kv-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.kv-store-page .store-import-menu button:hover,
+.kv-store-page .store-import-menu a:hover {
+  background: #f8fafc;
+}
+
+.kv-store-page .store-import-menu button + button,
+.kv-store-page .store-import-menu a + button {
+  border-top: 1px solid #f2f4f7;
+}
+
+.kv-store-page .store-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid #e5e7eb;
+  background: #fff;
+  color: var(--kv-text-secondary);
+}
+
+.kv-store-page .store-pagination__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kv-store-page .store-page-link {
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--kv-text-secondary);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+}
+
+.kv-store-page .store-page-link.is-active {
+  background: #0070f4;
+  border-color: #0070f4;
+  color: #fff;
+}
+
+.kv-store-page .store-page-link.is-disabled {
+  pointer-events: none;
+  opacity: .45;
+}
+
+/* Keep the search icon inside the shared control without a second border. */
+.kv-store-page .store-search {
+  position: relative;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.kv-store-page .store-search > span {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+
+.kv-store-page .store-search .kv-form-control {
+  padding-inline-start: 34px;
+}
+
+/* The searchable GHN inputs retain the native select's compact/normal size. */
+.kv-store-page .kv-form-control.address-native-select {
+  display: none;
+}
+
+.kv-store-page .address-combobox .kv-form-control {
+  padding-inline-end: 34px;
+}
+
+.kv-store-page .warehouse-table td > .address-combobox .address-combobox-toggle {
+  top: 1px;
+  right: 1px;
+  height: calc(100% - 2px);
+}
+
+/* Keep the existing warehouse select arrow and reserve space for it. */
+.kv-store-page .warehouse-table select.kv-form-control {
+  padding-inline-end: 28px;
+}
+
+/* Keep the full status visible at 15px beside the existing select arrow. */
+.kv-store-page .warehouse-table select.kv-form-control[name="trang_thai"] {
+  min-width: 160px;
+}
+
+.kv-store-page .store-notes-form {
+  --kv-control-textarea-min-height: 130px;
+}
+
+.kv-store-page .store-note-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.kv-store-page .store-note-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--kv-text-secondary);
+}
+
+.kv-store-page .store-note-status {
+  margin: 12px 0 0;
+  color: #027a48;
+}
+
+.kv-store-page .store-note-status.is-error {
+  color: #b42318;
+}
+
+.kv-store-page .store-note-confirm[hidden],
+.kv-store-page .store-note-status[hidden],
+.kv-store-page [data-store-note-empty][hidden],
+.kv-store-page [data-store-save-action][hidden] {
+  display: none;
+}

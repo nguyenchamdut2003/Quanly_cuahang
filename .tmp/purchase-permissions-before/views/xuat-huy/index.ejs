@@ -1,0 +1,456 @@
+<%
+  const safeTickets = Array.isArray(locals.tickets) ? locals.tickets : [];
+  const safeWarehouses = Array.isArray(locals.warehouses) ? locals.warehouses : [];
+  const safeUsers = Array.isArray(locals.users) ? locals.users : [];
+  const safeFilters = locals.filters || {};
+  const safePagination = locals.pagination || { page: 1, totalPages: 1, total: 0, from: 0, to: 0, limit: 10 };
+  const pageHref = page => {
+    const query = typeof qs === 'function' ? qs({ page }) : '';
+    return '/xuat-huy' + (query ? '?' + query : '');
+  };
+  const selectedStatuses = Array.isArray(safeFilters.trang_thai) ? safeFilters.trang_thai : (safeFilters.trang_thai ? [safeFilters.trang_thai] : []);
+  const fmt = value => Number(value || 0).toLocaleString('vi-VN');
+  const fmtMoney = value => fmt(value) + ' VNĐ';
+  const badgeClass = status => status === 'draft' ? 'draft' : (status === 'cancelled' ? 'cancelled' : '');
+  const exportParams = new URLSearchParams();
+  Object.keys(safeFilters).forEach(function(key) {
+    if (key === 'page' || key === 'page_size') return;
+    const value = safeFilters[key];
+    if (Array.isArray(value)) {
+      value.forEach(function(item) { exportParams.append(key, item); });
+    } else if (value !== undefined && value !== null && value !== '') {
+      exportParams.append(key, value);
+    }
+  });
+  const exportQuery = exportParams.toString();
+  function branchLabel(t) {
+    if (t.cua_hang_id && (t.cua_hang_id.ten_cua_hang || t.cua_hang_id.ma_cua_hang)) {
+      return t.cua_hang_id.ten_cua_hang || t.cua_hang_id.ma_cua_hang;
+    }
+    if (t.kho_id && (t.kho_id.ten_kho || t.kho_id.ma_kho)) return t.kho_id.ten_kho || t.kho_id.ma_kho;
+    return 'Cửa hàng trung tâm';
+  }
+  function detailNote(t) {
+    const parts = [];
+    if (t.ly_do_huy) parts.push(String(t.ly_do_huy));
+    if (t.ghi_chu) parts.push(String(t.ghi_chu));
+    return parts.length ? parts.join('\n') : 'Chưa có';
+  }
+%>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xuất hủy</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/buttons.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/xuat-huy.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+</head>
+<body class="kv-store-list-ui kv-app-typography admin-body kv-ui-standard kv-ui-standard--responsive kv-destroy-page kv-destroy-list">
+  <%- include('../partials/header', { activeMenu: activeMenu, user: user, skipResponsiveStylesheet: true }) %>
+  <form method="GET" action="/xuat-huy" class="admin-shell customer-page xh-page" id="xhFilterForm">
+    <input type="hidden" name="page" id="xhPageInput" value="<%= safePagination.page %>">
+    <div class="customer-toolbar toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Xuất hủy</h1>
+          <div class="customer-search search kv-list-search"><span>⌕</span><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã xuất hủy" class="kv-form-control kv-form-control--normal"></div>
+          <div class="customer-toolbar-actions actions kv-list-actions">
+            <a class="btn btn-primary xh-create-btn kv-button-text" href="/xuat-huy/create">+ Xuất hủy</a>
+            <a class="btn btn-light kv-button-text" href="/xuat-huy/export.xlsx<%= exportQuery ? '?' + exportQuery : '' %>">Xuất file ▾</a>
+            <button type="button" class="btn btn-danger order-delete-btn kv-button-text" id="xhDeleteSelectedBtn"><i class="fa-regular fa-trash-can"></i> Xóa</button>
+          </div>
+        </div>
+
+    <div class="customer-shell xh-shell kv-list-layout">
+      <aside class="customer-filter sidebar kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/xuat-huy">Xóa lọc</a>
+          </div>
+        </div>
+        <section class="customer-filter-section filter-block">
+          <div class="filter-title kv-form-label">Trạng thái</div>
+          <label class="check-line kv-form-choice"><input type="checkbox" name="trang_thai" value="draft" <%= !selectedStatuses.length || selectedStatuses.includes('draft') ? 'checked' : '' %> onchange="submitXhFilters()"> Phiếu tạm</label>
+          <label class="check-line kv-form-choice"><input type="checkbox" name="trang_thai" value="completed" <%= !selectedStatuses.length || selectedStatuses.includes('completed') ? 'checked' : '' %> onchange="submitXhFilters()"> Đã hủy hàng</label>
+          <label class="check-line kv-form-choice"><input type="checkbox" name="trang_thai" value="cancelled" <%= selectedStatuses.includes('cancelled') ? 'checked' : '' %> onchange="submitXhFilters()"> Đã hủy phiếu</label>
+        </section>
+        <section class="customer-filter-section filter-block">
+          <div class="filter-title kv-form-label">Thời gian</div>
+          <label class="radio-line kv-form-choice"><input type="radio" name="time_type" value="this_month" <%= safeFilters.time_type === 'this_month' ? 'checked' : '' %> onchange="submitXhFilters()"><span class="radio-pill">Tháng này <span>›</span></span></label>
+          <label class="radio-line kv-form-choice"><input type="radio" name="time_type" value="custom" <%= safeFilters.time_type === 'custom' ? 'checked' : '' %> onchange="submitXhFilters()"><span class="radio-pill">Tùy chỉnh <span>›</span></span></label>
+          <input class="filter-control kv-form-control kv-form-control--normal" type="date" name="date_from" value="<%= safeFilters.date_from || '' %>" onchange="submitXhFilters()">
+          <input class="filter-control kv-form-control kv-form-control--normal" type="date" name="date_to" value="<%= safeFilters.date_to || '' %>" onchange="submitXhFilters()">
+        </section>
+        <section class="customer-filter-section filter-block">
+          <div class="filter-title kv-form-label">Kho</div>
+          <select class="filter-control kv-form-control kv-form-control--normal" name="kho_id" onchange="submitXhFilters()">
+            <option value="">Chọn kho</option>
+            <% safeWarehouses.forEach(function(k) { %>
+              <option value="<%= k._id %>" <%= String(safeFilters.kho_id || '') === String(k._id) ? 'selected' : '' %>><%= k.ten_kho || k.ma_kho %></option>
+            <% }) %>
+          </select>
+        </section>
+        <section class="customer-filter-section filter-block">
+          <div class="filter-title kv-form-label">Người tạo</div>
+          <select class="filter-control kv-form-control kv-form-control--normal" name="nguoi_tao" onchange="submitXhFilters()">
+            <option value="">Chọn người tạo</option>
+            <% safeUsers.forEach(function(u) { %>
+              <option value="<%= u._id %>" <%= String(safeFilters.nguoi_tao || '') === String(u._id) ? 'selected' : '' %>><%= u.ho_ten || u.email %></option>
+            <% }) %>
+          </select>
+        </section>
+      </aside>
+      <main class="customer-content xh-content main kv-list-content">
+        
+        <div class="xh-list-panel">
+        <div class="customer-table-wrap table-wrap kv-list-table-scroll">
+          <table class="admin-table customer-table xh-table kv-table-text kv-table-text--standard">
+            <thead>
+              <tr>
+                <th class="check-col"><input class="row-check" type="checkbox" id="selectAllXhTickets"></th>
+                <th class="code-col">Mã xuất hủy</th>
+                <th class="time-col">Thời gian</th>
+                <th>Kho</th>
+                <th class="num qty-col">Tổng số lượng</th>
+                <th class="num money-col">Tổng giá trị</th>
+                <th class="reason-col">Lý do hủy</th>
+                <th class="status-col">Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (safeTickets.length) { %>
+                <% safeTickets.forEach(function(t) { %>
+                  <tr class="xh-row" data-detail-id="<%= t._id %>">
+                    <td class="check-col"><input class="row-check xh-ticket-check" type="checkbox" value="<%= t._id %>"></td>
+                    <td class="ellipsis kv-table-code"><%= t.ma_xuat_huy || '' %></td>
+                    <td><%= formatDate(t.ngay_xuat || t.created_at) %></td>
+                    <td class="ellipsis kv-object-name"><%= t.kho_id ? (t.kho_id.ten_kho || t.kho_id.ma_kho || '--') : '--' %></td>
+                    <td class="num"><%= fmt(t.tong_so_luong || 0) %></td>
+                    <td class="num"><%= fmtMoney(t.tong_gia_tri || 0) %></td>
+                    <td class="ellipsis kv-table-secondary kv-text-secondary"><%= t.ly_do_huy || '--' %></td>
+                    <td><span class="status-badge <%= badgeClass(t.trang_thai) %> kv-table-text"><%= statusLabel(t.trang_thai) %></span></td>
+                  </tr>
+                  <tr class="detail-row" id="detail-<%= t._id %>" style="display:none">
+                    <td colspan="8">
+                      <div class="detail-card">
+                        <div class="detail-tabs"><span class="detail-tab kv-tab-text">Thông tin</span></div>
+                        <div class="detail-head">
+                          <div>
+                            <div class="detail-code kv-table-code">
+                              <%= t.ma_xuat_huy || '--' %>
+                              <span class="detail-status <%= badgeClass(t.trang_thai) %> kv-table-text"><%= statusLabel(t.trang_thai) %></span>
+                            </div>
+                          </div>
+                          <div class="detail-branch kv-object-name"><%= branchLabel(t) %></div>
+                        </div>
+                        <div class="xh-detail-split">
+                          <div class="xh-detail-main">
+                            <div class="detail-info">
+                              <div>
+                                <div class="info-line"><span class="kv-form-label">Người tạo:</span><span class="info-value kv-body-text"><%= t.nguoi_tao_id ? (t.nguoi_tao_id.ho_ten || t.nguoi_tao_id.email || '--') : '--' %></span></div>
+                              </div>
+                              <div>
+                                <div class="info-line"><span class="kv-form-label">Người xuất hủy:</span><select disabled class="kv-form-control kv-form-control--normal"><option><%= t.nguoi_tao_id ? (t.nguoi_tao_id.ho_ten || t.nguoi_tao_id.email || '--') : '--' %></option></select></div>
+                              </div>
+                              <div>
+                                <div class="info-line"><span class="kv-form-label">Ngày xuất hủy:</span><input readonly value="<%= formatDate(t.ngay_xuat || t.created_at) %>" class="kv-form-control kv-form-control--normal"></div>
+                              </div>
+                            </div>
+                            <div class="mini-table-wrap">
+                              <table class="mini-table kv-table-text kv-table-text--standard">
+                                <thead>
+                                  <tr>
+                                    <th scope="col">Mã hàng</th>
+                                    <th scope="col">Tên hàng</th>
+                                    <th scope="col">Thuộc tính</th>
+                                    <th scope="col" class="num">SL hủy</th>
+                                    <th scope="col" class="num">Giá vốn</th>
+                                    <th scope="col" class="num">Giá trị hủy</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <% if (!(t.detail_rows || []).length) { %>
+                                    <tr><td colspan="6" class="kv-form-help kv-text-muted">Chưa có chi tiết hàng hủy.</td></tr>
+                                  <% } %>
+                                  <% (t.detail_rows || []).forEach(function(item) { %>
+                                    <% const hh = item.hang_hoa_id; const hhId = hh && hh._id ? String(hh._id) : ''; const lineVal = Number(item.thanh_tien || (Number(item.so_luong || 0) * Number(item.gia_von || 0))); %>
+                                    <tr>
+                                      <td class="cell-code kv-table-code">
+                                        <% if (hhId) { %>
+                                          <a class="kv-table-code" href="/hang-hoa#p-<%= hhId %>"><%= hh.ma_hang || '--' %></a>
+                                        <% } else { %>--<% } %>
+                                      </td>
+                                      <td class="cell-ten kv-object-name">
+                                        <%= hh ? (hh.ten_hang || '--') : '--' %>
+                                        <% if (item.lo_hang_id) { %>
+                                          <div class="mini-wrap-meta kv-table-secondary kv-text-secondary">Lô: <%= item.lo_hang_id.ten_lo || item.lo_hang_id.ma_lo || '--' %></div>
+                                        <% } %>
+                                      </td>
+                                      <td class="kv-table-secondary kv-text-secondary"><%= item.ten_quy_cach || 'Không có' %></td>
+                                      <td class="num"><%= fmt(item.so_luong || 0) %></td>
+                                      <td class="num"><%= fmtMoney(item.gia_von || 0) %></td>
+                                      <td class="num"><%= fmtMoney(lineVal) %></td>
+                                    </tr>
+                                  <% }) %>
+                                </tbody>
+                              </table>
+                            </div>
+                            <div class="detail-note kv-body-text kv-text-secondary"><%= detailNote(t) %></div>
+                          </div>
+                          <aside class="xh-summary-box" aria-label="Tổng kết">
+                            <h3 class="xh-summary-title kv-section-title">Tổng kết</h3>
+                            <div class="xh-summary-row kv-body-text">
+                              <span>Tổng số lượng hủy</span>
+                              <span class="summary-val kv-body-text"><%= fmt(t.detail_summary ? t.detail_summary.tong_so_luong : (t.tong_so_luong || 0)) %></span>
+                            </div>
+                            <div class="xh-summary-row kv-body-text">
+                              <span>Tổng giá trị hủy</span>
+                              <span class="summary-val kv-body-text"><%= fmtMoney(t.detail_summary ? t.detail_summary.tong_gia_tri : (t.tong_gia_tri || 0)) %></span>
+                            </div>
+                          </aside>
+                        </div>
+                        <div class="page-actions page-actions--bordered">
+                          <div class="page-actions__left">
+                            <button type="button" class="btn btn-light btn-cancel-outline js-xh-cancel kv-button-text" data-id="<%= t._id %>" data-code="<%= t.ma_xuat_huy || '' %>">Hủy</button>
+                            <a class="btn btn-light btn-copy-outline kv-button-text" href="/xuat-huy/create?copy_from=<%= t._id %>">Sao chép</a>
+                            <a class="btn btn-primary kv-button-text" href="/xuat-huy/<%= t._id %>/export.xlsx">Xuất file</a>
+                            <a class="btn btn-light kv-button-text" href="/chung-tu-kho/xuat-huy/<%= t._id %>" target="_blank" rel="noopener">Chứng từ</a>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                <% }) %>
+              <% } else { %>
+                <tr>
+                  <td colspan="9" class="empty">
+                    <div class="empty-box kv-body-text kv-text-muted">
+                      <div class="empty-icon">▤</div>
+                      <div class="empty-title kv-body-text kv-text-primary">Không tìm thấy kết quả</div>
+                      <div>Không tìm thấy giao dịch nào phù hợp trong tháng này.</div>
+                    </div>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+        <div class="footer xh-footer">
+          <span class="xh-page-size kv-table-secondary kv-text-secondary">Hiển thị 10 dòng/trang</span>
+          <nav class="xh-pagination" aria-label="Phân trang xuất hủy">
+            <% if (safePagination.page > 1) { %>
+              <a class="xh-page-link kv-button-text" href="<%= pageHref(1) %>">Đầu</a>
+              <a class="xh-page-link kv-button-text" href="<%= pageHref(safePagination.page - 1) %>">Trước</a>
+            <% } else { %>
+              <span class="xh-page-link is-disabled kv-button-text">Đầu</span>
+              <span class="xh-page-link is-disabled kv-button-text">Trước</span>
+            <% } %>
+            <span class="xh-page-current kv-button-text"><%= safePagination.page %> / <%= safePagination.totalPages %></span>
+            <% if (safePagination.page < safePagination.totalPages) { %>
+              <a class="xh-page-link kv-button-text" href="<%= pageHref(safePagination.page + 1) %>">Sau</a>
+              <a class="xh-page-link kv-button-text" href="<%= pageHref(safePagination.totalPages) %>">Cuối</a>
+            <% } else { %>
+              <span class="xh-page-link is-disabled kv-button-text">Sau</span>
+              <span class="xh-page-link is-disabled kv-button-text">Cuối</span>
+            <% } %>
+          </nav>
+          <span><%= safePagination.from %> - <%= safePagination.to %> trong <%= safePagination.total %> phiếu</span>
+        </div>
+        </div><!-- /.xh-list-panel -->
+      </main>
+    </div>
+  </form>
+  <div id="xhTrashModalOverlay" class="invoice-trash-overlay" aria-hidden="true">
+    <div class="invoice-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="xhTrashModalTitle" aria-modal="true">
+      <div class="invoice-trash-head kv-delete-preview-head">
+        <h3 id="xhTrashModalTitle" class="kv-modal-title">Xóa phiếu xuất hủy</h3>
+        <button type="button" class="invoice-trash-close" id="xhTrashModalClose" aria-label="Đóng">×</button>
+      </div>
+      <div class="invoice-trash-body" id="xhTrashModalBody">
+        <p class="invoice-trash-desc kv-body-text kv-text-secondary" id="xhTrashModalDesc">Bạn có chắc chắn muốn xóa các phiếu xuất hủy đã chọn không?</p>
+      </div>
+      <div class="invoice-trash-foot kv-delete-preview-foot">
+        <button type="button" class="btn kv-button-text" id="xhTrashCancelBtn">Không</button>
+        <button type="button" class="btn danger kv-button-text" id="xhTrashConfirmBtn">Có</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    function submitXhFilters() {
+      var pageInput = document.getElementById('xhPageInput');
+      if (pageInput) pageInput.value = '1';
+      document.getElementById('xhFilterForm').submit();
+    }
+    var xhFilterForm = document.getElementById('xhFilterForm');
+    if (xhFilterForm) {
+      xhFilterForm.addEventListener('submit', function() {
+        var pageInput = document.getElementById('xhPageInput');
+        if (pageInput) pageInput.value = '1';
+      });
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      function expandXhDetail(id, scroll) {
+        var row = document.querySelector('.xh-row[data-detail-id="' + id + '"]');
+        var detail = document.getElementById('detail-' + id);
+        if (!row || !detail) return;
+        document.querySelectorAll('.detail-row').forEach(function(x) { x.style.display = 'none'; });
+        document.querySelectorAll('.xh-row').forEach(function(x) { x.classList.remove('is-open'); });
+        detail.style.display = 'table-row';
+        row.classList.add('is-open');
+        if (scroll) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      document.querySelectorAll('.xh-row').forEach(function(row) {
+        row.addEventListener('click', function(e) {
+          if (e.target && e.target.closest('input,button,a,select')) return;
+          var id = row.getAttribute('data-detail-id');
+          var detail = document.getElementById('detail-' + id);
+          if (!detail) return;
+          var isOpen = detail.style.display !== 'none';
+          document.querySelectorAll('.detail-row').forEach(function(x) { x.style.display = 'none'; });
+          document.querySelectorAll('.xh-row').forEach(function(x) { x.classList.remove('is-open'); });
+          if (!isOpen) {
+            detail.style.display = 'table-row';
+            row.classList.add('is-open');
+          }
+        });
+      });
+
+      var params = new URLSearchParams(window.location.search);
+      var openId = params.get('open');
+      if (openId) {
+        expandXhDetail(openId, true);
+        params.delete('open');
+        var qs = params.toString();
+        var path = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+        try { window.history.replaceState({}, '', path); } catch (err) {}
+      }
+
+      var selectAll = document.getElementById('selectAllXhTickets');
+      var ticketChecks = Array.prototype.slice.call(document.querySelectorAll('.xh-ticket-check'));
+      var deleteBtn = document.getElementById('xhDeleteSelectedBtn');
+      var trashOverlay = document.getElementById('xhTrashModalOverlay');
+      var trashDesc = document.getElementById('xhTrashModalDesc');
+      var trashClose = document.getElementById('xhTrashModalClose');
+      var trashCancel = document.getElementById('xhTrashCancelBtn');
+      var trashConfirm = document.getElementById('xhTrashConfirmBtn');
+      var pendingTrashIds = [];
+
+      function selectedTicketIds() {
+        return ticketChecks.filter(function(cb) { return cb.checked; }).map(function(cb) { return cb.value; }).filter(Boolean);
+      }
+
+      function syncSelectAll() {
+        if (!selectAll) return;
+        var checkedCount = selectedTicketIds().length;
+        selectAll.checked = ticketChecks.length > 0 && checkedCount === ticketChecks.length;
+        selectAll.indeterminate = checkedCount > 0 && checkedCount < ticketChecks.length;
+      }
+
+      function openTrashModal(ids, message) {
+        pendingTrashIds = ids || [];
+        if (trashDesc) trashDesc.textContent = message || 'Bạn có chắc chắn muốn xóa các phiếu xuất hủy đã chọn không?';
+        if (trashConfirm) {
+          trashConfirm.disabled = false;
+          trashConfirm.textContent = 'Có';
+        }
+        if (trashOverlay) {
+          trashOverlay.classList.add('is-open');
+          trashOverlay.setAttribute('aria-hidden', 'false');
+        }
+      }
+
+      function closeTrashModal() {
+        pendingTrashIds = [];
+        if (trashOverlay) {
+          trashOverlay.classList.remove('is-open');
+          trashOverlay.setAttribute('aria-hidden', 'true');
+        }
+      }
+
+      if (selectAll) {
+        selectAll.addEventListener('change', function() {
+          ticketChecks.forEach(function(cb) { cb.checked = selectAll.checked; });
+          syncSelectAll();
+        });
+      }
+      ticketChecks.forEach(function(cb) {
+        cb.addEventListener('click', function(e) { e.stopPropagation(); });
+        cb.addEventListener('change', syncSelectAll);
+      });
+      syncSelectAll();
+
+      if (deleteBtn) {
+        deleteBtn.addEventListener('click', function() {
+          var ids = selectedTicketIds();
+          if (!ids.length) {
+            alert('Vui lòng chọn ít nhất một phiếu xuất hủy.');
+            return;
+          }
+          openTrashModal(ids, 'Bạn có chắc chắn muốn xóa các phiếu xuất hủy đã chọn không?');
+        });
+      }
+
+      document.body.addEventListener('click', function(e) {
+        var cancelBtn = e.target.closest('.js-xh-cancel');
+        if (!cancelBtn) return;
+        var cid = cancelBtn.getAttribute('data-id');
+        var code = cancelBtn.getAttribute('data-code') || '';
+        if (!cid) return;
+        openTrashModal([cid], 'Bạn có chắc chắn muốn hủy phiếu ' + (code || 'xuất hủy này') + ' không?');
+      });
+
+      if (trashClose) trashClose.addEventListener('click', closeTrashModal);
+      if (trashCancel) trashCancel.addEventListener('click', closeTrashModal);
+      if (trashOverlay) {
+        trashOverlay.addEventListener('click', function(e) {
+          if (e.target === trashOverlay) closeTrashModal();
+        });
+      }
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeTrashModal();
+      });
+      if (trashConfirm) {
+        trashConfirm.addEventListener('click', function() {
+          if (!pendingTrashIds.length) return;
+          trashConfirm.disabled = true;
+          trashConfirm.textContent = 'Đang xóa...';
+          fetch('/xuat-huy/deactivate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ ids: pendingTrashIds })
+          })
+            .then(function(res) {
+              return res.json().then(function(data) {
+                return { ok: res.ok, data: data };
+              });
+            })
+            .then(function(result) {
+              if (!result.ok || !result.data.success) {
+                alert((result.data && result.data.message) || 'Không xóa được phiếu xuất hủy.');
+                trashConfirm.disabled = false;
+                trashConfirm.textContent = 'Có';
+                return;
+              }
+              location.reload();
+            })
+            .catch(function() {
+              alert('Không kết nối được máy chủ');
+              trashConfirm.disabled = false;
+              trashConfirm.textContent = 'Có';
+            });
+        });
+      }
+    });
+  </script>
+</body>
+</html>

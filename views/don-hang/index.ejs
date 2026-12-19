@@ -253,6 +253,7 @@
           <div class="search kv-list-search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu đặt"><button type="submit"><i class="fa-solid fa-sliders"></i></button></div>
           <div class="actions kv-list-actions">
             <a class="btn primary" href="/don-hang/create"><i class="fa-solid fa-plus"></i> Đặt hàng</a>
+            <a class="btn" href="/don-hang/giao-hang-hang-loat"><i class="fa-solid fa-truck-fast"></i> Giao hàng hàng loạt</a>
             <button type="button" class="btn" id="openOrderMergeModal"><i class="fa-regular fa-copy"></i> Gộp đơn</button>
             <button type="button" class="btn" id="openOrderExportModal"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down"></i></button>
             <button type="button" class="btn order-delete-btn" id="openOrderTrashModal"><i class="fa-regular fa-trash-can"></i> Xóa</button>
@@ -921,7 +922,7 @@
       });
     }
 
-    function renderOrderVatChuaBox(vatChuaLines, order) {
+    function renderOrderVatChuaPanels(vatChuaLines, order) {
       const lines = Array.isArray(vatChuaLines) ? vatChuaLines : [];
       // Each delivery is a separate source; do not merge across movement IDs.
       const deliveries = new Map();
@@ -954,17 +955,19 @@
       const partyId = order.khach_hang_id?._id || (typeof order.khach_hang_id === 'string' ? order.khach_hang_id : '');
       const plan = order.vat_chua_config?.vat_chua_items || [];
       const planRows = Array.isArray(plan) ? plan.map(l=>`<tr><td>${escapeHtml(l.ten_vat_chua || l.vat_chua_id || '---')}</td><td class="num">${money(l.so_luong)}</td><td class="num">${money(l.don_gia_giao_dich)} VNĐ</td></tr>`).join('') : '';
-      return `<section class="purchase-container-card order-container-card" aria-label="Vật chứa trong đơn hàng">
+      return { info: `<section class="purchase-container-card order-container-card" data-order-container-summary aria-label="Vật chứa trong đơn hàng" ${rows || planRows ? '' : 'hidden'}>
         ${planRows ? `<div class="order-container-table-wrap"><h4 class="kv-section-title">Vật chứa dự kiến còn giao</h4><table class="order-container-table kv-table-text"><thead><tr><th>Tên vật chứa</th><th class="num">Số lượng</th><th class="num">Đơn giá</th></tr></thead><tbody>${planRows}</tbody></table></div>` : ''}
         <div class="order-container-table-wrap" data-order-container-table ${rows ? '' : 'hidden'}><h4 class="kv-section-title">Vật chứa đã giao</h4>
           <table class="order-container-table kv-table-text"><thead><tr>
             <th>Mã chứng từ</th><th>Tên vật chứa</th><th class="num">Số lượng</th>
             <th class="num">Đã giao</th><th class="num">Đã nhận lại</th><th class="num">Còn lại</th><th>Thời gian</th>
           </tr></thead><tbody>${rows}</tbody></table></div>
-        <div data-vc-return-panel data-order-container-panel data-direction="customer" data-source-type="don_hang"
+        ${rows ? '<div data-purchase-return-pending style="color:#64748b;font-size:12px">Mở tab Lịch sử vật chứa để tải số đã giao, đã nhận lại và còn lại.</div>' : ''}
+      </section>`, history: `<section class="purchase-container-card order-container-card" aria-label="Lịch sử vật chứa">
+        <div data-vc-return-panel data-order-container-panel data-vc-return-lazy-tab data-direction="customer" data-source-type="don_hang"
           data-source-id="${escapeHtml(order._id)}" data-party-id="${escapeHtml(partyId)}"
-          data-has-linked-containers="${lines.length ? '1' : '0'}" data-linked-receipts="${escapeHtml(JSON.stringify([...linkedReceipts.values()]))}" aria-live="polite">Đang chờ tải vật chứa...</div>
-      </section>`;
+          data-has-linked-containers="${lines.length ? '1' : '0'}" data-linked-receipts="${escapeHtml(JSON.stringify([...linkedReceipts.values()]))}" aria-live="polite">Chọn tab để tải lịch sử vật chứa.</div>
+      </section>` };
     }
 
     function renderOrderDetail(order, shipment, invoices, items, totalGoods, discount, receipts, paymentBalance, vatChuaLines) {
@@ -982,6 +985,7 @@
           </div>
         `;
       }
+      const containerPanels = renderOrderVatChuaPanels(vatChuaLines, order);
       const receiver = shipment?.ten_nguoi_nhan || customer.ten_khach_hang || '';
       const phone = shipment?.sdt_nguoi_nhan || customer.sdt || '';
       const addressParts = deliveryAddressParts(shipment, customer);
@@ -1056,7 +1060,11 @@
         : '';
 
       return `
-        <div class="detail-tabs"><button type="button" class="detail-tab is-active">Thông tin</button></div>
+        <div class="detail-tabs" role="tablist">
+          <button type="button" class="detail-tab is-active" role="tab" aria-selected="true" data-order-tab="info" onclick="showOrderTab(event,'${order._id}','info')">Thông tin</button>
+          <button type="button" class="detail-tab" role="tab" aria-selected="false" data-order-tab="containers" onclick="showOrderTab(event,'${order._id}','containers')">Lịch sử vật chứa</button>
+        </div>
+        <div data-order-panel="info" role="tabpanel">
         <div class="detail-head">
           <div>
             <div><span class="detail-title">${escapeHtml(customer.ten_khach_hang || 'Khách lẻ')}</span> <span>${refAnchor(order._id ? '/don-hang/' + order._id : '', order.ma_don_hang || '')}</span></div>
@@ -1085,7 +1093,7 @@
           </div>
           <textarea class="note js-shipment-note" data-order-id="${order._id}" placeholder="Ghi chú giao...">${escapeHtml(shipment?.ghi_chu || '')}</textarea>
         </div>
-        ${renderOrderVatChuaBox(vatChuaLines, order)}
+        ${containerPanels.info}
         <table class="items-table"><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Lô</th><th class="num">SL đặt</th><th class="num">SL xác nhận</th><th class="num">SL đã giao</th><th class="num">SL còn thiếu</th><th>Trạng thái giao</th><th>Thuộc tính</th><th class="num">Giảm giá</th><th class="num">Giá bán</th><th class="num">Thành tiền</th></tr></thead><tbody>${itemRows}</tbody></table>
         ${paymentHistoryBox}
         <div class="detail-bottom">
@@ -1102,7 +1110,22 @@
         <div class="page-actions page-actions--split page-actions--bordered detail-actions">
           <div class="page-actions__left detail-action-group"><button type="button" class="btn" onclick="deleteOrder('${order._id}')"><i class="fa-regular fa-trash-can"></i> Hủy</button><a class="btn" href="/don-hang/create?copy_from=${order._id}"><i class="fa-regular fa-copy"></i> Sao chép</a><a class="btn" href="/don-hang/${order._id}/export.xlsx"><i class="fa-solid fa-file-export"></i> Xuất file</a></div>
           <div class="page-actions__right detail-action-group">${lockedBlueActions}<button type="button" class="btn" onclick="saveOrderDetail('${order._id}')"><i class="fa-regular fa-floppy-disk"></i> Lưu</button><button type="button" class="btn" onclick="finishOrder('${order._id}', '${order.trang_thai_giao_hang || 'chua_giao'}')"><i class="fa-regular fa-circle-check"></i> Kết thúc</button><a class="btn" href="/chung-tu-kho/ban-hang/${order._id}" target="_blank"><i class="fa-solid fa-print"></i> Mở riêng</a></div>
-        </div>`;
+        </div>
+        </div>
+        <div data-order-panel="containers" role="tabpanel" hidden>${containerPanels.history}</div>`;
+    }
+
+    function showOrderTab(event, id, tab) {
+      event.stopPropagation();
+      const detail = document.querySelector('[data-order-detail="' + id + '"] .order-detail');
+      if (!detail) return;
+      detail.querySelectorAll('[data-order-tab]').forEach(button => {
+        const selected = button.dataset.orderTab === tab;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-selected', String(selected));
+      });
+      detail.querySelectorAll('[data-order-panel]').forEach(panel => { panel.hidden = panel.dataset.orderPanel !== tab; });
+      if (tab === 'containers') window.KVVatChuaReturn?.loadPanel(detail.querySelector('[data-vc-return-panel]'));
     }
 
     async function updateOrderStatus(id, status, forceCompleteShort = false) {

@@ -43,8 +43,24 @@ const NguoiDungSchema = new Schema({
   dia_chi_day_du: { type: String, trim: true },
   vai_tro: {
     type: String,
-    enum: ['super_admin', 'admin', 'quan_ly', 'nhan_vien', 'user'],
+    enum: ['super_admin', 'admin', 'quan_ly', 'ban_hang', 'kho', 'ke_toan', 'nhan_vien', 'user'],
     default: 'user'
+  },
+  phan_quyen: {
+    type: new Schema({
+      ma_vai_tro: {type:String,enum:['quan_ly','ban_hang','kho','ke_toan','user'],default:'user'},
+      nhom_quyen_id: {type:ObjectId,ref:'NhomQuyen'},
+      quyen_hieu_luc: {type:[String],default:[]},
+      quyen_gia: {type:[String],default:undefined,validate:{validator:value=>value===undefined||JSON.stringify(require('../public/javascripts/permission-core').normalizePrices(value))===JSON.stringify(value),message:'Quyền xem giá không hợp lệ.'}},
+      cua_hang_ids: [{type:ObjectId,ref:'CuaHang'}],
+      tat_ca_cua_hang: {type:Boolean,default:false},
+      nhom_hoat_dong: {type:Boolean,default:true},
+      phien_ban_nhom: {type:Number,default:0},
+      cap_nhat_luc: {type:Date,default:Date.now},
+      cap_nhat_boi: {type:ObjectId,ref:'NguoiDung'}
+    }, {_id:false}),
+    default: undefined,
+    select: false
   },
   must_change_password: { type: Boolean, default: false },
   trang_thai: {
@@ -249,6 +265,10 @@ const DoiTacGiaoHangSchema = new Schema({
   sdt: { type: String },
   email: { type: String },
   dia_chi: { type: String },
+  dia_chi_chi_tiet: String,
+  phuong_xa: String,
+  tinh_thanh: String,
+  dia_chi_day_du: String,
   ghi_chu: { type: String },
   trang_thai: {
     type: String,
@@ -259,6 +279,33 @@ const DoiTacGiaoHangSchema = new Schema({
   collection: 'doi_tac_giao_hang',
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }
 });
+const XeVanChuyenSchema = new Schema({
+  doi_tac_giao_hang_id: { type: ObjectId, ref: 'DoiTacGiaoHang', required: true },
+  ma_xe: { type: String, required: true, trim: true },
+  ten_xe: String,
+  bien_so_xe: { type: String, required: true, trim: true },
+  tai_xe_ten: String,
+  tai_xe_sdt: String,
+  tuyen: String,
+  mac_dinh: { type: Boolean, default: false },
+  ghi_chu: String,
+  trang_thai: { type: String, enum: ['active', 'inactive'], default: 'active' }
+}, { collection: 'xe_van_chuyen', timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
+XeVanChuyenSchema.index({ doi_tac_giao_hang_id: 1, ma_xe: 1 }, { unique: true });
+XeVanChuyenSchema.index({ doi_tac_giao_hang_id: 1, mac_dinh: 1 }, { unique: true, partialFilterExpression: { mac_dinh: true, trang_thai: 'active' } });
+
+const KhachHangNhaXeSchema = new Schema({
+  khach_hang_id: { type: ObjectId, ref: 'KhachHang', required: true },
+  doi_tac_giao_hang_id: { type: ObjectId, ref: 'DoiTacGiaoHang', required: true, index: true },
+  xe_ids: { type: [{ type: ObjectId, ref: 'XeVanChuyen' }], default: [] },
+  xe_mac_dinh_id: { type: ObjectId, ref: 'XeVanChuyen', default: null },
+  mac_dinh: { type: Boolean, default: false },
+  ghi_chu: String,
+  trang_thai: { type: String, enum: ['active', 'inactive'], default: 'active' }
+}, { collection: 'khach_hang_nha_xe', timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
+KhachHangNhaXeSchema.index({ khach_hang_id: 1, doi_tac_giao_hang_id: 1 }, { unique: true });
+KhachHangNhaXeSchema.index({ khach_hang_id: 1, mac_dinh: 1 }, { unique: true, partialFilterExpression: { mac_dinh: true, trang_thai: 'active' } });
+
 const BangGiaVanChuyenSchema = new Schema({
   doi_tac_giao_hang_id: { type: ObjectId, ref: 'DoiTacGiaoHang' },
   cua_hang_id: { type: ObjectId, ref: 'CuaHang' },
@@ -1311,6 +1358,8 @@ const ChuyenXeSchema = new Schema({
     required: true,
     index: true
   },
+  xe_id: { type: ObjectId, ref: 'XeVanChuyen', default: null, index: true },
+  hoa_don_ids: { type: [{ type: ObjectId, ref: 'HoaDonBanHang' }], default: [] },
   ngay_gio_xuat_phat: {
     type: Date,
     default: null
@@ -1368,6 +1417,8 @@ ChuyenXeSchema.index(
 ChuyenXeSchema.index(
   { cua_hang_id: 1, trang_thai_du_lieu: 1, ngay_gio_xuat_phat: -1 }
 );
+
+ChuyenXeSchema.index({ cua_hang_id: 1, hoa_don_ids: 1 });
 
 const GopDonHangSchema = new Schema({
   ma_gop_don: {
@@ -2743,6 +2794,8 @@ const CTHoaDonBanHang = mongoose.models.CTHoaDonBanHang || mongoose.model("CTHoa
 const DoiTacGiaoHang = mongoose.models.DoiTacGiaoHang || mongoose.model("DoiTacGiaoHang", DoiTacGiaoHangSchema);
 const BangGiaVanChuyen = mongoose.models.BangGiaVanChuyen || mongoose.model("BangGiaVanChuyen", BangGiaVanChuyenSchema);
 const VanDon = mongoose.models.VanDon || mongoose.model("VanDon", VanDonSchema);
+const XeVanChuyen = mongoose.models.XeVanChuyen || mongoose.model('XeVanChuyen', XeVanChuyenSchema);
+const KhachHangNhaXe = mongoose.models.KhachHangNhaXe || mongoose.model('KhachHangNhaXe', KhachHangNhaXeSchema);
 const ChuyenXe = mongoose.models.ChuyenXe || mongoose.model("ChuyenXe", ChuyenXeSchema);
 const GopDonHang = mongoose.models.GopDonHang || mongoose.model("GopDonHang", GopDonHangSchema);
 const GopHoaDon = mongoose.models.GopHoaDon || mongoose.model("GopHoaDon", GopHoaDonSchema);
@@ -2796,6 +2849,7 @@ const VatChua = mongoose.models.VatChua || mongoose.model('VatChua', VatChuaSche
 const NhapVatChua = mongoose.models.NhapVatChua || mongoose.model('NhapVatChua', NhapVatChuaSchema);
 const XuatVatChua = mongoose.models.XuatVatChua || mongoose.model('XuatVatChua', XuatVatChuaSchema);
 module.exports = {
+  XeVanChuyen, KhachHangNhaXe,
   CuaHang, Kho, NguoiDung,
   NhomKhachHang, KhachHang, DiaChiKhachHang, LoaiDiaChiKhachHang, 
   NhomNhaCungCap, DiaChiDoiTuong, DiaChiNcc, NhaCungCap,

@@ -9,6 +9,8 @@ const { warehouseWriteGuardPlugin } = require('../services/warehouseWriteGuard.s
 mongoose.set("strictQuery", true);
 mongoose.plugin(dbWriteLoggerPlugin);
 mongoose.plugin(warehouseWriteGuardPlugin);
+mongoose.plugin(require('../utils/permissionStorePlugin').plugin);
+mongoose.plugin(require('../utils/permissionDocumentScope').plugin);
 
 const uri = process.env.MONGO_URI;
 if (!uri) {

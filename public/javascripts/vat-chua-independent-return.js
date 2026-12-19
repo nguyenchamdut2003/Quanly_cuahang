@@ -433,13 +433,16 @@
   }
 
   async function loadPanel(panel) {
-    if (panel.dataset.loading) return;
+    if (!panel || panel.dataset.loading) return;
     panel.dataset.loading = '1';
     const lazyTab = panel.hasAttribute('data-vc-return-lazy-tab');
     if (lazyTab) panel.textContent = 'Đang tải lịch sử trả vật chứa…';
     const orderPanel = panel.hasAttribute('data-order-container-panel');
-    const documentPanel = orderPanel || panel.hasAttribute('data-purchase-container-panel');
-    const emptyText = orderPanel ? 'Không có vật chứa nào đã giao ở đơn hàng này' : 'Không có vật chứa nào ở phiếu nhập này';
+    const invoicePanel = panel.hasAttribute('data-invoice-container-panel');
+    const salesPanel = orderPanel || invoicePanel;
+    const documentPanel = salesPanel || panel.hasAttribute('data-purchase-container-panel');
+    const emptyText = orderPanel ? 'Không có vật chứa nào đã giao ở đơn hàng này'
+      : invoicePanel ? 'Không có vật chứa nào đã giao ở hóa đơn này' : 'Không có vật chứa nào ở phiếu nhập này';
 
     const options = {
       direction: panel.dataset.direction,
@@ -463,10 +466,11 @@
       const rows = result.rows.filter(row => matchesSource(row, options));
 
       if (documentPanel) {
-        // Purchase tabs live beside the original information table, not inside it.
-        const card = lazyTab ? panel.closest('.po-detail') : panel.closest('.purchase-container-card');
+        // History tabs share balances with the document's information table.
+        const documentSelector = '.po-detail, .order-detail, .invoice-detail';
+        const card = lazyTab ? panel.closest(documentSelector) : panel.closest('.purchase-container-card');
         if (card) {
-          if (orderPanel) {
+          if (orderPanel && card.querySelector('[data-order-container-table]')) {
             // Keep all reconciled source rows visible, including legacy sources not in the detail snapshot.
             const table = card.querySelector('[data-order-container-table]');
             const existing = new Set([...table.querySelectorAll('[data-purchase-container-line]')].map(line => line.dataset.movementId + ':' + line.dataset.containerId));
@@ -480,9 +484,10 @@
                 <td class="num">${fmt(row.original)}</td><td class="num" data-container-received>—</td><td class="num" data-container-returned>—</td><td class="num" data-container-remaining>—</td><td>—</td></tr>`);
             });
             table.hidden = !existing.size;
+            if (existing.size) card.querySelector('[data-order-container-summary]')?.removeAttribute('hidden');
           }
           card.querySelectorAll('[data-purchase-container-line]').forEach(line => {
-            if (lazyTab && line.closest('.po-detail') !== card) return;
+            if (lazyTab && line.closest(documentSelector) !== card) return;
             const balance = rows.find(row => row.movement_id === line.dataset.movementId && row.vat_chua_id === line.dataset.containerId);
             for (const [field, key] of [['received', 'original'], ['returned', 'returned'], ['remaining', 'remaining']]) {
               line.querySelector('[data-container-' + field + ']').textContent = balance ? fmt(balance[key]) : '—';
@@ -492,7 +497,7 @@
             warning.hidden = !warning.textContent;
           });
           if (lazyTab) card.querySelectorAll('[data-purchase-return-pending]').forEach(hint => {
-            if (hint.closest('.po-detail') === card) hint.hidden = true;
+            if (hint.closest(documentSelector) === card) hint.hidden = true;
           });
         }
 
@@ -521,14 +526,14 @@
         linkedHistory.forEach(item => {
           if (!history.some(current => current.id === item.id && current.kind === item.kind)) allHistory.push(item);
         });
-        if (orderPanel) {
+        if (salesPanel) {
           const receipts = JSON.parse(panel.dataset.linkedReceipts || '[]');
           receipts.forEach(item => {
             if (!allHistory.some(h => h.kind === item.kind && h.id === item.id)) {
               allHistory.push({ ...item, quantity: null, status: 'unreconciled', independent: false });
             }
           });
-          // A cancelled return can cover several sources. Do not attribute its entire quantity to this order.
+          // A cancelled return can cover several sources. Only attribute this document's quantity.
           allHistory.forEach(item => {
             if (item.status === 'cancelled' && !linkedHistory.has(item.kind + ':' + item.id)) {
               const movementIds = item.movement_ids || [];

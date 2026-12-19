@@ -19,6 +19,8 @@ router.get('/api/table-metrics', khachHangController.apiTableMetrics);
 router.get('/api/:id/delete-check', khachHangController.deleteCheck);
 router.get('/api/:id/detail', khachHangController.apiCustomerDetail);
 router.get('/api/:id/addresses', khachHangController.apiCustomerAddresses);
+router.get('/api/:id/vehicles', khachHangController.apiCustomerVehicles);
+router.get('/api/:id/vehicle-options', khachHangController.apiCustomerVehicleOptions);
 router.get('/api/:id/orders', khachHangController.apiCustomerOrders);
 router.get('/api/:id/invoices', khachHangController.apiCustomerInvoices);
 router.get('/api/:id/returns', khachHangController.apiCustomerReturns);

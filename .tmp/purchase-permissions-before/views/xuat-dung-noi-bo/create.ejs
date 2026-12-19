@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xuất dùng nội bộ</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/xuat-dung-noi-bo.css">
+  <script src="/javascripts/stock-quantity.js"></script>
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+</head>
+<body class="kv-app-typography kv-ui-standard kv-ui-standard--responsive kv-internal-export-page kv-internal-export-create">
+  <%- include('../partials/header', { skipResponsiveStylesheet: true }) %>
+  
+  <div class="xnb-create">
+    <section class="left">
+      <div class="create-top">
+        <a class="back" href="/xuat-dung-noi-bo"><i class="fa-solid fa-arrow-left"></i></a>
+        <h1 class="title kv-page-title">Xuất dùng nội bộ</h1>
+        <div class="search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input id="searchInput" class="kv-form-control kv-form-control--normal" placeholder="Tìm hàng hóa theo mã hoặc tên (F3)" autocomplete="off">
+          <div id="results" class="results"></div>
+        </div>
+        <div class="search search-vat-chua">
+          <i class="fa-solid fa-box"></i>
+          <input id="vatChuaSearchInput" class="kv-form-control kv-form-control--normal" placeholder="Tìm vật chứa" autocomplete="off">
+          <div id="vatChuaResults" class="results"></div>
+        </div>
+      </div>
+      <div class="cart-area">
+        <table class="cart-table kv-table-text kv-table-text--standard">
+          <thead id="itemHead">
+            <tr>
+              <th style="width:60px">STT</th>
+              <th>Mã hàng hóa</th>
+              <th>Tên hàng hóa</th>
+              <th>Đơn vị tính</th>
+              <th class="num">SL xuất</th>
+              <th class="num">Giá vốn</th>
+              <th class="num">Giá trị xuất</th>
+              <th style="width:40px"></th>
+            </tr>
+          </thead>
+          <tbody id="itemBody"></tbody>
+        </table>
+        <div class="vat-chua-panel" id="vatChuaPanel">
+          <div class="vat-chua-title kv-section-title"><i class="fa-solid fa-box"></i> Vật chứa xuất dùng nội bộ</div>
+          <table class="vat-chua-table kv-table-text kv-table-text--standard">
+            <thead>
+              <tr>
+                <th style="width:60px">STT</th>
+                <th>Mã vật chứa</th>
+                <th>Tên vật chứa</th>
+                <th class="num">Tồn</th>
+                <th class="num">SL xuất</th>
+                <th style="width:40px"></th>
+              </tr>
+            </thead>
+            <tbody id="vatChuaBody"></tbody>
+          </table>
+        </div>
+        <div class="empty-hint kv-form-help kv-text-muted" id="emptyHint">Tìm và chọn hàng hóa hoặc vật chứa bằng ô tìm kiếm phía trên.</div>
+      </div>
+    </section>
+    <aside class="right">
+      <div class="side-head"><input id="ngayXuat" class="side-date-input kv-form-control kv-form-control--normal" type="datetime-local" value="<%= todayValue %>"></div>
+      <div class="side-body">
+        <div class="field kv-form-group"><label class="kv-form-label">Mã xuất dùng nội bộ</label><input class="input kv-form-control kv-form-control--normal" disabled value="<%= typeof nextCode !== 'undefined' ? nextCode : '' %>" placeholder="Mã phiếu tự động"></div>
+        <div class="field kv-form-group"><label class="kv-form-label">Trạng thái</label><div class="readonly kv-body-text">Phiếu tạm</div></div>
+        <div class="field kv-form-group">
+          <label class="kv-form-label">Loại xuất</label>
+          <% var initialLoaiXuat = (loaiXuatList && loaiXuatList[0]) ? loaiXuatList[0] : null; %>
+          <div class="address-type-wrapper">
+            <div class="address-type-header">
+              <button class="address-type-trigger kv-button-text" type="button" id="loaiXuatTrigger">
+                <span id="loaiXuatSelectedLabel"><%= initialLoaiXuat ? initialLoaiXuat.ten_loai : 'Chọn loại xuất' %></span>
+                <span>▾</span>
+              </button>
+              <button class="btn btn-primary btn-sm kv-button-text" type="button" id="loaiXuatAddBtn" style="height:34px;padding:0 12px">Thêm</button>
+            </div>
+            <input type="hidden" id="loaiXuatValue" value="<%= initialLoaiXuat ? initialLoaiXuat.ten_loai : '' %>">
+            <div class="address-type-dropdown" id="loaiXuatDropdown">
+              <% (loaiXuatList || []).forEach(function(loai) { %>
+                <div
+                  class="address-type-item <%= initialLoaiXuat && String(initialLoaiXuat._id) === String(loai._id) ? 'is-active' : '' %>"
+                  data-id="<%= loai._id %>"
+                  data-value="<%= loai.ten_loai %>"
+                  data-name="<%= loai.ten_loai %>"
+                >
+                  <button class="address-type-option kv-button-text" type="button"><%= loai.ten_loai %></button>
+                  <div class="address-type-actions">
+                    <button class="address-type-action-edit kv-button-text" type="button">Sửa</button>
+                    <button class="address-type-action-delete kv-button-text" type="button">Xóa</button>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          </div>
+        </div>
+        <div class="field kv-form-group"><label class="kv-form-label">Loại người nhận</label><select class="input kv-form-control kv-form-control--normal" id="loaiNguoiNhan" onchange="renderReceiverOptions()"><option value="nhan_vien">Nhân viên</option><option value="khach_hang">Khách hàng</option><option value="nha_cung_cap">Nhà cung cấp</option><option value="khac">Khác</option></select></div>
+        <div class="field kv-form-group" id="receiverSelectWrap"><label class="kv-form-label">Người nhận</label><select class="input kv-form-control kv-form-control--normal" id="nguoiNhan"><option value="">Chọn người nhận</option></select></div>
+        <div class="field kv-form-group" id="receiverOtherWrap" style="display:none"><label class="kv-form-label">Người nhận khác</label><input class="input kv-form-control kv-form-control--normal" id="nguoiNhanKhac" placeholder="Nhập tên người nhận"></div>
+        <input type="hidden" id="storeId" value="<%= currentStoreId || '' %>">
+        <div class="field kv-form-group"><label class="kv-form-label">Kho</label><select class="input kv-form-control kv-form-control--normal" id="khoId"<%= (warehouses || []).length ? '' : ' disabled' %>><option value=""><%= (warehouses || []).length ? 'Chọn kho' : 'Chưa có kho cho cửa hàng đang chọn' %></option><% (warehouses || []).forEach(function(w) { %><option value="<%= w._id %>"><%= w.ten_kho %></option><% }) %></select></div>
+        <div class="total kv-body-text"><span>Tổng giá trị <i class="fa-regular fa-circle-question"></i></span><strong id="totalValue" class="kv-table-text">0</strong></div>
+        <div class="field kv-form-group"><label class="kv-form-label"><input type="checkbox" id="congDonVaoThe" disabled> Cộng dồn vào thẻ từng thành viên (chưa hỗ trợ dữ liệu nhận)</label></div>
+        <div class="field kv-form-group"><textarea class="input textarea kv-form-control kv-form-control--textarea" id="ghiChu" placeholder="Ghi chú"></textarea></div>
+      </div>
+      <div class="page-actions page-actions--grid2 side-footer"><button class="btn secondary kv-button-text" type="button" id="saveDraftBtn" onclick="saveXnb('draft')"><span class="btn-spinner"></span><span class="btn-text">Lưu tạm</span></button><button class="btn primary kv-button-text" type="button" id="completeBtn" onclick="saveXnb('completed')"><span class="btn-spinner"></span><span class="btn-text">Hoàn thành</span></button></div>
+    </aside>
+  </div>
+
+  <div class="loai-xuat-modal-overlay" id="loaiXuatModalOverlay">
+    <div class="loai-xuat-modal">
+      <h3 id="loaiXuatModalTitle" class="kv-modal-title">Thêm loại xuất</h3>
+      <label for="loaiXuatNameInput" class="kv-form-label">Tên loại xuất</label>
+      <input class="kv-form-control kv-form-control--normal" id="loaiXuatNameInput" type="text" placeholder="Ví dụ: Xuất văn phòng phẩm">
+      <div class="page-actions loai-xuat-modal-footer">
+        <button class="btn secondary kv-button-text" type="button" id="loaiXuatModalCancel" style="height:36px;padding:0 16px">Bỏ qua</button>
+        <button class="btn primary kv-button-text" type="button" id="loaiXuatModalSubmit" style="height:36px;padding:0 16px">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let products = [];
+    const stockRequestKey = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'internal-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    let vatChuaList = [];
+    const receiverSources = {
+      nhan_vien: <%- JSON.stringify(users.map(u => ({value: u.ho_ten || u.email || u.username || "", label: u.ho_ten || u.email || u.username || ""}))) %>,
+      khach_hang: <%- JSON.stringify((customers || []).map(c => ({value: c.ten_khach_hang || c.ten || c.sdt || "", label: c.ten_khach_hang || c.ten || c.sdt || ""}))) %>,
+      nha_cung_cap: <%- JSON.stringify((suppliers || []).map(n => ({value: n.ten_ncc || n.ten_cong_ty || n.sdt || "", label: n.ten_ncc || n.ten_cong_ty || n.sdt || ""}))) %>
+    };
+    let loaiXuatList = <%- JSON.stringify((loaiXuatList || []).map(l => ({ _id: String(l._id), ten_loai: l.ten_loai, ma_loai: l.ma_loai }))) %>;
+    let items = [];
+    let vatChuaItems = [];
+    let expandedLotKeyByItem = {};
+    const searchInput = document.getElementById('searchInput');
+    const results = document.getElementById('results');
+    const vatChuaSearchInput = document.getElementById('vatChuaSearchInput');
+    const vatChuaResults = document.getElementById('vatChuaResults');
+    const vatChuaPanel = document.getElementById('vatChuaPanel');
+    const storeIdInput = document.getElementById('storeId');
+    const khoSelect = document.getElementById('khoId');
+    const emptyHint = document.getElementById('emptyHint');
+    const loaiXuatTrigger = document.getElementById('loaiXuatTrigger');
+    const loaiXuatDropdown = document.getElementById('loaiXuatDropdown');
+    const loaiXuatSelectedLabel = document.getElementById('loaiXuatSelectedLabel');
+    const loaiXuatValue = document.getElementById('loaiXuatValue');
+    const loaiXuatModalOverlay = document.getElementById('loaiXuatModalOverlay');
+    const loaiXuatModalTitle = document.getElementById('loaiXuatModalTitle');
+    const loaiXuatNameInput = document.getElementById('loaiXuatNameInput');
+    let loaiXuatModalMode = 'add';
+    let activeLoaiXuatItem = null;
+
+    function escapeHtml(value) {
+      return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(value) {
+      return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function formatDateOnly(value) {
+      if (!value) return '';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '';
+      return date.toLocaleDateString('vi-VN');
+    }
+
+    function parseFormattedNumber(value) {
+      const raw = String(value || '').replace(/\./g, '').replace(/,/g, '').trim();
+      const number = Number(raw);
+      return Number.isFinite(number) ? number : 0;
+    }
+
+    function formatInputNumber(value) {
+      const number = Number(value || 0);
+      return number > 0 ? Math.floor(number).toLocaleString('vi-VN') : '';
+    }
+
+    function formatNumericInput(input) {
+      if (!input || input.inputMode === 'decimal') return;
+      const value = parseFormattedNumber(input.value);
+      input.value = value > 0 ? Math.floor(value).toLocaleString('vi-VN') : '';
+    }
+
+    function itemHasLotGrid(item) {
+      if (!item || !item.has_quy_cach) return false;
+      const rows = item.quy_cach_items || [];
+      if (!rows.length) return false;
+      return rows.some(function(row) { return row.lo_hang_id || row.lot_label; });
+    }
+
+    function groupLotsForItem(item) {
+      const map = new Map();
+      (item.quy_cach_items || []).forEach(function(row, qcIdx) {
+        const lotKey = String(row.lo_hang_id || row.lot_label || ('row-' + qcIdx));
+        if (!map.has(lotKey)) {
+          map.set(lotKey, {
+            lotKey: lotKey,
+            ten_lo: row.ten_lo || '',
+            ma_lo: row.ma_lo || '',
+            lot_label: row.lot_label || '',
+            lot_name: row.ten_lo || row.lot_name || '',
+            lot_ngay_nhap: row.lot_ngay_nhap || '',
+            lot_han_su_dung: row.lot_han_su_dung || '',
+            items: []
+          });
+        }
+        const group = map.get(lotKey);
+        if (!group.items.some(function(entry) { return entry.qcIdx === qcIdx; })) {
+          group.items.push({ row: row, qcIdx: qcIdx });
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function lotGroupSummary(lot) {
+      const ton = lot.items.reduce(function(sum, entry) {
+        return sum + Number(entry.row.ton_hien_tai || 0);
+      }, 0);
+      const xuat = lot.items.reduce(function(sum, entry) {
+        return sum + Number(entry.row.so_luong_xuat || 0);
+      }, 0);
+      const importDate = formatDateOnly(lot.lot_ngay_nhap);
+      const expiryDate = formatDateOnly(lot.lot_han_su_dung);
+      const datePart = [importDate, expiryDate ? ('HSD: ' + expiryDate) : ''].filter(Boolean).join(' - ');
+      return { ton: ton, xuat: xuat, lotName: lot.ten_lo || lot.lot_name || lot.ma_lo || lot.lot_label || 'Lô không tên', datePart: datePart };
+    }
+    function maxLotColumnsInItems() {
+      return items.reduce(function(max, item) {
+        if (!itemHasLotGrid(item)) return max;
+        return Math.max(max, groupLotsForItem(item).length);
+      }, 0);
+    }
+
+    function renderItemThead(maxLots) {
+      const thead = document.getElementById('itemHead');
+      if (!thead) return;
+      if (maxLots <= 0) {
+        thead.innerHTML = '<tr>' +
+          '<th style="width:60px">STT</th>' +
+          '<th>Mã hàng hóa</th>' +
+          '<th>Tên hàng hóa</th>' +
+          '<th>Đơn vị tính</th>' +
+          '<th class="num">SL xuất</th>' +
+          '<th class="num">Giá vốn</th>' +
+          '<th class="num">Giá trị xuất</th>' +
+          '<th style="width:40px"></th>' +
+        '</tr>';
+        return;
+      }
+      const lotHeaders = Array.from({ length: maxLots }, function(_, index) {
+        const lotName = items.reduce(function(label, item) {
+          if (label || !itemHasLotGrid(item)) return label;
+          const lot = groupLotsForItem(item)[index];
+          return lot ? lotGroupSummary(lot).lotName : '';
+        }, '');
+        return '<th class="num lot-col">' + escapeHtml(lotName || ('Lô ' + (index + 1))) + '</th>';
+      }).join('');
+      thead.innerHTML = '<tr>' +
+        '<th style="width:60px">STT</th>' +
+        '<th>Mã hàng hóa</th>' +
+        '<th>Tên hàng hóa</th>' +
+        lotHeaders +
+        '<th class="num">Giá trị xuất</th>' +
+        '<th style="width:40px"></th>' +
+      '</tr>';
+    }
+
+    function toggleLotExpand(hangHoaId, lotKey) {
+      if (expandedLotKeyByItem[hangHoaId] === lotKey) {
+        delete expandedLotKeyByItem[hangHoaId];
+      } else {
+        expandedLotKeyByItem[hangHoaId] = lotKey;
+      }
+      renderItems();
+    }
+
+    function handleLotCellClick(cell) {
+      if (!cell || !cell.dataset) return;
+      const hangHoaId = cell.dataset.hangHoaId || '';
+      const lotKey = cell.dataset.lotKey || '';
+      if (!hangHoaId || !lotKey) return;
+      toggleLotExpand(hangHoaId, lotKey);
+    }
+
+    function renderReceiverOptions(){
+      const type = document.getElementById('loaiNguoiNhan').value;
+      const selectWrap = document.getElementById('receiverSelectWrap');
+      const otherWrap = document.getElementById('receiverOtherWrap');
+      const select = document.getElementById('nguoiNhan');
+      if(type === 'khac') {
+        selectWrap.style.display = 'none';
+        otherWrap.style.display = 'block';
+        return;
+      }
+      selectWrap.style.display = 'block';
+      otherWrap.style.display = 'none';
+      const rows = receiverSources[type] || [];
+      select.innerHTML = '<option value="">Chọn người nhận</option>' + rows.map(row => `<option value="${escapeHtml(row.value)}">${escapeHtml(row.label)}</option>`).join('');
+    }
+
+    function renderLoaiXuatDropdown(selectedTenLoai) {
+      if (!loaiXuatDropdown) return;
+      let selected = null;
+      if (selectedTenLoai) {
+        selected = loaiXuatList.find(item => item.ten_loai === selectedTenLoai) || null;
+      }
+      if (!selected && loaiXuatList.length) selected = loaiXuatList[0];
+
+      loaiXuatDropdown.innerHTML = loaiXuatList.map(function(loai) {
+        const isActive = selected && selected.ten_loai === loai.ten_loai;
+        return (
+          '<div class="address-type-item ' + (isActive ? 'is-active' : '') + '" data-id="' + escapeHtml(loai._id) + '" data-value="' + escapeHtml(loai.ten_loai) + '" data-name="' + escapeHtml(loai.ten_loai) + '">' +
+            '<button class="address-type-option kv-button-text" type="button">' + escapeHtml(loai.ten_loai) + '</button>' +
+            '<div class="address-type-actions">' +
+              '<button class="address-type-action-edit kv-button-text" type="button">Sửa</button>' +
+              '<button class="address-type-action-delete kv-button-text" type="button">Xóa</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      if (loaiXuatSelectedLabel) loaiXuatSelectedLabel.textContent = selected ? selected.ten_loai : 'Ch\u1ecdn lo\u1ea1i xu\u1ea5t';
+      if (loaiXuatValue) loaiXuatValue.value = selected ? selected.ten_loai : '';
+      bindLoaiXuatItems();
+    }
+
+    function bindLoaiXuatItems() {
+      const nodes = Array.prototype.slice.call(loaiXuatDropdown.querySelectorAll('.address-type-item'));
+      nodes.forEach(function(item) {
+        const optionBtn = item.querySelector('.address-type-option');
+        const editBtn = item.querySelector('.address-type-action-edit');
+        const deleteBtn = item.querySelector('.address-type-action-delete');
+
+        if (optionBtn) {
+          optionBtn.addEventListener('click', function() {
+            nodes.forEach(function(node) { node.classList.remove('is-active'); });
+            item.classList.add('is-active');
+            if (loaiXuatSelectedLabel) loaiXuatSelectedLabel.textContent = item.getAttribute('data-name') || '';
+            if (loaiXuatValue) loaiXuatValue.value = item.getAttribute('data-value') || '';
+            if (loaiXuatDropdown) loaiXuatDropdown.classList.remove('is-open');
+          });
+        }
+
+        if (editBtn) {
+          editBtn.addEventListener('click', function(event) {
+            event.stopPropagation();
+            activeLoaiXuatItem = item;
+            openLoaiXuatModal('edit');
+          });
+        }
+
+        if (deleteBtn) {
+          deleteBtn.addEventListener('click', async function(event) {
+            event.stopPropagation();
+            const typeId = item.getAttribute('data-id') || '';
+            if (!typeId) return;
+            if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa loại xuất này?'))) return;
+            requestLoaiXuat('/xuat-dung-noi-bo/loai-xuat/' + typeId + '/delete', {});
+          });
+        }
+      });
+    }
+
+    async function requestLoaiXuat(url, body) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          body: JSON.stringify(body || {})
+        });
+        const result = await res.json();
+        if (!result.success) {
+          alert(result.message || 'Không thực hiện được thao tác.');
+          return;
+        }
+        loaiXuatList = (result.loaiXuatList || []).map(function(item) {
+          return { _id: String(item._id), ten_loai: item.ten_loai, ma_loai: item.ma_loai };
+        });
+        const selectedTen = result.selectedId
+          ? (loaiXuatList.find(function(item) { return item._id === result.selectedId; }) || {}).ten_loai
+          : loaiXuatValue.value;
+        renderLoaiXuatDropdown(selectedTen || loaiXuatValue.value);
+        closeLoaiXuatModal();
+      } catch (e) {
+        alert('Lỗi khi xử lý loại xuất.');
+      }
+    }
+
+    function openLoaiXuatModal(mode) {
+      loaiXuatModalMode = mode;
+      if (loaiXuatModalTitle) loaiXuatModalTitle.textContent = mode === 'edit' ? 'Sửa loại xuất' : 'Thêm loại xuất';
+      if (loaiXuatNameInput) {
+        loaiXuatNameInput.value = mode === 'edit' && activeLoaiXuatItem
+          ? (activeLoaiXuatItem.getAttribute('data-name') || '')
+          : '';
+      }
+      if (loaiXuatModalOverlay) loaiXuatModalOverlay.classList.add('is-visible');
+    }
+
+    function closeLoaiXuatModal() {
+      if (loaiXuatModalOverlay) loaiXuatModalOverlay.classList.remove('is-visible');
+      activeLoaiXuatItem = null;
+    }
+
+    if (loaiXuatTrigger && loaiXuatDropdown) {
+      loaiXuatTrigger.addEventListener('click', function() {
+        loaiXuatDropdown.classList.toggle('is-open');
+      });
+    }
+    document.getElementById('loaiXuatAddBtn').addEventListener('click', function() {
+      activeLoaiXuatItem = null;
+      openLoaiXuatModal('add');
+    });
+    document.getElementById('loaiXuatModalCancel').addEventListener('click', closeLoaiXuatModal);
+    document.getElementById('loaiXuatModalSubmit').addEventListener('click', function() {
+      const tenLoai = (loaiXuatNameInput.value || '').trim();
+      if (!tenLoai) return alert('Vui lòng nhập tên loại xuất.');
+      if (loaiXuatModalMode === 'edit' && activeLoaiXuatItem) {
+        const typeId = activeLoaiXuatItem.getAttribute('data-id') || '';
+        requestLoaiXuat('/xuat-dung-noi-bo/loai-xuat/' + typeId + '/update', { ten_loai: tenLoai });
+      } else {
+        requestLoaiXuat('/xuat-dung-noi-bo/loai-xuat/add', { ten_loai: tenLoai });
+      }
+    });
+    loaiXuatModalOverlay.addEventListener('click', function(event) {
+      if (event.target === loaiXuatModalOverlay) closeLoaiXuatModal();
+    });
+
+    bindLoaiXuatItems();
+
+    async function loadProductsByKho() {
+      const khoId = khoSelect.value;
+      products = [];
+      if (!khoId) return;
+      try {
+        const res = await fetch('/xuat-dung-noi-bo/api/san-pham?kho_id=' + encodeURIComponent(khoId));
+        const result = await res.json();
+        if (!result.success) {
+          alert(result.message || 'Không tải được tồn kho theo kho.');
+          return;
+        }
+        products = (result.items || []).map(function(p) {
+          return {
+            _id: String(p._id),
+            ma_hang: p.ma_hang || '',
+            ten_hang: p.ten_hang || '',
+            don_vi_tinh: p.don_vi_tinh || 'cái',
+            gia_von: Number(p.gia_von || 0),
+            quan_ly_theo_lo: Boolean(p.quan_ly_theo_lo),
+            has_quy_cach: Boolean(p.has_quy_cach),
+            quy_cach_items: (p.quy_cach_items || []).map(function(qc) {
+              return {
+                lo_hang_id: qc.lo_hang_id || '',
+                ten_quy_cach: qc.ten_quy_cach || qc.ten_thuoc_tinh || '',
+                ten_thuoc_tinh: qc.ten_thuoc_tinh || qc.ten_quy_cach || '',
+                ten_lo: qc.ten_lo || '',
+                ma_lo: qc.ma_lo || '',
+                lot_label: qc.lot_label || '',
+                lot_name: qc.ten_lo || qc.lot_name || '',
+                lot_ngay_nhap: qc.lot_ngay_nhap || '',
+                lot_han_su_dung: qc.lot_han_su_dung || '',
+                ton_hien_tai: Number(qc.ton_hien_tai || 0),
+                gia_von: Number(qc.gia_von || p.gia_von || 0),
+                so_luong_xuat: ''
+              };
+            }),
+            ton_kho: Number(p.ton_kho || 0)
+          };
+        });
+        items.forEach(function(item) {
+          const matched = products.find(function(p) { return p._id === item.hang_hoa_id; });
+          if (matched) {
+            item.ton_kho = matched.ton_kho;
+            item.has_quy_cach = Boolean(matched.has_quy_cach);
+            item.quy_cach_items = (matched.quy_cach_items || []).map(qc => Object.assign({}, qc));
+          }
+        });
+        renderItems();
+      } catch (e) {
+        products = [];
+      }
+    }
+
+    async function loadVatChuaList() {
+      vatChuaList = [];
+      try {
+        const res = await fetch('/xuat-dung-noi-bo/api/vat-chua');
+        const result = await res.json();
+        if (!result.success) {
+          if (vatChuaResults) {
+            vatChuaResults.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">' + escapeHtml(result.message || 'Không tải được vật chứa.') + '</div>';
+            vatChuaResults.style.display = 'block';
+          }
+          return;
+        }
+        vatChuaList = (result.items || []).map(function(item) {
+          return {
+            _id: String(item._id),
+            ma_vat_chua: item.ma_vat_chua || '',
+            ten_vat_chua: item.ten_vat_chua || '',
+            so_luong_ton: Number(item.so_luong_ton || 0)
+          };
+        });
+        vatChuaItems.forEach(function(item) {
+          const matched = vatChuaList.find(function(row) { return row._id === item.vat_chua_id; });
+          if (matched) item.so_luong_ton = matched.so_luong_ton;
+        });
+        renderVatChuaItems();
+      } catch (e) {
+        vatChuaList = [];
+      }
+    }
+
+    khoSelect.addEventListener('change', loadProductsByKho);
+    document.addEventListener('DOMContentLoaded', renderReceiverOptions);
+    document.addEventListener('DOMContentLoaded', loadVatChuaList);
+
+    function renderSearchResults(matched) {
+      if (!matched.length) {
+        results.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Không tìm thấy hàng hóa.</div>';
+        results.style.display = 'block';
+        return;
+      }
+      results.innerHTML = matched.map(function(p) {
+        return '<div class="result-item kv-body-text" onclick="addItem(\'' + p._id + '\')"><span class="kv-object-name"><strong class="kv-table-code">' + escapeHtml(p.ma_hang) + '</strong> - ' + escapeHtml(p.ten_hang) + '</span><span class="kv-table-secondary kv-text-secondary">Tồn: ' + Number(p.ton_kho || 0).toLocaleString('vi-VN') + '</span></div>';
+      }).join('');
+      results.style.display = 'block';
+    }
+
+    async function openProductSearch() {
+      const khoId = khoSelect.value;
+      if (!khoId) {
+        results.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Vui lòng chọn kho trước.</div>';
+        results.style.display = 'block';
+        return;
+      }
+      if (!products.length) await loadProductsByKho();
+      const q = searchInput.value.trim().toLowerCase();
+      const matched = products.filter(function(p) {
+        if (!q) return true;
+        return String(p.ma_hang || '').toLowerCase().includes(q) || String(p.ten_hang || '').toLowerCase().includes(q);
+      }).slice(0, 20);
+      renderSearchResults(matched);
+    }
+
+    searchInput.addEventListener('input', openProductSearch);
+    searchInput.addEventListener('focus', openProductSearch);
+    searchInput.addEventListener('click', openProductSearch);
+
+    function renderVatChuaSearchResults(matched) {
+      if (!vatChuaResults) return;
+      if (!matched.length) {
+        vatChuaResults.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Không tìm thấy vật chứa.</div>';
+        vatChuaResults.style.display = 'block';
+        return;
+      }
+      vatChuaResults.innerHTML = matched.map(function(item) {
+        return '<div class="result-item kv-body-text" onclick="addVatChuaItem(\'' + item._id + '\')"><span class="kv-object-name"><strong class="kv-table-code">' + escapeHtml(item.ma_vat_chua) + '</strong> - ' + escapeHtml(item.ten_vat_chua) + '</span><span class="kv-table-secondary kv-text-secondary">Tồn: ' + Number(item.so_luong_ton || 0).toLocaleString('vi-VN') + '</span></div>';
+      }).join('');
+      vatChuaResults.style.display = 'block';
+    }
+
+    async function openVatChuaSearch() {
+      if (!(storeIdInput && storeIdInput.value)) {
+        if (vatChuaResults) {
+          vatChuaResults.innerHTML = '<div class="result-item kv-form-help kv-text-muted" style="cursor:default">Chưa chọn cửa hàng. Vui lòng chọn cửa hàng ở menu trên.</div>';
+          vatChuaResults.style.display = 'block';
+        }
+        return;
+      }
+      if (!vatChuaList.length) await loadVatChuaList();
+      const q = String(vatChuaSearchInput.value || '').trim().toLowerCase();
+      const matched = vatChuaList.filter(function(item) {
+        if (!q) return true;
+        return String(item.ma_vat_chua || '').toLowerCase().includes(q)
+          || String(item.ten_vat_chua || '').toLowerCase().includes(q);
+      }).slice(0, 20);
+      renderVatChuaSearchResults(matched);
+    }
+
+    vatChuaSearchInput.addEventListener('input', openVatChuaSearch);
+    vatChuaSearchInput.addEventListener('focus', openVatChuaSearch);
+    vatChuaSearchInput.addEventListener('click', openVatChuaSearch);
+
+    document.addEventListener('click', function(event) {
+      const searchWrap = searchInput.closest('.search');
+      if (searchWrap && !searchWrap.contains(event.target)) {
+        results.style.display = 'none';
+      }
+      const vatChuaSearchWrap = vatChuaSearchInput.closest('.search');
+      if (vatChuaSearchWrap && !vatChuaSearchWrap.contains(event.target)) {
+        vatChuaResults.style.display = 'none';
+      }
+    });
+
+    document.addEventListener('keydown', function(event) {
+      if (event.key === 'F3') {
+        event.preventDefault();
+        searchInput.focus();
+        openProductSearch();
+      }
+    });
+
+    function addItem(id){
+      const product = products.find(p => p._id === id);
+      if(!product) return;
+      if (Number(product.ton_kho || 0) <= 0) return alert('Hàng hóa không còn tồn trong kho đã chọn.');
+      const existing = items.find(i => i.hang_hoa_id === id);
+      if(existing) {
+        if (existing.has_quy_cach) return alert('Hàng hóa đã có phân loại, vui lòng nhập số lượng theo từng phân loại ở bảng bên dưới.');
+        if (existing.so_luong + 1 > product.ton_kho) return alert('Số lượng vượt tồn kho trong kho.');
+        existing.so_luong += 1;
+      } else {
+        items.push({
+          hang_hoa_id:id,
+          ma_hang:product.ma_hang,
+          ten_hang:product.ten_hang,
+          don_vi_tinh:product.don_vi_tinh,
+          so_luong:product.has_quy_cach ? 0 : 1,
+          gia_von:product.gia_von,
+          ton_kho:product.ton_kho,
+          has_quy_cach:Boolean(product.has_quy_cach),
+          quy_cach_items:(product.quy_cach_items || []).map(qc => Object.assign({}, qc))
+        });
+      }
+      searchInput.value=''; results.style.display='none'; renderItems();
+    }
+
+    function addVatChuaItem(id) {
+      const row = vatChuaList.find(function(item) { return item._id === id; });
+      if (!row) return;
+      if (Number(row.so_luong_ton || 0) <= 0) return alert('Vật chứa không còn tồn.');
+      const existing = vatChuaItems.find(function(item) { return item.vat_chua_id === id; });
+      if (existing) {
+        if (existing.so_luong + 1 > Number(row.so_luong_ton || 0)) return alert('Số lượng vật chứa vượt tồn.');
+        existing.so_luong += 1;
+      } else {
+        vatChuaItems.push({
+          vat_chua_id: id,
+          ma_vat_chua: row.ma_vat_chua || '',
+          ten_vat_chua: row.ten_vat_chua || '',
+          so_luong_ton: Number(row.so_luong_ton || 0),
+          so_luong: 1
+        });
+      }
+      vatChuaSearchInput.value = '';
+      vatChuaResults.style.display = 'none';
+      renderVatChuaItems();
+    }
+
+    function renderVatChuaItems() {
+      const body = document.getElementById('vatChuaBody');
+      if (!body) return;
+      if (vatChuaPanel) vatChuaPanel.style.display = vatChuaItems.length ? 'block' : 'none';
+      body.innerHTML = vatChuaItems.map(function(item, index) {
+        const idAttr = escapeAttr(item.vat_chua_id);
+        return '<tr>' +
+          '<td>' + (index + 1) + '</td>' +
+          '<td class="kv-table-code">' + escapeHtml(item.ma_vat_chua) + '</td>' +
+          '<td class="kv-object-name">' + escapeHtml(item.ten_vat_chua) + '</td>' +
+          '<td class="num">' + Number(item.so_luong_ton || 0).toLocaleString('vi-VN') + '</td>' +
+          '<td class="num"><input class="qty-input kv-form-control kv-form-control--compact" type="text" inputmode="numeric" value="' + formatInputNumber(item.so_luong || 1) + '" oninput="formatNumericInput(this)" onchange="updateVatChuaQty(\'' + idAttr + '\',this.value)"></td>' +
+          '<td><button class="remove" type="button" onclick="removeVatChuaItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
+        '</tr>';
+      }).join('');
+      if (emptyHint) emptyHint.style.display = (items.length || vatChuaItems.length) ? 'none' : 'block';
+    }
+
+    function updateVatChuaQty(id, val) {
+      const item = vatChuaItems.find(function(row) { return row.vat_chua_id === id; });
+      if (!item) return;
+      const qty = Math.max(1, Math.floor(parseFormattedNumber(val) || 1));
+      if (qty > Number(item.so_luong_ton || 0)) {
+        alert('Số lượng vật chứa vượt tồn.');
+        renderVatChuaItems();
+        return;
+      }
+      item.so_luong = qty;
+      renderVatChuaItems();
+    }
+
+    function removeVatChuaItem(id) {
+      vatChuaItems = vatChuaItems.filter(function(item) { return item.vat_chua_id !== id; });
+      renderVatChuaItems();
+    }
+
+    function itemQty(item) {
+      if (item.has_quy_cach) {
+        return (item.quy_cach_items || []).reduce((sum, qc) => sum + Number(qc.so_luong_xuat || 0), 0);
+      }
+      return Number(item.so_luong || 0);
+    }
+
+    function itemCost(item) {
+      if (item.has_quy_cach) {
+        const qty = itemQty(item);
+        const value = (item.quy_cach_items || []).reduce((sum, qc) => {
+          return sum + Number(qc.so_luong_xuat || 0) * Number(qc.gia_von || item.gia_von || 0);
+        }, 0);
+        return qty > 0 ? Math.round(value / qty) : Number(item.gia_von || 0);
+      }
+      return Number(item.gia_von || 0);
+    }
+
+    function itemValue(item) {
+      if (item.has_quy_cach) {
+        return (item.quy_cach_items || []).reduce((sum, qc) => {
+          return sum + Number(qc.so_luong_xuat || 0) * Number(qc.gia_von || item.gia_von || 0);
+        }, 0);
+      }
+      return Number(item.so_luong || 0) * Number(item.gia_von || 0);
+    }
+
+    function renderXnbDetailRowHtml(item, qc, qcIdx) {
+      const value = Number(qc.so_luong_xuat || 0) * Number(qc.gia_von || item.gia_von || 0);
+      const idAttr = escapeAttr(item.hang_hoa_id);
+      return '<tr>' +
+        '<th class="kv-object-name">' + escapeHtml(qc.ten_quy_cach || qc.ten_thuoc_tinh || '--') + '</th>' +
+        '<td class="num">' + Number(qc.ton_hien_tai || 0).toLocaleString('vi-VN') + '</td>' +
+        '<td class="num"><input class="qc-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(qc.so_luong_xuat || 0) + '" oninput="formatNumericInput(this)" onchange="updateQuyCachQty(\'' + idAttr + '\',' + qcIdx + ',this.value)"></td>' +
+        '<td class="num">' + Number(qc.gia_von || item.gia_von || 0).toLocaleString('vi-VN') + '</td>' +
+        '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
+      '</tr>';
+    }
+
+    function renderQuyCachBlockForLot(item, lotGroup, colspan) {
+      if (!lotGroup || !lotGroup.items.length) return '';
+      const rows = lotGroup.items.map(function(entry) {
+        return renderXnbDetailRowHtml(item, entry.row, entry.qcIdx);
+      }).join('');
+      return '<tr class="qc-row"><td colspan="' + colspan + '">' +
+        '<table class="qc-table kv-table-text kv-table-text--standard">' +
+          '<thead><tr><th>Thuộc tính</th><th class="num">Tồn thuộc tính</th><th class="num">SL xuất</th><th class="num">Giá vốn</th><th class="num">Giá trị xuất</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+      '</td></tr>';
+    }
+
+    function renderQuyCachBlock(item, maxLots) {
+      if (itemHasLotGrid(item)) return '';
+      if (!item.has_quy_cach || !(item.quy_cach_items || []).length) return '';
+      const colspan = maxLots > 0 ? (3 + maxLots + 2) : 8;
+      return '<tr class="qc-row"><td colspan="' + colspan + '">' +
+        '<table class="qc-table kv-table-text kv-table-text--standard">' +
+          '<thead><tr><th>Lô / Thuộc tính</th><th class="num">Tồn thuộc tính</th><th class="num">SL xuất</th><th class="num">Giá vốn</th><th class="num">Giá trị xuất</th></tr></thead>' +
+          '<tbody>' + item.quy_cach_items.map(function(qc, qcIdx) {
+            const label = [qc.lot_label, qc.ten_quy_cach || qc.ten_thuoc_tinh].filter(Boolean).join(' - ');
+            const value = Number(qc.so_luong_xuat || 0) * Number(qc.gia_von || item.gia_von || 0);
+            const idAttr = escapeAttr(item.hang_hoa_id);
+            return '<tr>' +
+              '<th class="kv-object-name">' + escapeHtml(label || '--') + '</th>' +
+              '<td class="num">' + Number(qc.ton_hien_tai || 0).toLocaleString('vi-VN') + '</td>' +
+              '<td class="num"><input class="qc-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(qc.so_luong_xuat || 0) + '" oninput="formatNumericInput(this)" onchange="updateQuyCachQty(\'' + idAttr + '\',' + qcIdx + ',this.value)"></td>' +
+              '<td class="num">' + Number(qc.gia_von || item.gia_von || 0).toLocaleString('vi-VN') + '</td>' +
+              '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
+            '</tr>';
+          }).join('') + '</tbody>' +
+        '</table>' +
+      '</td></tr>';
+    }
+
+    function renderLotProductRow(item, index, maxLots) {
+      const lots = groupLotsForItem(item);
+      const expandedLotKey = expandedLotKeyByItem[item.hang_hoa_id];
+      const expandedLot = lots.find(function(lot) { return lot.lotKey === expandedLotKey; });
+      const value = itemValue(item);
+      const lotCells = Array.from({ length: maxLots }, function(_, columnIndex) {
+        const lot = lots[columnIndex];
+        if (!lot) return '<td class="num lot-cell lot-cell-empty"></td>';
+        const summary = lotGroupSummary(lot);
+        const active = expandedLotKey === lot.lotKey;
+        return '<td class="num lot-cell' + (active ? ' is-active' : '') + '" data-hang-hoa-id="' + escapeHtml(item.hang_hoa_id) + '" data-lot-key="' + escapeHtml(lot.lotKey) + '" onclick="handleLotCellClick(this)">' +
+          '<div class="lot-cell-main kv-object-name">' + escapeHtml(summary.lotName) + '</div>' +
+          '<div class="lot-cell-sub kv-table-secondary kv-text-secondary">' + escapeHtml(summary.datePart) + '</div>' +
+        '</td>';
+      }).join('');
+      const colspan = 3 + maxLots + 2;
+      const idAttr = escapeAttr(item.hang_hoa_id);
+      return '<tr>' +
+        '<td>' + (index + 1) + '</td>' +
+        '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '<span class="stock-text kv-table-secondary kv-text-secondary">Tồn: ' + Number(item.ton_kho || 0).toLocaleString('vi-VN') + '</span></td>' +
+        '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
+        lotCells +
+        '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
+        '<td><button class="remove" type="button" onclick="removeItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
+      '</tr>' + (expandedLot ? renderQuyCachBlockForLot(item, expandedLot, colspan) : '');
+    }
+
+    function renderNormalProductRow(item, index, maxLots) {
+      const qty = itemQty(item);
+      const value = itemValue(item);
+      const cost = itemCost(item);
+      const idAttr = escapeAttr(item.hang_hoa_id);
+      const qtyCell = '<input class="qty-input kv-form-control kv-form-control--compact" type="text" inputmode="decimal" value="' + window.KVStockQuantity.format(item.so_luong || 0) + '" oninput="formatNumericInput(this)" onchange="updateQty(\'' + idAttr + '\',this.value)">';
+      if (maxLots > 0) {
+        return '<tr>' +
+          '<td>' + (index + 1) + '</td>' +
+          '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '<span class="stock-text kv-table-secondary kv-text-secondary">Tồn: ' + Number(item.ton_kho || 0).toLocaleString('vi-VN') + '</span></td>' +
+          '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
+          '<td colspan="' + maxLots + '" class="lot-inline-normal">' +
+            '<div class="inline-detail-grid">' +
+              '<div><div class="inline-label kv-form-label">ĐVT</div><div>' + escapeHtml(item.don_vi_tinh) + '</div></div>' +
+              '<div><div class="inline-label kv-form-label">SL xuất</div><div class="num">' + qtyCell + '</div></div>' +
+              '<div><div class="inline-label kv-form-label">Giá vốn</div><div class="num">' + Number(cost).toLocaleString('vi-VN') + '</div></div>' +
+              '<div><div class="inline-label kv-form-label">Giá trị xuất</div><div class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></div></div>' +
+            '</div>' +
+          '</td>' +
+          '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
+          '<td><button class="remove" type="button" onclick="removeItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
+        '</tr>';
+      }
+      return '<tr>' +
+        '<td>' + (index + 1) + '</td>' +
+        '<td class="kv-table-code">' + escapeHtml(item.ma_hang) + '</td>' +
+        '<td class="kv-object-name">' + escapeHtml(item.ten_hang) + '</td>' +
+        '<td>' + escapeHtml(item.don_vi_tinh) + '</td>' +
+        '<td class="num">' + qtyCell + '</td>' +
+        '<td class="num">' + Number(cost).toLocaleString('vi-VN') + '</td>' +
+        '<td class="num"><b class="kv-table-text">' + value.toLocaleString('vi-VN') + '</b></td>' +
+        '<td><button class="remove" type="button" onclick="removeItem(\'' + idAttr + '\')"><i class="fa-solid fa-xmark"></i></button></td>' +
+      '</tr>';
+    }
+
+    function renderItems(){
+      const maxLots = maxLotColumnsInItems();
+      renderItemThead(maxLots);
+      const body = document.getElementById('itemBody');
+      let total = 0;
+      body.innerHTML = items.map(function(item, index) {
+        const value = itemValue(item);
+        total += value;
+        if (itemHasLotGrid(item)) {
+          return renderLotProductRow(item, index, maxLots);
+        }
+        return renderNormalProductRow(item, index, maxLots) + renderQuyCachBlock(item, maxLots);
+      }).join('');
+      if (emptyHint) emptyHint.style.display = (items.length || vatChuaItems.length) ? 'none' : 'block';
+      document.getElementById('totalValue').textContent = total.toLocaleString('vi-VN');
+    }
+    function updateQty(id,val){
+      const item = items.find(i => i.hang_hoa_id === id);
+      if (!item) return;
+      const qty = Math.max(0, window.KVStockQuantity.parse(val)) || 1;
+      if (qty > Number(item.ton_kho || 0)) {
+        alert('Số lượng vượt tồn kho trong kho.');
+        renderItems();
+        return;
+      }
+      item.so_luong = qty;
+      renderItems();
+    }
+    function updateQuyCachQty(id, qcIdx, val) {
+      const item = items.find(i => i.hang_hoa_id === id);
+      if (!item || !item.quy_cach_items || !item.quy_cach_items[qcIdx]) return;
+      const qc = item.quy_cach_items[qcIdx];
+      const qty = Math.max(0, window.KVStockQuantity.parse(val));
+      if (qty > Number(qc.ton_hien_tai || 0)) {
+        alert('Số lượng vượt tồn của thuộc tính này.');
+        renderItems();
+        return;
+      }
+      qc.so_luong_xuat = qty;
+      item.so_luong = itemQty(item);
+      item.gia_von = itemCost(item);
+      renderItems();
+    }
+    function removeItem(id){
+      delete expandedLotKeyByItem[id];
+      items = items.filter(function(i) { return i.hang_hoa_id !== id; });
+      renderItems();
+    }
+
+    function buildPayloadItems() {
+      return items.map(function(item) {
+        const base = {
+          hang_hoa_id: item.hang_hoa_id,
+          lo_hang_id: item.lo_hang_id || '',
+          so_luong: itemQty(item),
+          gia_von: itemCost(item)
+        };
+        if (item.has_quy_cach) {
+          base.quy_cach_items = (item.quy_cach_items || [])
+            .filter(qc => Number(qc.so_luong_xuat || 0) > 0)
+            .map(qc => ({
+              lo_hang_id: qc.lo_hang_id || '',
+              ten_quy_cach: qc.ten_quy_cach || qc.ten_thuoc_tinh || '',
+              so_luong: Number(qc.so_luong_xuat || 0)
+            }));
+        }
+        return base;
+      }).filter(item => Number(item.so_luong || 0) > 0);
+    }
+
+    function buildPayloadVatChuaItems() {
+      return vatChuaItems.map(function(item) {
+        return {
+          vat_chua_id: item.vat_chua_id,
+          so_luong: Math.floor(Number(item.so_luong || 0))
+        };
+      }).filter(function(item) {
+        return item.vat_chua_id && Number(item.so_luong || 0) > 0;
+      });
+    }
+
+    let isSavingXnb = false;
+
+    function setXnbSaving(status, saving) {
+      isSavingXnb = saving;
+      const draftBtn = document.getElementById('saveDraftBtn');
+      const completeBtn = document.getElementById('completeBtn');
+      [draftBtn, completeBtn].forEach(function(btn) {
+        if (!btn) return;
+        btn.disabled = saving;
+        btn.classList.remove('is-loading');
+      });
+      const activeBtn = status === 'completed' ? completeBtn : draftBtn;
+      if (saving && activeBtn) activeBtn.classList.add('is-loading');
+    }
+
+    async function saveXnb(status){
+      if (isSavingXnb) return;
+      if(!items.length && !vatChuaItems.length) return alert('Vui lòng chọn ít nhất 1 hàng hóa hoặc vật chứa');
+      if(!document.getElementById('khoId').value) return alert('Vui lòng chọn kho.');
+      if(!(storeIdInput && storeIdInput.value)) return alert('Chưa chọn cửa hàng. Vui lòng chọn cửa hàng ở menu trên.');
+      const loaiXuat = (loaiXuatValue.value || '').trim();
+      if (!loaiXuat) return alert('Vui lòng chọn loại xuất.');
+      const loaiNguoiNhan = document.getElementById('loaiNguoiNhan').value;
+      const receiverName = loaiNguoiNhan === 'khac' ? document.getElementById('nguoiNhanKhac').value : document.getElementById('nguoiNhan').value;
+      if(!receiverName.trim()) return alert('Vui lòng chọn hoặc nhập người nhận.');
+      const payloadItems = buildPayloadItems();
+      const payloadVatChuaItems = buildPayloadVatChuaItems();
+      if (!payloadItems.length && !payloadVatChuaItems.length) return alert('Vui lòng nhập số lượng xuất cho ít nhất 1 hàng hóa hoặc vật chứa.');
+      const data = {trang_thai:status,ngay_xuat:document.getElementById('ngayXuat').value,loai_xuat:loaiXuat,loai_nguoi_nhan:loaiNguoiNhan,nguoi_nhan:receiverName,cua_hang_id:document.getElementById('storeId').value,kho_id:document.getElementById('khoId').value,ghi_chu:document.getElementById('ghiChu').value,items:payloadItems,vat_chua_items:payloadVatChuaItems};
+      data.stock_request_key = stockRequestKey;
+      setXnbSaving(status, true);
+      try{
+        const res = await fetch('/xuat-dung-noi-bo/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        const result = await res.json();
+        alert(result.message || (result.success ? 'Đã lưu phiếu' : 'Không lưu được phiếu'));
+        if(result.success) window.location.href='/xuat-dung-noi-bo';
+      }catch(e){alert('Lỗi khi lưu phiếu xuất dùng nội bộ');}
+      finally {
+        setXnbSaving(status, false);
+      }
+    }
+  </script>
+</body>
+</html>

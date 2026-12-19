@@ -1,3 +1,4 @@
+const permissionCore = require('../public/javascripts/permission-core');
 function wantsJsonResponse(req) {
     const accept = String(req.get('accept') || '');
     const path = String(req.originalUrl || req.url || '');
@@ -29,7 +30,7 @@ function redirectToLogin(req, res, error) {
 }
 
 function isAppAdmin(user) {
-    return user && ['super_admin', 'admin'].includes(user.vai_tro);
+    return user && permissionCore.permissions(user).length > 0;
 }
 
 function redirectToPending(req, res) {
@@ -111,7 +112,7 @@ exports.checkRole = (roles) => {
             return redirectToLogin(req, res, 'unauthorized');
         }
 
-        if (allowedRoles.includes(req.user.vai_tro)) {
+        if (allowedRoles.includes(req.user.vai_tro) || allowedRoles.includes('admin') && req.permissionPolicy && require('../services/permissionPolicy.service').allowed(req.user, req.permissionPolicy)) {
             return next();
         }
 

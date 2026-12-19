@@ -1,3 +1,9 @@
+<% if (locals.permissionContext) { %>
+<script type="application/json" id="kvPermissionContext"><%- JSON.stringify(permissionContext).replace(/</g, '\\u003c') %></script>
+<script src="/javascripts/permission-view-core.js" defer></script>
+<script src="/javascripts/permission-ui.js" defer></script>
+<style>[data-permission-hidden="1"]{display:none!important}</style>
+<% } %>
 <link rel="stylesheet" href="/stylesheets/kv-toast.css">
 <script src="/javascripts/kv-toast.js" defer></script>
 <link rel="stylesheet" href="/stylesheets/kv-delete-confirm.css">

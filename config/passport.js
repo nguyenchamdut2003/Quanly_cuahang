@@ -19,7 +19,7 @@ passport.serializeUser((user, done) => {
 
 passport.deserializeUser(async (id, done) => {
     try {
-        const user = await NguoiDung.findById(id);
+        const user = await NguoiDung.findById(id).select('+phan_quyen');
         done(null, user);
     } catch (error) {
         done(error, null);
@@ -31,7 +31,7 @@ passport.use('local', new LocalStrategy({
     passwordField: 'password'
 }, async (email, password, done) => {
     try {
-        const user = await NguoiDung.findOne({ email: normalizeEmail(email) }).select('+password_hash');
+        const user = await NguoiDung.findOne({ email: normalizeEmail(email) }).select('+password_hash +phan_quyen');
         const loginMessage = 'Email hoặc mật khẩu không chính xác.';
 
         if (!user || !user.password_hash) {
@@ -69,7 +69,7 @@ passport.use(new GoogleStrategy({
             return done(new Error('Không tìm thấy email từ Google profile'), null);
         }
 
-        let user = await NguoiDung.findOne({ google_id: profile.id });
+        let user = await NguoiDung.findOne({ google_id: profile.id }).select('+phan_quyen');
 
         if (user) {
             if (!isUserAllowed(user)) {
@@ -80,7 +80,7 @@ passport.use(new GoogleStrategy({
             return done(null, user);
         }
 
-        user = await NguoiDung.findOne({ email });
+        user = await NguoiDung.findOne({ email }).select('+phan_quyen');
 
         if (user) {
             if (!isUserAllowed(user)) {

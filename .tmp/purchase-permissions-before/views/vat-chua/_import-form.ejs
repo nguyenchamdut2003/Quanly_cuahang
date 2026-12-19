@@ -1,0 +1,89 @@
+    <div id="importVatChuaModalOverlay" class="modal-overlay" data-auto-open="<%= formMode === 'nhap' ? '1' : '0' %>">
+      <div class="modal-content product-create-modal">
+        <div class="modal-header">
+          <h3 class="kv-modal-title">Nhập vật chứa</h3>
+          <button type="button" class="modal-close" id="importVatChuaModalClose">×</button>
+        </div>
+        <form class="modal-body product-form-body" method="post" action="/vat-chua/nhap" id="vatChuaImportForm">
+          <input type="hidden" name="payment_v2" value="1">
+          <input type="hidden" name="chi_tiet_thanh_toan[tien_tra_khach]" value="0">
+          <div class="product-form-grid">
+            <section class="product-form-section">
+              <h4 class="kv-section-title">Thông tin nhập</h4>
+              <div class="store-fields product-fields">
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Nhà cung cấp *</span>
+                  <select class="kv-form-control kv-form-control--normal" name="nha_cung_cap_id" required>
+                    <option value="">— Chọn nhà cung cấp —</option>
+                    <% (suppliers || []).forEach(function(supplier) { %>
+                      <option value="<%= supplier._id %>"><%= supplier.ten_ncc || supplier.ma_ncc || '---' %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Vật chứa *</span>
+                  <select class="kv-form-control kv-form-control--normal" id="importVatChuaSelect" name="vat_chua_id" required>
+                    <option value="">— Chọn vật chứa —</option>
+                    <% (activeVatChuaList || []).forEach(function(vc) { %>
+                      <option value="<%= vc._id %>"><%= vc.ma_vat_chua ? vc.ma_vat_chua + ' - ' : '' %><%= vc.ten_vat_chua || '---' %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Số lượng *</span>
+                  <input class="kv-form-control kv-form-control--normal" type="number" min="1" step="1" id="importSoLuongInput" name="so_luong" required placeholder="Nhập số lượng">
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Giá vốn *</span>
+                  <input type="text" id="importGiaVonInput" class="vn-number-input kv-form-control kv-form-control--normal" inputmode="numeric" name="gia_von" value="" placeholder="0" autocomplete="off" required>
+                </div>
+                <div class="span-2 kv-form-group">
+                  <span class="kv-form-label">Ghi chú</span>
+                  <input class="kv-form-control kv-form-control--normal" name="ghi_chu" placeholder="Ghi chú nhập vật chứa (tùy chọn)">
+                </div>
+              </div>
+
+              <div class="vc-payment-block">
+                <div class="vc-payment-title kv-section-title">Chi tiết thanh toán</div>
+                <div class="vc-summary-line"><strong class="kv-form-label">Tổng tiền</strong><span class="num kv-body-text" id="importGrandTotal">0</span></div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Tiền mặt</span>
+                  <div class="vc-paid-combo">
+                    <input id="importPaymentCash" class="vc-discount-input kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[tien_mat]" value="0" inputmode="numeric">
+                    <button type="button" class="vc-btn-pay-all btn btn-light btn-sm kv-button-text" id="importPayAllCashBtn">Tất cả</button>
+                  </div>
+                </div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Sổ tiền mặt <span id="importCashBookRequiredMark" style="display:none;color:#d92d20">*</span></span>
+                  <select id="importCashBookId" class="vc-side-input kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]" disabled>
+                    <option value="">Chọn sổ tiền mặt</option>
+                  </select>
+                </div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Chuyển khoản</span>
+                  <div class="vc-paid-combo">
+                    <input id="importPaymentTransfer" class="vc-discount-input kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[chuyen_khoan]" value="0" inputmode="numeric">
+                    <button type="button" class="vc-btn-pay-all btn btn-light btn-sm kv-button-text" id="importPayAllTransferBtn">Tất cả</button>
+                  </div>
+                </div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Tài khoản ngân hàng <span id="importBankBookRequiredMark" style="display:none;color:#d92d20">*</span></span>
+                  <select id="importBankBookId" class="vc-side-input kv-form-control kv-form-control--normal" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]" disabled>
+                    <option value="">Chọn tài khoản chuyển khoản</option>
+                  </select>
+                </div>
+                <div class="vc-summary-line"><span class="kv-form-label">Cần trả NCC</span><span class="num kv-body-text" id="importSupplierPayable">0</span></div>
+                <div class="vc-summary-line"><span class="kv-form-label">Đã trả NCC</span><span class="num kv-body-text" id="importSupplierPaid">0</span></div>
+                <div class="vc-summary-line"><strong class="kv-form-label">Nợ nhà cung cấp</strong><span class="num kv-body-text" id="importSupplierDebt">0</span></div>
+                <div id="importPaymentFormError" class="vc-form-error kv-form-error"></div>
+              </div>
+            </section>
+          </div>
+        </form>
+        <div class="page-actions modal-footer">
+          <button class="btn btn-light kv-button-text" type="button" id="importVatChuaModalCancel">Hủy</button>
+          <button class="btn btn-primary kv-button-text" type="submit" form="vatChuaImportForm">Nhập</button>
+        </div>
+      </div>
+    </div>
+

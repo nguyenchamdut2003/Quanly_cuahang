@@ -1,0 +1,278 @@
+<%
+  const phieuNhap = ticket || {};
+  const cuaHang = store || phieuNhap.cua_hang_id || {};
+  const businessInfo = locals.businessInfo || {};
+  const nhaCungCap = phieuNhap.nha_cung_cap_id || {};
+  const diaChiNcc = supplierAddress || {};
+  const ngayNhap = phieuNhap.ngay_nhap ? new Date(phieuNhap.ngay_nhap) : new Date();
+  const dot = '................................................................';
+  const businessName = businessInfo.ten_cua_hang || cuaHang.ten_cua_hang;
+  const businessTaxCode = businessInfo.ma_so_thue || cuaHang.ma_so_thue;
+  const businessAddress = businessInfo.dia_chi_day_du || cuaHang.dia_chi_day_du;
+
+  const fmtMoney = value => Number(value || 0).toLocaleString('vi-VN');
+  const fmtDate = value => {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('vi-VN');
+  };
+  const fill = value => value ? value : dot;
+  const sellerName = nhaCungCap.ten_ncc || nhaCungCap.ten_cong_ty || '';
+  const sellerAddress = diaChiNcc.dia_chi_day_du || nhaCungCap.dia_chi_day_du || '';
+
+  function readThreeDigits(num, full) {
+    const digits = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+    const hundred = Math.floor(num / 100);
+    const ten = Math.floor((num % 100) / 10);
+    const unit = num % 10;
+    let result = [];
+    if (full || hundred > 0) {
+      result.push(digits[hundred] + ' trăm');
+      if (ten === 0 && unit > 0) result.push('lẻ');
+    }
+    if (ten > 1) {
+      result.push(digits[ten] + ' mươi');
+      if (unit === 1) result.push('mốt');
+      else if (unit === 5) result.push('lăm');
+      else if (unit > 0) result.push(digits[unit]);
+    } else if (ten === 1) {
+      result.push('mười');
+      if (unit === 5) result.push('lăm');
+      else if (unit > 0) result.push(digits[unit]);
+    } else if (unit > 0) {
+      result.push(digits[unit]);
+    }
+    return result.join(' ');
+  }
+
+  function readMoney(value) {
+    let amount = Math.floor(Number(value || 0));
+    if (!Number.isFinite(amount) || amount <= 0) return 'Không đồng';
+    const units = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ'];
+    let parts = [];
+    let groups = [];
+    while (amount > 0) {
+      groups.push(amount % 1000);
+      amount = Math.floor(amount / 1000);
+    }
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (groups[i] === 0) continue;
+      const text = readThreeDigits(groups[i], i < groups.length - 1);
+      parts.push(text + (units[i] ? ' ' + units[i] : ''));
+    }
+    const sentence = parts.join(' ').replace(/\s+/g, ' ').trim();
+    return sentence.charAt(0).toUpperCase() + sentence.slice(1) + ' đồng';
+  }
+
+  const printBundles = (typeof printGroups !== 'undefined' && printGroups && printGroups.length) ? printGroups : null;
+  let totalAmount = 0;
+  let tndnRowCount = 0;
+  if (printBundles) {
+    printBundles.forEach(function(block) {
+      tndnRowCount += (block.displayRows || []).length;
+    });
+  } else {
+    tndnRowCount = (items || []).length;
+  }
+%>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bảng kê 02/TNDN</title>
+  <style>
+    @page{size:A4;margin:10mm}
+    *{box-sizing:border-box}
+    html,body{min-height:100%}
+    body{margin:0;background:#e5e7eb;color:#000;font-family:"Times New Roman",Times,serif;font-size:13px}
+    .print-actions{position:fixed;top:14px;right:18px;display:flex;gap:8px}
+    .print-actions button{border:1px solid #1f2937;background:#fff;color:#111;padding:7px 12px;border-radius:3px;font-family:Arial,sans-serif;font-size:13px;cursor:pointer}
+    .page{width:190mm;min-height:277mm;margin:0 auto;background:#fff;padding:13mm 10mm 12mm}
+    .form-code{width:78mm;margin:0 0 10px auto;text-align:center;font-style:italic;line-height:1.18}
+    .form-code strong{font-style:normal}
+    .title{text-align:center;font-weight:bold;line-height:1.1;margin-top:6px}
+    .title h1{font-size:15px;margin:0;text-transform:uppercase}
+    .date-line{font-style:normal;font-weight:normal;margin-top:2px}
+    .company-info{width:150mm;margin:12px auto 14px;line-height:1.55}
+    .company-info div{white-space:normal}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 auto;font-size:12.2px}
+    th,td{border:1px solid #000;vertical-align:middle;text-align:center;overflow-wrap:break-word;word-break:normal}
+    th{padding:5px 4px;font-weight:bold;line-height:1.15}
+    td{height:28px;padding:6px 5px;line-height:1.22}
+    .center{text-align:center}
+    .right,.num-cell{text-align:right;padding-right:7px;white-space:nowrap}
+    .text-cell{text-align:left;padding-left:6px;padding-right:6px}
+    .date-cell{text-align:center;white-space:nowrap}
+    .note-cell{text-align:left;padding-left:6px;padding-right:6px}
+    .small{font-size:11.6px;line-height:1.12}
+    .col-date{width:10%}
+    .col-seller-name{width:11%}
+    .col-seller-address{width:12%}
+    .col-tax{width:9%}
+    .col-phone{width:9%}
+    .col-item{width:15%}
+    .col-qty{width:8%}
+    .col-price{width:8%}
+    .col-total{width:10%}
+    .col-note{width:8%}
+    .column-numbers td{height:16px;text-align:center;padding:2px;font-size:11.5px;line-height:1}
+    td.seller-merge-cell{vertical-align:middle}
+    .total-line{margin:5px 0 14px;line-height:1.35}
+    .signatures{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:8px;text-align:center;align-items:start}
+    .signature-box{min-height:35mm}
+    .signature-box:first-child{padding-top:39px}
+    .signature-date{font-style:italic;margin-bottom:24px}
+    .signature-title{font-weight:bold}
+    .signature-note{font-style:italic;margin-top:4px}
+    .notes{margin-top:12px;font-size:12.5px;font-style:italic;line-height:1.25}
+    .notes strong{font-style:italic}
+    @media print{
+      body{background:#fff}
+      .no-print{display:none!important}
+      .page{width:190mm;min-height:auto;margin:0 auto;padding:0}
+      table{font-size:12px}
+      th{padding:4px 3px}
+      td{padding:5px 4px}
+    }
+  </style>
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+</head>
+<body>
+  <% if (!embeddedPrint) { %>
+    <div class="print-actions no-print">
+      <button type="button" onclick="window.print()">In</button>
+      <button type="button" onclick="window.location.href = window.location.pathname.replace(/\/$/, '') + '/pdf'">Tải PDF</button>
+    </div>
+  <% } %>
+  <main class="page">
+    <div class="form-code">
+      <strong>Mẫu số: 02/TNDN</strong><br>
+      (Ban hành kèm theo Thông tư số 20/2026/TT-BTC của Bộ trưởng Bộ Tài chính)
+    </div>
+
+    <section class="title">
+      <h1>BẢNG KÊ THU MUA HÀNG HÓA, DỊCH VỤ</h1>
+      <h1>KHÔNG CÓ HÓA ĐƠN</h1>
+      <div class="date-line">(Ngày <%= ngayNhap.getDate() %> tháng <%= ngayNhap.getMonth() + 1 %> năm <%= ngayNhap.getFullYear() %>)</div>
+    </section>
+
+    <section class="company-info">
+      <div>- Tên doanh nghiệp: <%= fill(businessName) %></div>
+      <div>- Mã số thuế: <%= fill(businessTaxCode) %></div>
+      <div>- Địa chỉ: <%= fill(businessAddress) %></div>
+      <div>- Số điện thoại: <%= fill(cuaHang.sdt || cuaHang.email) %></div>
+      <div>- Địa chỉ nơi tổ chức thu mua: <%= fill(cuaHang.dia_chi_day_du || cuaHang.dia_chi) %></div>
+    </section>
+
+    <table>
+      <colgroup>
+        <col class="col-date">
+        <col class="col-seller-name">
+        <col class="col-seller-address">
+        <col class="col-tax">
+        <col class="col-phone">
+        <col class="col-item">
+        <col class="col-qty">
+        <col class="col-price">
+        <col class="col-total">
+        <col class="col-note">
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="col-date" rowspan="2">Ngày tháng năm mua hàng</th>
+          <th colspan="4">Người bán</th>
+          <th colspan="4">Hàng hóa, dịch vụ mua vào</th>
+          <th class="col-note" rowspan="2">Ghi chú</th>
+        </tr>
+        <tr>
+          <th class="col-seller-name small">Tên người bán</th>
+          <th class="col-seller-address small">Địa chỉ</th>
+          <th class="col-tax small">Mã số thuế</th>
+          <th class="col-phone small">Số điện thoại nếu có</th>
+          <th class="col-item small">Tên hàng hóa</th>
+          <th class="col-qty small">Số lượng</th>
+          <th class="col-price small">Đơn giá</th>
+          <th class="col-total small">Tổng giá thanh toán</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="column-numbers">
+          <td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td>
+        </tr>
+        <% if (printBundles) { %>
+          <% var tndnRowIndex = 0; %>
+          <% printBundles.forEach(function(block) { %>
+            <% block.displayRows.forEach(function(dr, j) { totalAmount += Number(dr.thanh_tien || 0); tndnRowIndex++; %>
+              <tr>
+                <% if (tndnRowIndex === 1) { %>
+                  <td class="date-cell seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= fmtDate(phieuNhap.ngay_nhap) %></td>
+                  <td class="text-cell seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= sellerName %></td>
+                  <td class="text-cell seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= sellerAddress %></td>
+                  <td class="center seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= nhaCungCap.ma_so_thue || '' %></td>
+                  <td class="center seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= nhaCungCap.sdt || '' %></td>
+                <% } %>
+                <td class="text-cell">
+                  <%= block.product_ten %><% if (dr.ten_thuoc_tinh && dr.ten_thuoc_tinh !== '--') { %> — <%= dr.ten_thuoc_tinh %><% } %>
+                </td>
+                <td class="num-cell"><%= fmtMoney(dr.so_luong) %></td>
+                <td class="num-cell"><%= fmtMoney(dr.don_gia_nhap) %></td>
+                <td class="num-cell"><%= fmtMoney(dr.thanh_tien) %></td>
+                <td class="note-cell"><%= j === 0 ? (block.ghi_chu_line || phieuNhap.ghi_chu || '') : '' %></td>
+              </tr>
+            <% }); %>
+          <% }); %>
+          <% if (!printBundles.length) { %>
+            <tr><td colspan="10" class="center">Không có dữ liệu</td></tr>
+          <% } %>
+        <% } else { %>
+          <% (items || []).forEach(function(row, index) { totalAmount += Number(row.thanh_tien || 0); %>
+            <tr>
+              <% if (index === 0) { %>
+                <td class="date-cell seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= fmtDate(phieuNhap.ngay_nhap) %></td>
+                <td class="text-cell seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= sellerName %></td>
+                <td class="text-cell seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= sellerAddress %></td>
+                <td class="center seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= nhaCungCap.ma_so_thue || '' %></td>
+                <td class="center seller-merge-cell" rowspan="<%= tndnRowCount %>"><%= nhaCungCap.sdt || '' %></td>
+              <% } %>
+              <td class="text-cell"><%= row.hang_hoa_id ? (row.hang_hoa_id.ten_hang || '') : '' %></td>
+              <td class="num-cell"><%= fmtMoney(row.so_luong) %></td>
+              <td class="num-cell"><%= fmtMoney(row.don_gia_nhap) %></td>
+              <td class="num-cell"><%= fmtMoney(row.thanh_tien) %></td>
+              <td class="note-cell"><%= row.ghi_chu || phieuNhap.ghi_chu || '' %></td>
+            </tr>
+          <% }) %>
+          <% if (!(items || []).length) { %>
+            <tr><td colspan="10" class="center">Không có dữ liệu</td></tr>
+          <% } %>
+        <% } %>
+      </tbody>
+    </table>
+
+    <div class="total-line">
+      - Tổng giá trị hàng hóa, dịch vụ mua vào: <strong><%= fmtMoney(totalAmount) %> VND</strong><br>
+      chữ: <%= readMoney(totalAmount) %>.
+    </div>
+
+    <section class="signatures">
+      <div class="signature-box">
+        <div class="signature-title">Người lập bảng kê</div>
+        <div class="signature-note">(Ký, ghi rõ họ tên)</div>
+      </div>
+      <div class="signature-box">
+        <div class="signature-date">Ngày .... tháng .... năm ....</div>
+        <div class="signature-title">Người đại diện hoặc người được ủy quyền của doanh nghiệp</div>
+        <div class="signature-note">(Ký tên, đóng dấu)</div>
+      </div>
+    </section>
+
+    <section class="notes">
+      <strong>Ghi chú:</strong><br>
+      - Căn cứ vào số thực tế các hàng hóa, dịch vụ mà doanh nghiệp mua của người bán không có hóa đơn, lập bảng kê khai theo thứ tự thời gian mua, doanh nghiệp ghi đầy đủ các chỉ tiêu trên bảng kê, tổng hợp bảng kê hàng tháng.<br>
+      - Đối với doanh nghiệp có tổ chức các trạm thu mua ở nhiều nơi thì từng trạm thu mua phải lập từng bảng kê riêng. Doanh nghiệp lập bảng kê tổng hợp chung của các trạm.
+    </section>
+  </main>
+</body>
+</html>

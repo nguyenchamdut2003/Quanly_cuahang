@@ -7,6 +7,7 @@
                             <div class="detail-tab-list">
                               <button class="detail-tab is-active kv-tab-text" type="button" data-tab-target="info">Thông tin</button>
                               <button class="detail-tab kv-tab-text" type="button" data-tab-target="address">Danh sách địa chỉ</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="vehicles">Danh sách xe</button>
                               <button class="detail-tab kv-tab-text" type="button" data-tab-target="orders">Đơn hàng</button>
                               <button class="detail-tab kv-tab-text" type="button" data-tab-target="invoices">Hóa đơn</button>
                               <button class="detail-tab kv-tab-text" type="button" data-tab-target="returns">Trả hàng</button>
@@ -159,6 +160,10 @@
                             </div>
                             <div class="customer-detail-pane" data-tab-pane="orders" data-customer-lazy-tab="orders" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/orders">
                               <div class="empty-cell">Chọn tab để tải đơn hàng.</div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="vehicles" data-customer-lazy-tab="vehicles" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/vehicles">
+                              <div class="empty-cell">Chọn tab để tải danh sách xe.</div>
+                            </div>
                             </div>
                             <div class="customer-detail-pane" data-tab-pane="invoices" data-customer-lazy-tab="invoices" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/invoices">
                               <div class="empty-cell">Chọn tab để tải hóa đơn.</div>

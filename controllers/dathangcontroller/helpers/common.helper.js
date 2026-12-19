@@ -1,3 +1,11 @@
+function permittedExportColumns(res, columns) {
+    const classify = require('../../../utils/permissionData').typeForKey;
+    return columns.filter(column => {
+        const type = classify(column.key, 'sale');
+        return !type || !res.locals.canPrice || (type === 'mixed' || type === 'all'
+            ? ['sale','purchase','cost'].every(value => res.locals.canPrice(value)) : res.locals.canPrice(type));
+    });
+}
 const mongoose = require('mongoose');
 const ExcelJS = require('exceljs');
 const {
@@ -1220,7 +1228,7 @@ async function loadOrderExportData(filter) {
 }
 
 async function sendOrderWorkbook(res, filename, orders, detailMap, shipmentMap, selectedColumns) {
-    const columns = selectedColumns && selectedColumns.length ? selectedColumns : ORDER_EXPORT_COLUMNS;
+    const columns = permittedExportColumns(res, selectedColumns && selectedColumns.length ? selectedColumns : ORDER_EXPORT_COLUMNS);
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Đơn hàng');
     worksheet.columns = columns;
@@ -1378,7 +1386,7 @@ async function loadInvoiceExportData(filter) {
 async function sendInvoiceWorkbook(res, filename, invoices, detailMap, shipmentMap, paidMap, debtMap) {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Hóa đơn bán hàng');
-    worksheet.columns = INVOICE_EXPORT_COLUMNS;
+    worksheet.columns = permittedExportColumns(res, INVOICE_EXPORT_COLUMNS);
 
     invoices.forEach(invoice => {
         const details = detailMap[String(invoice._id)] || [];
@@ -1494,7 +1502,7 @@ async function loadReturnExportData(filter) {
 async function sendReturnWorkbook(res, filename, returns, detailMap) {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Trả hàng bán');
-    worksheet.columns = RETURN_EXPORT_COLUMNS;
+    worksheet.columns = permittedExportColumns(res, RETURN_EXPORT_COLUMNS);
 
     returns.forEach(returnSlip => {
         const details = detailMap[String(returnSlip._id)] || [];

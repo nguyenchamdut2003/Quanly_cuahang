@@ -1,0 +1,10 @@
+/* Shared boolean switch, based on the attendance overtime control. */
+.kv-toggle{position:relative;display:inline-flex!important;grid-template-columns:none!important;align-items:center;justify-content:center;width:38px;height:22px;padding:0;border:0;background:transparent;cursor:pointer;vertical-align:middle}
+.kv-toggle:hover{background:#f1f5f9}
+.kv-toggle input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.kv-toggle-track{position:relative;display:block;width:34px;height:18px;border-radius:999px;background:#cbd5e1;transition:background .15s ease}
+.kv-toggle-track::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.25);transition:transform .15s ease}
+.kv-toggle input:checked + .kv-toggle-track{background:#0070c9}
+.kv-toggle input:checked + .kv-toggle-track::after{transform:translateX(16px)}
+.kv-toggle input:focus-visible + .kv-toggle-track{outline:2px solid #0070c9;outline-offset:2px}
+.kv-toggle:has(input:disabled){cursor:default;opacity:.6}

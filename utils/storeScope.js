@@ -1,3 +1,4 @@
+const permissionCore = require('../public/javascripts/permission-core');
 var mongoose = require('mongoose');
 var { CuaHang } = require('../models/kiot.model');
 
@@ -45,7 +46,7 @@ async function resolveCurrentStoreId(req, options = {}) {
   if (!req || !req.user || typeof req.isAuthenticated === 'function' && !req.isAuthenticated()) {
     throw storeScopeError('Vui lòng đăng nhập lại.', 401, 'STORE_UNAUTHORIZED');
   }
-  if (req.user.trang_thai !== 'active' || !['admin', 'super_admin'].includes(req.user.vai_tro)) {
+  if (req.user.trang_thai !== 'active' || permissionCore.permissions(req.user).length === 0) {
     throw storeScopeError('Bạn không có quyền truy cập Sổ quỹ.', 403, 'STORE_FORBIDDEN');
   }
   let value;

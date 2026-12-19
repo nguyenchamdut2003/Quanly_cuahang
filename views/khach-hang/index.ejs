@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/stylesheets/global-loading.css">
   <link rel="stylesheet" href="/stylesheets/typography.css">
   <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/toggle-switch.css">
   <link rel="stylesheet" href="/stylesheets/pages/khach-hang.css">
   <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
   <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
@@ -574,6 +575,7 @@
   </div>
   <%- include('../partials/global-loading') %>
   <%- include('partials/_advance-modals') %>
+  <%- include('partials/_carrier-modal') %>
   <script id="customerGroupsSeed" type="application/json"><%- JSON.stringify(customerGroups || []) %></script>
   <script id="addressTypesSeed" type="application/json"><%- JSON.stringify(addressTypes || []).replace(/</g, '\\u003c') %></script>
   <script id="addressTypeManagementSeed" type="application/json"><%- JSON.stringify(typeof addressTypeManagement !== 'undefined' ? addressTypeManagement : []).replace(/</g, '\\u003c') %></script>
@@ -582,6 +584,7 @@
   <script src="/js/debt-period-export.js"></script>
   <script src="/js/kv-inline-detail.js"></script>
   <script src="/javascripts/khach-hang-table-metrics.js"></script>
+  <script src="/javascripts/customer-vehicles.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       var selectAll = document.getElementById('selectAllCustomers');

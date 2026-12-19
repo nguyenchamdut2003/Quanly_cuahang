@@ -164,7 +164,24 @@
                       <% attributes.forEach(function(row, index) { %>
                         <tr class="purchase-attribute-row">
                           <% if (!lineIndex && !index) { %><td class="lot-cell" rowspan="<%= rows.length %>"><%- bucket.lotLabel %></td><% } %>
-                          <td class="attr-cell"><%= row.attribute %></td>
+                          <td class="attr-cell">
+                            <div><%= row.attribute %></div>
+                            <% const classification = line.classification || {};
+                               const source = sources.find(item => idOf(item._id) === sourceGroup.sourceId);
+                               const allowed = classification.allowed !== false && source && source.trang_thai === 'completed' && source.trang_thai_du_lieu !== 'inactive' && !source.deleted_at;
+                               const reason = classification.reason || (!source || source.deleted_at || source.trang_thai_du_lieu === 'inactive' ? 'Phiếu nhập không còn hiệu lực.' : source.trang_thai !== 'completed' ? 'Chỉ phân loại phiếu nhập đã hoàn thành.' : ''); %>
+                            <% if (line._id) { %>
+                            <div class="classification-line-action">
+                              <button type="button" class="kv-btn stock-classify-trigger" data-permission="phieu_nhap.update" data-classify-open data-nguon-thao-tac="phieu_nhap"
+                                data-phieu-nhap-id="<%= sourceGroup.sourceId %>" data-ct-phieu-nhap-id="<%= line._id %>"
+                                data-hang-hoa-id="<%= idOf(line.hang_hoa_id) %>" data-kho-id="<%= idOf(source && source.kho_id) %>"
+                                data-lo-hang-id="<%= idOf(line.lo_hang_id) %>" data-ten-quy-cach="<%= row.attribute === '--' ? 'Chưa phân loại' : row.attribute %>"
+                                data-purchase-code="<%= sourceGroup.sourceCode %>" <%- allowed ? 'data-classify-check' : 'disabled' %>>Phân loại</button>
+                              <small class="kv-form-help kv-text-secondary" data-classify-reason <%- reason ? '' : 'hidden' %>><%= reason %></small>
+                              <small class="kv-table-secondary kv-text-secondary" data-classify-current hidden aria-live="polite"></small>
+                            </div>
+                            <% } %>
+                          </td>
                           <td class="num"><%= fmt(row.quantity) %><% if (line.don_vi_tinh_id && line.don_vi_tinh_id.ten_don_vi) { %> <%= line.don_vi_tinh_id.ten_don_vi %><% } %></td>
                           <td class="num"><%= fmtMoney(row.price) %></td>
                           <% if (!index) { %><td class="num" rowspan="<%= attributes.length %>"><%= line.kieu_giam_gia_dong === 'percent' ? fmt(line.giam_gia_dong || 0) + '%' : fmtMoney(line.giam_gia_dong || 0) %></td><% } %>
@@ -190,11 +207,11 @@
         <% if (Number(totals.tong_du_kien || 0) > 0) { %><div class="summary-line"><span>Phiếu tạm</span><b><%= fmtMoney(totals.tong_du_kien) %></b></div><div class="summary-line"><span>Đã nhập hàng</span><b><%= fmtMoney(totals.tong_da_nhap || 0) %></b></div><% } %>
         <div class="summary-line"><span>Tiền đã trả NCC</span><b><%= fmtMoney(totals.da_tra_ncc || 0) %></b></div>
         <div class="summary-line"><span>Nợ NCC</span><b><%= fmtMoney(totals.con_no_ncc || 0) %></b></div>
-        <% if (active && Number(totals.con_no_ncc || 0) > 0) { %><button type="button" class="kv-btn primary" style="width:100%;justify-content:center;margin-top:10px" data-purchase-group-pay="<%= ticket._id %>">Trả NCC</button><% } %>
+        <% if (active && Number(totals.con_no_ncc || 0) > 0) { %><button type="button" class="kv-btn primary" style="width:100%;justify-content:center;margin-top:10px" data-permission="so_quy.create" data-permission-action="update" data-purchase-group-pay="<%= ticket._id %>">Trả NCC</button><% } %>
       </div>
     </div>
     <div class="page-actions page-actions--bordered detail-actions">
-      <% if (active) { %><button type="button" class="kv-btn primary" data-purchase-group-pay="<%= ticket._id %>" <%= Number(totals.con_no_ncc || 0) <= 0 ? 'disabled' : '' %>>Thanh toán</button><% } %>
+      <% if (active) { %><button type="button" class="kv-btn primary" data-permission="so_quy.create" data-permission-action="update" data-purchase-group-pay="<%= ticket._id %>" <%= Number(totals.con_no_ncc || 0) <= 0 ? 'disabled' : '' %>>Thanh toán</button><% } %>
       <% if (active) { %><button type="button" class="kv-btn" data-purchase-group-cancel="<%= ticket._id %>">Tách phiếu tổng hợp</button><% } %>
       <% if (active) { %><a class="kv-btn" href="/nhap-hang/tong-hop/<%= ticket._id %>/return">Trả hàng</a><% } %>
     </div>

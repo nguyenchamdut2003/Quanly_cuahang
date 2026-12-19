@@ -1,0 +1,397 @@
+/* =========================================================
+   CHUAN UI DANH SACH - THAM CHIEU: /cua-hang
+   Chỉ dùng cho các trang có bộ lọc trái (kv-store-list-ui).
+   Không can thiệp mẫu in, phiếu chứng từ hay nghiệp vụ.
+   ========================================================= */
+@media screen {
+  body.kv-store-list-ui {
+    --kv-list-filter-width: 236px;
+    --kv-list-gap: 12px;
+    --kv-ui-border: #dbe4f0;
+    --kv-ui-subtle-border: #edf0f3;
+    --kv-ui-table-head: #f1f5f9;
+    --kv-ui-surface: #fff;
+    --kv-ui-radius: 8px;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-body, 15px);
+    color: var(--kv-text-primary, #111827);
+  }
+
+  /* A same-width application canvas for all list pages. */
+  body.kv-store-list-ui :is(
+    .store-page, .customer-page, .po-page, .return-page,
+    .order-page, form.page, .kk-page, .xnb-page, .xh-page,
+    .employee-shell, .price-setup-main
+  ) {
+    box-sizing: border-box;
+    max-width: none;
+  }
+  body.kv-store-list-ui :is(
+    .store-page, .customer-page, .po-page, .return-page,
+    .order-page, form.page, .kk-page, .xnb-page, .xh-page,
+    .price-setup-main
+  ) {
+    width: 100%;
+    padding: 14px 16px 24px;
+    margin-inline: auto;
+    background: transparent;
+  }
+
+  /* List geometry - 236px left sidebar and fluid right table. */
+  body.kv-store-list-ui .kv-list-layout {
+    display: grid;
+    grid-template-columns: var(--kv-list-filter-width) minmax(0, 1fr);
+    gap: var(--kv-list-gap);
+    min-width: 0;
+    align-items: start;
+    background: transparent;
+  }
+  body.kv-store-list-ui .kv-list-layout > .kv-list-filter {
+    grid-column: 1;
+  }
+  body.kv-store-list-ui .kv-list-layout > .kv-list-content,
+  body.kv-store-list-ui .kv-list-layout > .price-setup-workspace {
+    grid-column: 2;
+  }
+  /* So quy, Kiem kho, Xuat dung noi bo and Thiet lap gia:
+     the toolbar remains *within* the surrounding GET form. */
+  body.kv-store-list-ui .kv-list-layout > .kv-store-list-toolbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  body.kv-store-list-ui .kv-list-layout > .kv-store-list-toolbar ~ .kv-list-filter {
+    grid-row: 2;
+  }
+  body.kv-store-list-ui .kv-list-layout > .kv-store-list-toolbar ~ :is(.kv-list-content,.price-setup-workspace) {
+    grid-row: 2;
+  }
+
+  body.kv-store-list-ui .kv-list-filter {
+    position: relative;
+    box-sizing: border-box;
+    align-self: stretch;
+    min-height: 718px;
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 14px 12px;
+    background: var(--kv-ui-surface);
+    border: 1px solid var(--kv-ui-subtle-border);
+    border-radius: var(--kv-ui-radius);
+    box-shadow: none;
+    overflow: visible;
+  }
+  body.kv-store-list-ui .kv-list-filter > form,
+  body.kv-store-list-ui .kv-list-filter > .store-filter-form {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+  body.kv-store-list-ui .kv-filter-bar,
+  body.kv-store-list-ui .filter-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--kv-ui-subtle-border);
+    margin: 0 0 12px;
+    min-width: 0;
+  }
+  body.kv-store-list-ui .kv-filter-heading,
+  body.kv-store-list-ui .filter-heading .kv-section-title,
+  body.kv-store-list-ui .kv-filter-bar .kv-section-title {
+    margin: 0;
+    padding: 0;
+    border: none;
+    font-size: var(--kv-font-size-section-title, 17px);
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  body.kv-store-list-ui .kv-filter-bar-actions,
+  body.kv-store-list-ui .filter-heading-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    min-width: 0;
+  }
+  body.kv-store-list-ui .kv-filter-bar-actions .btn,
+  body.kv-store-list-ui .filter-heading-actions .btn {
+    min-height: 34px;
+    height: 34px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 1;
+  }
+  body.kv-store-list-ui .kv-filter-bar-actions .btn.btn-primary,
+  body.kv-store-list-ui .filter-heading-actions .btn.btn-primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+    box-shadow: none;
+  }
+  body.kv-store-list-ui .kv-filter-bar-actions .filter-reset,
+  body.kv-store-list-ui .filter-heading-actions .filter-reset {
+    color: #005bd3;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  body.kv-store-list-ui .kv-filter-bar-actions .filter-reset:hover,
+  body.kv-store-list-ui .filter-heading-actions .filter-reset:hover {
+    text-decoration: underline;
+  }
+
+  /* Keep filter sections separated and labels uniform without altering inputs. */
+  body.kv-store-list-ui .kv-list-filter :is(
+    .filter-block, .filter-group, .customer-filter-section, .filter
+  ) {
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  body.kv-store-list-ui .kv-list-filter :is(
+    .filter-title, .filter-label, .filter-block-heading, .kv-form-label
+  ) {
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-label, 14px);
+    font-weight: var(--kv-font-weight-label, 600);
+    line-height: 1.5;
+  }
+  body.kv-store-list-ui .kv-list-filter :is(
+    input[type="text"], input[type="search"], input[type="number"],
+    input[type="date"], input[type="email"], select, textarea,
+    .filter-control, .group-manage-trigger, .address-type-trigger
+  ) {
+    box-sizing: border-box;
+    max-width: 100%;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: 14px;
+  }
+
+  /* Store-sized filter controls; do not force widths on range inputs. */
+  body.kv-store-list-ui .kv-list-filter :is(
+    input[type="text"], input[type="search"], input[type="number"],
+    input[type="date"], input[type="email"], select, .filter-control
+  ) {
+    min-height: 40px;
+    border-radius: 6px;
+    border-color: #cfd8e3;
+  }
+  body.kv-store-list-ui .kv-list-filter > form > .customer-filter-section {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  body.kv-store-list-ui .kv-list-filter > form > .customer-filter-section + .customer-filter-section,
+  body.kv-store-list-ui .kv-list-filter > .filter-block + .filter-block,
+  body.kv-store-list-ui .kv-list-filter > .filter + .filter {
+    border-top: 1px solid var(--kv-ui-subtle-border);
+    padding-top: 12px;
+  }
+
+  /* Heading / search / actions aligned like Store. */
+  body.kv-store-list-ui .kv-list-toolbar {
+    display: grid;
+    grid-template-columns: var(--kv-list-filter-width) minmax(220px, 1fr) minmax(0, auto);
+    align-items: center;
+    justify-content: initial;
+    flex-wrap: initial;
+    gap: var(--kv-list-gap);
+    min-width: 0;
+    margin: 0 0 12px;
+    padding: 0;
+    background: transparent;
+  }
+  body.kv-store-list-ui .kv-list-toolbar > :is(.kv-page-title, h1, .kk-title, .price-setup-title) {
+    margin: 0;
+    min-width: 0;
+    font-size: var(--kv-font-size-page-title, 22px);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--kv-text-primary, #111827);
+    white-space: normal;
+  }
+  body.kv-store-list-ui .kv-list-toolbar > :is(
+    .kv-list-search, .po-search-group, .price-setup-head-search, .toolbar-left,
+    .employee-search, .customer-search, .store-search, .xnb-search, .kk-search
+  ) {
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+  }
+  body.kv-store-list-ui .kv-list-toolbar > :is(
+    .kv-list-actions, .toolbar-actions, .page-actions, .price-setup-head-actions,
+    .customer-toolbar-actions, .kk-actions, .actions
+  ) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  body.kv-store-list-ui .kv-list-toolbar > .kv-list-search,
+  body.kv-store-list-ui .kv-list-toolbar .kv-list-search,
+  body.kv-store-list-ui .kv-list-toolbar .customer-search,
+  body.kv-store-list-ui .kv-list-toolbar .store-search {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+  body.kv-store-list-ui .kv-list-toolbar .kv-list-search input[type="search"],
+  body.kv-store-list-ui .kv-list-toolbar .kv-list-search input[type="text"],
+  body.kv-store-list-ui .kv-list-toolbar input[type="search"] {
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-body, 15px);
+    max-width: 100%;
+  }
+  body.kv-store-list-ui .kv-list-toolbar :is(.btn,.kk-btn) {
+    border-radius: 6px;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-button, 14px);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  /* Consistent height and borders on search controls, without double
+     borders on customer/store search wrappers. */
+  body.kv-store-list-ui .kv-list-toolbar .kv-list-search input[type="search"],
+  body.kv-store-list-ui .kv-list-toolbar .kv-list-search input[type="text"] {
+    box-sizing: border-box;
+    min-height: 42px;
+  }
+  body.kv-store-list-ui .kv-list-toolbar :is(.search,.po-search,.kk-search,.employee-search) input[type="search"],
+  body.kv-store-list-ui .kv-list-toolbar :is(.search,.po-search,.kk-search,.employee-search) input[type="text"] {
+    border: 1px solid #cfd8e3;
+    border-radius: 7px;
+    background: #fff;
+  }
+
+  /* The only deliberate special case: extra summary in internal exports. */
+  body.kv-store-list-ui .xnb-toolbar.kv-list-toolbar {
+    grid-template-columns: var(--kv-list-filter-width) minmax(175px,1fr) minmax(200px,1fr) auto;
+  }
+  body.kv-store-list-ui .kk-top.kv-list-toolbar > div:empty {
+    display: none;
+  }
+
+  /* Main list panel: clean background and the Store border/radius. */
+  body.kv-store-list-ui .kv-list-content,
+  body.kv-store-list-ui .price-setup-workspace {
+    min-width: 0;
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+  }
+  body.kv-store-list-ui .kv-list-table-scroll {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    background: var(--kv-ui-surface);
+    border: 1px solid var(--kv-ui-border);
+    border-radius: 7px;
+    box-shadow: none;
+  }
+  /* Detail rows often contain wide controls; maintain their existing behavior. */
+  body.kv-store-list-ui .kv-list-table-scroll:has(.kv-inline-detail-tr),
+  body.kv-store-list-ui .kv-list-table-scroll:has(.product-detail-row) {
+    overflow-x: visible;
+  }
+  body.kv-store-list-ui .kv-list-table-scroll > table,
+  body.kv-store-list-ui .kv-list-table-scroll > .table {
+    border-collapse: collapse;
+    border-spacing: 0;
+    width: 100%;
+    margin: 0;
+    background: #fff;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-table, 14px);
+  }
+  body.kv-store-list-ui .kv-list-table-scroll > table > thead > tr > th {
+    background: var(--kv-ui-table-head);
+    border-bottom: 2px solid #e2e8f0;
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-table, 14px);
+    font-weight: 700;
+    line-height: 1.4;
+    text-transform: none;
+    letter-spacing: normal;
+    color: #111827;
+    height: 50px;
+    padding: 10px 12px;
+  }
+  body.kv-store-list-ui .kv-list-table-scroll > table > tbody > tr > td {
+    font-family: var(--kv-font-family, 'Segoe UI', Arial, sans-serif);
+    font-size: var(--kv-font-size-table, 14px);
+    line-height: 1.5;
+    border-bottom: 1px solid #dbe4f0;
+    padding: 10px 12px;
+  }
+  body.kv-store-list-ui .kv-list-table-scroll > table > tbody > tr:hover > td {
+    background: #f7fbff;
+  }
+  body.kv-store-list-ui .kv-list-table-scroll :is(.muted-line, .kv-table-secondary) {
+    font-size: var(--kv-font-size-table-secondary, 13px);
+  }
+
+  @media (max-width: 1400px) {
+    body.kv-store-list-ui .kv-list-toolbar {
+      grid-template-columns: var(--kv-list-filter-width) minmax(0, 1fr);
+    }
+    body.kv-store-list-ui .kv-list-toolbar > :is(
+      .kv-list-actions, .toolbar-actions, .page-actions, .price-setup-head-actions,
+      .customer-toolbar-actions, .kk-actions, .actions
+    ) {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
+    body.kv-store-list-ui .xnb-toolbar.kv-list-toolbar {
+      grid-template-columns: var(--kv-list-filter-width) minmax(0,1fr);
+    }
+    body.kv-store-list-ui .xnb-toolbar.kv-list-toolbar > .xnb-toolbar-summary {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+  }
+  @media (max-width: 900px) {
+    body.kv-store-list-ui :is(
+      .store-page, .customer-page, .po-page, .return-page, .order-page,
+      form.page, .kk-page, .xnb-page, .xh-page, .price-setup-main
+    ) { padding: 10px; }
+    body.kv-store-list-ui .kv-list-layout { grid-template-columns: minmax(0,1fr); }
+    body.kv-store-list-ui .kv-list-layout > :is(.kv-list-filter,.kv-list-content,.price-setup-workspace) {
+      grid-column: 1;
+      grid-row: auto;
+    }
+    body.kv-store-list-ui .kv-list-layout > .kv-store-list-toolbar {
+      grid-column: 1;
+      grid-row: auto;
+    }
+    body.kv-store-list-ui .kv-list-filter { min-height: 0; }
+    body.kv-store-list-ui .kv-list-toolbar,
+    body.kv-store-list-ui .xnb-toolbar.kv-list-toolbar {
+      grid-template-columns: minmax(0,1fr);
+      gap: 8px;
+    }
+    body.kv-store-list-ui .kv-list-toolbar > :is(
+      .kv-list-actions, .toolbar-actions, .page-actions, .price-setup-head-actions,
+      .customer-toolbar-actions, .kk-actions, .actions
+    ) {
+      grid-column: 1;
+      justify-content: flex-start;
+    }
+    body.kv-store-list-ui .xnb-toolbar.kv-list-toolbar > .xnb-toolbar-summary { grid-column: 1; }
+  }
+}

@@ -1,0 +1,87 @@
+        <%
+          var supplierInactive = selectedSupplier.trang_thai === 'inactive';
+          var supplierCanManage = typeof canManageSupplierLifecycle !== 'undefined' && canManageSupplierLifecycle;
+          var supplierLifecycleReasonId = 'supplierLifecycleReason_' + String(selectedSupplier._id);
+        %>
+        <div class="supplier-info-block">
+          <div class="supplier-info-avatar">NCC</div>
+          <div class="supplier-info-main">
+            <h2 class="kv-section-title">
+              <%= selectedSupplier.ten_ncc || 'Nhà cung cấp' %>
+            </h2>
+            <p class="kv-body-text"><%- refLink('supplier', selectedSupplier, selectedSupplier.ma_ncc || '---' ) %></p>
+            <div class="supplier-info-tags">
+              <span class="tag kv-table-secondary">Nhà cung cấp</span>
+              <span class="tag tag-green kv-table-secondary">
+                <%= selectedSupplier.trang_thai==='active' ? 'Đang hoạt động' : 'Ngừng hoạt động' %>
+              </span>
+            </div>
+          </div>
+        </div>
+        <form id="supplierInlineEdit_<%= selectedSupplier._id %>" method="post"
+          action="/nha-cung-cap/<%= selectedSupplier._id %>/update" class="supplier-inline-edit-form">
+          <div class="store-fields supplier-detail-fields">
+            <div class="kv-form-group"><span class="kv-form-label">Mã NCC</span><input class="kv-form-control kv-form-control--normal" name="ma_ncc" value="<%= selectedSupplier.ma_ncc || '' %>"></div>
+            <div class="kv-form-group"><span class="kv-form-label">Tên nhà cung cấp *</span><input class="kv-form-control kv-form-control--normal" name="ten_ncc" value="<%= selectedSupplier.ten_ncc || '' %>"
+                required></div>
+            <div class="kv-form-group"><span class="kv-form-label">Điện thoại</span><input class="kv-form-control kv-form-control--normal" name="sdt" value="<%= selectedSupplier.sdt || '' %>"></div>
+            <div class="kv-form-group"><span class="kv-form-label">Email</span><input class="kv-form-control kv-form-control--normal" name="email" type="email" value="<%= selectedSupplier.email || '' %>"></div>
+            <div class="kv-form-group"><span class="kv-form-label">Tên công ty</span><input class="kv-form-control kv-form-control--normal" name="ten_cong_ty" value="<%= selectedSupplier.ten_cong_ty || '' %>">
+            </div>
+            <div class="kv-form-group"><span class="kv-form-label">Mã số thuế</span><input class="kv-form-control kv-form-control--normal" name="ma_so_thue" value="<%= selectedSupplier.ma_so_thue || '' %>"></div>
+            <div class="kv-form-group"><span class="kv-form-label">Tổng mua</span>
+              <div>
+                <strong class="supplier-metric-readonly kv-body-text">
+                  <%= Number(selectedSupplier.tong_mua || 0).toLocaleString('vi-VN') %>
+                </strong>
+                <div class="supplier-metric-hint kv-form-help kv-text-muted">Tự động tính từ phiếu đã nhập hàng</div>
+              </div>
+            </div>
+            <div class="kv-form-group"><span class="kv-form-label">Đã thanh toán</span>
+              <div>
+                <strong class="supplier-metric-readonly kv-body-text">
+                  <%= Number(selectedSupplier.da_thanh_toan || 0).toLocaleString('vi-VN') %>
+                </strong>
+                <div class="supplier-metric-hint kv-form-help kv-text-muted">Tổng mua − Tổng nợ (hoặc từ sổ thanh toán)</div>
+              </div>
+            </div>
+            <div class="kv-form-group"><span class="kv-form-label">Tổng nợ</span>
+              <div>
+                <strong class="supplier-metric-readonly kv-body-text">
+                  <%= Number(selectedSupplier.tong_no || 0).toLocaleString('vi-VN') %>
+                </strong>
+                <div class="supplier-metric-hint kv-form-help kv-text-muted">Tự động tính từ sổ công nợ NCC</div>
+              </div>
+            </div>
+            <div class="kv-form-group"><span class="kv-form-label">Trạng thái</span>
+              <select class="kv-form-control kv-form-control--normal" name="trang_thai" data-supplier-original-status="<%= selectedSupplier.trang_thai || 'active' %>" <%= supplierCanManage ? '' : 'disabled' %> aria-describedby="<%= supplierLifecycleReasonId %>">
+                <option value="active" <%=selectedSupplier.trang_thai !=='inactive' ? 'selected' : '' %>>Đang hoạt động
+                </option>
+                <option value="inactive" <%=selectedSupplier.trang_thai==='inactive' ? 'selected' : '' %>>Ngừng hoạt
+                  động</option>
+              </select>
+              <% if (!supplierCanManage) { %><input type="hidden" name="trang_thai" value="<%= selectedSupplier.trang_thai || 'active' %>"><% } %>
+            </div>
+            <div class="kv-form-group"><span class="kv-form-label">Thời gian tạo</span><strong class="kv-body-text">
+                <%= formatDate(selectedSupplier.created_at) %>
+              </strong></div>
+            <div class="supplier-detail-field-full kv-form-group"><span class="kv-form-label">Ghi chú</span><input class="kv-form-control kv-form-control--normal" name="ghi_chu"
+                value="<%= selectedSupplier.ghi_chu || '' %>"></div>
+          </div>
+          <div class="supplier-inline-edit-error kv-form-error" data-supplier-edit-error role="alert" hidden></div>
+        </form>
+        <div class="supplier-detail-footer">
+          <a class="btn btn-primary btn-sm kv-button-text" href="/nha-cung-cap/<%= selectedSupplier._id %>/export/hoa-don-gop"
+            target="_blank" rel="noopener">Xuất chi tiết SP (hóa đơn gộp)</a>
+          <a class="btn btn-light btn-sm kv-button-text" href="/nha-cung-cap/<%= selectedSupplier._id %>/export/hang-hoa"
+            target="_blank" rel="noopener">Xuất danh mục hàng</a>
+          <a class="btn btn-light btn-sm kv-button-text" href="/nha-cung-cap/<%= selectedSupplier._id %>/export/info" target="_blank"
+            rel="noopener">Xuất thông tin</a>
+          <button class="btn btn-danger btn-sm kv-button-text" type="submit" form="supplierInlineDel_<%= selectedSupplier._id %>"
+            data-supplier-lifecycle-action="check" data-supplier-id="<%= selectedSupplier._id %>"
+            <%= supplierCanManage ? '' : 'disabled aria-disabled=true' %>>Xóa</button>
+          <button class="btn btn-success btn-sm kv-button-text" type="submit" form="supplierInlineEdit_<%= selectedSupplier._id %>" <%= supplierCanManage ? '' : 'disabled' %>>Lưu thay đổi</button>
+        </div>
+        <p id="<%= supplierLifecycleReasonId %>" class="kv-form-help kv-text-muted" role="status">
+          <% if (supplierInactive) { %>Nhà cung cấp đang Ngừng hoạt động. Chứng từ và lịch sử vẫn được giữ nguyên; chọn Đang hoạt động rồi Lưu thay đổi để kích hoạt lại.<% } %>
+        </p>

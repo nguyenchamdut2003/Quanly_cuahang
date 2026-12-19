@@ -1,0 +1,798 @@
+/* Container management layout, document geometry and business states.
+   Shared kv components own typography, controls, buttons and standard tables. */
+.kv-container-page :is(.customer-shell, .customer-content, .customer-table-wrap) { min-width: 0; }
+.kv-container-page .customer-table-wrap { overflow-x: auto; }
+.kv-container-page .customer-search { position: relative; height: auto; padding: 0; border: 0; background: transparent; }
+.kv-container-page .customer-search > i { position: absolute; left: 14px; pointer-events: none; }
+.kv-container-page .customer-search .kv-form-control { padding-inline-start: 36px; }
+.kv-container-page .range-row .kv-form-control { --kv-control-border-width: 0; --kv-control-radius: 0; }
+.kv-container-page .vc-paid-combo { align-items: center; }
+.kv-container-page .vc-stock-modal-table { min-width: 640px; }
+
+.kv-container-page .product-detail[data-vat-chua-id] .detail-tabs {
+  height: auto;
+  min-height: 42px;
+}
+
+.kv-container-page .product-detail[data-vat-chua-id] .detail-tab-list {
+  height: auto;
+  row-gap: 0;
+}
+
+.kv-container-page .product-detail[data-vat-chua-id] .detail-tab {
+  height: 42px;
+}
+
+/* Preserve document column widths while allowing their headings to stay readable. */
+.kv-container-page .vc-documents-table.kv-table-text--standard > thead > tr > th {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.kv-container-page #addVatChuaModalOverlay,
+.kv-container-page #importVatChuaModalOverlay {
+  z-index: 4000 !important;
+}
+
+.kv-container-page .customer-search i {
+  color: #667085;
+  font-size: 14px;
+  flex: 0 0 auto;
+}
+
+.kv-container-page #addVatChuaModalOverlay:not(.is-visible),
+.kv-container-page #importVatChuaModalOverlay:not(.is-visible) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.kv-container-page #addVatChuaModalOverlay.is-visible,
+.kv-container-page #importVatChuaModalOverlay.is-visible {
+  display: flex !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.kv-container-page .vc-payment-block {
+  border-top: 1px solid #e5e9ee;
+  margin-top: 12px;
+  padding-top: 10px;
+}
+
+.kv-container-page .vc-payment-title {
+  margin-bottom: 8px;
+}
+
+.kv-container-page .vc-summary-line {
+  display: grid;
+  grid-template-columns: 1fr 172px;
+  align-items: center;
+  min-height: 40px;
+  gap: 8px;
+}
+
+.kv-container-page .vc-summary-line .num {
+  text-align: right;
+  color: #006dff;
+}
+
+.kv-container-page .vc-paid-combo {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.kv-container-page .vc-discount-input {
+  text-align: right;
+}
+
+.kv-container-page .vc-btn-pay-all {
+  border-color: #0070f4;
+  color: #0070f4;
+  white-space: nowrap;
+}
+
+.kv-container-page .vc-form-error {
+  display: none;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #fda29b;
+  background: #fff1f3;
+  color: #b42318;
+  border-radius: 7px;
+}
+
+.kv-container-page #vcDocumentModalOverlay {
+  z-index: 4100 !important;
+}
+
+.kv-container-page #vcDocumentModalOverlay:not(.is-visible) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.kv-container-page #vcDocumentModalOverlay.is-visible {
+  display: flex !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.kv-container-page #vcDocumentModalOverlay .modal-content {
+  width: min(920px, 96%);
+  max-height: 88vh;
+}
+
+.kv-container-page .vc-doc-open-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.kv-container-page .vc-doc-open-btn:hover {
+  text-decoration: underline;
+}
+
+.kv-container-page .vc-doc-action-btn {
+  border: 1px solid #cfd8e3;
+  background: #fff;
+  color: #344054;
+  min-height: 30px;
+  border-radius: 6px;
+  padding: 0 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.kv-container-page .vc-doc-action-btn.primary {
+  border-color: #0070f4;
+  color: #006dff;
+}
+
+.kv-container-page .vc-doc-action-btn.primary:hover {
+  background: #eff6ff;
+}
+
+.kv-container-page .vc-doc-action-btn.danger {
+  border-color: #fda29b;
+  color: #b42318;
+}
+
+.kv-container-page .vc-doc-action-btn.danger:hover {
+  background: #fff1f3;
+}
+
+.kv-container-page .vc-doc-action-menu {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.kv-container-page .vc-doc-more-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #cfd8e3;
+  background: #fff;
+  color: #344054;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.kv-container-page .vc-doc-more-btn:hover,
+.kv-container-page .vc-doc-action-menu.is-open .vc-doc-more-btn {
+  border-color: #0070f4;
+  color: #006dff;
+  background: #eff6ff;
+}
+
+.kv-container-page .vc-doc-action-dropdown {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 4300;
+  display: none;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid #d9e2ec;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, .16);
+}
+
+.kv-container-page .vc-doc-action-menu.is-open .vc-doc-action-dropdown {
+  display: block;
+}
+
+.kv-container-page .vc-doc-menu-item {
+  width: 100%;
+  min-height: 34px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #1f2937;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kv-container-page .vc-doc-menu-item:hover {
+  background: #f1f5f9;
+  color: #006dff;
+}
+
+.kv-container-page .vc-doc-menu-item.danger {
+  color: #b42318;
+}
+
+.kv-container-page .vc-doc-menu-item.danger:hover {
+  background: #fff1f3;
+  color: #b42318;
+}
+
+.kv-container-page .vc-doc-modal-grid {
+  margin-bottom: 12px;
+}
+
+.kv-container-page .vc-doc-modal-table-wrap {
+  margin-top: 4px;
+}
+
+.kv-container-page .vc-doc-modal-loading,
+.kv-container-page .vc-doc-modal-error {
+  padding: 20px 4px;
+  color: #64748b;
+}
+
+.kv-container-page .vc-doc-modal-error {
+  color: #b42318;
+}
+
+.kv-container-page #addVatChuaModalOverlay .product-create-modal,
+.kv-container-page #importVatChuaModalOverlay .product-create-modal {
+  width: min(640px, 96vw);
+}
+
+.kv-container-page .vc-status-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.kv-container-page .vc-status-tag.is-active {
+  background: #ecfdf3;
+  color: #047857;
+}
+
+.kv-container-page .vc-status-tag.is-inactive {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.kv-container-page .vc-money-suffix {
+  margin-left: 4px;
+}
+
+.kv-container-page .vc-stock-modal-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.kv-container-page .vc-stock-modal-table th {
+  height: 34px;
+  background: #f3f6fa;
+  text-align: left;
+  padding: 0 8px;
+  border-bottom: 1px solid #d9e2ec;
+}
+
+.kv-container-page .vc-stock-modal-table td {
+  height: 42px;
+  border-bottom: 1px solid #eef2f6;
+  padding: 6px 8px;
+}
+
+.kv-container-page .vc-stock-modal-table input {
+  text-align: right;
+}
+
+.kv-container-page .vc-stock-modal-table .text-right {
+  text-align: right;
+}
+
+.kv-container-page .vc-stock-modal-summary {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  border-radius: 8px;
+}
+
+.kv-container-page #vcImportTrashModalOverlay {
+  z-index: 4200 !important;
+}
+
+.kv-container-page #vcImportTrashModalOverlay:not(.is-visible) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.kv-container-page #vcImportTrashModalOverlay.is-visible {
+  display: flex !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.kv-container-page #vcImportTrashModalOverlay .modal-content {
+  width: min(760px, 96%);
+  max-height: 88vh;
+}
+
+.kv-container-page #vcImportEditModalOverlay {
+  z-index: 4210 !important;
+}
+
+.kv-container-page #vcImportEditModalOverlay:not(.is-visible) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.kv-container-page #vcImportEditModalOverlay.is-visible {
+  display: flex !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.kv-container-page #vcImportEditModalOverlay .modal-content {
+  width: min(720px, calc(100vw - 24px)) !important;
+  max-height: 90vh;
+}
+
+.kv-container-page #vcImportPaymentModalOverlay {
+  z-index: 4220 !important;
+}
+
+.kv-container-page #vcImportPaymentModalOverlay:not(.is-visible) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.kv-container-page #vcImportPaymentModalOverlay.is-visible {
+  display: flex !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.kv-container-page #vcImportPaymentModalOverlay .modal-content {
+  width: min(720px, calc(100vw - 24px)) !important;
+  max-height: 90vh;
+}
+
+.kv-container-page #vcImportPaymentModalOverlay .product-fields {
+  grid-template-columns: 1fr;
+}
+
+.kv-container-page #vcImportReturnModalOverlay {
+  z-index: 4220 !important;
+}
+
+.kv-container-page #vcImportReturnModalOverlay:not(.is-visible) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.kv-container-page #vcImportReturnModalOverlay.is-visible {
+  display: flex !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.kv-container-page #vcExportModalOverlay {
+  z-index: 4230 !important;
+}
+
+.kv-container-page #vcExportModalOverlay:not(.is-visible) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.kv-container-page #vcExportModalOverlay.is-visible {
+  display: flex !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.kv-container-page #vcExportModalOverlay .modal-content {
+  width: min(640px, 96%);
+  max-height: 90vh;
+}
+
+.kv-container-page .vc-export-partner-hint {
+  margin: 0 0 8px;
+}
+
+.kv-container-page .vc-export-stock-hint {
+  margin-top: 4px;
+}
+
+.kv-container-page #vcImportReturnModalOverlay .modal-content {
+  width: min(620px, 96%);
+  max-height: 88vh;
+}
+
+.kv-container-page .vc-trash-desc {
+  margin: 0 0 12px;
+}
+
+.kv-container-page .vc-trash-alert {
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.kv-container-page .vc-trash-alert.is-warn {
+  border: 1px solid #fedf89;
+  background: #fffaeb;
+  color: #93370d;
+}
+
+.kv-container-page .vc-trash-alert.is-error {
+  border: 1px solid #fecdca;
+  background: #fffbfa;
+  color: #b42318;
+}
+
+.kv-container-page .vc-trash-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #e5e9ee;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.kv-container-page .vc-trash-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.kv-container-page .vc-trash-list li:last-child {
+  border-bottom: 0;
+}
+
+.kv-container-page .vc-trash-groups {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.kv-container-page .vc-trash-loading {
+  text-align: center;
+  padding: 24px 8px;
+}
+
+.kv-container-page .vc-documents-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  padding-bottom: 8px;
+  scrollbar-gutter: stable;
+}
+
+.kv-container-page .vc-documents-table {
+  table-layout: fixed;
+  width: 1340px;
+  min-width: 1340px;
+}
+
+.kv-container-page .vc-documents-table th,
+.kv-container-page .vc-documents-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kv-container-page .vc-documents-table td > a,
+.kv-container-page .vc-documents-table td > button:not(.vc-doc-action-btn),
+.kv-container-page .vc-documents-table td > strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.kv-container-page .vc-documents-table td > button:not(.vc-doc-action-btn) {
+  display: inline-block;
+}
+
+.kv-container-page .vc-documents-table td > a,
+.kv-container-page .vc-documents-table td > strong {
+  display: inline-block;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(1) {
+  width: 132px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(2) {
+  width: 126px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(3) {
+  width: 104px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(4) {
+  width: 150px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(5) {
+  width: 136px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(6) {
+  width: 86px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(7) {
+  width: 112px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(8) {
+  width: 130px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(9) {
+  width: 142px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(10) {
+  width: 90px;
+}
+
+.kv-container-page .vc-documents-table th:nth-child(11) {
+  width: 128px;
+}
+
+.kv-container-page .product-detail[data-vat-chua-id] .detail-tab-list {
+  flex-wrap: wrap;
+}
+
+.kv-container-page .product-detail[data-vat-chua-id] .vc-documents-table {
+  min-width: 1480px;
+  width: 1480px;
+}
+
+.kv-container-page .product-detail[data-vat-chua-id] .vc-documents-table th:nth-child(12) {
+  width: 128px;
+}
+
+.kv-container-page .product-detail[data-vat-chua-id] .vc-linked-documents-table {
+  min-width: 1720px;
+  width: 1720px;
+}
+
+.kv-container-page .product-detail .vc-linked-documents-table th {
+  width: auto;
+}
+
+.kv-container-page .product-detail[data-vat-chua-id] .vc-cash-documents-table {
+  min-width: 1450px;
+}
+
+.kv-container-page .vc-documents-table .vc-doc-actions-cell {
+  overflow: visible;
+  white-space: normal;
+}
+
+.kv-container-page .vat-chua-pagination {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 14px;
+  border-top:1px solid #e5e7eb;
+  background:#fff;
+}
+
+.kv-container-page .vat-chua-pagination__actions {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+
+.kv-container-page .vat-chua-page-link {
+  min-width:34px;
+  height:34px;
+  border:1px solid #d0d5dd;
+  border-radius:6px;
+  background:#fff;
+  text-decoration:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 10px;
+}
+
+.kv-container-page .vat-chua-page-link.is-active {
+  background:#0070f4;
+  border-color:#0070f4;
+  color:#fff;
+}
+
+.kv-container-page .vat-chua-page-link.is-disabled {
+  pointer-events:none;
+  opacity:.45;
+}
+
+.kv-container-page table[data-kv-master="vat-chua"] .product-detail-row > td {
+  max-width: calc(100vw - 300px);
+  overflow: hidden;
+}
+
+.kv-container-page table[data-kv-master="vat-chua"] .product-detail {
+  width: 100%;
+  max-width: calc(100vw - 300px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.kv-container-page table[data-kv-master="vat-chua"] .product-detail-body,
+.kv-container-page table[data-kv-master="vat-chua"] .detail-pane {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.kv-container-page table[data-kv-master="vat-chua"] .vc-documents-wrap {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: scroll !important;
+  overflow-y: hidden;
+}
+
+    @media (max-width: 900px) {
+.kv-container-page .customer-toolbar {
+  flex-wrap: wrap;
+}
+
+.kv-container-page .customer-toolbar-actions {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.kv-container-page .vc-summary-line {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.kv-container-page .vc-summary-line .num,
+.kv-container-page .vc-paid-combo,
+.kv-container-page .vc-side-input {
+  justify-self: stretch;
+}
+
+/* Vật chứa — mobile layout (desktop giữ nguyên) */
+.kv-container-page main.customer-page.admin-shell {
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 8px !important;
+}
+
+.kv-container-page main.customer-page .customer-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  grid-template-columns: none !important;
+}
+
+.kv-container-page main.customer-page .customer-filter {
+  width: 100%;
+  padding: 12px;
+  border-right: 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.kv-container-page main.customer-page .customer-filter-section {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+.kv-container-page main.customer-page .customer-filter form {
+  gap: 6px;
+}
+
+.kv-container-page main.customer-page .pill-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.kv-container-page main.customer-page .pill-btn {
+  width: 100%;
+  min-height: 36px;
+}
+
+.kv-container-page main.customer-page .customer-content {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 0 20px;
+}
+
+.kv-container-page main.customer-page .customer-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.kv-container-page main.customer-page .customer-search {
+  width: 100% !important;
+  max-width: none;
+}
+
+.kv-container-page main.customer-page .customer-toolbar-actions {
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.kv-container-page main.customer-page .customer-toolbar-actions .btn {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 0;
+}
+
+.kv-container-page main.customer-page .customer-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kv-container-page main.customer-page .custom-date-range {
+  grid-template-columns: 1fr;
+}
+
+    }
+
+/* The sidebar stacks above the list here, so detail panels use its full viewport width. */
+@media (max-width: 900px) {
+  .kv-container-page table[data-kv-master="vat-chua"] :is(.product-detail-row > td, .product-detail) { max-width: calc(100vw - 16px); }
+}
+
+/* Span-two fields must not create an implicit second column on mobile. */
+@media (max-width: 760px) {
+  .kv-container-page .product-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kv-container-page .product-fields > .span-2 {
+    grid-column: 1 / -1;
+  }
+}

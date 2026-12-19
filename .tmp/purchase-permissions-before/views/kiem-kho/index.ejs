@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html>
+  <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Phiếu kiểm kho</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/stylesheets/style.css">
+    <link rel="stylesheet" href="/stylesheets/buttons.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+    <link rel="stylesheet" href="/stylesheets/typography.css">
+    <link rel="stylesheet" href="/stylesheets/form-standard.css">
+    <link rel="stylesheet" href="/stylesheets/pages/kiem-kho.css">
+    <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+</head>
+  <body class="kv-store-list-ui kv-app-typography kv-ui-standard kv-ui-standard--responsive kv-stocktake-page kv-stocktake-list">
+    <%- include('../partials/header', { skipResponsiveStylesheet: true }) %>
+    <%
+      const safeFilters = locals.filters || {};
+      const safePagination = locals.pagination || { page: 1, totalPages: 1, total: 0, from: 0, to: 0, limit: 10 };
+      const pageHref = page => {
+        const query = typeof qs === 'function' ? qs({ page }) : '';
+        return '/kiem-kho' + (query ? '?' + query : '');
+      };
+      const selectedStatuses = safeFilters.trang_thai || [];
+      const fmtNumber = n => Number(n || 0).toLocaleString('vi-VN');
+      const fmtDateTime = d => d ? new Date(d).toLocaleString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+    %>
+    <form id="kkFilterForm" class="kk-page kv-list-layout" method="GET" action="/kiem-kho">
+      <input type="hidden" name="page" value="<%= safePagination.page %>">
+      <div class="kk-top kv-list-toolbar kv-store-list-toolbar">
+          <div class="kk-title kv-page-title">Phiếu kiểm kho</div>
+          <div class="kk-search kv-list-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input name="q" value="<%= safeFilters.q || '' %>" placeholder="Theo mã phiếu kiểm" class="kv-form-control kv-form-control--normal">
+            <button type="submit"><i class="fa-solid fa-sliders"></i></button>
+          </div>
+          <div class="kk-actions kv-list-actions">
+            <button type="button" class="kk-btn danger kk-delete-btn kv-button-text" id="openKkTrashModal" disabled><i class="fa-solid fa-trash-can"></i> Xóa</button>
+            <a class="kk-btn primary kv-button-text" href="/kiem-kho/create"><i class="fa-solid fa-plus"></i> Kiểm kho</a>
+            <button type="button" class="kk-btn kv-button-text" id="openKkExportModal"><i class="fa-solid fa-file-export"></i> Xuất file <i class="fa-solid fa-chevron-down" style="font-size:10px"></i></button>
+          </div>
+        </div>
+<aside class="kk-sidebar kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/kiem-kho">Xóa lọc</a>
+          </div>
+        </div>
+        <div class="filter-block">
+          <div class="filter-title kv-form-label">Ngày tạo</div>
+          <label class="radio-row kv-form-choice">
+            <input type="radio" name="date_mode" value="this_month" <%= safeFilters.date_mode !== 'custom' ? 'checked' : '' %> onchange="toggleDateRange();this.form.submit()">
+            <span class="filter-line kv-body-text" style="flex:1">Tháng này <i class="fa-solid fa-chevron-right"></i></span>
+          </label>
+          <label class="radio-row kv-form-choice">
+            <input type="radio" name="date_mode" value="custom" <%= safeFilters.date_mode === 'custom' ? 'checked' : '' %> onchange="toggleDateRange()">
+            <span class="filter-line kv-body-text" style="flex:1">Tùy chỉnh <i class="fa-regular fa-calendar-days"></i></span>
+          </label>
+          <div id="dateRange" class="date-range <%= safeFilters.date_mode === 'custom' ? 'show' : '' %>">
+            <div class="filter-line"><input type="date" name="from_date" value="<%= safeFilters.from_date || '' %>" class="kv-form-control kv-form-control--normal"></div>
+            <div class="filter-line"><input type="date" name="to_date" value="<%= safeFilters.to_date || '' %>" class="kv-form-control kv-form-control--normal"></div>
+          </div>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-title kv-form-label">Trạng thái</div>
+          <label class="check-row kv-form-choice"><input type="checkbox" name="trang_thai" value="pending" <%= selectedStatuses.includes('pending') ? 'checked' : '' %> onchange="this.form.submit()"> Phiếu tạm</label>
+          <label class="check-row kv-form-choice"><input type="checkbox" name="trang_thai" value="completed" <%= selectedStatuses.includes('completed') ? 'checked' : '' %> onchange="this.form.submit()"> Đã cân bằng kho</label>
+          <label class="check-row kv-form-choice"><input type="checkbox" name="trang_thai" value="cancelled" <%= selectedStatuses.includes('cancelled') ? 'checked' : '' %> onchange="this.form.submit()"> Đã hủy</label>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-title kv-form-label">Người tạo</div>
+          <div class="filter-line">
+            <select name="nguoi_tao_id" onchange="this.form.submit()" class="kv-form-control kv-form-control--normal">
+              <option value="">Chọn người tạo</option>
+              <% (users || []).forEach(u => { %>
+                <option value="<%= u._id %>" <%= String(safeFilters.nguoi_tao_id || '') === String(u._id) ? 'selected' : '' %>><%= u.ho_ten || u.username || u.email %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <main class="kk-main kv-list-content">
+        
+
+        <div class="kk-list-panel">
+          <div class="kk-table-wrap kv-list-table-scroll">
+          <table class="kk-table kv-table-text kv-table-text--standard">
+            <thead>
+              <tr>
+                <th class="select-col"><input class="row-check" id="kkSelectAll" type="checkbox"></th>
+                <th>Mã kiểm kho</th>
+                <th>Thời gian</th>
+                <th>Ngày cân bằng</th>
+                <th class="num">SL thực tế</th>
+                <th class="num">Tổng thực tế</th>
+                <th class="num">Tổng chênh lệch</th>
+                <th class="num">SL lệch tăng</th>
+                <th class="num">SL lệch giảm</th>
+                <th>Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!tickets.length) { %>
+                <tr><td class="empty-row kv-form-help kv-text-muted" colspan="10">Không tìm thấy phiếu kiểm kho phù hợp</td></tr>
+              <% } %>
+              <% tickets.forEach((t, index) => {
+                const summary = t.summary || {};
+                const detailItems = summary.items || [];
+                const statusCompleted = t.trang_thai === 'completed';
+                const creatorName = t.nguoi_tao_id ? (t.nguoi_tao_id.ho_ten || t.nguoi_tao_id.username || t.nguoi_tao_id.email || '') : '';
+                const statusText = statusCompleted ? 'Đã cân bằng kho' : (t.trang_thai === 'cancelled' ? 'Đã hủy' : 'Phiếu tạm');
+              %>
+                <tr class="ticket-row <%= index === 0 ? 'active' : '' %>" data-detail-id="detail-<%= t._id %>" onclick="toggleTicketDetail('<%= t._id %>')">
+                  <td class="select-col"><input class="row-check kk-select-check" type="checkbox" value="<%= t._id %>" onclick="event.stopPropagation()"></td>
+                  <td class="kv-table-code"><%= t.ma_kiem_kho || '' %></td>
+                  <td><%= fmtDateTime(t.ngay_kiem || t.created_at) %></td>
+                  <td><%= statusCompleted ? fmtDateTime(t.updated_at || t.ngay_kiem || t.created_at) : '' %></td>
+                  <td class="num"><%= fmtNumber(t.tong_so_luong_thuc_te || summary.actual) %></td>
+                  <td class="num"><%= fmtNumber(t.tong_gia_tri_thuc_te || 0) %></td>
+                  <td class="num"><%= fmtNumber(t.tong_so_luong_lech || 0) %></td>
+                  <td class="num"><%= fmtNumber(summary.positive || 0) %></td>
+                  <td class="num"><%= fmtNumber(summary.negative || 0) %></td>
+                  <td class="note-cell kv-table-secondary kv-text-secondary"><%= t.ghi_chu || '' %></td>
+                </tr>
+                <tr id="detail-<%= t._id %>" class="detail-row <%= index === 0 ? 'open' : '' %>">
+                  <td class="detail-cell" colspan="10">
+                    <div class="detail-panel">
+                      <div class="detail-tab kv-tab-text">Thông tin</div>
+                      <div class="detail-title kv-section-title">
+                        <span class="kv-table-code"><%= t.ma_kiem_kho || '' %></span>
+                        <span class="status-pill kv-table-text"><%= statusText %></span>
+                      </div>
+                      <div class="detail-info-grid">
+                        <div class="detail-info-item"><span class="kv-form-label">Người tạo</span><strong class="kv-body-text"><%= creatorName || 'N/A' %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">Ngày tạo</span><strong class="kv-body-text"><%= fmtDateTime(t.ngay_kiem || t.created_at) || '---' %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">Người cân bằng</span><strong class="kv-body-text"><%= statusCompleted ? (creatorName || 'N/A') : '---' %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">Ngày cân bằng</span><strong class="kv-body-text"><%= statusCompleted ? (fmtDateTime(t.updated_at || t.ngay_kiem || t.created_at) || '---') : '---' %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">SL thực tế</span><strong class="kv-body-text"><%= fmtNumber(t.tong_so_luong_thuc_te || summary.actual) %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">Tổng thực tế</span><strong class="kv-body-text"><%= fmtNumber(t.tong_gia_tri_thuc_te || 0) %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">SL lệch tăng</span><strong class="kv-body-text"><%= fmtNumber(summary.positive || 0) %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">SL lệch giảm</span><strong class="kv-body-text"><%= fmtNumber(summary.negative || 0) %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">Tổng chênh lệch</span><strong class="kv-body-text"><%= fmtNumber(t.tong_so_luong_lech || 0) %></strong></div>
+                        <div class="detail-info-item"><span class="kv-form-label">Giá trị lệch</span><strong class="kv-body-text"><%= fmtNumber(t.tong_gia_tri_lech || summary.value || 0) %></strong></div>
+                        <div class="detail-info-item is-note"><span class="kv-form-label">Ghi chú</span><strong class="kv-body-text"><%= t.ghi_chu || '---' %></strong></div>
+                      </div>
+                      <div class="detail-meta kv-body-text kv-text-secondary">
+                        <span>Người tạo: <strong class="kv-body-text"><%= creatorName || 'N/A' %></strong></span>
+                        <span class="meta-sep"></span>
+                        <span>Ngày tạo: <%= fmtDateTime(t.ngay_kiem || t.created_at) %></span>
+                      </div>
+                      <div class="detail-meta kv-body-text kv-text-secondary">
+                        <span>Người cân bằng: <strong class="kv-body-text"><%= statusCompleted ? (creatorName || 'N/A') : '' %></strong></span>
+                        <span class="meta-sep"></span>
+                        <span>Ngày cân bằng: <%= statusCompleted ? fmtDateTime(t.updated_at || t.ngay_kiem || t.created_at) : '' %></span>
+                      </div>
+
+                      <table class="detail-table kv-table-text kv-table-text--standard">
+                        <thead>
+                          <tr>
+                            <th style="width:200px">Mã hàng</th>
+                            <th>Tên hàng</th>
+                            <th style="width:140px">Tên lô</th>
+                            <th style="width:140px">Thuộc tính</th>
+                            <th class="num" style="width:120px">Tồn kho</th>
+                            <th class="num" style="width:120px">Thực tế</th>
+                            <th class="num" style="width:120px">SL lệch</th>
+                            <th class="num" style="width:140px">Giá trị lệch</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <% detailItems.forEach(item => {
+                            const product = item.hang_hoa_id || {};
+                            const lot = item.lo_hang_id || {};
+                            const tenLo = String(lot.ten_lo || '').trim();
+                            const maLo = String(lot.ma_lo || '').trim();
+                            const lotName = tenLo || maLo || (lot._id || item.lo_hang_id ? 'Lô không tên' : '');
+                          %>
+                            <tr>
+                              <td><a class="product-code kv-table-code" href="/hang-hoa"><%= product.ma_hang || '' %></a></td>
+                              <td class="kv-object-name"><%= product.ten_hang || '' %></td>
+                              <td class="kv-table-secondary kv-text-secondary"><%= lotName %></td>
+                              <td class="kv-table-secondary kv-text-secondary"><%= item.ten_quy_cach || '' %></td>
+                              <td class="num"><%= fmtNumber(item.ton_kho_he_thong || 0) %></td>
+                              <td class="num"><%= fmtNumber(item.so_luong_thuc_te || 0) %></td>
+                              <td class="num"><%= fmtNumber(item.so_luong_lech || 0) %></td>
+                              <td class="num"><%= fmtNumber(item.gia_tri_lech || 0) %></td>
+                            </tr>
+                          <% }) %>
+                        </tbody>
+                      </table>
+
+                      <div class="detail-bottom">
+                        <div class="detail-note"><%= t.ghi_chu || 'Ghi chú...' %></div>
+                        <div class="detail-total">
+                          <span>Tổng thực tế (<%= fmtNumber(t.tong_so_luong_thuc_te || summary.actual) %>):</span><strong class="num"><%= fmtNumber(t.tong_gia_tri_thuc_te || 0) %></strong>
+                          <span>Tổng lệch tăng (<%= fmtNumber(summary.positive || 0) %>):</span><strong class="num"><%= fmtNumber(0) %></strong>
+                          <span>Tổng lệch giảm (<%= fmtNumber(summary.negative || 0) %>):</span><strong class="num"><%= fmtNumber(0) %></strong>
+                          <span>Tổng chênh lệch (<%= fmtNumber(t.tong_so_luong_lech || 0) %>):</span><strong class="num"><%= fmtNumber(t.tong_gia_tri_lech || summary.value || 0) %></strong>
+                        </div>
+                      </div>
+
+                      <div class="page-actions page-actions--split page-actions--bordered detail-actions">
+                        <div class="page-actions__left detail-action-left">
+                          <button class="detail-link-btn kv-button-text" type="button" onclick="cancelKiemKho('<%= t._id %>')" <%= t.trang_thai === 'cancelled' ? 'disabled' : '' %>><i class="fa-regular fa-trash-can"></i> Hủy</button>
+                          <a class="detail-link-btn kv-button-text" href="/kiem-kho/create?copy_from=<%= t._id %>"><i class="fa-regular fa-copy"></i> Sao chép</a>
+                          <a class="detail-link-btn kv-button-text" href="/kiem-kho/<%= t._id %>/export.csv"><i class="fa-solid fa-file-export"></i> Xuất file</a>
+                        </div>
+                        <div class="page-actions__right detail-action-right">
+                          <a class="small-outline kv-button-text" href="/chung-tu-kho/kiem-kho/<%= t._id %>?variant=thuc-te" target="_blank" rel="noopener"><i class="fa-solid fa-print"></i> In SL thực tế</a>
+                          <a class="small-outline kv-button-text" href="/chung-tu-kho/kiem-kho/<%= t._id %>?variant=gia-tri-kho" target="_blank" rel="noopener"><i class="fa-solid fa-print"></i> In giá trị kho</a>
+                          <a class="small-outline kv-button-text" href="/chung-tu-kho/kiem-kho/<%= t._id %>" target="_blank"><i class="fa-solid fa-file-lines"></i> Chứng từ đầy đủ</a>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="kk-footer">
+          <span class="kk-page-size kv-table-secondary kv-text-secondary">Hiển thị 10 dòng/trang</span>
+          <nav class="kk-pagination" aria-label="Phân trang kiểm kho">
+            <% if (safePagination.page > 1) { %>
+              <a class="kk-page-link kv-button-text" href="<%= pageHref(1) %>">Đầu</a>
+              <a class="kk-page-link kv-button-text" href="<%= pageHref(safePagination.page - 1) %>">Trước</a>
+            <% } else { %>
+              <span class="kk-page-link is-disabled kv-button-text">Đầu</span>
+              <span class="kk-page-link is-disabled kv-button-text">Trước</span>
+            <% } %>
+            <span class="kk-page-current kv-button-text"><%= safePagination.page %> / <%= safePagination.totalPages %></span>
+            <% if (safePagination.page < safePagination.totalPages) { %>
+              <a class="kk-page-link kv-button-text" href="<%= pageHref(safePagination.page + 1) %>">Sau</a>
+              <a class="kk-page-link kv-button-text" href="<%= pageHref(safePagination.totalPages) %>">Cuối</a>
+            <% } else { %>
+              <span class="kk-page-link is-disabled kv-button-text">Sau</span>
+              <span class="kk-page-link is-disabled kv-button-text">Cuối</span>
+            <% } %>
+          </nav>
+          <span><%= safePagination.from %> - <%= safePagination.to %> trong <%= safePagination.total %> phiếu</span>
+        </div>
+        </div><!-- /.kk-list-panel -->
+      </main>
+    </form>
+
+    <div id="kkTrashModalOverlay" class="kk-trash-overlay" aria-hidden="true">
+      <div class="kk-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="kkTrashModalTitle" aria-modal="true">
+        <div class="kk-trash-head kv-delete-preview-head">
+          <h3 id="kkTrashModalTitle" class="kv-modal-title">Xóa phiếu kiểm kho</h3>
+          <button type="button" class="kk-trash-close" id="kkTrashModalClose" aria-label="Đóng">×</button>
+        </div>
+        <div class="kk-trash-body">
+          <p class="kk-trash-desc kv-body-text kv-text-secondary">Bạn có chắc chắn muốn xóa các phiếu kiểm kho đã chọn không?</p>
+          <div id="kkTrashAlert"></div>
+          <ul class="kk-trash-selected kv-table-secondary" id="kkTrashSelectedList" style="display:none"></ul>
+          <table class="kk-trash-table kv-table-text kv-table-text--standard" style="display:none">
+            <thead>
+              <tr>
+                <th>Dữ liệu liên quan</th>
+                <th class="num" style="width:110px">Số lượng</th>
+              </tr>
+            </thead>
+            <tbody id="kkTrashImpactRows">
+              <tr><td colspan="2" class="kk-trash-loading kv-form-help kv-text-muted">Chưa tải dữ liệu</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="kk-trash-foot kv-delete-preview-foot">
+          <button type="button" class="btn kv-button-text" id="kkTrashCancel">Không</button>
+          <button type="button" class="btn danger kv-button-text" id="kkTrashConfirm">Có</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="kkCancelModalOverlay" class="kk-trash-overlay" aria-hidden="true">
+      <div class="kk-trash-modal kv-delete-preview-card" role="dialog" aria-labelledby="kkCancelModalTitle" aria-modal="true">
+        <div class="kk-trash-head kv-delete-preview-head">
+          <h3 id="kkCancelModalTitle" class="kv-modal-title">Hủy phiếu kiểm kho</h3>
+          <button type="button" class="kk-trash-close" id="kkCancelModalClose" aria-label="Đóng">×</button>
+        </div>
+        <div class="kk-trash-body">
+          <p class="kk-trash-desc kv-body-text kv-text-secondary">Bạn có chắc chắn muốn hủy phiếu kiểm kho này không?</p>
+        </div>
+        <div class="kk-trash-foot kv-delete-preview-foot">
+          <button type="button" class="btn kv-button-text" id="kkCancelModalCancel">Không</button>
+          <button type="button" class="btn danger kv-button-text" id="kkCancelModalConfirm">Có</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="kkExportModalOverlay" class="kk-export-overlay">
+      <div class="kk-export-modal" role="dialog" aria-labelledby="kkExportModalTitle">
+        <div class="kk-export-head">
+          <div>
+            <h3 id="kkExportModalTitle" class="kv-modal-title">Tùy chọn cột hiển thị</h3>
+            <p class="kv-table-secondary kv-text-muted">Chọn ít nhất 1 cột để xuất file</p>
+          </div>
+          <button type="button" class="kk-export-close" id="kkExportModalClose" aria-label="Đóng">×</button>
+        </div>
+        <div class="kk-export-body">
+          <% (exportColumnGroups || []).forEach(function(group) { %>
+            <div class="kk-export-group" data-export-group="<%= group.id %>">
+              <div class="kk-export-group-title kv-form-label">
+                <span><%= group.title %></span>
+                <span class="kk-export-group-count kv-table-secondary kv-text-muted" data-export-group-count="<%= group.id %>">0/<%= group.columns.length %></span>
+              </div>
+              <div class="kk-export-grid">
+                <% group.columns.forEach(function(col) { %>
+                  <label class="kv-form-choice">
+                    <input type="checkbox" class="kk-export-col-cb" value="<%= col.key %>" data-export-group="<%= group.id %>"<%= col.default ? ' checked' : '' %>>
+                    <%= col.header %>
+                  </label>
+                <% }) %>
+              </div>
+            </div>
+          <% }) %>
+          <p id="kkExportError" class="kk-export-error kv-form-error">Vui lòng chọn ít nhất 1 cột.</p>
+        </div>
+        <div class="kk-export-foot">
+          <button type="button" class="kk-btn kv-button-text" id="kkExportDeselectAll">Bỏ chọn tất cả</button>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="kk-btn kv-button-text" id="kkExportCancel">Bỏ qua</button>
+            <button type="button" class="kk-btn primary kv-button-text" id="kkExportSubmit">Xuất file</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <form id="kkExportForm" method="POST" action="/kiem-kho/export-excel" style="display:none">
+      <div id="kkExportFormInputs"></div>
+      <input type="hidden" name="q" value="<%= safeFilters.q || '' %>">
+      <input type="hidden" name="date_mode" value="<%= safeFilters.date_mode || 'this_month' %>">
+      <input type="hidden" name="from_date" value="<%= safeFilters.from_date || '' %>">
+      <input type="hidden" name="to_date" value="<%= safeFilters.to_date || '' %>">
+      <input type="hidden" name="nguoi_tao_id" value="<%= safeFilters.nguoi_tao_id || '' %>">
+      <% selectedStatuses.forEach(function(status) { %>
+        <input type="hidden" name="trang_thai" value="<%= status %>">
+      <% }) %>
+    </form>
+
+    <script>
+      var pendingCancelKiemKhoId = '';
+      function cancelKiemKho(id) {
+        pendingCancelKiemKhoId = String(id || '');
+        var overlay = document.getElementById('kkCancelModalOverlay');
+        var confirmBtn = document.getElementById('kkCancelModalConfirm');
+        if (confirmBtn) confirmBtn.disabled = false;
+        if (overlay) {
+          overlay.classList.add('is-open');
+          overlay.setAttribute('aria-hidden', 'false');
+        }
+      }
+
+      function closeKkCancelModal() {
+        var overlay = document.getElementById('kkCancelModalOverlay');
+        if (overlay) {
+          overlay.classList.remove('is-open');
+          overlay.setAttribute('aria-hidden', 'true');
+        }
+        pendingCancelKiemKhoId = '';
+      }
+
+      async function confirmKkCancelModal() {
+        if (!pendingCancelKiemKhoId) return;
+        var confirmBtn = document.getElementById('kkCancelModalConfirm');
+        if (confirmBtn) confirmBtn.disabled = true;
+        try {
+          const res = await fetch('/kiem-kho/' + pendingCancelKiemKhoId + '/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+          const data = await res.json();
+          if (!data.success) throw new Error(data.message || 'Không hủy được phiếu kiểm kho');
+          location.reload();
+        } catch (error) {
+          alert(error.message || 'Không hủy được phiếu kiểm kho');
+          if (confirmBtn) confirmBtn.disabled = false;
+        }
+      }
+      function toggleDateRange() {
+        const custom = document.querySelector('input[name="date_mode"][value="custom"]').checked;
+        document.getElementById('dateRange').classList.toggle('show', custom);
+      }
+      function toggleTicketDetail(id) {
+        const detail = document.getElementById('detail-' + id);
+        const row = document.querySelector(`[data-detail-id="detail-${id}"]`);
+        if (!detail || !row) return;
+        const willOpen = !detail.classList.contains('open');
+        document.querySelectorAll('.detail-row.open').forEach(item => item.classList.remove('open'));
+        document.querySelectorAll('.ticket-row.active').forEach(item => item.classList.remove('active'));
+        if (willOpen) {
+          detail.classList.add('open');
+          row.classList.add('active');
+        }
+      }
+
+      (function initKkCancelModal() {
+        var overlay = document.getElementById('kkCancelModalOverlay');
+        var closeBtn = document.getElementById('kkCancelModalClose');
+        var cancelBtn = document.getElementById('kkCancelModalCancel');
+        var confirmBtn = document.getElementById('kkCancelModalConfirm');
+        if (closeBtn) closeBtn.addEventListener('click', closeKkCancelModal);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeKkCancelModal);
+        if (confirmBtn) confirmBtn.addEventListener('click', confirmKkCancelModal);
+        if (overlay) {
+          overlay.addEventListener('click', function(event) {
+            if (event.target === overlay) closeKkCancelModal();
+          });
+        }
+        document.addEventListener('keydown', function(event) {
+          if (event.key === 'Escape' && overlay && overlay.classList.contains('is-open')) closeKkCancelModal();
+        });
+      })();
+
+    (function initKkTrashModal() {
+      var openBtn = document.getElementById('openKkTrashModal');
+      var overlay = document.getElementById('kkTrashModalOverlay');
+      var closeBtn = document.getElementById('kkTrashModalClose');
+      var cancelBtn = document.getElementById('kkTrashCancel');
+      var confirmBtn = document.getElementById('kkTrashConfirm');
+      var alertBox = document.getElementById('kkTrashAlert');
+      var selectedList = document.getElementById('kkTrashSelectedList');
+      var impactBody = document.getElementById('kkTrashImpactRows');
+      var selectAll = document.getElementById('kkSelectAll');
+      var rowChecks = Array.prototype.slice.call(document.querySelectorAll('.kk-select-check'));
+      var pendingIds = [];
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function(char) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char];
+        });
+      }
+
+      function getSelectedIds() {
+        return rowChecks.filter(function(cb) { return cb.checked; }).map(function(cb) {
+          return String(cb.value || '').trim();
+        }).filter(Boolean);
+      }
+
+      function updateSelectionState() {
+        var selectedIds = getSelectedIds();
+        if (openBtn) openBtn.disabled = selectedIds.length === 0;
+        if (selectAll) {
+          selectAll.checked = rowChecks.length > 0 && rowChecks.every(function(cb) { return cb.checked; });
+          selectAll.indeterminate = rowChecks.some(function(cb) { return cb.checked; }) && !selectAll.checked;
+        }
+      }
+
+      function closeTrashModal() {
+        if (!overlay) return;
+        overlay.classList.remove('is-open');
+        overlay.setAttribute('aria-hidden', 'true');
+        pendingIds = [];
+        if (confirmBtn) confirmBtn.disabled = true;
+      }
+
+      function renderAlert(preview) {
+        if (!alertBox) return;
+        var html = '';
+        (preview.items || []).forEach(function(item) {
+          if (!item.can_trash && item.block_reason) {
+            html += '<div class="kk-trash-alert is-error kv-table-secondary">' + escapeHtml(item.ma_kiem_kho || item.phieu_kiem_kho_id) + ': ' + escapeHtml(item.block_reason) + '</div>';
+          }
+          (item.warnings || []).forEach(function(warn) {
+            html += '<div class="kk-trash-alert is-warn kv-table-secondary">' + escapeHtml(item.ma_kiem_kho || '') + (item.ma_kiem_kho ? ' - ' : '') + escapeHtml(warn) + '</div>';
+          });
+        });
+        alertBox.innerHTML = html;
+      }
+
+      function renderSelectedList(ids) {
+        if (!selectedList) return;
+        selectedList.innerHTML = ids.map(function(id) {
+          var cb = document.querySelector('.kk-select-check[value="' + id + '"]');
+          var row = cb ? cb.closest('tr') : null;
+          var codeCell = row ? row.children[1] : null;
+          return '<li class="kv-table-code">' + escapeHtml(codeCell ? codeCell.textContent.trim() : id) + '</li>';
+        }).join('');
+      }
+
+      function renderImpactRows(preview) {
+        if (!impactBody) return;
+        var groups = preview.aggregate_groups || [];
+        if (!groups.length) {
+          impactBody.innerHTML = '<tr><td colspan="2" class="kv-form-help kv-text-muted">Không có dữ liệu liên quan đáng kể.</td></tr>';
+          return;
+        }
+        impactBody.innerHTML = groups.map(function(group) {
+          return '<tr>'
+            + '<td class="kv-object-name">' + escapeHtml(group.label || group.entity_type) + '</td>'
+            + '<td class="num">' + escapeHtml(String(group.count || 0)) + '</td>'
+            + '</tr>';
+        }).join('');
+      }
+
+      function openTrashModal() {
+        var ids = getSelectedIds();
+        if (!ids.length) {
+          alert('Vui lòng chọn ít nhất một phiếu kiểm kho.');
+          return;
+        }
+        pendingIds = ids.slice();
+        if (overlay) {
+          overlay.classList.add('is-open');
+          overlay.setAttribute('aria-hidden', 'false');
+        }
+        if (alertBox) alertBox.innerHTML = '';
+        renderSelectedList(pendingIds);
+        if (confirmBtn) confirmBtn.disabled = false;
+      }
+
+      function parseJsonResponse(res) {
+        return res.text().then(function(text) {
+          var data = {};
+          try {
+            data = JSON.parse(text || '{}');
+          } catch (error) {
+            throw new Error('ENDPOINT_NOT_JSON');
+          }
+          if (!res.ok) throw new Error(data.message || 'Không xóa được phiếu kiểm kho');
+          return data;
+        });
+      }
+
+      function fallbackCancelSelected(ids) {
+        return ids.reduce(function(chain, id) {
+          return chain.then(function() {
+            return fetch('/kiem-kho/' + encodeURIComponent(id) + '/cancel', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' }
+            }).then(parseJsonResponse);
+          });
+        }, Promise.resolve()).then(function() {
+          return { success: true, message: 'Đã xóa phiếu kiểm kho' };
+        });
+      }
+
+      function confirmTrash() {
+        if (!pendingIds.length) return;
+        if (confirmBtn) confirmBtn.disabled = true;
+        fetch('/kiem-kho/trash/move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phieu_kiem_kho_ids: pendingIds })
+        })
+          .then(parseJsonResponse)
+          .catch(function(err) {
+            if (err && err.message === 'ENDPOINT_NOT_JSON') return fallbackCancelSelected(pendingIds);
+            throw err;
+          })
+          .then(function(data) {
+            if (!data.success) throw new Error(data.message || 'Không xóa được phiếu kiểm kho');
+            alert(data.message || 'Đã xóa phiếu kiểm kho');
+            window.location.reload();
+          })
+          .catch(function(err) {
+            alert(err.message || 'Không xóa được phiếu kiểm kho');
+            if (confirmBtn) confirmBtn.disabled = false;
+          });
+      }
+      if (selectAll) {
+        selectAll.addEventListener('click', function(e) {
+          e.stopPropagation();
+          rowChecks.forEach(function(cb) { cb.checked = selectAll.checked; });
+          updateSelectionState();
+        });
+      }
+      rowChecks.forEach(function(cb) {
+        cb.addEventListener('change', updateSelectionState);
+      });
+      if (openBtn) openBtn.addEventListener('click', openTrashModal);
+      if (closeBtn) closeBtn.addEventListener('click', closeTrashModal);
+      if (cancelBtn) cancelBtn.addEventListener('click', closeTrashModal);
+      if (confirmBtn) confirmBtn.addEventListener('click', confirmTrash);
+      if (overlay) {
+        overlay.addEventListener('click', function(e) {
+          if (e.target === overlay) closeTrashModal();
+        });
+      }
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && overlay && overlay.classList.contains('is-open')) closeTrashModal();
+      });
+      updateSelectionState();
+    })();
+
+    (function initKkExportModal() {
+      const overlay = document.getElementById('kkExportModalOverlay');
+      const openBtn = document.getElementById('openKkExportModal');
+      const closeBtn = document.getElementById('kkExportModalClose');
+      const cancelBtn = document.getElementById('kkExportCancel');
+      const deselectBtn = document.getElementById('kkExportDeselectAll');
+      const submitBtn = document.getElementById('kkExportSubmit');
+      const errorEl = document.getElementById('kkExportError');
+      const form = document.getElementById('kkExportForm');
+      const formInputs = document.getElementById('kkExportFormInputs');
+
+      function updateGroupCounts() {
+        document.querySelectorAll('[data-export-group-count]').forEach(function(counter) {
+          const groupId = counter.getAttribute('data-export-group-count');
+          const total = document.querySelectorAll('.kk-export-col-cb[data-export-group="' + groupId + '"]').length;
+          const checked = document.querySelectorAll('.kk-export-col-cb[data-export-group="' + groupId + '"]:checked').length;
+          counter.textContent = checked + '/' + total;
+        });
+      }
+
+      function openModal() {
+        if (!overlay) return;
+        overlay.style.display = 'flex';
+        if (errorEl) errorEl.style.display = 'none';
+        updateGroupCounts();
+      }
+
+      function closeModal() {
+        if (overlay) overlay.style.display = 'none';
+      }
+
+      if (openBtn) openBtn.addEventListener('click', openModal);
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+      if (overlay) {
+        overlay.addEventListener('click', function(e) {
+          if (e.target === overlay) closeModal();
+        });
+      }
+      if (deselectBtn) {
+        deselectBtn.addEventListener('click', function() {
+          document.querySelectorAll('.kk-export-col-cb').forEach(function(cb) { cb.checked = false; });
+          updateGroupCounts();
+        });
+      }
+      document.querySelectorAll('.kk-export-col-cb').forEach(function(cb) {
+        cb.addEventListener('change', updateGroupCounts);
+      });
+      updateGroupCounts();
+
+      if (submitBtn) {
+        submitBtn.addEventListener('click', function() {
+          const selected = Array.from(document.querySelectorAll('.kk-export-col-cb')).filter(function(cb) { return cb.checked; });
+          if (!selected.length) {
+            if (errorEl) errorEl.style.display = 'block';
+            return;
+          }
+          if (errorEl) errorEl.style.display = 'none';
+          if (formInputs) {
+            formInputs.innerHTML = '';
+            selected.forEach(function(cb) {
+              const input = document.createElement('input');
+              input.type = 'hidden';
+              input.name = 'columns';
+              input.value = cb.value;
+              formInputs.appendChild(input);
+            });
+          }
+          if (form) form.submit();
+        });
+      }
+
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && overlay && overlay.style.display === 'flex') closeModal();
+      });
+    })();
+    </script>
+  </body>
+</html>

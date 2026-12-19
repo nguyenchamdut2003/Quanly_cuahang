@@ -1,3 +1,4 @@
+const permissionCore = require('../public/javascripts/permission-core');
 const mongoose = require('mongoose');
 
 function productError(message, status = 400, code = 'product_invalid') {
@@ -8,7 +9,7 @@ function assertProductManagement(req) {
     if (!req || typeof req.isAuthenticated !== 'function' || !req.isAuthenticated() || !req.user) {
         throw productError('Vui lòng đăng nhập lại.', 401, 'product_unauthorized');
     }
-    if (req.user.trang_thai !== 'active' || !['super_admin', 'admin'].includes(req.user.vai_tro)) {
+    if (req.user.trang_thai !== 'active' || permissionCore.permissions(req.user).length === 0) {
         throw productError('Bạn không có quyền quản lý hàng hóa.', 403, 'product_forbidden');
     }
     const value = req.session && req.session.cua_hang_id || req.user.cua_hang_id;

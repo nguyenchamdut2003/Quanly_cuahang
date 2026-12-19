@@ -1,3 +1,4 @@
+const permissionCore = require('../../public/javascripts/permission-core');
 const {
   NhaCungCap,
   SUPPLIER_TABLE_METRICS_LIMIT,
@@ -130,7 +131,7 @@ exports.index = async function(req, res, next) {
               addressTypes: addressTypes,
               addressTypeManagement: addressTypeManagement,
               addressTypesAll: addressTypeManagement,
-              canManageAddressTypes: Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && ['super_admin', 'admin'].includes(req.user.vai_tro)),
+              canManageAddressTypes: Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && ['create','update','delete'].some(action => permissionCore.can(req.user,'nha_cung_cap.'+action))),
   
               formMode: formMode,
               metricsLazyLoad: true,

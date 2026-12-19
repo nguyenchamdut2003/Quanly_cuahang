@@ -1,0 +1,312 @@
+/* Customer typography is the application reference. Print templates do not opt in. */
+.kv-ui-standard,
+.kv-app-typography {
+  --kv-font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+  --kv-line-height: 1.5;
+  --kv-text-primary: #111827;
+  --kv-text-secondary: #334155;
+  --kv-text-muted: #64748b;
+  --kv-font-size-body: 15px;
+  --kv-font-size-page-title: 22px;
+  --kv-font-size-modal-title: 18px;
+  --kv-font-size-section-title: 17px;
+  --kv-font-size-label: 14px;
+  --kv-font-size-table: 14px;
+  --kv-font-size-table-secondary: 13px;
+  --kv-font-size-button: 14px;
+  --kv-font-size-help: 13px;
+  --kv-font-size-placeholder: 14px;
+  --kv-font-weight-body: 400;
+  --kv-font-weight-title: 700;
+  --kv-font-weight-section: 700;
+  --kv-font-weight-label: 600;
+  --kv-font-weight-table: 500;
+  --kv-font-weight-table-secondary: 500;
+  --kv-font-weight-table-header: 700;
+  --kv-font-weight-button: 600;
+  --kv-font-weight-help: 400;
+  --kv-font-weight-error: 500;
+
+  font-family: var(--kv-font-family);
+  font-size: var(--kv-font-size-body);
+  font-weight: var(--kv-font-weight-body);
+  line-height: var(--kv-line-height);
+}
+
+.kv-ui-standard { color: var(--kv-text-primary); }
+
+.kv-ui-standard :is(.kv-page-title, .kv-modal-title, .kv-section-title, .kv-form-label,
+  .kv-table-text, .kv-table-secondary, .kv-table-code, .kv-object-name, .kv-body-text, .kv-form-choice,
+  .kv-button-text, .kv-tab-text, .kv-form-help, .kv-form-error) {
+  font-family: var(--kv-font-family);
+  line-height: var(--kv-line-height);
+}
+
+.kv-ui-standard .kv-page-title {
+  font-size: var(--kv-font-size-page-title);
+  font-weight: var(--kv-font-weight-title);
+  color: var(--kv-text-primary);
+}
+
+.kv-ui-standard .kv-modal-title {
+  font-size: var(--kv-font-size-modal-title);
+  font-weight: var(--kv-font-weight-title);
+  color: var(--kv-text-primary);
+}
+
+.kv-ui-standard .kv-section-title {
+  font-size: var(--kv-font-size-section-title);
+  font-weight: var(--kv-font-weight-section);
+  color: var(--kv-text-primary);
+}
+
+.kv-ui-standard .kv-form-label,
+.kv-ui-standard .kv-form-choice {
+  font-size: var(--kv-font-size-label);
+  font-weight: var(--kv-font-weight-label);
+  color: var(--kv-text-primary);
+}
+
+.kv-ui-standard .kv-table-text,
+.kv-ui-standard .kv-table-text :where(td, td > strong, .table-code-link, .ref-link, .status-pill, .muted-line) {
+  font-size: var(--kv-font-size-table);
+  font-weight: var(--kv-font-weight-table);
+  line-height: var(--kv-line-height);
+}
+
+.kv-ui-standard .kv-table-text :where(th) {
+  font-size: var(--kv-font-size-table);
+  font-weight: var(--kv-font-weight-table-header);
+  line-height: var(--kv-line-height);
+  color: var(--kv-text-primary);
+}
+
+.kv-ui-standard .kv-table-secondary {
+  font-size: var(--kv-font-size-table-secondary);
+  font-weight: var(--kv-font-weight-table-secondary);
+}
+
+/* Values and fetched panels opt out of the surrounding table's typography. */
+.kv-ui-standard .kv-body-text,
+.kv-ui-standard .kv-body-text > :where(.ref-link) {
+  font-size: var(--kv-font-size-body);
+  font-weight: var(--kv-font-weight-body);
+}
+
+.kv-ui-standard .kv-button-text,
+.kv-ui-standard .kv-tab-text {
+  font-size: var(--kv-font-size-button);
+  font-weight: var(--kv-font-weight-button);
+  line-height: 1;
+}
+
+.kv-ui-standard .kv-form-help {
+  font-size: var(--kv-font-size-help);
+  font-weight: var(--kv-font-weight-help);
+}
+
+.kv-ui-standard .kv-form-error,
+.kv-ui-standard .kv-form-help.is-error {
+  font-size: var(--kv-font-size-help);
+  font-weight: var(--kv-font-weight-error);
+}
+
+.kv-ui-standard .kv-text-muted {
+  color: var(--kv-text-muted);
+}
+
+.kv-ui-standard .kv-text-secondary {
+  color: var(--kv-text-secondary);
+}
+
+/* Explicit table variant for screens following the customer-list convention. */
+.kv-ui-standard .kv-table-text.kv-table-text--standard {
+  color: var(--kv-text-primary);
+}
+
+.kv-ui-standard .kv-table-text.kv-table-text--standard :where(th) {
+  color: var(--kv-text-primary);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.kv-ui-standard .kv-table-text--standard :where(.table-code-link, .ref-link) {
+  color: #005bd3;
+}
+
+.kv-ui-standard .kv-text-primary {
+  color: var(--kv-text-primary);
+}
+
+/* Unlike legacy link hooks, this opt-in role also supports shared fragments. */
+.kv-ui-standard .kv-table-code,
+.kv-ui-standard .kv-table-text .kv-table-code,
+.kv-ui-standard .kv-table-code > :where(.ref-link) {
+  color: #005bd3;
+  font-size: var(--kv-font-size-table);
+  font-weight: var(--kv-font-weight-table);
+  text-decoration: none;
+}
+
+.kv-ui-standard a.kv-table-code:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+.kv-ui-standard .kv-table-text--standard .kv-table-secondary > :where(.ref-link, .kv-table-code) {
+  font-size: var(--kv-font-size-table-secondary);
+  font-weight: var(--kv-font-weight-table-secondary);
+}
+
+/* Object names remain readable even when their existing action is an anchor. */
+.kv-ui-standard .kv-object-name,
+.kv-ui-standard .kv-table-text .kv-object-name {
+  color: var(--kv-text-primary);
+  font-size: var(--kv-font-size-table);
+  font-weight: var(--kv-font-weight-table);
+  line-height: var(--kv-line-height);
+}
+
+.kv-ui-standard a.kv-object-name:is(:hover, :focus-visible) {
+  color: #005bd3;
+  text-decoration: underline;
+}
+
+/* Screen adapters for legacy and asynchronously loaded components. These rules
+   only set typography: page colours, control geometry and document printing stay
+   with their existing styles. New components should use the kv-* roles above. */
+@media screen {
+  body.kv-app-typography {
+    --text-xs: var(--kv-font-size-help);
+    --text-base: var(--kv-font-size-table);
+    --text-lg: var(--kv-font-size-section-title);
+    --text-xl: var(--kv-font-size-modal-title);
+    font-family: var(--kv-font-family);
+    font-size: var(--kv-font-size-body);
+    font-weight: var(--kv-font-weight-body);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-app-typography :is(h1, h2, h3, h4, h5, h6, table, button, input, select, textarea,
+    .btn, .link-button, .kv-body-text, .shell, .page, .pos-container, .order-shell, .po-shell):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-family: var(--kv-font-family);
+  }
+
+  body.kv-app-typography :is(h1, .title, .page-title, .po-title, .purchase-title, .alloc-title, .invoice-title, .kv-page-title):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-page-title);
+    font-weight: var(--kv-font-weight-title);
+  }
+
+  body.kv-app-typography :is(h2, h3, .section-title, .detail-section-title,
+    .kv-section-title, .chart-title):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-section-title);
+    font-weight: var(--kv-font-weight-section);
+  }
+
+  body.kv-app-typography :is(.modal-header, .modal-head, .modal, .modal-box,
+    .group-modal-header, .dialog-header, .customer-pay-header) :is(h2, h3, h4),
+  body.kv-app-typography .kv-modal-title {
+    font-size: var(--kv-font-size-modal-title);
+    font-weight: var(--kv-font-weight-title);
+  }
+
+  body.kv-app-typography :is(label, h4, h5, h6, .filter-title, .filter-label,
+    .kv-form-label, .kv-form-choice, .filter-check-label, .field-label, .form-label,
+    .filter-block-heading, .filter-card-heading):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-label);
+    font-weight: var(--kv-font-weight-label);
+  }
+
+  body.kv-app-typography :is(input:not([type]), input[type="text"], input[type="search"],
+    input[type="number"], input[type="email"], input[type="tel"], input[type="url"],
+    input[type="password"], input[type="date"], input[type="datetime-local"], input[type="time"],
+    input[type="month"], input[type="week"], select, textarea):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-control-font-size, var(--kv-font-size-body));
+    font-weight: var(--kv-font-weight-body);
+  }
+
+  body.kv-app-typography :is(input, textarea):not(:where(.kv-document-preview, .kv-document-preview *))::placeholder {
+    font-family: var(--kv-font-family);
+    font-size: var(--kv-font-size-placeholder);
+    font-weight: var(--kv-font-weight-body);
+  }
+
+  body.kv-app-typography :is(button, .btn, .link-button, .pill-btn, .mode-btn, .seg a,
+    .detail-tab, .tab, .kv-button-text, .kv-tab-text, input[type="submit"], input[type="button"]):not(:where(.modal-close, .close, [class*="-close"], .kv-nav-toggle,
+      .kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-button);
+    font-weight: var(--kv-font-weight-button);
+  }
+
+  body.kv-app-typography :is(.group-manage-trigger, .group-manage-option, .address-type-trigger,
+    .address-type-option, .address-combobox-option):is(button, .kv-button-text) {
+    font-size: var(--kv-control-font-size, var(--kv-font-size-body));
+    font-weight: var(--kv-font-weight-body);
+  }
+
+  body.kv-app-typography :is(.group-manage-trigger, .address-type-trigger) > span {
+    font: inherit;
+  }
+
+  body.kv-app-typography :is(table, td, .kv-table-text, td > strong,
+    td .ref-link, td .table-code-link, td .kv-object-name, .status-pill, .status-badge):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-table);
+    font-weight: var(--kv-font-weight-table);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-app-typography :is(th, th .th-filter-toggle):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-table);
+    font-weight: var(--kv-font-weight-table-header);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-app-typography :is(small, .kv-table-secondary, .kv-form-help, .kv-form-error,
+    .help-text, .form-hint, .muted-line, .field-hint, .stock-text, .search-item-meta,
+    .lot-cell-sub, .inline-label, .act-text, .act-time, .promo p, .bottom-note,
+    .auth-footer, .auth-card p, .origin, .personal-info-note):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-help);
+    font-weight: var(--kv-font-weight-help);
+  }
+
+  body.kv-app-typography .kv-table-secondary { font-weight: var(--kv-font-weight-table-secondary); }
+  body.kv-app-typography .kv-form-error { font-weight: var(--kv-font-weight-error); }
+
+  body.kv-app-typography :is(.kv-body-text, .store-detail, .customer-detail,
+    .product-info-grid strong, .store-detail-warehouse-count):not(:where(.kv-document-preview, .kv-document-preview *)) {
+    font-size: var(--kv-font-size-body);
+    font-weight: var(--kv-font-weight-body);
+  }
+
+  body.kv-app-typography :is(.filter-block, .filter-card) > h3 {
+    font-size: var(--kv-font-size-label);
+    font-weight: var(--kv-font-weight-label);
+  }
+
+  body.kv-app-typography .kv-list-content th {
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  body.kv-app-typography :is(.summary strong, .kv-summary-value, .payable, .total-line,
+    .middle-payment-total, .pay-total),
+  body.kv-app-typography :is(.total-line, .middle-payment-total, .pay-total) > :is(span, strong) {
+    font-size: var(--kv-font-size-section-title);
+    font-weight: var(--kv-font-weight-section);
+  }
+
+  body.kv-app-typography .personal-info-readonly dt {
+    font-size: var(--kv-font-size-label);
+    font-weight: var(--kv-font-weight-label);
+  }
+
+  body.kv-app-typography .personal-info-readonly dd {
+    font-size: var(--kv-font-size-body);
+    font-weight: var(--kv-font-weight-body);
+  }
+
+  /* Explicit page titles win over their h2/h3 element's default role. */
+  body.kv-app-typography .kv-page-title {
+    font-size: var(--kv-font-size-page-title);
+    font-weight: var(--kv-font-weight-title);
+  }
+}

@@ -11,6 +11,8 @@ var { taoPhieuThuChi } = require('../services/soQuy.service');
 var { buildReceiptPaymentInfo } = require('../services/paymentCashBook.service');
 var { syncTonKhoSauQuyCach } = require('../services/kho.service');
 var purchaseService = require('../services/purchase.service');
+var purchasePermissions = require('../services/purchasePermission.service');
+var permissionCore = require('../public/javascripts/permission-core');
 var { createPurchaseGroup, findActivePurchaseGroupForSource, acquirePurchaseGroupMutationLock } = require('../services/purchaseGroup.service');
 var { loadPurchaseGroupDetails, loadPurchaseSourceBalances, loadPurchaseGroupSummaries, getPurchaseSourceDetail, getPurchaseSourcePaymentDetail, getPurchaseGroupDetail } = require('../services/purchaseGroupQuery.service');
 var { payPurchaseSources } = require('../services/purchaseGroupPayment.service');
@@ -832,7 +834,7 @@ exports.createPage = async function(req, res, next) {
     )
       .sort({ ten_kho: 1, ma_kho: 1 })
       .lean();
-    if (warehouses.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)
+    if (permissionCore.can(req.user,'kho.create') && warehouses.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)
       && !await Kho.exists({ cua_hang_id: storeId })) {
       var suffix = String(Date.now()).slice(-5);
       var createdWarehouse = await Kho.create({
@@ -857,24 +859,15 @@ exports.createPage = async function(req, res, next) {
     )
       .sort({ ten_don_vi: 1 })
       .lean();
-    var cashBooks = await SoQuy.find({ trang_thai: 'active' })
+    var cashBooks = await SoQuy.find({ trang_thai: 'active', cua_hang_id: storeId })
       .sort({ ten_so_quy: 1 })
       .lean();
 
-    var productQuery = storeId && mongoose.Types.ObjectId.isValid(storeId)
-      ? { cua_hang_id: storeId, trang_thai: 'active' }
-      : { trang_thai: 'active' };
+    var productQuery = { trang_thai: 'active', ...purchasePermissions.storeFilter(storeId) };
     var products = await HangHoa.find(productQuery)
       .sort({ ten_hang: 1, ma_hang: 1 })
       .select('ma_hang ten_hang gia_nhap_cuoi gia_von don_vi_tinh_id nha_cung_cap_id quan_ly_theo_lo')
       .lean();
-    if (products.length === 0 && productQuery.cua_hang_id) {
-      // Fallback to global active products when current store has none.
-      products = await HangHoa.find({ trang_thai: 'active' })
-        .sort({ ten_hang: 1, ma_hang: 1 })
-        .select('ma_hang ten_hang gia_nhap_cuoi gia_von don_vi_tinh_id nha_cung_cap_id quan_ly_theo_lo')
-        .lean();
-    }
 
     var vatChuaList = [];
     if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
@@ -911,11 +904,12 @@ exports.apiSupplierProducts = async function(req, res, next) {
       return res.status(400).json({ success: false, message: 'nha_cung_cap_id không hợp lệ' });
     }
     var keyword = String(req.query.keyword || '').trim();
+    if (!await NhaCungCap.exists({_id:supplierId,trang_thai:'active',...purchasePermissions.storeFilter(storeId)})) return res.status(404).json({success:false,message:'Không tìm thấy nhà cung cấp trong cửa hàng.'});
     var query = {
       trang_thai: 'active',
       nha_cung_cap_id: supplierId
     };
-    if (storeId && mongoose.Types.ObjectId.isValid(storeId)) query.cua_hang_id = storeId;
+    query.$and = [purchasePermissions.storeFilter(storeId)];
     if (keyword) {
       query.$or = [
         { ma_hang: { $regex: keyword, $options: 'i' } },
@@ -926,26 +920,8 @@ exports.apiSupplierProducts = async function(req, res, next) {
       .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
       .populate({ path: 'nhom_hang_id', select: 'ten_nhom' })
       .sort({ ten_hang: 1, ma_hang: 1 })
-      .select('ma_hang ten_hang don_vi_tinh_id nhom_hang_id nha_cung_cap_id gia_nhap_cuoi gia_von trang_thai quan_ly_theo_lo loai_gia gia_co_dinh')
+      .select('ma_hang ten_hang don_vi_tinh_id nhom_hang_id nha_cung_cap_id gia_nhap_cuoi gia_von trang_thai quan_ly_theo_lo')
       .lean();
-    if (items.length === 0 && query.cua_hang_id) {
-      var fallbackQuery = {
-        trang_thai: 'active',
-        nha_cung_cap_id: supplierId
-      };
-      if (keyword) {
-        fallbackQuery.$or = [
-          { ma_hang: { $regex: keyword, $options: 'i' } },
-          { ten_hang: { $regex: keyword, $options: 'i' } }
-        ];
-      }
-      items = await HangHoa.find(fallbackQuery)
-        .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
-        .populate({ path: 'nhom_hang_id', select: 'ten_nhom' })
-        .sort({ ten_hang: 1, ma_hang: 1 })
-        .select('ma_hang ten_hang don_vi_tinh_id nhom_hang_id nha_cung_cap_id gia_nhap_cuoi gia_von trang_thai quan_ly_theo_lo loai_gia gia_co_dinh')
-        .lean();
-    }
     return res.json({ success: true, data: items, items: items });
   } catch (error) {
     next(error);
@@ -954,16 +930,18 @@ exports.apiSupplierProducts = async function(req, res, next) {
 
 exports.apiSupplierAddresses = async function(req, res, next) {
   try {
+    var storeId = await resolveStoreId(req);
     var supplierId = String(req.params.id || '').trim();
     if (!mongoose.Types.ObjectId.isValid(supplierId)) {
       return res.status(400).json({ success: false, message: 'nha_cung_cap_id không hợp lệ' });
     }
+    if (!await NhaCungCap.exists({_id:supplierId,trang_thai:'active',...purchasePermissions.storeFilter(storeId)})) return res.status(404).json({success:false,message:'Không tìm thấy nhà cung cấp trong cửa hàng.'});
     var items = await DiaChiNcc.find({
         nha_cung_cap_id: supplierId,
         trang_thai: 'active'
       })
       .sort({ mac_dinh: -1, created_at: -1 })
-      .select('ma_dia_chi ten_nguoi_nhan sdt_nguoi_nhan so_nha dia_chi_day_du tinh_thanh quan_huyen phuong_xa loai_dia_chi mac_dinh ghi_chu')
+      .select('ma_dia_chi ten_nguoi_nhan sdt_nguoi_nhan so_nha dia_chi_day_du tinh_thanh quan_huyen phuong_xa loai_dia_chi mac_dinh')
       .lean();
     return res.json({ success: true, data: items, items: items });
   } catch (error) {
@@ -1100,10 +1078,7 @@ exports.apiHangHoa = async function(req, res, next) {
     var supplierId = String(req.query.nha_cung_cap_id || '').trim();
     var hasSupplierFilter = mongoose.Types.ObjectId.isValid(supplierId);
 
-    var query = { trang_thai: 'active' };
-    if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-      query.cua_hang_id = storeId;
-    }
+    var query = { trang_thai: 'active', $and:[purchasePermissions.storeFilter(storeId)] };
     if (keyword) {
       query.$or = [
         { ma_hang: { $regex: keyword, $options: 'i' } },
@@ -1118,22 +1093,6 @@ exports.apiHangHoa = async function(req, res, next) {
       .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
       .select('ma_hang ten_hang gia_nhap_cuoi gia_von don_vi_tinh_id nha_cung_cap_id quan_ly_theo_lo')
       .lean();
-    if (products.length === 0 && query.cua_hang_id) {
-      var fallbackQuery = { trang_thai: 'active' };
-      if (keyword) {
-        fallbackQuery.$or = [
-          { ma_hang: { $regex: keyword, $options: 'i' } },
-          { ten_hang: { $regex: keyword, $options: 'i' } }
-        ];
-      }
-      if (hasSupplierFilter) {
-        fallbackQuery.nha_cung_cap_id = supplierId;
-      }
-      products = await HangHoa.find(fallbackQuery)
-        .populate({ path: 'don_vi_tinh_id', select: 'ten_don_vi' })
-        .select('ma_hang ten_hang gia_nhap_cuoi gia_von don_vi_tinh_id nha_cung_cap_id quan_ly_theo_lo')
-        .lean();
-    }
 
     products.sort(function(a, b) {
       var aCode = String(a?.ma_hang || '');
@@ -1167,6 +1126,8 @@ exports.apiProductLots = async function(req, res, next) {
     if (!mongoose.Types.ObjectId.isValid(productId)) {
       return res.status(400).json({ success: false, message: 'Mã hàng hóa không hợp lệ' });
     }
+    if (!await HangHoa.exists({_id:productId,trang_thai:'active',...purchasePermissions.storeFilter(storeId)})) return res.status(404).json({success:false,message:'Không tìm thấy hàng hóa trong cửa hàng.'});
+    if(req.query.kho_id && !await Kho.exists({_id:req.query.kho_id,cua_hang_id:storeId,trang_thai:'active'})) return res.status(404).json({success:false,message:'Kho không thuộc cửa hàng đang chọn.'});
     var query = { hang_hoa_id: productId, trang_thai: { $ne: 'huy' }, trang_thai_du_lieu: { $ne: 'inactive' } };
     if (storeId && mongoose.Types.ObjectId.isValid(storeId)) query.cua_hang_id = storeId;
     if (mongoose.Types.ObjectId.isValid(String(req.query.kho_id || ''))) query.kho_id = String(req.query.kho_id);
@@ -1193,7 +1154,8 @@ exports.createSubmit = async function(req, res, next) {
     if (req.body && req.body.vat_chua_che_do_ghi_so === 'noi_bo') await require('../services/giaoDichSoQuyNoiBo.service').ensureReady();
     session = await mongoose.startSession();
     await session.withTransaction(async function() {
-      purchase = await purchaseService.createPurchase(Object.assign({}, req.body || {}, {
+      var prepared = await purchasePermissions.prepareCreate(req.body || {},storeId,{HangHoa},session);
+      purchase = await purchaseService.createPurchase(Object.assign({}, prepared, {
         stock_request_key: req.body && req.body.stock_request_key || req.get && req.get('Idempotency-Key'),
         cua_hang_id: storeId,
         nguoi_tao_id: req.user && req.user._id ? req.user._id : undefined
@@ -1730,7 +1692,7 @@ exports.save = async function(req, res, next) {
       || (loaded.ticket.merged_from_phieu_nhap_ids || []).length || loaded.ticket.merged_at) {
       throw purchaseSourceEditError(400, 'Phiếu thuộc cơ chế gộp cũ, cần đối soát trước khi chỉnh sửa.');
     }
-    var body = req.body || {};
+    var body = permissionCore.canPrice(req.user,'purchase') ? req.body || {} : purchasePermissions.preserveHiddenPrices(req.body || {},loaded);
     var hasVatChuaInput = Object.keys(body).some(function(key) { return key.indexOf('vat_chua_') === 0; });
     var oldTicket = loaded.ticket.toObject ? loaded.ticket.toObject() : loaded.ticket;
     var oldKhoId = String(oldTicket.kho_id?._id || oldTicket.kho_id || '');
@@ -1806,9 +1768,9 @@ exports.save = async function(req, res, next) {
         lotInfo.don_gia_nhap = price;
         lotInfo.tong_tien_quy_cach = qcAmount;
       }
-      var lineDiscount = Number(raw.giam_gia_dong || 0);
+      var lineDiscount = Number(raw.giam_gia_dong == null ? oldRow.giam_gia_dong || 0 : raw.giam_gia_dong);
       if (!Number.isFinite(lineDiscount) || lineDiscount < 0) lineDiscount = 0;
-      var lineDiscountType = ['vnd', 'percent'].indexOf(String(raw.kieu_giam_gia_dong || '').trim()) >= 0 ? String(raw.kieu_giam_gia_dong).trim() : 'vnd';
+      var lineDiscountType = ['vnd', 'percent'].indexOf(String(raw.kieu_giam_gia_dong || '').trim()) >= 0 ? String(raw.kieu_giam_gia_dong).trim() : oldRow.kieu_giam_gia_dong || 'vnd';
       if (lineDiscountType === 'percent' && lineDiscount > 100) lineDiscount = 100;
       if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) throw purchaseSourceEditError(400, 'Số lượng hoặc đơn giá không hợp lệ.');
       var normalized = {
@@ -1835,9 +1797,9 @@ exports.save = async function(req, res, next) {
       throw purchaseSourceEditError(400, 'Phiếu đã phát sinh trả hàng, không thể đổi nhà cung cấp hoặc kho.');
     }
 
-    var giamGia = Number(body.giam_gia || 0);
+    var giamGia = Number(body.giam_gia == null ? oldTicket.giam_gia || 0 : body.giam_gia);
     if (!Number.isFinite(giamGia) || giamGia < 0) throw purchaseSourceEditError(400, 'Chiết khấu phiếu nhập không hợp lệ.');
-    var discountType = ['vnd', 'percent'].indexOf(String(body.kieu_giam_gia || '').trim()) >= 0 ? String(body.kieu_giam_gia).trim() : 'vnd';
+    var discountType = ['vnd', 'percent'].indexOf(String(body.kieu_giam_gia || '').trim()) >= 0 ? String(body.kieu_giam_gia).trim() : oldTicket.kieu_giam_gia || 'vnd';
     var totals = computeTotals(normalizedRows.map(function(pair) { return pair.next; }), giamGia, discountType);
     if (discountType === 'percent') {
       totals.giamGia = Math.min(giamGia, 100);
@@ -1845,6 +1807,7 @@ exports.save = async function(req, res, next) {
     }
     var canTra = body.can_tra_ncc == null || body.can_tra_ncc === '' ? totals.tongTien
       : Math.floor(parsePurchaseSourceUnitPrice(body.can_tra_ncc, 'Tổng phải trả nhà cung cấp không hợp lệ.'));
+    if(!permissionCore.canPrice(req.user,'purchase'))canTra=Math.max(0,totals.tongTien-Math.max(0,Number(oldTicket.tong_tien||0)-Number(oldTicket.can_tra_ncc||0)));
     if (canTra > totals.tongTien) canTra = totals.tongTien;
     if (!Number.isSafeInteger(totals.tongTien) || !Number.isSafeInteger(canTra)) throw purchaseSourceEditError(400, 'Tổng tiền phiếu nhập không hợp lệ.');
     var oldPayable = Number(oldTicket.can_tra_ncc == null ? oldTicket.tong_tien || 0 : oldTicket.can_tra_ncc);

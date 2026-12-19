@@ -27,7 +27,7 @@
   <div class="flash-message flash-success">Đã tạo bảng giá mới.</div>
 <% } else if (currentFlash && currentFlash.success === 'imported') { %>
   <div class="flash-message flash-success">
-    Đã thêm <%= currentFlash.imported || 0 %> <%= currentFlash.import_label || 'cửa hàng' %> từ file Excel<% if (currentFlash.import_skipped) { %>. Bỏ qua <%= currentFlash.import_skipped %> dòng<% } %>.
+    Đã thêm <%= currentFlash.imported || 0 %> <%= currentFlash.import_label || 'cửa hàng' %><% if (Number(currentFlash.imported_vehicles) > 0) { %> và <%= currentFlash.imported_vehicles %> xe vận chuyển<% } %> từ file Excel<% if (currentFlash.import_skipped) { %>. Bỏ qua <%= currentFlash.import_skipped %> dòng<% } %>.
     <% if (currentFlash.import_warning) { %><br><span style="font-weight:600"><%= currentFlash.import_warning %></span><% } %>
   </div>
 <% } else if (currentFlash && currentFlash.success) { %>

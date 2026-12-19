@@ -14,7 +14,7 @@
   <%
     var profileUser = user || {};
     var editable = locals.canEdit === true;
-    var profileRole = ({super_admin:'Quản trị cao nhất',admin:'Quản lý',quan_ly:'Quản lý',nhan_vien:'Nhân viên',user:'Khách'})[profileUser.vai_tro] || profileUser.vai_tro || '---';
+    var profileRole = ({super_admin:'Quản trị cao nhất',admin:'Quản lý',quan_ly:'Quản lý',nhan_vien:'Nhân viên',ban_hang:'Nhân viên bán hàng',kho:'Nhân viên kho',ke_toan:'Kế toán',user:'Chờ cấp quyền'})[profileUser.vai_tro] || profileUser.vai_tro || '---';
     var profileStatus = ({active:'Đang hoạt động',inactive:'Ngừng hoạt động',blocked:'Đã khóa'})[profileUser.trang_thai] || profileUser.trang_thai || '---';
   %>
   <main class="personal-profile-page">

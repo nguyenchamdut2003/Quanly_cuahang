@@ -1,0 +1,183 @@
+<div class="kv-detail-panel product-detail customer-inline-detail kv-body-text">
+<%
+  var money = function(value) { return Number(value || 0).toLocaleString('vi-VN'); };
+%>
+                        <div class="customer-detail" data-customer-detail>
+                          <div class="detail-tabs">
+                            <div class="detail-tab-list">
+                              <button class="detail-tab is-active kv-tab-text" type="button" data-tab-target="info">Thông tin</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="address">Danh sách địa chỉ</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="vehicles">Danh sách xe</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="orders">Đơn hàng</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="invoices">Hóa đơn</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="returns">Trả hàng</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="vat-chua">Nhập/Trả vật chứa</button>
+                              <button class="detail-tab kv-tab-text" type="button" data-tab-target="debts">Công nợ</button>
+                            </div>
+                            <button class="detail-collapse-btn kv-button-text" type="button" aria-expanded="true">Thu gọn</button>
+                          </div>
+                          <div class="customer-detail-body">
+                            <div class="customer-detail-pane is-active" data-tab-pane="info">
+                                                            <% var c = selectedCustomer; %>
+                              <% var isCompany = c.loai_khach_hang === 'cong_ty'; %>
+                              <% var fbRaw = (c.facebook || '').trim(); %>
+                              <% var fbHref = fbRaw ? (fbRaw.match(/^https?:\/\//i) ? fbRaw : 'https://' + fbRaw.replace(/^\/+/, '')) : ''; %>
+                              <div class="store-fields customer-detail-fields">
+                                <div>
+                                  <span class="kv-form-label">Mã khách hàng</span>
+                                  <strong class="kv-body-text"><%- refLink('customer', c, c.ma_khach_hang || '---') %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Tên khách hàng</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.ten_khach_hang) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Nhóm khách hàng</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.nhom_khach_hang_ten) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Loại khách hàng</span>
+                                  <strong class="kv-body-text"><%= isCompany ? 'Công ty' : 'Cá nhân' %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Trạng thái</span>
+                                  <strong class="kv-body-text"><%= formatCustomerStatusLabel(c.trang_thai) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Người tạo</span>
+                                  <strong class="kv-body-text"><%= typeof formatCreatorName === 'function' ? formatCreatorName(c) : formatDetailText(c.nguoi_tao_ten) %></strong>
+                                </div>
+                                <% if (isCompany) { %>
+                                  <div>
+                                    <span class="kv-form-label">Tên công ty</span>
+                                    <strong class="kv-body-text"><%= formatDetailText(c.ten_cong_ty || c.ten_khach_hang) %></strong>
+                                  </div>
+                                  <div>
+                                    <span class="kv-form-label">Mã số thuế</span>
+                                    <strong class="kv-body-text"><%= formatDetailText(c.ma_so_thue) %></strong>
+                                  </div>
+                                  <div>
+                                    <span class="kv-form-label">Người đại diện</span>
+                                    <strong class="kv-body-text"><%= formatDetailText(c.nguoi_dai_dien) %></strong>
+                                  </div>
+                                  <div>
+                                    <span class="kv-form-label">Chức vụ người đại diện</span>
+                                    <strong class="kv-body-text"><%= formatDetailText(c.chuc_vu_nguoi_dai_dien) %></strong>
+                                  </div>
+                                <% } else { %>
+                                  <div>
+                                    <span class="kv-form-label">Tên cá nhân</span>
+                                    <strong class="kv-body-text"><%= formatDetailText(c.ten_ca_nhan || c.ten_khach_hang) %></strong>
+                                  </div>
+                                  <div>
+                                    <span class="kv-form-label">MST</span>
+                                    <strong class="kv-body-text"><%= formatDetailText(c.mst) %></strong>
+                                  </div>
+                                  <div>
+                                    <span class="kv-form-label">Ngày sinh</span>
+                                    <strong class="kv-body-text"><%= formatDateOnly(c.ngay_sinh) %></strong>
+                                  </div>
+                                  <div>
+                                    <span class="kv-form-label">Giới tính</span>
+                                    <strong class="kv-body-text"><%= formatGenderLabel(c.gioi_tinh) %></strong>
+                                  </div>
+                                <% } %>
+                                <div>
+                                  <span class="kv-form-label">Điện thoại</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.sdt) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Điện thoại 2</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.sdt2) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Email</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.email) %></strong>
+                                </div>
+                                <div class="customer-detail-facebook">
+                                  <span class="kv-form-label">Facebook</span>
+                                  <strong class="kv-body-text">
+                                    <% if (fbRaw) { %>
+                                      <a href="<%= fbHref %>" target="_blank" rel="noopener noreferrer"><%= fbRaw %></a>
+                                    <% } else { %>---<% } %>
+                                  </strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Ngân hàng</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.ngan_hang) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Số tài khoản</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.stk_ngan_hang) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Chủ tài khoản</span>
+                                  <strong class="kv-body-text"><%= formatDetailText(c.chu_tai_khoan) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Tổng bán</span>
+                                  <strong class="kv-body-text"><%= Number(c.tong_ban || 0).toLocaleString('vi-VN') %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Nợ hiện tại</span>
+                                  <strong class="kv-body-text"><%= Number(c.tong_no || 0).toLocaleString('vi-VN') %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Ngày tạo</span>
+                                  <strong class="kv-body-text"><%= formatDate(c.created_at) %></strong>
+                                </div>
+                                <div>
+                                  <span class="kv-form-label">Cập nhật lúc</span>
+                                  <strong class="kv-body-text"><%= formatDate(c.updated_at) %></strong>
+                                </div>
+                                <div class="customer-detail-field-full">
+                                  <span class="kv-form-label">Ghi chú</span>
+                                  <strong class="customer-detail-note kv-body-text"><%= formatDetailText(c.ghi_chu) %></strong>
+                                </div>
+                              </div>
+                              <div class="customer-detail-footer">
+                                <button
+                                  class="btn btn-success btn-sm btn-edit-customer kv-button-text"
+                                  type="button"
+                                  data-customer="<%= encodeURIComponent(JSON.stringify(selectedCustomer)) %>"
+                                >Chỉnh sửa</button>
+                                <button
+                                  class="btn btn-danger btn-sm kv-button-text"
+                                  type="button"
+                                  data-customer-delete-action
+                                  data-customer-id="<%= selectedCustomer._id %>"
+                                  data-customer-code="<%= selectedCustomer.ma_khach_hang || '' %>"
+                                  data-customer-name="<%= selectedCustomer.ten_khach_hang || '' %>"
+                                >Xóa</button>
+                                <a
+                                  class="btn btn-success btn-sm kv-button-text"
+                                  href="/khach-hang/<%= selectedCustomer._id %>/export/info.xlsx"
+                                >Xuất thông tin</a>
+                              </div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="address" data-customer-lazy-tab="address" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/addresses">
+                              <div class="empty-cell">Chọn tab để tải danh sách địa chỉ.</div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="orders" data-customer-lazy-tab="orders" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/orders">
+                              <div class="empty-cell">Chọn tab để tải đơn hàng.</div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="vehicles" data-customer-lazy-tab="vehicles" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/vehicles">
+                              <div class="empty-cell">Chọn tab để tải danh sách xe.</div>
+                            </div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="invoices" data-customer-lazy-tab="invoices" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/invoices">
+                              <div class="empty-cell">Chọn tab để tải hóa đơn.</div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="returns" data-customer-lazy-tab="returns" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/returns">
+                              <div class="empty-cell">Chọn tab để tải trả hàng.</div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="vat-chua" data-customer-lazy-tab="vat-chua" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/vat-chua">
+                              <div class="empty-cell">Chọn tab để tải nhập/trả vật chứa.</div>
+                            </div>
+                            <div class="customer-detail-pane" data-tab-pane="debts" data-customer-lazy-tab="debts" data-lazy-url="/khach-hang/api/<%= selectedCustomer._id %>/debts">
+                              <div class="empty-cell">Chọn tab để tải công nợ.</div>
+                            </div>
+                          </div>
+                          <form id="deleteCustomerForm_<%= selectedCustomer._id %>" method="post" action="/khach-hang/<%= selectedCustomer._id %>/delete" style="display:none" aria-hidden="true"></form>
+                        </div>
+</div>

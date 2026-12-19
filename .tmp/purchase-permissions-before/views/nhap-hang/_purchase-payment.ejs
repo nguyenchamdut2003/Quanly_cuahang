@@ -1,0 +1,20 @@
+    <table class="mini-table">
+      <thead>
+        <tr><th>Ngày</th><th>Mã phiếu chi</th><th>Số tiền</th><th>Sổ quỹ</th><th>Người tạo</th><th>Ghi chú</th></tr>
+      </thead>
+      <tbody>
+        <% if (!(t.payment_rows || []).length) { %>
+          <tr><td colspan="6">Chưa có lịch sử thanh toán.</td></tr>
+        <% } %>
+        <% (t.payment_rows || []).forEach(function(p) { %>
+          <tr>
+            <td><%= formatDate(p.thoi_gian) %></td>
+            <td><%- p._id ? refLink('receipt', p._id, p.ma_phieu || '--') : (p.ma_phieu || '--') %></td>
+            <td><%= fmtMoney(p.tien_chi || 0) %></td>
+            <td><%= p.so_quy || '--' %></td>
+            <td><%= p.nguoi_tao || '--' %></td>
+            <td><%= p.trang_thai === 'Đã hủy' || p.trang_thai === 'cancelled' ? 'Đã hủy · ' : '' %><%= p.ghi_chu || '--' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>

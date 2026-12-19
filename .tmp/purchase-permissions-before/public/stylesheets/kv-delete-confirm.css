@@ -1,0 +1,29 @@
+/* Shared delete confirmation UI. Native dialog is in the browser top layer. */
+.kv-delete-confirm-dialog { box-sizing:border-box; width:min(460px,calc(100vw - 32px)); max-width:calc(100vw - 32px); max-height:calc(100vh - 32px); margin:auto; padding:0; border:1px solid #dbe4f0; border-radius:10px; background:#fff; color:#152238; box-shadow:0 18px 50px rgba(15,23,42,.25); font-family:var(--kv-font-family,"Segoe UI",Arial,sans-serif); font-size:14px; line-height:1.5; }
+.kv-delete-confirm-dialog::backdrop { background:rgba(15,23,42,.48); }
+.kv-delete-confirm-head,.kv-delete-confirm-foot { display:flex; align-items:center; gap:10px; padding:14px 20px; }
+.kv-delete-confirm-head { justify-content:space-between; border-bottom:1px solid #e2e8f0; }
+.kv-delete-confirm-head h3 { margin:0; line-height:1.4; font-family:inherit; font-size:17px; font-weight:600; }
+.kv-delete-confirm-body { padding:20px; }
+.kv-delete-confirm-body p { margin:0; white-space:pre-line; overflow-wrap:anywhere; }
+.kv-delete-confirm-foot { justify-content:flex-end; border-top:1px solid #e2e8f0; background:#f8fafc; }
+.kv-delete-confirm-dialog button { cursor:pointer; font:inherit; }
+.kv-delete-confirm-close { background:transparent; border:0; font-size:24px!important; color:#64748b; line-height:1; padding:4px 8px; }
+.kv-delete-confirm-no,.kv-delete-confirm-yes { min-height:38px; border-radius:6px; padding:0 16px; font-weight:600!important; }
+.kv-delete-confirm-no { border:1px solid #cbd5e1; background:white; color:#334155; }
+.kv-delete-confirm-yes { border:1px solid #dc2626; background:#dc2626; color:white; }
+.kv-delete-confirm-yes:hover { background:#b91c1c; }
+.kv-delete-confirm-dialog button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+/* Existing detailed previews keep their content/handlers but share the visual shell. */
+body .kv-delete-preview-card { background:#fff; border:1px solid #dbe4f0; border-radius:10px; box-shadow:0 18px 50px rgba(15,23,42,.25); }
+body .kv-delete-preview-head { border-bottom:1px solid #e2e8f0; background:#fff; }
+body .kv-delete-preview-foot { border-top:1px solid #e2e8f0; background:#f8fafc; }
+
+/* Shared confirmation for save/add/reactivate. */
+.kv-delete-confirm-dialog.kv-confirm-normal .kv-delete-confirm-yes { background:var(--kv-confirm-primary,#2563eb); border-color:var(--kv-confirm-primary,#2563eb); color:#fff; }
+.kv-delete-confirm-dialog.kv-confirm-normal .kv-delete-confirm-yes:hover { background:#1d4ed8; border-color:#1d4ed8; }
+/* Full-screen blocking loader: same frosted white appearance as global loading. */
+.kv-check-loading-dialog { margin:auto; padding:0; border:0; border-radius:8px; background:transparent; color:#111827; max-width:calc(100vw - 32px); max-height:calc(100vh - 32px); overflow:visible; cursor:wait; }
+.kv-check-loading-dialog::backdrop { background:rgba(255,255,255,.72); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); cursor:wait; }
+#kvCheckLoadingMessage { padding:14px 24px; border-radius:8px; background:#fff; font-family:var(--kv-font-family,"Segoe UI",Arial,sans-serif); font-size:16px; font-weight:700; line-height:1.5; text-align:center; box-shadow:0 8px 28px rgba(15,23,42,.16); outline:0; }
+body.kv-check-processing { overflow:hidden; cursor:wait; }

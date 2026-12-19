@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vật chứa</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/vat-chua.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+</head>
+<body class="kv-store-list-ui kv-app-typography admin-body kv-ui-standard kv-ui-standard--responsive kv-container-page">
+  <%- include('../partials/header', { activeMenu: activeMenu, user: user, skipResponsiveStylesheet: true }) %>
+
+  <main class="admin-shell customer-page">
+    <%
+      function buildVatChuaPageUrl(pageNumber) {
+        var parts = [];
+        if (filterQueryString) parts.push(filterQueryString);
+        if (pageNumber > 1) parts.push('page=' + encodeURIComponent(pageNumber));
+        return '/vat-chua' + (parts.length ? '?' + parts.join('&') : '');
+      }
+    %>
+    <% const vcFlash = typeof flash !== 'undefined' ? flash : {}; %>
+    <% const vcFlashForGeneric = Object.assign({}, vcFlash); %>
+    <% if (['created', 'imported', 'deleted', 'import_deleted', 'import_updated', 'import_paid', 'returned', 'stocktake', 'destroyed'].indexOf(String(vcFlash.success || '')) >= 0) { delete vcFlashForGeneric.success; } %>
+    <% if (['missing_store', 'missing_name', 'duplicate_code', 'no_selection', 'import_failed'].indexOf(String(vcFlash.error || '')) >= 0) { delete vcFlashForGeneric.error; } %>
+    <%- include('../partials/flash-message', { flash: vcFlashForGeneric }) %>
+    <% if (vcFlash.error === 'missing_store') { %>
+      <div class="flash-message flash-error">Chưa chọn cửa hàng làm việc. Vui lòng chọn cửa hàng ở góc phải trên.</div>
+    <% } else if (vcFlash.error === 'missing_name') { %>
+      <div class="flash-message flash-error">Vui lòng nhập tên vật chứa.</div>
+    <% } else if (vcFlash.error === 'duplicate_code') { %>
+      <div class="flash-message flash-error">Mã vật chứa đã tồn tại. Vui lòng thử lại.</div>
+    <% } else if (vcFlash.error === 'no_selection') { %>
+      <div class="flash-message flash-error">Vui lòng chọn ít nhất một vật chứa.</div>
+    <% } else if (vcFlash.error === 'import_failed') { %>
+      <div class="flash-message flash-error">Nhập vật chứa thất bại. Vui lòng kiểm tra lại thông tin.</div>
+    <% } %>
+    <% if (vcFlash.success === 'created') { %>
+      <div class="flash-message flash-success">Đã tạo vật chứa mới.</div>
+    <% } else if (vcFlash.success === 'imported') { %>
+      <div class="flash-message flash-success">Đã nhập vật chứa thành công.</div>
+    <% } else if (vcFlash.success === 'deleted') { %>
+      <div class="flash-message flash-success">Đã ngừng sử dụng các vật chứa đã chọn.</div>
+    <% } else if (vcFlash.success === 'import_deleted') { %>
+      <div class="flash-message flash-success">Đã đưa phiếu nhập vật chứa vào thùng rác.</div>
+    <% } else if (vcFlash.success === 'import_updated') { %>
+      <div class="flash-message flash-success">Đã cập nhật phiếu nhập vật chứa.</div>
+    <% } else if (vcFlash.success === 'import_paid') { %>
+      <div class="flash-message flash-success">Đã thanh toán và tạo phiếu chi mới cho phiếu nhập vật chứa.</div>
+    <% } else if (vcFlash.success === 'returned') { %>
+      <div class="flash-message flash-success">Đã trả vật chứa thành công.</div>
+    <% } else if (vcFlash.success === 'stocktake') { %>
+      <div class="flash-message flash-success">Đã kiểm kho và cân bằng tồn vật chứa.</div>
+    <% } else if (vcFlash.success === 'destroyed') { %>
+      <div class="flash-message flash-success">Đã xuất hủy vật chứa.</div>
+    <% } %>
+
+    <div class="customer-toolbar kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="kv-page-title kv-store-list-title">Vật chứa hàng hóa</h1>
+          <div class="customer-search kv-list-search">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input class="kv-form-control kv-form-control--normal" type="search" name="keyword" form="vatChuaFilterForm" value="<%= filter.keyword || '' %>" placeholder="Theo mã, tên vật chứa">
+          </div>
+          <div class="customer-toolbar-actions kv-list-actions">
+            <button class="btn btn-primary kv-button-text" type="button" id="openAddVatChuaModal" <%= missingStore ? 'disabled' : '' %>>+ Tạo mới</button>
+            <button class="btn btn-danger kv-button-text" type="submit" form="bulkDeleteVatChuaForm" data-confirm-delete="Ngừng sử dụng các vật chứa đã chọn?" data-confirm-delete-label="Ngừng sử dụng">Xóa</button>
+          </div>
+        </div>
+
+    <div class="customer-shell kv-list-layout">
+      <aside class="customer-filter kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" form="vatChuaFilterForm" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/vat-chua">Xóa lọc</a>
+          </div>
+        </div>
+        <form method="get" action="/vat-chua" id="vatChuaFilterForm">
+          <section class="customer-filter-section">
+            <h4 class="kv-form-label">Tồn kho</h4>
+            <div class="range-stack">
+              <div class="range-row"><span class="kv-form-label">Từ</span><input class="kv-form-control kv-form-control--normal" type="number" min="0" name="stockFrom" value="<%= filter.stockFrom || '' %>" placeholder="Nhập giá trị"></div>
+              <div class="range-row"><span class="kv-form-label">Đến</span><input class="kv-form-control kv-form-control--normal" type="number" min="0" name="stockTo" value="<%= filter.stockTo || '' %>" placeholder="Nhập giá trị"></div>
+            </div>
+          </section>
+
+          <section class="customer-filter-section">
+            <h4 class="kv-form-label">Thời gian tạo</h4>
+            <label class="filter-radio-row kv-form-choice">
+              <input type="radio" name="created" value="all" <%= filter.created !== 'custom' ? 'checked' : '' %>>
+              <span>Toàn thời gian</span>
+            </label>
+            <label class="filter-radio-row kv-form-choice">
+              <input type="radio" name="created" value="custom" <%= filter.created === 'custom' ? 'checked' : '' %>>
+              <span>Tùy chỉnh</span>
+            </label>
+            <div class="custom-date-range <%= filter.created === 'custom' ? 'is-visible' : '' %>" id="customDateRange">
+              <label class="kv-form-group"><span class="kv-form-label">Từ ngày</span><input class="kv-form-control kv-form-control--normal" type="date" name="createdFrom" value="<%= filter.createdFrom || '' %>"></label>
+              <label class="kv-form-group"><span class="kv-form-label">Đến ngày</span><input class="kv-form-control kv-form-control--normal" type="date" name="createdTo" value="<%= filter.createdTo || '' %>"></label>
+            </div>
+          </section>
+
+          <section class="customer-filter-section">
+            <h4 class="kv-form-label">Trạng thái</h4>
+            <div class="pill-row">
+              <button class="pill-btn <%= filter.status === 'all' ? 'is-active' : '' %> kv-button-text" type="button" data-target-input="vatChuaStatusInput" data-value="all">Tất cả</button>
+              <button class="pill-btn <%= (filter.status === 'active' || !filter.status) ? 'is-active' : '' %> kv-button-text" type="button" data-target-input="vatChuaStatusInput" data-value="active">Đang sử dụng</button>
+              <button class="pill-btn <%= filter.status === 'inactive' ? 'is-active' : '' %> kv-button-text" type="button" data-target-input="vatChuaStatusInput" data-value="inactive">Ngừng sử dụng</button>
+            </div>
+            <input type="hidden" id="vatChuaStatusInput" name="status" value="<%= filter.status || 'active' %>">
+          </section>
+        </form>
+      </aside>
+
+      <section class="customer-content kv-list-content">
+        <% if (missingStore) { %>
+          <div class="flash-message flash-error">Chưa chọn cửa hàng làm việc. Vui lòng chọn cửa hàng ở góc phải trên.</div>
+        <% } %>
+
+
+
+        <div class="customer-table-wrap kv-list-table-scroll">
+            <table class="admin-table customer-table kv-table-text kv-table-text--standard" data-kv-master="vat-chua">
+              <thead>
+                <tr>
+                  <th class="check-cell"><input id="selectAllVatChua" type="checkbox" aria-label="Chọn tất cả"></th>
+                  <th>Mã vật chứa</th>
+                  <th>Tên vật chứa</th>
+                  <th class="text-right">Giá vốn</th>
+                  <th class="text-right">Tồn kho</th>
+                  <th>Trạng thái</th>
+                  <th>Thời gian tạo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (!items || items.length === 0) { %>
+                  <tr>
+                    <td colspan="7" class="empty-cell">Không có vật chứa phù hợp với bộ lọc.</td>
+                  </tr>
+                <% } %>
+                <% var listBase = buildVatChuaPageUrl(pagination ? pagination.page : 1); %>
+                <% (items || []).forEach(function(item) { %>
+                  <tr data-kv-detail-id="<%= item._id %>" data-vc-row data-vc-id="<%= item._id %>" data-vc-code="<%= item.ma_vat_chua || '' %>" data-vc-name="<%= item.ten_vat_chua || '' %>" data-vc-stock="<%= Number(item.so_luong_ton || 0) %>" data-vc-cost="<%= Number(item.gia_von_trung_binh || 0) %>" data-vc-active="<%= item.trang_thai === 'active' ? '1' : '0' %>">
+                    <td class="check-cell"><input class="vat-chua-checkbox" type="checkbox" name="ids" value="<%= item._id %>" form="bulkDeleteVatChuaForm" aria-label="Chọn vật chứa"></td>
+                    <td><a class="table-code-link kv-detail-code-link" href="<%= listBase %>"><%= item.ma_vat_chua || '---' %></a></td>
+                    <td><strong><a class="table-code-link kv-detail-code-link kv-object-name" href="<%= listBase %>"><%= item.ten_vat_chua || '---' %></a></strong></td>
+                    <td class="text-right"><%= Number(item.gia_von_trung_binh || 0).toLocaleString('vi-VN') %></td>
+                    <td class="text-right"><%= Number(item.so_luong_ton || 0).toLocaleString('vi-VN') %></td>
+                    <td>
+                      <% if (item.trang_thai === 'inactive') { %>
+                        <span class="vc-status-tag is-inactive kv-table-text">Ngừng sử dụng</span>
+                      <% } else { %>
+                        <span class="vc-status-tag is-active kv-table-text">Đang sử dụng</span>
+                      <% } %>
+                    </td>
+                    <td><%= formatDate(item.created_at) %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          <% if (pagination && pagination.totalPages > 1) { %>
+            <div class="vat-chua-pagination kv-body-text kv-text-secondary">
+              <div>Hiển thị <strong><%= pagination.from %>-<%= pagination.to %></strong> / <strong><%= pagination.total %></strong> vật chứa</div>
+              <div class="vat-chua-pagination__actions kv-body-text kv-text-secondary" aria-label="Phân trang vật chứa">
+                <a class="vat-chua-page-link <%= pagination.page <= 1 ? 'is-disabled' : '' %> kv-button-text" href="<%= buildVatChuaPageUrl(Math.max(1, pagination.page - 1)) %>">‹</a>
+                <% for (var pageNumber = 1; pageNumber <= pagination.totalPages; pageNumber++) { %>
+                  <a class="vat-chua-page-link <%= pageNumber === pagination.page ? 'is-active' : '' %> kv-button-text" href="<%= buildVatChuaPageUrl(pageNumber) %>"><%= pageNumber %></a>
+                <% } %>
+                <a class="vat-chua-page-link <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %> kv-button-text" href="<%= buildVatChuaPageUrl(Math.min(pagination.totalPages, pagination.page + 1)) %>">›</a>
+              </div>
+            </div>
+          <% } else if (pagination) { %>
+            <div class="vat-chua-pagination kv-body-text kv-text-secondary">
+              <div>Hiển thị <strong><%= pagination.from %>-<%= pagination.to %></strong> / <strong><%= pagination.total %></strong> vật chứa</div>
+            </div>
+          <% } %>
+          <form id="bulkDeleteVatChuaForm" method="post" action="/vat-chua/delete-selected" style="display:none" aria-hidden="true"></form>
+        </div>
+      </section>
+    </div>
+
+    <div id="addVatChuaModalOverlay" class="modal-overlay" data-auto-open="<%= formMode === 'create' ? '1' : '0' %>">
+      <div class="modal-content product-create-modal">
+        <div class="modal-header">
+          <h3 class="kv-modal-title">Tạo vật chứa</h3>
+          <button type="button" class="modal-close" id="addVatChuaModalClose">×</button>
+        </div>
+        <form class="modal-body product-form-body" method="post" action="/vat-chua/add" id="vatChuaCreateForm">
+          <div class="product-form-grid">
+            <section class="product-form-section">
+              <h4 class="kv-section-title">Thông tin</h4>
+              <div class="store-fields product-fields">
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Mã vật chứa</span>
+                  <input class="kv-form-control kv-form-control--normal" name="ma_vat_chua" placeholder="Tự động sinh" readonly>
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Tên vật chứa *</span>
+                  <input class="kv-form-control kv-form-control--normal" name="ten_vat_chua" placeholder="Két nhựa, túi nilon, sọt..." required>
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Tồn ban đầu</span>
+                  <input class="kv-form-control kv-form-control--normal" type="number" min="0" step="1" name="so_luong_ton" value="0">
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Trạng thái</span>
+                  <select class="kv-form-control kv-form-control--normal" name="trang_thai">
+                    <option value="active" selected>Đang sử dụng</option>
+                    <option value="inactive">Ngừng sử dụng</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+          </div>
+        </form>
+        <div class="page-actions modal-footer">
+          <button class="btn btn-light kv-button-text" type="button" id="addVatChuaModalCancel">Bỏ qua</button>
+          <button class="btn btn-primary kv-button-text" type="submit" form="vatChuaCreateForm">Lưu</button>
+        </div>
+      </div>
+    </div>
+
+    <%- include('_document-modals') %>
+
+    <div id="vcExportModalOverlay" class="modal-overlay">
+      <div class="modal-content product-create-modal">
+        <div class="modal-header">
+          <h3 class="kv-modal-title" id="vcExportModalTitle">Xuất vật chứa</h3>
+          <button type="button" class="modal-close" id="vcExportModalClose" aria-label="Đóng">×</button>
+        </div>
+        <form class="modal-body product-form-body" id="vcExportForm">
+          <input type="hidden" id="exportEditId" value="">
+          <div class="product-form-grid">
+            <section class="product-form-section">
+              <h4 class="kv-section-title">Đối tượng nhận</h4>
+              <p class="vc-export-partner-hint kv-form-help kv-text-secondary">Chọn khách hàng hoặc nhà cung cấp (chỉ một bên).</p>
+              <div class="store-fields product-fields">
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Khách hàng</span>
+                  <select class="kv-form-control kv-form-control--normal" id="exportCustomerSelect" name="khach_hang_id">
+                    <option value="">— Chọn khách hàng —</option>
+                    <% (customers || []).forEach(function(customer) { %>
+                      <option value="<%= customer._id %>"><%= customer.ten_khach_hang || customer.ma_khach_hang || '---' %><%= customer.sdt ? (' — ' + customer.sdt) : '' %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Nhà cung cấp</span>
+                  <select class="kv-form-control kv-form-control--normal" id="exportSupplierSelect" name="nha_cung_cap_id">
+                    <option value="">— Chọn nhà cung cấp —</option>
+                    <% (suppliers || []).forEach(function(supplier) { %>
+                      <option value="<%= supplier._id %>"><%= supplier.ten_ncc || supplier.ma_ncc || '---' %></option>
+                    <% }) %>
+                  </select>
+                </div>
+              </div>
+              <h4 class="kv-section-title" style="margin-top:14px">Thông tin xuất</h4>
+              <div class="store-fields product-fields">
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Vật chứa *</span>
+                  <select class="kv-form-control kv-form-control--normal" id="exportVatChuaSelect" name="vat_chua_id" required>
+                    <option value="">— Chọn vật chứa —</option>
+                    <% (activeVatChuaList || []).forEach(function(vc) { %>
+                      <option
+                        value="<%= vc._id %>"
+                        data-stock="<%= Number(vc.so_luong_ton || 0) %>"
+                        data-cost="<%= Number(vc.gia_von_trung_binh || 0) %>"
+                        <%= Number(vc.so_luong_ton || 0) <= 0 ? 'disabled' : '' %>
+                      >
+                        <%= vc.ma_vat_chua ? vc.ma_vat_chua + ' - ' : '' %><%= vc.ten_vat_chua || '---' %> (tồn <%= Number(vc.so_luong_ton || 0).toLocaleString('vi-VN') %>)
+                      </option>
+                    <% }) %>
+                  </select>
+                  <div class="vc-export-stock-hint kv-form-help kv-text-secondary" id="exportVatChuaStockHint">Tồn khả dụng: —</div>
+                </div>
+                <div class="kv-form-group">
+                  <span class="kv-form-label">Số lượng *</span>
+                  <input class="kv-form-control kv-form-control--normal" type="number" min="1" step="1" id="exportSoLuongInput" name="so_luong" required placeholder="Nhập số lượng xuất">
+                </div>
+                <div class="span-2 kv-form-group">
+                  <span class="kv-form-label">Ghi chú</span>
+                  <input class="kv-form-control kv-form-control--normal" id="exportGhiChuInput" name="ghi_chu" placeholder="Ghi chú xuất vật chứa (tùy chọn)">
+                </div>
+              </div>
+              <div class="vc-payment-block" id="vcExportPaymentBlock">
+                <div class="vc-payment-title kv-section-title">Thu tiền</div>
+                <div class="vc-summary-line"><span class="kv-form-label">Tổng giá trị xuất</span><span class="num kv-body-text" id="exportVatChuaTotal">0</span></div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Tiền mặt</span>
+                  <div class="vc-paid-combo">
+                    <input type="text" id="exportVatChuaCash" class="vc-discount-input vn-number-input kv-form-control kv-form-control--normal" inputmode="numeric" value="0" autocomplete="off">
+                    <button type="button" class="vc-btn-pay-all btn btn-light btn-sm kv-button-text" id="exportVatChuaPayAllCash">Tất cả</button>
+                  </div>
+                </div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Sổ tiền mặt <span id="exportVatChuaCashBookRequired" style="display:none;color:#d92d20">*</span></span>
+                  <select id="exportVatChuaCashBook" class="vc-side-input kv-form-control kv-form-control--normal" disabled>
+                    <option value="">Chọn sổ tiền mặt</option>
+                  </select>
+                </div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Chuyển khoản</span>
+                  <div class="vc-paid-combo">
+                    <input type="text" id="exportVatChuaTransfer" class="vc-discount-input vn-number-input kv-form-control kv-form-control--normal" inputmode="numeric" value="0" autocomplete="off">
+                    <button type="button" class="vc-btn-pay-all btn btn-light btn-sm kv-button-text" id="exportVatChuaPayAllTransfer">Tất cả</button>
+                  </div>
+                </div>
+                <div class="vc-summary-line">
+                  <span class="kv-form-label">Tài khoản ngân hàng <span id="exportVatChuaBankRequired" style="display:none;color:#d92d20">*</span></span>
+                  <select id="exportVatChuaBankBook" class="vc-side-input kv-form-control kv-form-control--normal" disabled>
+                    <option value="">Chọn tài khoản chuyển khoản</option>
+                  </select>
+                </div>
+                <div class="vc-summary-line"><strong class="kv-form-label">Chưa thu</strong><span class="num kv-body-text" id="exportVatChuaDebt">0</span></div>
+              </div>
+              <div id="vcExportError" class="vc-form-error kv-form-error"></div>
+            </section>
+          </div>
+        </form>
+        <div class="page-actions modal-footer">
+          <button class="btn btn-light kv-button-text" type="button" id="vcExportModalCancel">Hủy</button>
+          <button class="btn btn-primary kv-button-text" type="submit" form="vcExportForm" id="vcExportModalSave">Xuất</button>
+        </div>
+      </div>
+    </div>
+    <div id="vcStocktakeModalOverlay" class="modal-overlay">
+      <div class="modal-content product-create-modal" style="width:min(820px,96vw)">
+        <div class="modal-header">
+          <h3 class="kv-modal-title">Kiểm kho vật chứa</h3>
+          <button type="button" class="modal-close" id="vcStocktakeModalClose" aria-label="Đóng">×</button>
+        </div>
+        <form class="modal-body product-form-body" id="vcStocktakeForm">
+          <div class="vc-doc-modal-table-wrap">
+            <table class="vc-stock-modal-table kv-table-text kv-table-text--standard">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Tên vật chứa</th>
+                  <th class="text-right">Tồn hệ thống</th>
+                  <th class="text-right">Thực tế</th>
+                  <th class="text-right">Lệch</th>
+                </tr>
+              </thead>
+              <tbody id="vcStocktakeBody"></tbody>
+            </table>
+          </div>
+          <label class="kv-form-label" style="display:block;margin-top:12px">Ghi chú</label>
+          <input class="vc-side-input kv-form-control kv-form-control--normal" id="vcStocktakeNote" placeholder="Ghi chú kiểm kho">
+          <div id="vcStocktakeSummary" class="vc-stock-modal-summary kv-body-text">Chưa có chênh lệch</div>
+          <div id="vcStocktakeError" class="vc-form-error kv-form-error"></div>
+        </form>
+        <div class="page-actions modal-footer">
+          <button class="btn btn-light kv-button-text" type="button" id="vcStocktakeModalCancel">Bỏ qua</button>
+          <button class="btn btn-primary kv-button-text" type="submit" form="vcStocktakeForm" id="vcStocktakeModalSave">Cân bằng kho</button>
+        </div>
+      </div>
+    </div>
+    <div id="vcDestroyModalOverlay" class="modal-overlay">
+      <div class="modal-content product-create-modal" style="width:min(820px,96vw)">
+        <div class="modal-header">
+          <h3 class="kv-modal-title">Xuất hủy vật chứa</h3>
+          <button type="button" class="modal-close" id="vcDestroyModalClose" aria-label="Đóng">×</button>
+        </div>
+        <form class="modal-body product-form-body" id="vcDestroyForm">
+          <div class="vc-doc-modal-table-wrap">
+            <table class="vc-stock-modal-table kv-table-text kv-table-text--standard">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Tên vật chứa</th>
+                  <th class="text-right">Tồn kho</th>
+                  <th class="text-right">SL hủy</th>
+                  <th class="text-right">Giá vốn</th>
+                </tr>
+              </thead>
+              <tbody id="vcDestroyBody"></tbody>
+            </table>
+          </div>
+          <label class="kv-form-label" style="display:block;margin-top:12px">Lý do hủy</label>
+          <input class="vc-side-input kv-form-control kv-form-control--normal" id="vcDestroyReason" value="Hỏng/mất vật chứa">
+          <div id="vcDestroySummary" class="vc-stock-modal-summary kv-body-text">Chưa nhập số lượng hủy</div>
+          <div id="vcDestroyError" class="vc-form-error kv-form-error"></div>
+        </form>
+        <div class="page-actions modal-footer">
+          <button class="btn btn-light kv-button-text" type="button" id="vcDestroyModalCancel">Bỏ qua</button>
+          <button class="btn btn-danger kv-button-text" type="submit" form="vcDestroyForm" id="vcDestroyModalSave">Xuất hủy</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script id="vatChuaPageMeta" type="application/json"><%- JSON.stringify({
+    flashError: (flash && flash.error && ['missing_store', 'missing_name', 'duplicate_code', 'no_selection', 'import_failed'].indexOf(String(flash.error)) < 0) ? String(flash.error) : '',
+    formMode: formMode || '',
+    openDetailVatChuaId: openDetailVatChuaId || ''
+  }).replace(/</g, '\\u003c') %></script>
+  <script src="/js/kv-inline-detail.js"></script>
+  <script src="/javascripts/vat-chua.js"></script>
+</body>
+</html>

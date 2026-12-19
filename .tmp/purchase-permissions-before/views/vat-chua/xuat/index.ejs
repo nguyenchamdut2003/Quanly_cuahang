@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xuất vật chứa</title>
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/buttons.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/list-layout.css">
+  <%- include('../../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/pages/vat-chua-xuat.css">
+</head>
+<body class="admin-body kv-app-typography kv-ui-standard kv-vc-export-page">
+  <%- include('../../partials/header', { activeMenu: activeMenu, user: user }) %>
+  <main class="admin-shell xvc-page">
+    <div class="xvc-toolbar kv-list-toolbar">
+      <h1 class="kv-page-title">Xuất vật chứa</h1>
+      <div class="xvc-search kv-list-search">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" form="xvcFilterForm" name="keyword" class="kv-form-control kv-form-control--normal"
+               placeholder="Theo mã phiếu, vật chứa, đối tượng" value="<%= filter.keyword %>">
+      </div>
+      <div class="kv-list-actions">
+        <button type="button" class="btn btn-primary kv-button-text" id="xvcCreateBtn" <%= missingStore ? 'disabled' : '' %>>+ Xuất vật chứa</button>
+        <a class="btn btn-light kv-button-text" href="/vat-chua">Danh sách vật chứa</a>
+      </div>
+    </div>
+
+    <div class="xvc-layout kv-list-layout">
+      <aside class="xvc-sidebar kv-list-filter">
+        <form id="xvcFilterForm" method="get" action="/vat-chua/xuat">
+          <div class="xvc-filter-title">
+            <h2 class="kv-section-title">Bộ lọc</h2>
+            <div class="xvc-filter-actions">
+              <button type="submit" class="btn btn-primary btn-sm kv-button-text">Áp dụng</button>
+              <a href="/vat-chua/xuat" class="kv-button-text xvc-clear">Xóa lọc</a>
+            </div>
+          </div>
+          <div class="xvc-filter-group">
+            <label class="kv-form-label" for="xvcFilterStatus">Trạng thái</label>
+            <select id="xvcFilterStatus" class="kv-form-control kv-form-control--normal" name="status">
+              <option value="all" <%= filter.status === 'all' ? 'selected' : '' %>>Tất cả</option>
+              <option value="active" <%= filter.status === 'active' ? 'selected' : '' %>>Đã xuất</option>
+              <option value="cancelled" <%= filter.status === 'cancelled' ? 'selected' : '' %>>Đã hủy</option>
+            </select>
+          </div>
+          <div class="xvc-filter-group">
+            <label class="kv-form-label" for="xvcFilterPartner">Đối tượng nhận</label>
+            <select id="xvcFilterPartner" class="kv-form-control kv-form-control--normal" name="partner">
+              <option value="all" <%= filter.partner === 'all' ? 'selected' : '' %>>Tất cả</option>
+              <option value="khach_hang" <%= filter.partner === 'khach_hang' ? 'selected' : '' %>>Khách hàng</option>
+              <option value="nha_cung_cap" <%= filter.partner === 'nha_cung_cap' ? 'selected' : '' %>>Nhà cung cấp</option>
+            </select>
+          </div>
+          <div class="xvc-filter-group">
+            <span class="kv-form-label">Thời gian tạo</span>
+            <label class="kv-form-label" for="xvcFrom" style="font-weight:400">Từ ngày</label>
+            <input id="xvcFrom" class="kv-form-control kv-form-control--normal" type="date" name="createdFrom" value="<%= filter.createdFrom %>">
+            <label class="kv-form-label" for="xvcTo" style="font-weight:400">Đến ngày</label>
+            <input id="xvcTo" class="kv-form-control kv-form-control--normal" type="date" name="createdTo" value="<%= filter.createdTo %>">
+          </div>
+        </form>
+      </aside>
+
+      <section class="xvc-content kv-list-content">
+        <% if (missingStore) { %>
+          <div class="xvc-warning" role="alert">Chưa chọn cửa hàng làm việc. Vui lòng chọn cửa hàng trước khi xuất vật chứa.</div>
+        <% } %>
+        <div class="xvc-table-box">
+          <div class="xvc-table-scroll kv-list-table-scroll">
+            <table class="xvc-table kv-table-text kv-table-text--standard">
+              <thead>
+                <tr>
+                  <th>Mã phiếu</th>
+                  <th>Thời gian</th>
+                  <th>Đối tượng</th>
+                  <th>Vật chứa</th>
+                  <th class="number">Số lượng</th>
+                  <th class="number">Giá vốn</th>
+                  <th class="number">Tổng giá trị</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (!documents.length) { %>
+                  <tr><td colspan="9" class="xvc-empty">Chưa có phiếu xuất vật chứa thủ công phù hợp bộ lọc.</td></tr>
+                <% } %>
+                <% documents.forEach(function(doc) { %>
+                  <% const lines = Array.isArray(doc.items) ? doc.items : []; %>
+                  <% const first = lines[0] || {}; %>
+                  <% const itemLabel = lines.length > 1 ? ((first.ten_vat_chua || first.ma_vat_chua || 'Vật chứa') + ' (+' + (lines.length - 1) + ')') : (first.ten_vat_chua || first.ma_vat_chua || '—'); %>
+                  <% const avgPrice = Number(doc.tong_so_luong || 0) ? Number(doc.tong_tien || 0) / Number(doc.tong_so_luong || 1) : 0; %>
+                  <tr>
+                    <td><button type="button" class="xvc-code" data-xvc-detail="<%= doc._id %>"><%= doc.ma_xuat_vat_chua || '—' %></button></td>
+                    <td><%= formatDate(doc.created_at) %></td>
+                    <td>
+                      <span><%= doc.doi_tuong_ten || '—' %></span>
+                      <span class="xvc-secondary"><%= doc.doi_tuong_type === 'nha_cung_cap' ? 'Nhà cung cấp' : 'Khách hàng' %></span>
+                    </td>
+                    <td><%= itemLabel %></td>
+                    <td class="number"><%= formatNumber(doc.tong_so_luong) %></td>
+                    <td class="number"><%= formatNumber(Math.round(avgPrice)) %></td>
+                    <td class="number"><%= formatNumber(doc.tong_tien) %> VNĐ</td>
+                    <td><span class="xvc-status <%= doc.trang_thai === 'cancelled' ? 'is-cancelled' : 'is-active' %>"><%= doc.trang_thai === 'cancelled' ? 'Đã hủy' : 'Đã xuất' %></span></td>
+                    <td>
+                      <% if (doc.trang_thai !== 'cancelled') { %>
+                        <button class="xvc-action-link kv-button-text" type="button" data-xvc-edit="<%= doc._id %>">Sửa</button>
+                      <% } else { %>
+                        <span class="xvc-secondary">—</span>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+          <div class="xvc-pagination">
+            <span>Hiển thị <strong><%= pagination.from %>-<%= pagination.to %></strong> / <strong><%= pagination.total %></strong> phiếu</span>
+            <nav class="xvc-page-links" aria-label="Phân trang">
+              <a class="xvc-page-btn <%= pagination.page <= 1 ? 'is-disabled' : '' %>" href="<%= pagination.pageUrl(1) %>" <%= pagination.page <= 1 ? 'aria-disabled="true" tabindex="-1"' : '' %>>Đầu</a>
+              <a class="xvc-page-btn <%= pagination.page <= 1 ? 'is-disabled' : '' %>" href="<%= pagination.pageUrl(Math.max(1, pagination.page - 1)) %>" <%= pagination.page <= 1 ? 'aria-disabled="true" tabindex="-1"' : '' %>>Trước</a>
+              <strong><%= pagination.page %>/<%= pagination.totalPages %></strong>
+              <a class="xvc-page-btn <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %>" href="<%= pagination.pageUrl(Math.min(pagination.totalPages, pagination.page + 1)) %>" <%= pagination.page >= pagination.totalPages ? 'aria-disabled="true" tabindex="-1"' : '' %>>Sau</a>
+              <a class="xvc-page-btn <%= pagination.page >= pagination.totalPages ? 'is-disabled' : '' %>" href="<%= pagination.pageUrl(pagination.totalPages) %>" <%= pagination.page >= pagination.totalPages ? 'aria-disabled="true" tabindex="-1"' : '' %>>Cuối</a>
+            </nav>
+            <span class="xvc-page-total"><%= pagination.total %> phiếu</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Dialog tạo/sửa, không chứa nghiệp vụ tồn kho: chỉ gọi API xuất hiện có. -->
+  <div class="xvc-overlay" id="xvcFormOverlay" hidden>
+    <section class="xvc-dialog" role="dialog" aria-modal="true" aria-labelledby="xvcFormTitle">
+      <div class="xvc-dialog-header">
+        <h2 class="kv-modal-title" id="xvcFormTitle">Xuất vật chứa</h2>
+        <button type="button" class="xvc-close" data-xvc-close aria-label="Đóng">×</button>
+      </div>
+      <form id="xvcCreateForm" class="xvc-form">
+        <div class="xvc-form-grid">
+          <div class="xvc-field">
+            <label class="kv-form-label" for="xvcPartnerType">Xuất cho *</label>
+            <select id="xvcPartnerType" class="kv-form-control kv-form-control--normal" required>
+              <option value="">Chọn đối tượng</option>
+              <option value="khach_hang">Khách hàng</option>
+              <option value="nha_cung_cap">Nhà cung cấp</option>
+            </select>
+          </div>
+          <div class="xvc-field" id="xvcCustomerField" hidden>
+            <label class="kv-form-label" for="xvcCustomerId">Khách hàng *</label>
+            <select id="xvcCustomerId" class="kv-form-control kv-form-control--normal">
+              <option value="">Chọn khách hàng</option>
+              <% customers.forEach(function(c) { %>
+                <option value="<%= c._id %>"><%= c.ma_khach_hang || '' %> — <%= c.ten_khach_hang || '' %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="xvc-field" id="xvcSupplierField" hidden>
+            <label class="kv-form-label" for="xvcSupplierId">Nhà cung cấp *</label>
+            <select id="xvcSupplierId" class="kv-form-control kv-form-control--normal">
+              <option value="">Chọn nhà cung cấp</option>
+              <% suppliers.forEach(function(s) { %>
+                <option value="<%= s._id %>"><%= s.ma_ncc || '' %> — <%= s.ten_ncc || '' %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="xvc-field">
+            <label class="kv-form-label" for="xvcVatChuaId">Vật chứa *</label>
+            <select id="xvcVatChuaId" class="kv-form-control kv-form-control--normal" required>
+              <option value="">Chọn vật chứa</option>
+              <% vatChua.forEach(function(v) { %>
+                <option value="<%= v._id %>" data-stock="<%= Number(v.so_luong_ton || 0) %>" data-cost="<%= Number(v.gia_von_trung_binh || 0) %>">
+                  <%= v.ma_vat_chua || '' %> — <%= v.ten_vat_chua || '' %> (Tồn <%= formatNumber(v.so_luong_ton) %>)
+                </option>
+              <% }); %>
+            </select>
+            <small class="xvc-secondary" id="xvcStockHint">Tồn khả dụng: —</small>
+          </div>
+          <div class="xvc-field">
+            <label class="kv-form-label" for="xvcQty">Số lượng *</label>
+            <input id="xvcQty" class="kv-form-control kv-form-control--normal" type="number" min="1" step="1" required placeholder="Nhập số lượng">
+          </div>
+          <div class="xvc-field xvc-full">
+            <label class="kv-form-label" for="xvcNote">Ghi chú</label>
+            <textarea id="xvcNote" class="kv-form-control kv-form-control--normal" rows="2" placeholder="Ghi chú xuất vật chứa"></textarea>
+          </div>
+        </div>
+
+        <div class="xvc-money-block" id="xvcPaymentBlock">
+          <h3 class="kv-section-title">Thanh toán khi xuất</h3>
+          <div class="xvc-money-row"><span>Tổng giá trị dự kiến</span><strong id="xvcEstimatedTotal">0 VNĐ</strong></div>
+          <div class="xvc-money-grid">
+            <div class="xvc-field">
+              <label class="kv-form-label" for="xvcCash">Tiền mặt (VNĐ)</label>
+              <input id="xvcCash" class="kv-form-control kv-form-control--normal" type="number" min="0" step="1" value="0">
+            </div>
+            <div class="xvc-field">
+              <label class="kv-form-label" for="xvcCashBook">Sổ tiền mặt (khi thu tiền mặt)</label>
+              <select id="xvcCashBook" class="kv-form-control kv-form-control--normal" disabled>
+                <option value="">Chọn sổ quỹ</option>
+              </select>
+            </div>
+            <div class="xvc-field">
+              <label class="kv-form-label" for="xvcTransfer">Chuyển khoản (VNĐ)</label>
+              <input id="xvcTransfer" class="kv-form-control kv-form-control--normal" type="number" min="0" step="1" value="0">
+            </div>
+            <div class="xvc-field">
+              <label class="kv-form-label" for="xvcBankBook">Tài khoản nhận chuyển khoản</label>
+              <select id="xvcBankBook" class="kv-form-control kv-form-control--normal" disabled>
+                <option value="">Chọn tài khoản</option>
+              </select>
+            </div>
+          </div>
+          <div class="xvc-money-row"><span>Chưa thu</span><strong id="xvcDebt">0 VNĐ</strong></div>
+          <small class="xvc-secondary">Giá trị dự kiến dựa trên giá vốn bình quân. Giá trị chính thức được tính trên máy chủ.</small>
+        </div>
+        <p class="xvc-error" role="alert" id="xvcFormError" hidden></p>
+        <div class="xvc-form-footer">
+          <button class="btn btn-light kv-button-text" type="button" data-xvc-close>Bỏ qua</button>
+          <button class="btn btn-primary kv-button-text" type="submit" id="xvcSubmit">Xuất vật chứa</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="xvc-overlay" id="xvcDetailOverlay" hidden>
+    <section class="xvc-dialog xvc-dialog--detail" role="dialog" aria-modal="true" aria-labelledby="xvcDetailTitle">
+      <div class="xvc-dialog-header">
+        <h2 class="kv-modal-title" id="xvcDetailTitle">Chi tiết phiếu xuất vật chứa</h2>
+        <button type="button" class="xvc-close" data-xvc-close aria-label="Đóng">×</button>
+      </div>
+      <div class="xvc-detail-body" id="xvcDetailBody"></div>
+      <div class="xvc-form-footer"><button class="btn btn-light kv-button-text" type="button" data-xvc-close>Đóng</button></div>
+    </section>
+  </div>
+
+  <script id="xvcDocumentsData" type="application/json"><%- JSON.stringify(documents).replace(/</g, '\\u003c') %></script>
+  <script src="/javascripts/vat-chua-xuat-list.js"></script>
+</body>
+</html>

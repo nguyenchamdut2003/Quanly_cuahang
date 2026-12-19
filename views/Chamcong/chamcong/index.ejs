@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/stylesheets/style.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/toggle-switch.css">
   <%- include('../partials/_catalog-styles') %>
   <style>
     .cc-page{background:#f3f6f9;min-height:calc(100vh - 98px);padding:24px}
@@ -39,13 +40,6 @@
     .cc-day-head{background:#e8f3ff;border-bottom:1px solid #c9ddf6;padding:10px 12px}
     .cc-day-title{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:800;color:#111827}
     .cc-day-top-actions{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
-    .cc-overtime-day-toggle{display:inline-flex!important;grid-template-columns:none!important;align-items:center;justify-content:center;width:38px;height:22px;padding:0;border:0;background:transparent;cursor:pointer}
-    .cc-overtime-day-toggle:hover{background:#f1f5f9}
-    .cc-overtime-day-toggle input{position:absolute;opacity:0;pointer-events:none}
-    .cc-overtime-day-switch{position:relative;width:34px;height:18px;border-radius:999px;background:#cbd5e1;transition:background .15s ease}
-    .cc-overtime-day-switch::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.25);transition:transform .15s ease}
-    .cc-overtime-day-toggle input:checked + .cc-overtime-day-switch{background:#0070c9}
-    .cc-overtime-day-toggle input:checked + .cc-overtime-day-switch::after{transform:translateX(16px)}
     .cc-day-date{font-size:12px;color:#475467;margin-top:4px}
     .cc-today{display:inline-flex;align-items:center;height:18px;border-radius:9px;background:#0070f4;color:#fff;padding:0 7px;font-size:10px;font-weight:800}
     .cc-payroll-warning{border:0;background:#fff7ed;color:#b45309;border-radius:999px;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
@@ -1730,9 +1724,9 @@
                 <div class="cc-day-title">
                   <span>${escapeHtml(day.label)}</span>
                   <span class="cc-day-top-actions">
-                    <label class="cc-overtime-day-toggle" title="tick ngày này làm tăng ca sẽ tính công theo công tăng ca">
+                    <label class="cc-overtime-day-toggle kv-toggle" title="tick ngày này làm tăng ca sẽ tính công theo công tăng ca">
                       <input class="cc-tick-tang-ca" type="checkbox" aria-label="Tick ngày này làm tăng ca" ${day.tick_tang_ca ? 'checked' : ''}>
-                      <span class="cc-overtime-day-switch" aria-hidden="true"></span>
+                      <span class="cc-overtime-day-switch kv-toggle-track" aria-hidden="true"></span>
                     </label>
                     ${payrollWarningButton(day.payroll)}${day.is_today ? '<span class="cc-today">Hôm nay</span>' : ''}
                   </span>
@@ -1806,9 +1800,9 @@
                   <div class="cc-day-title">
                     <span>${escapeHtml(day.label)}</span>
                     <span class="cc-day-top-actions">
-                      <label class="cc-overtime-day-toggle" title="tick ngày này làm tăng ca sẽ tính công theo công tăng ca">
+                      <label class="cc-overtime-day-toggle kv-toggle" title="tick ngày này làm tăng ca sẽ tính công theo công tăng ca">
                         <input class="cc-tick-tang-ca" type="checkbox" aria-label="Tick ngày này làm tăng ca" ${day.tick_tang_ca ? 'checked' : ''}>
-                        <span class="cc-overtime-day-switch" aria-hidden="true"></span>
+                        <span class="cc-overtime-day-switch kv-toggle-track" aria-hidden="true"></span>
                       </label>
                       ${payrollWarningButton(day.payroll)}${day.is_today ? '<span class="cc-today">Hôm nay</span>' : ''}
                     </span>

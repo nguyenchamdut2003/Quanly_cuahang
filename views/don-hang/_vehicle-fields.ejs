@@ -1,0 +1,28 @@
+<%
+  const fieldVehicle = vehicle || {};
+  const vehicleFields = [
+    ['ma_xe', 'Mã xe'],
+    ['ten_xe', 'Tên xe'],
+    ['bien_so_xe', 'Biển số *'],
+    ['tai_xe_ten', 'Tài xế'],
+    ['tai_xe_sdt', 'Điện thoại tài xế'],
+    ['tuyen', 'Tuyến'],
+    ['ghi_chu', 'Ghi chú']
+  ];
+%>
+<% vehicleFields.forEach(([key, label]) => { const inputId = fieldIdPrefix + '-' + key; %>
+  <div class="kv-form-group">
+    <label class="kv-form-label" for="<%= inputId %>"><%= label %></label>
+    <input id="<%= inputId %>" name="<%= key %>" type="<%= key === 'tai_xe_sdt' ? 'tel' : 'text' %>"
+      class="kv-form-control kv-form-control--normal" data-car-field="<%= key %>"
+      placeholder="<%= key === 'ma_xe' ? 'Tự động: XE00001, XE00002…' : '' %>"
+      value="<%= fieldVehicle[key] || '' %>" <%= key === 'bien_so_xe' ? 'required' : '' %>>
+  </div>
+<% }) %>
+<div class="kv-form-group">
+  <label class="kv-form-label" for="<%= fieldIdPrefix %>-trang_thai">Trạng thái</label>
+  <select id="<%= fieldIdPrefix %>-trang_thai" name="trang_thai" class="kv-form-control kv-form-control--normal" data-car-field="trang_thai">
+    <option value="active" <%= fieldVehicle.trang_thai !== 'inactive' ? 'selected' : '' %>>Đang hoạt động</option>
+    <option value="inactive" <%= fieldVehicle.trang_thai === 'inactive' ? 'selected' : '' %>>Ngừng hoạt động</option>
+  </select>
+</div>

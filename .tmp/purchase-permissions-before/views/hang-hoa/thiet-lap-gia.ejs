@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thiết lập giá</title>
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/responsive.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/pages/thiet-lap-gia.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
+  <link rel="stylesheet" href="/stylesheets/ui-store-standard.css" media="screen">
+</head>
+<body class="kv-store-list-ui kv-app-typography admin-body price-setup-body kv-ui-standard kv-ui-standard--responsive kv-price-setup-page">
+  <%- include('../partials/header', { activeMenu: activeMenu, user: user, skipResponsiveStylesheet: true }) %>
+
+  <main class="admin-shell customer-page price-setup-main">
+    <%- include('../partials/flash-message', { flash: flash }) %>
+
+    <form class="price-setup-shell kv-list-layout" method="get" action="/hang-hoa/thiet-lap-gia" id="priceSetupFilterForm">
+      <input type="hidden" name="page" id="priceSetupPage" value="<%= filter.page %>">
+
+      <header class="price-setup-page-head kv-list-toolbar kv-store-list-toolbar">
+          <h1 class="price-setup-title kv-page-title">Thiết lập giá</h1>
+          <div class="price-setup-head-search">
+            <label class="customer-search price-setup-search-wide kv-list-search">
+              <span aria-hidden="true">⌕</span>
+              <input type="search" name="keyword" placeholder="Theo mã, tên hàng" value="<%= filter.keyword %>" autocomplete="off" class="kv-form-control kv-form-control--normal">
+              <span class="price-setup-barcode" title="Quét mã" aria-hidden="true">▥</span>
+            </label>
+          </div>
+          <div class="price-setup-head-actions">
+            <button type="button" class="btn btn-outline-kv js-open-bang-gia-modal kv-button-text">+ Bảng giá</button>
+            <button type="button" class="btn btn-light price-setup-btn-icon kv-button-text">
+              <span aria-hidden="true">↓</span> Xuất file
+            </button>
+          </div>
+        </header>
+<aside class="customer-filter price-setup-filter kv-list-filter">
+        <div class="kv-filter-bar">
+          <h3 class="kv-section-title kv-filter-heading">Bộ lọc</h3>
+          <div class="kv-filter-bar-actions">
+            <button type="submit" class="btn btn-primary kv-button-text" >Áp dụng</button>
+            <a class="filter-reset kv-button-text" href="/hang-hoa/thiet-lap-gia">Xóa lọc</a>
+          </div>
+        </div>
+        <section class="customer-filter-section price-setup-bg-filter">
+          <div class="customer-filter-title-row">
+            <h4 class="kv-form-label">Bảng giá</h4>
+            <button type="button" class="filter-link-btn js-open-bang-gia-modal kv-button-text">Tạo mới</button>
+          </div>
+          <div class="price-setup-bg-picker-wrap">
+            <button type="button" class="group-manage-trigger price-setup-bg-trigger kv-button-text" id="priceSetupBangGiaTrigger" aria-expanded="false" aria-haspopup="listbox">
+              <span id="priceSetupBangGiaTriggerLabel">Chọn bảng giá</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+            <div class="price-setup-bg-popover" id="priceSetupBangGiaPopover" role="dialog" aria-label="Chọn bảng giá">
+              <div class="price-setup-bg-popover-head">
+                <span class="price-setup-bg-popover-title kv-form-label">Bảng giá</span>
+                <button type="button" class="filter-link-btn js-open-bang-gia-modal kv-button-text">Tạo mới</button>
+              </div>
+              <label class="price-setup-bg-popover-search">
+                <span aria-hidden="true">⌕</span>
+                <input type="search" id="priceSetupBangGiaSearch" placeholder="Tìm kiếm" autocomplete="off" class="kv-form-control kv-form-control--normal">
+              </label>
+              <div class="price-setup-bg-popover-list" id="priceSetupBangGiaCheckboxList">
+                <% var _bgSel = (filter.bangGiaIds || []).map(function(x) { return String(x); }); %>
+                <% (bangGiaList || []).forEach(function(bg) { %>
+                  <label class="price-setup-bg-item kv-form-choice" data-name="<%= String(bg.ten_bang_gia || '').toLowerCase().replace(/"/g, '') %>">
+                    <input type="checkbox" value="<%= bg._id %>" <%= _bgSel.indexOf(String(bg._id)) >= 0 ? 'checked' : '' %>>
+                    <span class="kv-object-name"><%= bg.ten_bang_gia || '—' %></span>
+                  </label>
+                <% }) %>
+              </div>
+              <div class="price-setup-bg-popover-foot">
+                <button type="button" class="filter-link-btn kv-button-text" id="priceSetupBangGiaSelectAll">Chọn tất cả</button>
+                <button type="button" class="btn btn-primary btn-sm kv-button-text" id="priceSetupBangGiaApply">Áp dụng</button>
+              </div>
+            </div>
+          </div>
+          <div class="price-setup-tag-row" id="priceSetupBangGiaTags">
+            <% (selectedBangGiaOrdered || []).forEach(function(bg) { %>
+              <span class="price-setup-tag kv-table-text">
+                <%= bg.ten_bang_gia || '—' %>
+                <button type="button" class="price-setup-tag-remove js-remove-bang-gia-tag" data-bang-gia-id="<%= bg._id %>" aria-label="Gỡ <%= bg.ten_bang_gia || '' %>">×</button>
+              </span>
+            <% }) %>
+          </div>
+          <% (filter.bangGiaIds || []).forEach(function(bid) { %>
+            <input type="hidden" name="bangGia" value="<%= bid %>" class="js-bang-gia-hidden">
+          <% }) %>
+        </section>
+
+        <section class="customer-filter-section">
+          <div class="customer-filter-title-row">
+            <h4 class="kv-form-label">Nhóm hàng</h4>
+            <button class="filter-link-btn kv-button-text" type="button" id="priceSetupGroupAddBtn">Tạo mới</button>
+          </div>
+          <% var selectedPriceSetupGroup = (groups || []).find(function(g) { return String(filter.groupId) === String(g._id); }); %>
+          <div class="group-manage-wrapper" id="priceSetupGroupManage">
+            <div class="group-manage-header">
+              <button class="group-manage-trigger kv-button-text" type="button" id="priceSetupGroupFilterTrigger">
+                <span id="priceSetupGroupFilterLabel"><%= selectedPriceSetupGroup ? selectedPriceSetupGroup.ten_nhom_hang : 'Chọn nhóm hàng' %></span>
+                <span>▾</span>
+              </button>
+            </div>
+            <input type="hidden" name="groupId" id="priceSetupGroupFilterValue" value="<%= filter.groupId === 'all' || !filter.groupId ? 'all' : filter.groupId %>">
+            <div class="group-manage-dropdown" id="priceSetupGroupFilterDropdown">
+              <div class="group-manage-item <%= (filter.groupId === 'all' || !filter.groupId) ? 'is-active' : '' %>" data-id="" data-value="all" data-name="Chọn nhóm hàng" data-desc="">
+                <button class="group-manage-option kv-button-text" type="button">Chọn nhóm hàng</button>
+              </div>
+              <% (groups || []).forEach(function(group) { %>
+                <div class="group-manage-item <%= String(filter.groupId) === String(group._id) ? 'is-active' : '' %>" data-id="<%= group._id %>" data-value="<%= group._id %>" data-name="<%= group.ten_nhom_hang || '---' %>" data-desc="<%= group.mo_ta || '' %>">
+                  <button class="group-manage-option kv-button-text" type="button"><%= group.ten_nhom_hang || '---' %></button>
+                  <div class="group-manage-actions">
+                    <button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>
+                    <button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          </div>
+        </section>
+
+        <section class="customer-filter-section">
+          <h4 class="kv-form-label">Tồn kho</h4>
+          <select name="stock" onchange="document.getElementById('priceSetupPage').value='1'; this.form.submit();" class="kv-form-control kv-form-control--normal">
+            <option value="all" <%= filter.stock === 'all' ? 'selected' : '' %>>Tất cả</option>
+            <option value="co_ton" <%= filter.stock === 'co_ton' ? 'selected' : '' %>>Còn hàng</option>
+            <option value="het_hang" <%= filter.stock === 'het_hang' ? 'selected' : '' %>>Hết hàng</option>
+          </select>
+        </section>
+
+        <section class="customer-filter-section">
+          <h4 class="kv-form-label">Giá bán</h4>
+          <select class="price-setup-select-placeholder kv-form-control kv-form-control--normal" aria-label="Điều kiện giá">
+            <option>Chọn điều kiện</option>
+            <option>Bằng</option>
+            <option>Lớn hơn</option>
+            <option>Nhỏ hơn</option>
+          </select>
+          <select class="price-setup-select-placeholder kv-form-control kv-form-control--normal" aria-label="Giá so sánh">
+            <option>Chọn giá so sánh</option>
+            <option>Giá vốn</option>
+            <option>Giá nhập cuối</option>
+          </select>
+        </section>
+
+        <section class="customer-filter-section">
+          <h4 class="kv-form-label">Lọc nhanh</h4>
+          <div class="customer-filter-actions">
+            <button class="btn btn-primary kv-button-text" type="submit">Áp dụng lọc</button>
+            <a class="btn btn-light kv-button-text" href="/hang-hoa/thiet-lap-gia">Xóa lọc</a>
+          </div>
+        </section>
+      </aside>
+
+      <div class="price-setup-workspace">
+        
+
+        <% var _tableColspan = 11; %>
+        <% if (selectedBangGiaOrdered && selectedBangGiaOrdered.length > 1) { %>
+          <p class="price-setup-hint kv-table-secondary kv-text-muted">Đang lưu giá theo lô/phân loại cho bảng giá: <strong class="kv-table-secondary"><%= selectedBangGiaOrdered[0].ten_bang_gia || '—' %></strong>. Chọn một bảng giá để tránh nhầm lẫn.</p>
+        <% } %>
+        <div class="customer-table-wrap price-setup-table-card price-setup-table-card--wide kv-list-table-scroll">
+          <table class="admin-table customer-table price-setup-table kv-table-text kv-table-text--standard">
+            <thead>
+              <tr>
+                <th scope="col">Mã hàng</th>
+                <th scope="col">Tên hàng</th>
+                <th scope="col">Lô</th>
+                <th scope="col">Thuộc tính</th>
+                <th class="text-right" scope="col">Giá vốn</th>
+                <th class="text-right" scope="col">Giá nhập cuối</th>
+                <th class="text-right" scope="col">Giá cố định</th>
+                <th class="text-right" scope="col">Giá thị trường</th>
+                <th scope="col">Loại áp dụng</th>
+                <th scope="col">Giá mặc định</th>
+                <th scope="col">Cho sửa giá</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!priceLines || priceLines.length === 0) { %>
+                <tr>
+                  <td colspan="<%= _tableColspan %>" class="empty-cell kv-form-help kv-text-muted">Chưa có dữ liệu hàng hóa phù hợp bộ lọc.</td>
+                </tr>
+              <% } %>
+              <% (priceLines || []).forEach(function(row) {
+                   var giaNhap = Number(row.gia_nhap_cuoi || 0);
+                   var giaNhapDisplay = giaNhap > 0 ? giaNhap.toLocaleString('vi-VN') : '—';
+                   var loHangId = row.lo_hang_id ? String(row.lo_hang_id) : '';
+                   var attrId = row.gia_tri_thuoc_tinh_id ? String(row.gia_tri_thuoc_tinh_id) : '';
+              %>
+                <tr class="js-gia-ban-row" data-hang-hoa-id="<%= row.hang_hoa_id %>">
+                  <td class="kv-table-code"><%- refLink('product', row, row.ma_hang || '---') %></td>
+                  <td class="kv-object-name"><%= row.ten_hang || '—' %></td>
+                  <td class="kv-table-secondary kv-text-secondary"><%= row.lo_label || '—' %></td>
+                  <td class="kv-table-secondary kv-text-secondary"><%= row.ten_quy_cach || '—' %></td>
+                  <td class="text-right"><%= Number(row.gia_von || 0).toLocaleString('vi-VN') %></td>
+                  <td class="text-right"><%= giaNhapDisplay %></td>
+                  <td class="text-right">
+                    <input class="price-setup-price-input js-gia-ban-field kv-form-control kv-form-control--compact" type="number" min="0" step="1000" data-field="gia_co_dinh" value="<%= Number(row.gia_co_dinh || 0) %>">
+                  </td>
+                  <td class="text-right">
+                    <input class="price-setup-price-input js-gia-ban-field kv-form-control kv-form-control--compact" type="number" min="0" step="1000" data-field="gia_thi_truong" value="<%= Number(row.gia_thi_truong || 0) %>">
+                  </td>
+                  <td>
+                    <select class="price-setup-select js-gia-ban-field kv-form-control kv-form-control--compact" data-field="loai_ap_dung">
+                      <option value="co_dinh" <%= row.loai_ap_dung === 'co_dinh' ? 'selected' : '' %>>Cố định</option>
+                      <option value="thi_truong" <%= row.loai_ap_dung === 'thi_truong' ? 'selected' : '' %>>Thị trường</option>
+                      <option value="ca_hai" <%= row.loai_ap_dung === 'ca_hai' ? 'selected' : '' %>>Cả hai</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select class="price-setup-select js-gia-ban-field kv-form-control kv-form-control--compact" data-field="gia_mac_dinh">
+                      <option value="co_dinh" <%= row.gia_mac_dinh !== 'thi_truong' ? 'selected' : '' %>>Cố định</option>
+                      <option value="thi_truong" <%= row.gia_mac_dinh === 'thi_truong' ? 'selected' : '' %>>Thị trường</option>
+                    </select>
+                  </td>
+                  <td class="text-center">
+                    <input type="checkbox" class="js-gia-ban-field" data-field="cho_phep_sua_gia" <%= row.cho_phep_sua_gia !== false ? 'checked' : '' %>>
+                  </td>
+                  <input type="hidden" class="js-gia-ban-meta" data-lo-hang-id="<%= loHangId %>" data-gia-tri-id="<%= attrId %>" data-ten-quy-cach="<%= row.ten_quy_cach || '' %>">
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <p class="price-setup-hint kv-table-secondary kv-text-muted">Giá bảng giá cũ (<code class="kv-table-secondary">CTBangGia</code>) vẫn dùng khi chưa thiết lập giá theo lô/thuộc tính.</p>
+
+        <footer class="price-setup-footer">
+          <div class="price-setup-page-size kv-table-secondary kv-text-secondary">
+            <span>Hiển thị 10 dòng/trang</span>
+          </div>
+          <nav class="price-setup-pagination" aria-label="Phân trang">
+            <% if (pagination.page > 1) { %>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: 1 }) %>">Đầu</a>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.page - 1 }) %>">Trước</a>
+            <% } else { %>
+              <span class="price-setup-page-link is-disabled kv-button-text">Đầu</span>
+              <span class="price-setup-page-link is-disabled kv-button-text">Trước</span>
+            <% } %>
+            <span class="price-setup-page-current kv-button-text">
+              <input type="number" min="1" max="<%= pagination.totalPages %>" value="<%= pagination.page %>" class="price-setup-page-input kv-form-control kv-form-control--compact" readonly aria-label="Trang hiện tại">
+              / <%= pagination.totalPages %>
+            </span>
+            <% if (pagination.page < pagination.totalPages) { %>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.page + 1 }) %>">Sau</a>
+              <a class="price-setup-page-link kv-button-text" href="/hang-hoa/thiet-lap-gia?<%= qs({ page: pagination.totalPages }) %>">Cuối</a>
+            <% } else { %>
+              <span class="price-setup-page-link is-disabled kv-button-text">Sau</span>
+              <span class="price-setup-page-link is-disabled kv-button-text">Cuối</span>
+            <% } %>
+          </nav>
+          <div class="price-setup-count kv-table-secondary kv-text-secondary">
+            <%= pagination.from %> - <%= pagination.to %> trong <%= pagination.total %> hàng hóa
+          </div>
+        </footer>
+      </div>
+    </form>
+  </main>
+
+  <div id="priceSetupGroupModalOverlay" class="group-modal-overlay">
+    <div class="group-modal">
+      <div class="group-modal-header">
+        <h3 id="priceSetupGroupModalTitle" class="kv-modal-title">Sửa nhóm hàng</h3>
+        <button type="button" class="group-modal-close" id="priceSetupGroupModalClose">×</button>
+      </div>
+      <div class="group-modal-body">
+        <label class="kv-form-group">
+          <span class="kv-form-label">Tên nhóm</span>
+          <input id="priceSetupGroupNameInput" type="text" placeholder="Nhập tên nhóm" class="kv-form-control kv-form-control--normal">
+        </label>
+        <label class="kv-form-group">
+          <span class="kv-form-label">Ghi chú</span>
+          <input id="priceSetupGroupDescInput" type="text" placeholder="Nhập ghi chú" class="kv-form-control kv-form-control--normal">
+        </label>
+      </div>
+      <div class="page-actions group-modal-footer">
+        <button class="btn btn-light btn-sm kv-button-text" type="button" id="priceSetupGroupModalCancel">Bỏ qua</button>
+        <button class="btn btn-primary btn-sm kv-button-text" type="button" id="priceSetupGroupModalSubmit">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <script id="priceSetupGroupsSeed" type="application/json"><%- JSON.stringify(groups || []) %></script>
+
+  <div class="bang-gia-modal-overlay" id="bangGiaModalOverlay" aria-hidden="true">
+    <div class="bang-gia-modal" role="dialog" aria-modal="true" aria-labelledby="bangGiaModalTitle">
+      <div class="bang-gia-modal-header">
+        <h2 id="bangGiaModalTitle" class="bang-gia-modal-title kv-modal-title">Tạo bảng giá</h2>
+        <button type="button" class="bang-gia-modal-close" id="bangGiaModalClose" aria-label="Đóng">×</button>
+      </div>
+
+      <div class="bang-gia-modal-tabs">
+        <button type="button" class="bang-gia-tab is-active kv-tab-text" data-tab="thong-tin">Thông tin</button>
+      </div>
+
+      <form id="bangGiaCreateForm" class="bang-gia-modal-form">
+        <div class="bang-gia-tab-panel is-active" data-panel="thong-tin">
+          <div class="bang-gia-field">
+            <label class="bang-gia-label kv-form-label">Tên bảng giá <span class="bang-gia-required">*</span></label>
+            <input class="bang-gia-input kv-form-control kv-form-control--normal" type="text" name="ten_bang_gia" placeholder="Nhập tên bảng giá" required autocomplete="off">
+          </div>
+
+          <details class="bang-gia-details" open>
+            <summary class="bang-gia-details-summary kv-section-title">
+              <span class="bang-gia-details-chevron" aria-hidden="true">▲</span>
+              Hiệu lực
+            </summary>
+            <div class="bang-gia-details-body">
+              <div class="bang-gia-field">
+                <label class="bang-gia-label-sub kv-form-label">Hiệu lực</label>
+                <div class="bang-gia-datetime-row">
+                  <input class="bang-gia-input bang-gia-datetime kv-form-control kv-form-control--normal" type="datetime-local" name="ngay_bat_dau" value="<%= typeof defaultNgayBatDau !== 'undefined' ? defaultNgayBatDau : '' %>">
+                  <span class="bang-gia-datetime-sep kv-body-text kv-text-secondary">đến</span>
+                  <input class="bang-gia-input bang-gia-datetime kv-form-control kv-form-control--normal" type="datetime-local" name="ngay_ket_thuc" value="<%= typeof defaultNgayKetThuc !== 'undefined' ? defaultNgayKetThuc : '' %>">
+                </div>
+              </div>
+              <div class="bang-gia-field">
+                <label class="bang-gia-label-sub kv-form-label">Trạng thái</label>
+                <div class="bang-gia-radio-row">
+                  <label class="bang-gia-radio kv-form-choice">
+                    <input type="radio" name="trang_thai" value="active" checked>
+                    <span>Áp dụng</span>
+                  </label>
+                  <label class="bang-gia-radio kv-form-choice">
+                    <input type="radio" name="trang_thai" value="draft">
+                    <span>Chưa áp dụng</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="bang-gia-details" open>
+            <summary class="bang-gia-details-summary kv-section-title">
+              <span class="bang-gia-details-chevron" aria-hidden="true">▲</span>
+              Công thức giá
+            </summary>
+            <div class="bang-gia-details-body">
+              <p class="bang-gia-hint kv-table-secondary kv-text-muted">Tạo công thức dựa trên giá vốn, giá nhập hoặc giá bán ở các bảng giá khác</p>
+              <div class="bang-gia-formula-row">
+                <span class="bang-gia-formula-label kv-form-label">Giá mới =</span>
+                <select class="bang-gia-select bang-gia-formula-select kv-form-control kv-form-control--normal" name="nguon_co_so" id="bangGiaNguonCoSo">
+                  <option value="">Chọn bảng giá</option>
+                  <optgroup label="Theo giá hàng">
+                    <option value="gia_von">Giá vốn</option>
+                    <option value="gia_nhap_cuoi">Giá nhập cuối</option>
+                  </optgroup>
+                  <% if ((bangGiaList || []).length > 0) { %>
+                    <optgroup label="Bảng giá khác">
+                      <% bangGiaList.forEach(function(bg) { %>
+                        <option value="bang:<%= bg._id %>"><%= bg.ten_bang_gia %></option>
+                      <% }) %>
+                    </optgroup>
+                  <% } %>
+                </select>
+                <div class="bang-gia-step-btns">
+                  <button type="button" class="bang-gia-step-btn is-active kv-button-text" data-phep="cong" title="Cộng">+</button>
+                  <button type="button" class="bang-gia-step-btn kv-button-text" data-phep="tru" title="Trừ">−</button>
+                </div>
+                <input type="hidden" name="phep_tinh" id="bangGiaPhepTinh" value="cong">
+                <input class="bang-gia-input bang-gia-formula-num kv-form-control kv-form-control--normal" type="number" name="gia_tri_dieu_chinh" id="bangGiaGiaTri" min="0" step="1" value="0">
+                <div class="bang-gia-unit-toggle" role="group" aria-label="Đơn vị điều chỉnh">
+                  <button type="button" class="bang-gia-unit-btn is-active kv-button-text" data-kieu="vnd">VNĐ</button>
+                  <button type="button" class="bang-gia-unit-btn kv-button-text" data-kieu="phan_tram">%</button>
+                </div>
+                <input type="hidden" name="kieu_dieu_chinh" id="bangGiaKieuDieuChinh" value="vnd">
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="bang-gia-tab-panel" data-panel="pham-vi" hidden>
+          <p class="bang-gia-scope-placeholder kv-body-text kv-text-muted">Chọn cửa hàng, kênh bán và nhóm khách áp dụng bảng giá. Tính năng đang được hoàn thiện.</p>
+        </div>
+
+        <div class="page-actions bang-gia-modal-footer">
+          <button type="button" class="btn btn-light bang-gia-btn-skip kv-button-text" id="bangGiaModalCancel">Bỏ qua</button>
+          <button type="submit" class="btn btn-primary bang-gia-btn-save kv-button-text">Lưu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var form = document.getElementById('priceSetupFilterForm');
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          var sub = e.submitter;
+          if (sub && sub.getAttribute('data-pagination') === '1') return;
+          var pageEl = document.getElementById('priceSetupPage');
+          if (pageEl) pageEl.value = '1';
+        });
+      }
+
+      var primaryBangGiaId = <%- JSON.stringify(typeof primaryBangGiaId !== 'undefined' ? primaryBangGiaId : '') %>;
+
+      function collectGiaBanRowPayload(tr) {
+        var meta = tr.querySelector('.js-gia-ban-meta');
+        var payload = {
+          bang_gia_id: primaryBangGiaId || null,
+          hang_hoa_id: tr.getAttribute('data-hang-hoa-id'),
+          lo_hang_id: meta ? meta.getAttribute('data-lo-hang-id') || null : null,
+          gia_tri_thuoc_tinh_id: meta ? meta.getAttribute('data-gia-tri-id') || null : null,
+          ten_quy_cach: meta ? meta.getAttribute('data-ten-quy-cach') || '' : '',
+          gia_co_dinh: 0,
+          gia_thi_truong: 0,
+          loai_ap_dung: 'co_dinh',
+          gia_mac_dinh: 'co_dinh',
+          cho_phep_sua_gia: true
+        };
+        tr.querySelectorAll('.js-gia-ban-field').forEach(function (el) {
+          var field = el.getAttribute('data-field');
+          if (!field) return;
+          if (field === 'cho_phep_sua_gia') {
+            payload.cho_phep_sua_gia = !!el.checked;
+            return;
+          }
+          if (el.tagName === 'SELECT') {
+            payload[field] = el.value;
+            return;
+          }
+          var v = parseInt(el.value, 10);
+          payload[field] = Number.isFinite(v) && v >= 0 ? v : 0;
+        });
+        return payload;
+      }
+
+      function saveGiaBanRow(tr, changedEl) {
+        if (!tr) return;
+        var payload = collectGiaBanRowPayload(tr);
+        if (!payload.hang_hoa_id) return;
+        if (changedEl) changedEl.disabled = true;
+        fetch('/hang-hoa/thiet-lap-gia/gia-ban-hang-hoa', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (changedEl) changedEl.disabled = false;
+            if (data && data.success && changedEl) {
+              changedEl.classList.add('is-saved');
+              setTimeout(function () { changedEl.classList.remove('is-saved'); }, 1200);
+            }
+          })
+          .catch(function () {
+            if (changedEl) changedEl.disabled = false;
+          });
+      }
+
+      document.querySelectorAll('.js-gia-ban-row').forEach(function (tr) {
+        tr.querySelectorAll('.js-gia-ban-field').forEach(function (el) {
+          el.addEventListener('change', function () { saveGiaBanRow(tr, el); });
+        });
+      });
+
+      var priceSetupBangGiaTrigger = document.getElementById('priceSetupBangGiaTrigger');
+      var priceSetupBangGiaPopover = document.getElementById('priceSetupBangGiaPopover');
+      var priceSetupBangGiaSearch = document.getElementById('priceSetupBangGiaSearch');
+      var priceSetupBangGiaApply = document.getElementById('priceSetupBangGiaApply');
+      var priceSetupBangGiaSelectAll = document.getElementById('priceSetupBangGiaSelectAll');
+
+      function priceSetupToggleBangGiaPopover(open) {
+        if (!priceSetupBangGiaPopover || !priceSetupBangGiaTrigger) return;
+        var isOpen = open !== undefined ? open : !priceSetupBangGiaPopover.classList.contains('is-open');
+        priceSetupBangGiaPopover.classList.toggle('is-open', isOpen);
+        priceSetupBangGiaTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      }
+
+      if (priceSetupBangGiaTrigger && priceSetupBangGiaPopover) {
+        priceSetupBangGiaTrigger.addEventListener('click', function (e) {
+          e.stopPropagation();
+          priceSetupToggleBangGiaPopover();
+        });
+      }
+
+      if (priceSetupBangGiaSearch) {
+        priceSetupBangGiaSearch.addEventListener('input', function () {
+          var q = String(priceSetupBangGiaSearch.value || '').trim().toLowerCase();
+          document.querySelectorAll('#priceSetupBangGiaCheckboxList .price-setup-bg-item').forEach(function (row) {
+            var name = row.getAttribute('data-name') || '';
+            row.style.display = !q || name.indexOf(q) >= 0 ? '' : 'none';
+          });
+        });
+      }
+
+      function priceSetupSyncBangGiaHiddenFromPopover() {
+        var form = document.getElementById('priceSetupFilterForm');
+        if (!form) return;
+        form.querySelectorAll('.js-bang-gia-hidden').forEach(function (h) { h.remove(); });
+        document.querySelectorAll('#priceSetupBangGiaCheckboxList input[type="checkbox"]:checked').forEach(function (cb) {
+          var inp = document.createElement('input');
+          inp.type = 'hidden';
+          inp.name = 'bangGia';
+          inp.value = cb.value;
+          inp.className = 'js-bang-gia-hidden';
+          form.appendChild(inp);
+        });
+      }
+
+      if (priceSetupBangGiaApply) {
+        priceSetupBangGiaApply.addEventListener('click', function () {
+          priceSetupSyncBangGiaHiddenFromPopover();
+          var pageEl = document.getElementById('priceSetupPage');
+          if (pageEl) pageEl.value = '1';
+          priceSetupToggleBangGiaPopover(false);
+          document.getElementById('priceSetupFilterForm').submit();
+        });
+      }
+
+      if (priceSetupBangGiaSelectAll) {
+        priceSetupBangGiaSelectAll.addEventListener('click', function () {
+          document.querySelectorAll('#priceSetupBangGiaCheckboxList .price-setup-bg-item').forEach(function (row) {
+            if (row.style.display === 'none') return;
+            var cb = row.querySelector('input[type="checkbox"]');
+            if (cb) cb.checked = true;
+          });
+        });
+      }
+
+      document.querySelectorAll('.js-remove-bang-gia-tag').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var rid = btn.getAttribute('data-bang-gia-id');
+          if (!rid) return;
+          var form = document.getElementById('priceSetupFilterForm');
+          if (!form) return;
+          var fd = new FormData(form);
+          var params = new URLSearchParams();
+          fd.forEach(function (val, key) {
+            if (key === 'bangGia' && String(val) === String(rid)) return;
+            params.append(key, val);
+          });
+          params.set('page', '1');
+          window.location.href = '/hang-hoa/thiet-lap-gia?' + params.toString();
+        });
+      });
+
+      var bangGiaOverlay = document.getElementById('bangGiaModalOverlay');
+      var bangGiaForm = document.getElementById('bangGiaCreateForm');
+      var bangGiaCloseBtn = document.getElementById('bangGiaModalClose');
+      var bangGiaCancelBtn = document.getElementById('bangGiaModalCancel');
+
+      function openBangGiaModal() {
+        if (!bangGiaOverlay) return;
+        bangGiaOverlay.classList.add('is-open');
+        bangGiaOverlay.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeBangGiaModal() {
+        if (!bangGiaOverlay) return;
+        bangGiaOverlay.classList.remove('is-open');
+        bangGiaOverlay.setAttribute('aria-hidden', 'true');
+      }
+
+      document.querySelectorAll('.js-open-bang-gia-modal').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          openBangGiaModal();
+        });
+      });
+
+      if (bangGiaCloseBtn) bangGiaCloseBtn.addEventListener('click', closeBangGiaModal);
+      if (bangGiaCancelBtn) bangGiaCancelBtn.addEventListener('click', closeBangGiaModal);
+
+      if (bangGiaOverlay) {
+        bangGiaOverlay.addEventListener('click', function (e) {
+          if (e.target === bangGiaOverlay) closeBangGiaModal();
+        });
+      }
+
+      var priceSetupGroupModalOverlay = document.getElementById('priceSetupGroupModalOverlay');
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (bangGiaOverlay && bangGiaOverlay.classList.contains('is-open')) {
+          closeBangGiaModal();
+          return;
+        }
+        if (priceSetupGroupModalOverlay && priceSetupGroupModalOverlay.classList.contains('is-open')) {
+          priceSetupGroupModalOverlay.classList.remove('is-open');
+        }
+      });
+
+      document.querySelectorAll('.bang-gia-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var name = tab.getAttribute('data-tab');
+          document.querySelectorAll('.bang-gia-tab').forEach(function (t) { t.classList.remove('is-active'); });
+          tab.classList.add('is-active');
+          document.querySelectorAll('.bang-gia-tab-panel').forEach(function (panel) {
+            var isMatch = panel.getAttribute('data-panel') === name;
+            panel.classList.toggle('is-active', isMatch);
+            panel.hidden = !isMatch;
+          });
+        });
+      });
+
+      document.querySelectorAll('.bang-gia-step-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var phep = btn.getAttribute('data-phep');
+          document.querySelectorAll('.bang-gia-step-btn').forEach(function (b) { b.classList.remove('is-active'); });
+          btn.classList.add('is-active');
+          var hidden = document.getElementById('bangGiaPhepTinh');
+          if (hidden && phep) hidden.value = phep;
+        });
+      });
+
+      document.querySelectorAll('.bang-gia-unit-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var kieu = btn.getAttribute('data-kieu');
+          var wrap = btn.closest('.bang-gia-unit-toggle');
+          if (wrap) {
+            wrap.querySelectorAll('.bang-gia-unit-btn').forEach(function (b) { b.classList.remove('is-active'); });
+          }
+          btn.classList.add('is-active');
+          var hidden = document.getElementById('bangGiaKieuDieuChinh');
+          if (hidden && kieu) hidden.value = kieu;
+        });
+      });
+
+      function syncCashierCanhBao() {
+        var strict = document.querySelector('input[name="cashier_mode"][value="strict"]');
+        var flex = document.querySelector('input[name="cashier_mode"][value="flexible"]');
+        var cb = document.getElementById('bangGiaCanhBao');
+        if (!cb) return;
+        var isStrict = strict && strict.checked;
+        cb.disabled = !!isStrict;
+        if (isStrict) cb.checked = false;
+      }
+
+      document.querySelectorAll('input[name="cashier_mode"]').forEach(function (r) {
+        r.addEventListener('change', syncCashierCanhBao);
+      });
+      syncCashierCanhBao();
+
+      if (bangGiaForm) {
+        bangGiaForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var tenInput = bangGiaForm.querySelector('[name="ten_bang_gia"]');
+          var ten = tenInput ? String(tenInput.value || '').trim() : '';
+          if (!ten) {
+            if (tenInput) tenInput.focus();
+            return;
+          }
+
+          var nguonEl = document.getElementById('bangGiaNguonCoSo');
+          var nguonVal = nguonEl && nguonEl.value ? nguonEl.value : 'gia_von';
+
+          var trangRadio = bangGiaForm.querySelector('input[name="trang_thai"]:checked');
+          var cashierRadio = bangGiaForm.querySelector('input[name="cashier_mode"]:checked');
+          var canhBaoEl = document.getElementById('bangGiaCanhBao');
+
+          var payload = {
+            ten_bang_gia: ten,
+            ngay_bat_dau: (bangGiaForm.querySelector('[name="ngay_bat_dau"]') || {}).value || '',
+            ngay_ket_thuc: (bangGiaForm.querySelector('[name="ngay_ket_thuc"]') || {}).value || '',
+            trang_thai: trangRadio ? trangRadio.value : 'active',
+            nguon_co_so: nguonVal,
+            phep_tinh: (document.getElementById('bangGiaPhepTinh') || {}).value || 'cong',
+            kieu_dieu_chinh: (document.getElementById('bangGiaKieuDieuChinh') || {}).value || 'vnd',
+            gia_tri_dieu_chinh: (document.getElementById('bangGiaGiaTri') || {}).value || '0',
+            cashier_mode: cashierRadio ? cashierRadio.value : 'flexible'
+          };
+
+          if (payload.cashier_mode === 'flexible' && canhBaoEl && canhBaoEl.checked) {
+            payload.canh_bao_hang_ngoai = '1';
+          }
+
+          var saveBtn = bangGiaForm.querySelector('.bang-gia-btn-save');
+          if (saveBtn) saveBtn.disabled = true;
+
+          fetch('/hang-hoa/bang-gia/add', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          })
+            .then(function (r) {
+              return r.text().then(function (text) {
+                var data = null;
+                try {
+                  data = text ? JSON.parse(text) : null;
+                } catch (err) {
+                  data = null;
+                }
+                return { ok: r.ok, data: data };
+              });
+            })
+            .then(function (res) {
+              if (saveBtn) saveBtn.disabled = false;
+              if (res.ok && res.data && res.data.success) {
+                closeBangGiaModal();
+                window.location.href = '/hang-hoa/thiet-lap-gia?success=created_bang_gia';
+              } else {
+                var msg = (res.data && res.data.message) ? res.data.message : 'Không lưu được bảng giá.';
+                window.alert(msg);
+              }
+            })
+            .catch(function () {
+              if (saveBtn) saveBtn.disabled = false;
+              window.alert('Lỗi kết nối. Vui lòng thử lại.');
+            });
+        });
+      }
+
+      var priceSetupGroupFilterTrigger = document.getElementById('priceSetupGroupFilterTrigger');
+      var priceSetupGroupFilterLabel = document.getElementById('priceSetupGroupFilterLabel');
+      var priceSetupGroupFilterValue = document.getElementById('priceSetupGroupFilterValue');
+      var priceSetupGroupFilterDropdown = document.getElementById('priceSetupGroupFilterDropdown');
+      var priceSetupGroupAddBtn = document.getElementById('priceSetupGroupAddBtn');
+      var priceSetupGroupModalTitle = document.getElementById('priceSetupGroupModalTitle');
+      var priceSetupGroupModalClose = document.getElementById('priceSetupGroupModalClose');
+      var priceSetupGroupModalCancel = document.getElementById('priceSetupGroupModalCancel');
+      var priceSetupGroupModalSubmit = document.getElementById('priceSetupGroupModalSubmit');
+      var priceSetupGroupNameInput = document.getElementById('priceSetupGroupNameInput');
+      var priceSetupGroupDescInput = document.getElementById('priceSetupGroupDescInput');
+      var priceSetupGroupModalMode = 'add';
+      var priceSetupActiveGroupItem = null;
+
+      function priceSetupBindGroupItems() {
+        var groupItems = Array.prototype.slice.call(document.querySelectorAll('#priceSetupGroupFilterDropdown .group-manage-item'));
+        groupItems.forEach(function (item) {
+          var optionBtn = item.querySelector('.group-manage-option');
+          var editBtn = item.querySelector('.group-manage-action-edit');
+          var deleteBtn = item.querySelector('.group-manage-action-delete');
+
+          if (optionBtn) {
+            optionBtn.addEventListener('click', function () {
+              groupItems.forEach(function (node) { node.classList.remove('is-active'); });
+              item.classList.add('is-active');
+              if (priceSetupGroupFilterValue) {
+                priceSetupGroupFilterValue.value = item.getAttribute('data-value') || 'all';
+              }
+              if (priceSetupGroupFilterLabel) {
+                priceSetupGroupFilterLabel.textContent = item.getAttribute('data-name') || 'Chọn nhóm hàng';
+              }
+              if (priceSetupGroupFilterDropdown) {
+                priceSetupGroupFilterDropdown.classList.remove('is-open');
+              }
+            });
+          }
+
+          if (editBtn) {
+            editBtn.addEventListener('click', function (event) {
+              event.stopPropagation();
+              priceSetupActiveGroupItem = item;
+              priceSetupOpenGroupModal('edit');
+            });
+          }
+
+          if (deleteBtn) {
+            deleteBtn.addEventListener('click', async function (event) {
+              event.stopPropagation();
+              var groupId = item.getAttribute('data-id') || '';
+              if (!groupId) {
+                window.alert('Vui lòng chọn nhóm cần xóa.');
+                return;
+              }
+              if (!(await window.KvDeleteConfirm.ask('Bạn có chắc muốn xóa nhóm hàng này không?'))) return;
+              priceSetupRequestGroups('/hang-hoa/groups/' + groupId + '/delete', {}, '');
+            });
+          }
+        });
+      }
+
+      function priceSetupRenderGroupList(selectedValue) {
+        if (!priceSetupGroupFilterDropdown) return;
+        var list = window.__priceSetupGroups || [];
+        var rows = [];
+        rows.push(
+          '<div class="group-manage-item ' + ((selectedValue === 'all' || !selectedValue) ? 'is-active' : '') + '" data-id="" data-value="all" data-name="Chọn nhóm hàng" data-desc="">' +
+            '<button class="group-manage-option kv-button-text" type="button">Chọn nhóm hàng</button>' +
+          '</div>'
+        );
+        list.forEach(function (group) {
+          var id = String(group._id || '');
+          var isActive = id === String(selectedValue || '');
+          rows.push(
+            '<div class="group-manage-item ' + (isActive ? 'is-active' : '') + '" data-id="' + id + '" data-value="' + id + '" data-name="' + (group.ten_nhom_hang || '').replace(/"/g, '&quot;') + '" data-desc="' + (group.mo_ta || '').replace(/"/g, '&quot;') + '">' +
+              '<button class="group-manage-option kv-button-text" type="button">' + (group.ten_nhom_hang || '') + '</button>' +
+              '<div class="group-manage-actions">' +
+                '<button class="group-manage-action-edit kv-button-text" type="button">Sửa</button>' +
+                '<button class="group-manage-action-delete kv-button-text" type="button">Xóa</button>' +
+              '</div>' +
+            '</div>'
+          );
+        });
+        priceSetupGroupFilterDropdown.innerHTML = rows.join('');
+        priceSetupBindGroupItems();
+      }
+
+      function priceSetupRefreshGroupWidget(selectedId) {
+        var selected = selectedId || (priceSetupGroupFilterValue ? priceSetupGroupFilterValue.value : 'all') || 'all';
+        priceSetupRenderGroupList(selected);
+        if (priceSetupGroupFilterDropdown && priceSetupGroupFilterLabel) {
+          var activeItem = priceSetupGroupFilterDropdown.querySelector('.group-manage-item.is-active');
+          priceSetupGroupFilterLabel.textContent = activeItem
+            ? (activeItem.getAttribute('data-name') || 'Chọn nhóm hàng')
+            : 'Chọn nhóm hàng';
+          if (priceSetupGroupFilterValue) {
+            priceSetupGroupFilterValue.value = activeItem
+              ? (activeItem.getAttribute('data-value') || 'all')
+              : 'all';
+          }
+        }
+      }
+
+      function priceSetupRequestGroups(url, payload, selectedId) {
+        var formBody = Object.keys(payload).map(function (key) {
+          return encodeURIComponent(key) + '=' + encodeURIComponent(payload[key]);
+        }).join('&');
+
+        fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          },
+          body: formBody
+        })
+          .then(function (response) { return response.json(); })
+          .then(function (data) {
+            if (!data || !data.success) {
+              window.alert('Không thể xử lý nhóm hàng.');
+              return;
+            }
+            window.__priceSetupGroups = Array.isArray(data.groups) ? data.groups : [];
+            priceSetupRefreshGroupWidget(data.selectedId || selectedId || '');
+            if (priceSetupGroupModalOverlay) {
+              priceSetupGroupModalOverlay.classList.remove('is-open');
+            }
+          })
+          .catch(function () {
+            window.alert('Có lỗi khi xử lý nhóm hàng.');
+          });
+      }
+
+      function priceSetupOpenGroupModal(mode) {
+        priceSetupGroupModalMode = mode;
+        if (!priceSetupGroupModalOverlay || !priceSetupGroupModalTitle) return;
+        if (mode === 'add') {
+          priceSetupGroupModalTitle.textContent = 'Thêm nhóm hàng';
+          if (priceSetupGroupNameInput) priceSetupGroupNameInput.value = '';
+          if (priceSetupGroupDescInput) priceSetupGroupDescInput.value = '';
+        } else {
+          priceSetupGroupModalTitle.textContent = 'Sửa nhóm hàng';
+          if (priceSetupGroupNameInput) {
+            priceSetupGroupNameInput.value = priceSetupActiveGroupItem
+              ? (priceSetupActiveGroupItem.getAttribute('data-name') || '')
+              : '';
+          }
+          if (priceSetupGroupDescInput) {
+            priceSetupGroupDescInput.value = priceSetupActiveGroupItem
+              ? (priceSetupActiveGroupItem.getAttribute('data-desc') || '')
+              : '';
+          }
+        }
+        priceSetupGroupModalOverlay.classList.add('is-open');
+      }
+
+      if (priceSetupGroupFilterTrigger && priceSetupGroupFilterDropdown) {
+        priceSetupGroupFilterTrigger.addEventListener('click', function () {
+          priceSetupGroupFilterDropdown.classList.toggle('is-open');
+        });
+      }
+
+      if (priceSetupGroupAddBtn) {
+        priceSetupGroupAddBtn.addEventListener('click', function () {
+          priceSetupOpenGroupModal('add');
+        });
+      }
+
+      if (priceSetupGroupModalClose) {
+        priceSetupGroupModalClose.addEventListener('click', function () {
+          if (priceSetupGroupModalOverlay) priceSetupGroupModalOverlay.classList.remove('is-open');
+        });
+      }
+      if (priceSetupGroupModalCancel) {
+        priceSetupGroupModalCancel.addEventListener('click', function () {
+          if (priceSetupGroupModalOverlay) priceSetupGroupModalOverlay.classList.remove('is-open');
+        });
+      }
+
+      if (priceSetupGroupModalSubmit) {
+        priceSetupGroupModalSubmit.addEventListener('click', function () {
+          if (!priceSetupGroupNameInput || !priceSetupGroupNameInput.value.trim()) {
+            window.alert('Vui lòng nhập tên nhóm hàng.');
+            return;
+          }
+          if (priceSetupGroupModalMode === 'add') {
+            priceSetupRequestGroups('/hang-hoa/groups/add', {
+              ten_nhom_hang: priceSetupGroupNameInput.value.trim(),
+              mo_ta: priceSetupGroupDescInput ? priceSetupGroupDescInput.value.trim() : ''
+            }, '');
+            return;
+          }
+          var groupId = priceSetupActiveGroupItem
+            ? (priceSetupActiveGroupItem.getAttribute('data-id') || '')
+            : '';
+          if (!groupId) {
+            window.alert('Vui lòng chọn nhóm cần sửa.');
+            return;
+          }
+          priceSetupRequestGroups('/hang-hoa/groups/' + groupId + '/update', {
+            ten_nhom_hang: priceSetupGroupNameInput.value.trim(),
+            mo_ta: priceSetupGroupDescInput ? priceSetupGroupDescInput.value.trim() : ''
+          }, groupId);
+        });
+      }
+
+      var priceSetupGroupsSeed = document.getElementById('priceSetupGroupsSeed');
+      window.__priceSetupGroups = priceSetupGroupsSeed
+        ? JSON.parse(priceSetupGroupsSeed.textContent || '[]')
+        : [];
+      priceSetupRefreshGroupWidget((priceSetupGroupFilterValue && priceSetupGroupFilterValue.value) || 'all');
+
+      document.addEventListener('click', function (event) {
+        if (priceSetupBangGiaPopover && priceSetupBangGiaTrigger) {
+          if (
+            !priceSetupBangGiaPopover.contains(event.target) &&
+            !priceSetupBangGiaTrigger.contains(event.target)
+          ) {
+            priceSetupBangGiaPopover.classList.remove('is-open');
+            priceSetupBangGiaTrigger.setAttribute('aria-expanded', 'false');
+          }
+        }
+        if (priceSetupGroupFilterDropdown && priceSetupGroupFilterTrigger) {
+          if (
+            !priceSetupGroupFilterDropdown.contains(event.target) &&
+            !priceSetupGroupFilterTrigger.contains(event.target)
+          ) {
+            priceSetupGroupFilterDropdown.classList.remove('is-open');
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

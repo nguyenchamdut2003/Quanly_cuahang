@@ -1,4 +1,5 @@
 <%
+  const allVehicles = locals.vehicles || [];
   const safePartners = Array.isArray(locals.partners) ? locals.partners : [];
   const safeShipmentMap = locals.shipmentMap || {};
   const fmt = value => Number(value || 0).toLocaleString('vi-VN');
@@ -14,212 +15,104 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/stylesheets/style.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    .page{height:calc(100vh - 98px);background:#f3f6f9;padding:14px 30px;display:flex;flex-direction:column;gap:10px;font-family:inherit}
-    .bar{display:flex;align-items:center;justify-content:space-between}.bar-actions{display:flex;align-items:center;gap:8px}h1{font-size:20px;margin:0}.btn{height:32px;border:1px solid #cfd8e3;background:#fff;border-radius:6px;padding:0 12px;font-weight:700;cursor:pointer;color:#111827;text-decoration:none;display:inline-flex;align-items:center;gap:6px}.btn.primary{border-color:#0070f4;color:#0070f4}
-    .table-wrap{flex:1;background:#fff;border-radius:6px;overflow:auto}.table{width:100%;border-collapse:collapse}.table th{height:38px;background:#e8f3ff;border-bottom:1px solid #bcd9ff;text-align:left;padding:0 10px;font-size:13px}.table td{height:43px;border-bottom:1px solid #e5e9ee;padding:0 10px;font-size:13px}.table tbody tr{cursor:pointer}.select-col{width:36px;text-align:center}.select-col input{width:16px;height:16px;cursor:pointer}.partner-row.active td{background:#f1f8ff;border-top:2px solid #0070f4}.empty{text-align:center;color:#667085;height:220px}
-    .detail-row{display:none;cursor:default}.detail-row.open{display:table-row}.detail-cell{padding:0!important;border:2px solid #0070f4!important;border-top:0!important;background:#fff}.partner-detail{padding:0 18px 14px;min-height:280px}.partner-detail .detail-tabs{height:42px;display:flex;align-items:flex-end;justify-content:flex-start;gap:26px;border-bottom:1px solid #e5e9ee}.partner-detail .detail-tab{height:42px;border:0;background:#fff;color:#111827;padding:0 0 9px;font-size:14px;cursor:pointer}.partner-detail .detail-tab.active{color:#0070f4;border-bottom:2px solid #0070f4;font-weight:700}.detail-panel{display:none;padding-top:16px}.detail-panel.active{display:block}.detail-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px}.mini-table{width:100%;border-collapse:collapse}.mini-table th{height:34px;background:#f3f4f6;border-bottom:1px solid #cfd8e3;font-size:12px;text-align:left;padding:0 10px}.mini-table td{height:40px;border-bottom:1px solid #e5e9ee;font-size:13px;padding:0 10px}.num{text-align:right}.link{color:#006dff;text-decoration:none;font-weight:700}.status-chip{display:inline-flex;align-items:center;height:20px;border-radius:4px;background:#fff4d6;color:#9a6700;padding:0 6px;font-size:12px;font-weight:700}.status-chip.completed{background:#dff7e9;color:#008a3d}.status-chip.cancelled{background:#fee4e2;color:#b42318}.detail-empty{height:140px;text-align:center;color:#667085}
-    .detail-actions{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px solid #e5e9ee;gap:8px}.detail-action-group{display:flex;align-items:center;gap:8px}.bar-actions .partner-delete-btn{display:inline-flex!important;background:#d92d20!important;color:#fff!important;border-color:#d92d20!important}.bar-actions .partner-delete-btn:hover{background:#b42318!important;border-color:#b42318!important}
-    .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:3000;align-items:center;justify-content:center}.modal.open{display:flex}.box{width:560px;background:#fff;border-radius:8px;box-shadow:0 18px 42px rgba(0,0,0,.25);overflow:hidden}.head,.foot{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #edf0f3}.foot{border-top:1px solid #edf0f3;border-bottom:0;justify-content:flex-end;gap:8px}.body{padding:16px 18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:12px;margin-bottom:6px}.input{width:100%;height:32px;border:1px solid #cfd8e3;border-radius:6px;padding:0 10px}.textarea{height:60px;padding-top:8px;resize:vertical}.close{border:0;background:#fff;font-size:18px;cursor:pointer}.save{background:#0070f4;color:#fff;border-color:#0070f4}
-
-    /* Mobile — Đối tác giao hàng (desktop giữ nguyên) */
-    @media (max-width: 900px) {
-      .page {
-        height: auto;
-        min-height: calc(100vh - 98px);
-        padding: 10px 8px 16px;
-        gap: 12px;
-      }
-      .bar {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
-      }
-      .bar h1 {
-        font-size: 18px;
-        line-height: 1.3;
-      }
-      .bar-actions {
-        width: 100%;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-      }
-      .bar-actions .btn {
-        width: 100%;
-        justify-content: center;
-        min-height: 38px;
-        height: auto;
-        padding: 8px 10px;
-      }
-      .table-wrap {
-        border-radius: 8px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        max-width: 100%;
-      }
-      .table {
-        min-width: 720px;
-      }
-      .table th,
-      .table td {
-        white-space: nowrap;
-      }
-      .table th:nth-child(2),
-      .table td:nth-child(2) {
-        white-space: normal;
-        min-width: 120px;
-        max-width: 160px;
-      }
-      .table th:nth-child(5),
-      .table td:nth-child(5) {
-        white-space: normal;
-        min-width: 100px;
-        max-width: 140px;
-      }
-      .partner-detail {
-        padding: 0 10px 12px;
-        min-height: 0;
-      }
-      .partner-detail .detail-tabs {
-        gap: 12px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        flex-wrap: nowrap;
-      }
-      .partner-detail .detail-tab {
-        flex-shrink: 0;
-        font-size: 13px;
-        white-space: nowrap;
-      }
-      .detail-form {
-        grid-template-columns: 1fr;
-        gap: 10px;
-      }
-      .detail-form .field[style*="grid-column"] {
-        grid-column: 1 !important;
-      }
-      .detail-actions,
-      .page-actions.detail-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        justify-content: stretch;
-      }
-      .detail-action-group {
-        width: 100%;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .detail-action-group .btn {
-        flex: 1 1 calc(50% - 4px);
-        justify-content: center;
-        min-height: 38px;
-      }
-      .detail-action-group .btn.save {
-        flex: 1 1 100%;
-      }
-      .detail-panel[data-panel="history"] {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        max-width: 100%;
-      }
-      .mini-table {
-        min-width: 640px;
-      }
-      .modal {
-        padding: 12px;
-        align-items: flex-end;
-      }
-      .box {
-        width: 100%;
-        max-width: 100%;
-        border-radius: 12px 12px 0 0;
-        max-height: 92vh;
-        display: flex;
-        flex-direction: column;
-      }
-      .box .body {
-        overflow: auto;
-        flex: 1;
-        min-height: 0;
-      }
-      .grid {
-        grid-template-columns: 1fr;
-      }
-      .grid .field[style*="grid-column"] {
-        grid-column: 1 !important;
-      }
-      .foot {
-        flex-wrap: wrap;
-        height: auto;
-        min-height: 56px;
-        padding: 12px 18px;
-      }
-      .foot .btn {
-        flex: 1 1 calc(50% - 4px);
-        justify-content: center;
-        min-height: 38px;
-      }
-    }
-    @media (max-width: 520px) {
-      .page {
-        padding: 8px 6px 14px;
-      }
-      .bar-actions {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
-  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/global-loading.css">
+  <link rel="stylesheet" href="/stylesheets/buttons.css">
+  <link rel="stylesheet" href="/stylesheets/typography.css">
+  <link rel="stylesheet" href="/stylesheets/form-standard.css">
+  <link rel="stylesheet" href="/stylesheets/toggle-switch.css">
+  <link rel="stylesheet" href="/stylesheets/pages/doi-tac-giao-hang.css">
+  <%- include('../partials/ui-styles', { typographyAlreadyLoaded: true }) %>
 </head>
-<body class="kv-ui-standard kv-app-typography">
+<body class="kv-ui-standard kv-app-typography admin-body kv-partner-page">
+  <div id="appRoot">
   <%- include('../partials/header') %>
-  <main class="page">
-    <div class="bar"><h1>Đối tác giao hàng</h1><div class="bar-actions"><button class="btn primary" onclick="openModal()"><i class="fa-solid fa-plus"></i> Đối tác</button><a class="btn" href="/doi-tac-giao-hang/export.xlsx"><i class="fa-solid fa-file-export"></i> Xuất file</a><button type="button" class="btn partner-delete-btn" onclick="deactivateSelectedPartners(event)"><i class="fa-regular fa-trash-can"></i> Xóa</button></div></div>
-    <div class="table-wrap"><table class="table"><thead><tr><th class="select-col"><input type="checkbox" id="selectAllPartners" onclick="toggleAllPartners(event)"></th><th>Mã đối tác</th><th>Tên đối tác / nhà xe</th><th>Điện thoại</th><th>Email</th><th>Địa chỉ</th><th>Trạng thái</th></tr></thead><tbody>
+  <main class="admin-shell store-page partner-page">
+    <div class="store-toolbar kv-list-toolbar">
+      <h1 class="kv-page-title">Đối tác giao hàng</h1>
+      <div class="partner-search kv-list-search"><span aria-hidden="true">⌕</span><input type="search" id="partnerSearch" class="kv-form-control kv-form-control--normal" placeholder="Theo mã, tên nhà xe, điện thoại" aria-label="Tìm nhà xe" oninput="filterPartners()"></div>
+      <div class="page-actions kv-list-actions">
+        <button type="button" class="btn btn-primary kv-button-text" onclick="openModal()"><i class="fa-solid fa-plus"></i> Tạo mới</button>
+        <div class="partner-import-wrap">
+          <button type="button" class="btn btn-light kv-button-text" id="partnerImportToggle" aria-haspopup="true" aria-controls="partnerImportMenu" aria-expanded="false">Thêm bằng file ▾</button>
+          <div class="partner-import-menu" id="partnerImportMenu" role="menu" aria-label="Thêm bằng file">
+            <a class="kv-button-text" href="/doi-tac-giao-hang/import/template.xlsx" role="menuitem" title="File gồm thông tin nhà xe và danh sách xe">Lấy file mẫu nhà xe và xe</a>
+            <button type="button" class="kv-button-text" id="partnerImportPickBtn" role="menuitem">Thêm</button>
+          </div>
+        </div>
+        <form id="partnerImportForm" method="post" action="/doi-tac-giao-hang/import" enctype="multipart/form-data" hidden>
+          <input type="file" name="file" id="partnerImportFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </form>
+        <a class="btn btn-light kv-button-text" href="/doi-tac-giao-hang/export.xlsx"><i class="fa-solid fa-file-export"></i> Xuất file</a>
+        <button type="button" class="btn btn-danger kv-button-text" onclick="deactivateSelectedPartners(event)"><i class="fa-regular fa-trash-can"></i> Xóa</button>
+      </div>
+    </div>
+    <%- include('../partials/flash-message', { flash: locals.flash || locals.query || {} }) %>
+    <div class="store-table-panel kv-list-content"><div class="table-wrap kv-list-table-scroll"><table class="admin-table store-table kv-table-text partner-table"><thead><tr><th class="check-cell"><input type="checkbox" id="selectAllPartners" onclick="toggleAllPartners(event)"></th><th>Mã đối tác</th><th>Tên đối tác / nhà xe</th><th>Điện thoại</th><th>Email</th><th>Danh sách xe</th><th>Trạng thái</th></tr></thead><tbody>
       <% if (safePartners.length) { %>
-        <% safePartners.forEach(p => { const shipments = safeShipmentMap[String(p._id)] || []; %>
+        <% safePartners.forEach(p => { const shipments = safeShipmentMap[String(p._id)] || []; const cars = allVehicles.filter(v=>String(v.doi_tac_giao_hang_id)===String(p._id)); %>
           <tr class="partner-row" data-partner-row="<%= p._id %>" onclick="togglePartnerDetail('<%= p._id %>')">
-            <td class="select-col"><input type="checkbox" class="partner-check" value="<%= p._id %>" onclick="event.stopPropagation();syncSelectAllPartners()"></td><td><%= p.ma_doi_tac %></td><td><%= p.ten_doi_tac %></td><td><%= p.sdt || '' %></td><td><%= p.email || '' %></td><td><%= p.dia_chi || '' %></td><td><%= p.trang_thai === 'inactive' ? 'Ngừng hoạt động' : 'Đang hoạt động' %></td>
+            <td class="check-cell"><input type="checkbox" class="partner-check" value="<%= p._id %>" onclick="event.stopPropagation();syncSelectAllPartners()"></td><td><button type="button" class="partner-code kv-table-code" onclick="event.stopPropagation();togglePartnerDetail('<%= p._id %>')"><%= p.ma_doi_tac %></button></td><td><strong><%= p.ten_doi_tac %></strong></td><td><%= p.sdt || '' %></td><td><%= p.email || '' %></td><td onclick="event.stopPropagation()"><div class="vehicle-picker"><select aria-label="Danh sách xe" onchange="chooseVehicle('<%= p._id %>',this.value);this.value=''"><option value="" selected disabled hidden><%= cars.length %> xe</option><% cars.forEach(v=>{ %><option value="<%= v._id %>"><%= v.ten_xe || v.bien_so_xe %></option><% }) %></select><button type="button" class="btn btn-light" aria-label="Thêm xe" onclick="chooseVehicle('<%= p._id %>','new')"><i class="fa-solid fa-plus"></i></button></div></td><td><span class="status-pill <%= p.trang_thai !== 'inactive' ? 'is-active' : '' %>"><%= p.trang_thai === 'inactive' ? 'Ngừng hoạt động' : 'Đang hoạt động' %></span></td>
           </tr>
           <tr class="detail-row" data-partner-detail="<%= p._id %>">
             <td class="detail-cell" colspan="7">
               <div class="partner-detail">
                 <div class="detail-tabs">
-                  <button type="button" class="detail-tab active" data-tab="info" onclick="showPartnerTab(event,'<%= p._id %>','info')">Thông tin</button>
-                  <button type="button" class="detail-tab" data-tab="history" onclick="showPartnerTab(event,'<%= p._id %>','history')">Lịch sử vận chuyển</button>
+                  <button type="button" class="detail-tab kv-tab-text active" data-tab="info" onclick="showPartnerTab(event,'<%= p._id %>','info')">Thông tin</button>
+                  <button type="button" class="detail-tab kv-tab-text" data-tab="vehicles" onclick="showPartnerTab(event,'<%= p._id %>','vehicles')">Danh sách xe</button>
+                  <button type="button" class="detail-tab kv-tab-text" data-tab="history" onclick="showPartnerTab(event,'<%= p._id %>','history')">Lịch sử vận chuyển</button>
                 </div>
                 <div class="detail-panel active" data-panel="info">
-                  <div class="detail-form">
+                  <div class="detail-form partner-form-grid">
                     <input type="hidden" data-field="_id" value="<%= p._id %>">
-                    <div class="field"><label>Tên đối tác / nhà xe</label><input class="input" data-field="ten_doi_tac" value="<%= p.ten_doi_tac || '' %>"></div>
-                    <div class="field"><label>Mã đối tác</label><input class="input" data-field="ma_doi_tac" value="<%= p.ma_doi_tac || '' %>"></div>
-                    <div class="field"><label>Điện thoại</label><input class="input" data-field="sdt" value="<%= p.sdt || '' %>"></div>
-                    <div class="field"><label>Email</label><input class="input" data-field="email" value="<%= p.email || '' %>"></div>
-                    <div class="field" style="grid-column:1/-1"><label>Địa chỉ</label><input class="input" data-field="dia_chi" value="<%= p.dia_chi || '' %>"></div>
-                    <div class="field"><label>Trạng thái</label><select class="input" data-field="trang_thai"><option value="active" <%= p.trang_thai !== 'inactive' ? 'selected' : '' %>>Đang hoạt động</option><option value="inactive" <%= p.trang_thai === 'inactive' ? 'selected' : '' %>>Ngừng hoạt động</option></select></div>
-                    <div class="field" style="grid-column:1/-1"><label>Ghi chú</label><textarea class="input textarea" data-field="ghi_chu"><%= p.ghi_chu || '' %></textarea></div>
+                    <div class="kv-form-group"><label class="kv-form-label">Tên đối tác / nhà xe *</label><input class="kv-form-control kv-form-control--normal" data-field="ten_doi_tac" value="<%= p.ten_doi_tac || '' %>"></div>
+                    <div class="kv-form-group"><label class="kv-form-label">Mã đối tác</label><input class="kv-form-control kv-form-control--normal" data-field="ma_doi_tac" value="<%= p.ma_doi_tac || '' %>"></div>
+                    <div class="kv-form-group"><label class="kv-form-label">Điện thoại</label><input class="kv-form-control kv-form-control--normal" data-field="sdt" value="<%= p.sdt || '' %>"></div>
+                    <div class="kv-form-group"><label class="kv-form-label">Email</label><input class="kv-form-control kv-form-control--normal" data-field="email" value="<%= p.email || '' %>"></div>
+                    <div class="kv-form-group span-2"><label class="kv-form-label">Địa chỉ chi tiết</label><input class="kv-form-control kv-form-control--normal" data-field="dia_chi_chi_tiet" value="<%= p.dia_chi_chi_tiet || (!p.phuong_xa && !p.tinh_thanh ? (p.dia_chi_day_du || p.dia_chi || '') : '') %>"></div>
+                    <div class="kv-form-group"><label class="kv-form-label">Tỉnh/thành</label><select class="kv-form-control kv-form-control--normal js-ghn-province" data-field="tinh_thanh"><option value="">Chọn tỉnh/thành</option><% if (p.tinh_thanh) { %><option value="<%= p.tinh_thanh %>" selected><%= p.tinh_thanh %></option><% } %></select></div>
+                    <div class="kv-form-group"><label class="kv-form-label">Phường/xã</label><select class="kv-form-control kv-form-control--normal js-ghn-ward" data-field="phuong_xa"><option value="">Chọn phường/xã</option><% if (p.phuong_xa) { %><option value="<%= p.phuong_xa %>" selected><%= p.phuong_xa %></option><% } %></select></div>
+                    <div class="kv-form-group"><label class="kv-form-label">Trạng thái</label><select class="kv-form-control kv-form-control--normal" data-field="trang_thai"><option value="active" <%= p.trang_thai !== 'inactive' ? 'selected' : '' %>>Đang hoạt động</option><option value="inactive" <%= p.trang_thai === 'inactive' ? 'selected' : '' %>>Ngừng hoạt động</option></select></div>
+                    <div class="kv-form-group" style="grid-column:1/-1"><label class="kv-form-label">Ghi chú</label><textarea class="kv-form-control kv-form-control--textarea" data-field="ghi_chu"><%= p.ghi_chu || '' %></textarea></div>
                   </div>
                   <div class="page-actions page-actions--split page-actions--bordered detail-actions">
                     <div class="page-actions__left detail-action-group">
-                      <a class="btn" href="/doi-tac-giao-hang/<%= p._id %>/export.xlsx">
+                      <a class="btn btn-light kv-button-text" href="/doi-tac-giao-hang/<%= p._id %>/export.xlsx">
                         <i class="fa-solid fa-file-export"></i> Xuất file
                       </a>
                     </div>
                     <div class="page-actions__right detail-action-group">
-                      <button type="button" class="btn" onclick="event.stopPropagation();togglePartnerDetail('<%= p._id %>')">Bỏ qua</button>
-                      <button type="button" class="btn save" onclick="savePartnerInline(event,'<%= p._id %>')">Lưu</button>
+                      <button type="button" class="btn btn-light kv-button-text" onclick="event.stopPropagation();togglePartnerDetail('<%= p._id %>')">Bỏ qua</button>
+                      <button type="button" class="btn btn-primary kv-button-text" onclick="savePartnerInline(event,'<%= p._id %>')">Lưu</button>
                     </div>
                   </div>
                 </div>
+<div class="detail-panel" data-panel="vehicles">
+<div class="vehicle-picker"><select class="kv-form-control kv-form-control--normal" aria-label="Chọn xe" data-car-select onchange="selectCar(this.closest('[data-partner-detail]'),this.value)"><% if (!cars.length) { %><option value="">Chưa có xe</option><% } %><% cars.forEach(v=>{ %><option value="<%= v._id %>"><%= v.ma_xe %> – <%= v.bien_so_xe %></option><% }) %></select><button type="button" class="btn btn-light kv-button-text" onclick="chooseVehicle('<%= p._id %>','new')">+ Thêm xe</button></div>
+<% if (!cars.length) { %><p class="detail-empty kv-body-text">Chưa có xe. Nhấn “Thêm xe” để tạo xe cho nhà xe này.</p><% } %>
+<div class="detail-tabs vehicle-subtabs" role="tablist" aria-label="Chi tiết xe" <%= !cars.length ? 'hidden' : '' %>><button type="button" role="tab" aria-selected="true" class="detail-tab kv-tab-text active" data-car-tab="info" onclick="carTab(this,'info')">Thông tin</button><button type="button" role="tab" aria-selected="false" class="detail-tab kv-tab-text" data-car-tab="customers" onclick="carTab(this,'customers')">Danh sách khách hàng</button><button type="button" role="tab" aria-selected="false" class="detail-tab kv-tab-text" data-car-tab="history" onclick="carTab(this,'history')">Lịch sử vận chuyển</button></div>
+<% cars.forEach((v, index)=>{ const vid=String(v._id); const vehicleShipments=shipments.filter(s=>String(s.chuyen_xe_id?.xe_id||'')===vid); %>
+<section data-car="<%= vid %>" <%= index ? 'hidden' : '' %>>
+<div data-car-panel="info"><div class="partner-form-grid">
+<%- include('./_vehicle-fields', { vehicle: v, fieldIdPrefix: 'vehicle-' + vid }) %>
+</div><div class="detail-actions"><label class="kv-form-choice"><input type="checkbox" data-car-field="mac_dinh" <%= v.mac_dinh?'checked':'' %>> Xe mặc định của nhà xe</label><button class="btn btn-primary kv-button-text" type="button" onclick="saveCar('<%= p._id %>',this.closest('[data-car]'))">Lưu</button></div></div>
+<div data-car-panel="history" hidden><table class="admin-table kv-table-text mini-table">
+                    <thead><tr><th>Mã vận đơn</th><th>Thời gian tạo</th><th>Mã đơn/hóa đơn</th><th>Khách hàng</th><th class="num">Phí giao hàng</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                      <% if (vehicleShipments.length) { %>
+                        <% vehicleShipments.forEach(s => { %>
+                          <tr><td><%- refLink('shipment', s, s.ma_van_don || '') %></td><td><%= s.created_at ? new Date(s.created_at).toLocaleString('vi-VN') : '' %></td><td><%- s.hoa_don_id ? refLink('invoice', s.hoa_don_id, s.hoa_don_id.ma_hoa_don || '') : s.don_hang_id ? refLink('order', s.don_hang_id, s.don_hang_id.ma_don_hang || '') : '' %></td><td><%= s.khach_hang_id?.ten_khach_hang || s.ten_nguoi_nhan || '' %></td><td class="num"><%= fmt(s.phi_giao_hang) %></td><td><span class="status-chip <%= s.trang_thai === 'completed' ? 'completed' : s.trang_thai === 'cancelled' ? 'cancelled' : '' %>"><%= statusText(s.trang_thai) %></span></td></tr>
+                        <% }) %>
+                      <% } else { %>
+                        <tr><td colspan="6" class="detail-empty">Chưa có đơn vận chuyển từ đối tác này</td></tr>
+                      <% } %>
+                    </tbody>
+                  </table></div>
+<div data-car-panel="customers" data-customer-partner="<%= p._id %>" data-customer-vehicle="<%= vid %>" hidden>
+  <div class="vehicle-picker"><button type="button" class="btn btn-primary kv-button-text" data-assign-customers <%= v.trang_thai === 'inactive' ? 'disabled' : '' %>>+ Gán khách hàng</button></div>
+  <%- include('./_vehicle-customer-table', { selectable: false }) %>
+</div></section><% }) %></div>
                 <div class="detail-panel" data-panel="history">
-                  <table class="mini-table">
+                  <table class="admin-table kv-table-text mini-table">
                     <thead><tr><th>Mã vận đơn</th><th>Thời gian tạo</th><th>Mã đơn/hóa đơn</th><th>Khách hàng</th><th class="num">Phí giao hàng</th><th>Trạng thái</th></tr></thead>
                     <tbody>
                       <% if (shipments.length) { %>
@@ -236,22 +129,296 @@
             </td>
           </tr>
         <% }) %>
-      <% } else { %><tr><td colspan="7" class="empty">Chưa có đối tác giao hàng</td></tr><% } %>
-    </tbody></table></div>
+      <% } else { %><tr><td colspan="7" class="empty-cell">Chưa có đối tác giao hàng</td></tr><% } %>
+    <tr id="partnerSearchEmpty" hidden><td colspan="7" class="empty-cell">Không có nhà xe phù hợp.</td></tr></tbody></table></div></div>
   </main>
-  <div class="modal" id="partnerModal"><div class="box"><div class="head"><h2 style="font-size:18px;margin:0">Tạo đối tác giao hàng</h2><button class="close" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="body">
-    <div class="grid">
-      <div class="field"><label>Tên đối tác / nhà xe</label><input id="tenDoiTac" class="input" placeholder="Bắt buộc"></div>
-      <div class="field"><label>Mã đối tác</label><input id="maDoiTac" class="input" placeholder="Tự động"></div>
-      <div class="field"><label>Điện thoại</label><input id="sdt" class="input"></div>
-      <div class="field"><label>Email</label><input id="email" class="input"></div>
-      <div class="field" style="grid-column:1/-1"><label>Địa chỉ</label><input id="diaChi" class="input"></div>
-      <div class="field" style="grid-column:1/-1"><label>Ghi chú</label><textarea id="ghiChu" class="input textarea"></textarea></div>
+  <div class="modal-overlay" id="partnerModal"><div class="modal-content partner-create-modal" role="dialog" aria-modal="true" aria-labelledby="partnerModalTitle"><div class="modal-header"><h3 class="kv-modal-title" id="partnerModalTitle">Tạo đối tác giao hàng</h3><button type="button" class="modal-close" aria-label="Đóng" onclick="closeModal()">×</button></div><div class="modal-body">
+    <div class="partner-form-grid">
+      <div class="kv-form-group"><label class="kv-form-label">Tên đối tác / nhà xe *</label><input id="tenDoiTac" class="kv-form-control kv-form-control--normal" placeholder="Bắt buộc"></div>
+      <div class="kv-form-group"><label class="kv-form-label">Mã đối tác</label><input id="maDoiTac" class="kv-form-control kv-form-control--normal" placeholder="Tự động"></div>
+      <div class="kv-form-group"><label class="kv-form-label">Điện thoại</label><input id="sdt" class="kv-form-control kv-form-control--normal"></div>
+      <div class="kv-form-group"><label class="kv-form-label">Email</label><input id="email" class="kv-form-control kv-form-control--normal"></div>
+      <div class="kv-form-group span-2"><label class="kv-form-label" for="diaChi">Địa chỉ chi tiết</label><input id="diaChi" class="kv-form-control kv-form-control--normal"></div>
+      <div class="kv-form-group"><label class="kv-form-label" for="tinhThanh">Tỉnh/thành</label><select id="tinhThanh" class="kv-form-control kv-form-control--normal js-ghn-province"><option value="">Chọn tỉnh/thành</option></select></div>
+      <div class="kv-form-group"><label class="kv-form-label" for="phuongXa">Phường/xã</label><select id="phuongXa" class="kv-form-control kv-form-control--normal js-ghn-ward"><option value="">Chọn phường/xã</option></select></div>
+      <div class="kv-form-group" style="grid-column:1/-1"><label class="kv-form-label">Ghi chú</label><textarea id="ghiChu" class="kv-form-control kv-form-control--textarea"></textarea></div>
     </div>
-  </div><div class="foot"><button class="btn" onclick="closeModal()">Bỏ qua</button><button class="btn save" onclick="savePartner()">Lưu</button></div></div></div>
+  </div><div class="page-actions modal-footer"><button class="btn btn-light kv-button-text" onclick="closeModal()">Bỏ qua</button><button class="btn btn-primary kv-button-text" onclick="savePartner()">Lưu</button></div></div></div>
+  <div class="modal-overlay" id="vehicleModal" aria-hidden="true">
+    <div class="modal-content partner-create-modal" role="dialog" aria-modal="true" aria-labelledby="vehicleModalTitle" aria-describedby="vehicleModalPartner">
+      <div class="modal-header">
+        <h3 class="kv-modal-title" id="vehicleModalTitle">Thêm xe mới</h3>
+        <button type="button" class="modal-close" aria-label="Đóng" data-vehicle-dismiss onclick="closeVehicleModal()">×</button>
+      </div>
+      <form id="vehicleCreateForm" class="modal-body" data-car="new" onsubmit="saveNewVehicle(event)">
+        <p class="kv-form-help vehicle-create-partner" id="vehicleModalPartner"></p>
+        <div class="store-form-grid">
+          <%- include('./_vehicle-fields', { vehicle: null, fieldIdPrefix: 'vehicleCreate' }) %>
+        </div>
+        <label class="kv-form-choice vehicle-create-options">
+          <input type="checkbox" name="mac_dinh" data-car-field="mac_dinh"> Xe mặc định của nhà xe
+        </label>
+        <p class="kv-form-error" data-vehicle-error role="alert" hidden></p>
+      </form>
+      <div class="page-actions modal-footer">
+        <button type="button" class="btn btn-light kv-button-text" data-vehicle-dismiss onclick="closeVehicleModal()">Bỏ qua</button>
+        <button type="submit" class="btn btn-primary kv-button-text" form="vehicleCreateForm" id="vehicleCreateSave">Lưu</button>
+      </div>
+    </div>
+  </div>
+  <%- include('./_vehicle-customers-modal') %>
+  </div>
+  <%- include('../partials/global-loading') %>
+  <script src="/javascripts/global-loading.js"></script>
+  <script src="/javascripts/delivery-vehicle-customers.js" defer></script>
+  <script src="/javascripts/partner-import.js" defer></script>
   <script>
-    function openModal(){document.getElementById('partnerModal').classList.add('open')}
-    function closeModal(){document.getElementById('partnerModal').classList.remove('open')}
+
+    const normalizeText = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').trim().toLowerCase();
+      function escapeHtml(value) {
+        return String(value || '').replace(/[&<>"']/g, function(ch) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+      }
+
+      function enhanceAddressSelect(select, placeholder) {
+        if (!select || select.getAttribute('data-combobox-bound') === '1') return;
+        select.setAttribute('data-combobox-bound', '1');
+        select.classList.add('address-native-select');
+
+        var wrapper = document.createElement('div');
+        wrapper.className = 'address-combobox';
+        wrapper.innerHTML =
+          '<input class="address-combobox-input kv-form-control" type="text" autocomplete="off">' +
+          '<button class="address-combobox-toggle" type="button" aria-label="Mở danh sách">▾</button>' +
+          '<div class="address-combobox-menu"></div>';
+        select.parentNode.insertBefore(wrapper, select.nextSibling);
+
+        var input = wrapper.querySelector('.address-combobox-input');
+        input.classList.add(select.classList.contains('kv-form-control--compact') ? 'kv-form-control--compact' : 'kv-form-control--normal');
+        var toggle = wrapper.querySelector('.address-combobox-toggle');
+        var menu = wrapper.querySelector('.address-combobox-menu');
+        input.placeholder = placeholder || '';
+
+        function options() {
+          return Array.prototype.slice.call(select.options).filter(function(option) { return option.value !== ''; });
+        }
+
+        function selectedOption() {
+          return select.options[select.selectedIndex] || null;
+        }
+
+        function syncInput() {
+          var option = selectedOption();
+          input.value = option && option.value ? option.textContent : '';
+        }
+
+        function renderMenu() {
+          var term = input.value === select.value ? '' : normalizeText(input.value);
+          var rows = options().filter(function(option) {
+            return !term || normalizeText(option.textContent).indexOf(term) !== -1 || normalizeText(option.value).indexOf(term) !== -1;
+          }).slice(0, 80);
+          menu.innerHTML = rows.length
+            ? rows.map(function(option) {
+              return '<button type="button" class="address-combobox-option kv-button-text" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>';
+            }).join('')
+            : '<div class="address-combobox-empty kv-form-help kv-text-muted">Không có dữ liệu phù hợp</div>';
+        }
+
+        function openMenu() {
+          renderMenu();
+          wrapper.classList.add('is-open');
+        }
+
+        function closeMenu() {
+          wrapper.classList.remove('is-open');
+        }
+
+        function choose(value) {
+          select.value = value;
+          syncInput();
+          closeMenu();
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function chooseMatchingOption() {
+          var term = normalizeText(input.value);
+          if (!term) {
+            if (select.value) choose('');
+            return;
+          }
+          var matched = options().find(function(option) {
+            return normalizeText(option.textContent) === term || normalizeText(option.value) === term;
+          }) || options().find(function(option) {
+            return normalizeText(option.textContent).indexOf(term) !== -1 || normalizeText(option.value).indexOf(term) !== -1;
+          });
+          if (matched && select.value !== matched.value) {
+            choose(matched.value);
+          }
+        }
+
+        input.addEventListener('focus', function() { input.select(); openMenu(); });
+        input.addEventListener('input', openMenu);
+        input.addEventListener('blur', function() {
+          window.setTimeout(function() { syncInput(); closeMenu(); }, 120);
+        });
+        input.addEventListener('keydown', function(event) {
+          if (event.key !== 'Enter') return;
+          var firstOption = menu.querySelector('.address-combobox-option');
+          event.preventDefault();
+          if (firstOption) choose(firstOption.getAttribute('data-value') || '');
+          else syncInput();
+        });
+        toggle.addEventListener('click', function() {
+          var wasOpen = wrapper.classList.contains('is-open');
+          input.focus();
+          wrapper.classList.toggle('is-open', !wasOpen);
+          if (wrapper.classList.contains('is-open')) renderMenu();
+        });
+        menu.addEventListener('mousedown', function(event) {
+          event.preventDefault();
+          var option = event.target.closest('.address-combobox-option');
+          if (option) choose(option.getAttribute('data-value') || '');
+        });
+        document.addEventListener('click', function(event) {
+          if (!wrapper.contains(event.target)) closeMenu();
+        });
+
+        select._addressComboboxRefresh = function() {
+          syncInput();
+          renderMenu();
+        };
+        syncInput();
+      }
+
+      function refreshAddressSelect(select) {
+        if (select && typeof select._addressComboboxRefresh === 'function') {
+          select._addressComboboxRefresh();
+        }
+      }
+
+      function fetchAddressItems(url) {
+        return fetch(url, { headers: { Accept: 'application/json' } })
+          .then(function(response) { if (!response.ok) throw new Error('Không tải được danh mục địa chỉ'); return response.json(); })
+          .then(function(data) {
+            if (!data || !data.success) throw new Error((data && data.message) || 'Không lấy được danh mục địa chỉ.');
+            return Array.isArray(data.items) ? data.items : [];
+          });
+      }
+
+
+    const addressCache = new Map();
+    function addressItems(url) {
+      if (!addressCache.has(url)) addressCache.set(url, fetchAddressItems(url).catch(error => { addressCache.delete(url); throw error; }));
+      return addressCache.get(url);
+    }
+    function initPartnerAddress(root) {
+      const province = root.querySelector('.js-ghn-province');
+      const ward = root.querySelector('.js-ghn-ward');
+      if (!province || !ward || province.dataset.bound) return;
+      province.dataset.bound = '1';
+      enhanceAddressSelect(province, 'Tìm hoặc chọn tỉnh/thành');
+      enhanceAddressSelect(ward, 'Tìm hoặc chọn phường/xã');
+      let revision = 0;
+      const message = document.createElement('div');
+      message.className = 'kv-form-help';
+      ward.parentNode.appendChild(message);
+      function fill(select, items, nameKey, idKey, label, previous) {
+        select.replaceChildren(new Option(label, ''));
+        for (const item of items) {
+          const option = new Option(item[nameKey], item[nameKey]);
+          option.dataset.id = item[idKey];
+          select.add(option);
+        }
+        const match = Array.from(select.options).find(o => normalizeText(o.value) === normalizeText(previous));
+        if (match) select.value = match.value;
+        else if (previous) { select.add(new Option(previous, previous)); select.value = previous; }
+        refreshAddressSelect(select);
+      }
+      async function loadWards(previous) {
+        const token = ++revision;
+        const id = province.selectedOptions[0]?.dataset.id;
+        if (!id) { if (!previous) fill(ward, [], 'ward_name', 'ward_code', 'Chọn phường/xã', ''); message.textContent = ''; return; }
+        message.textContent = 'Đang tải phường/xã…';
+        try {
+          const items = await addressItems('/api/address/wards-by-province?province_id=' + encodeURIComponent(id));
+          if (token !== revision) return;
+          fill(ward, items, 'ward_name', 'ward_code', 'Chọn phường/xã', previous);
+          message.textContent = '';
+        } catch (error) { if (token === revision) message.textContent = 'Không tải được phường/xã. Hãy chọn lại tỉnh/thành.'; }
+      }
+      province.addEventListener('change', () => { fill(ward, [], 'ward_name', 'ward_code', 'Chọn phường/xã', ''); loadWards(''); });
+      addressItems('/api/address/provinces').then(items => {
+        fill(province, items, 'province_name', 'province_id', 'Chọn tỉnh/thành', province.value);
+        return loadWards(ward.value);
+      }).catch(() => { message.textContent = 'Không tải được tỉnh/thành. Vui lòng tải lại trang.'; });
+    }
+
+    function filterPartners(){
+      const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim();
+      const query = normalize(document.getElementById('partnerSearch').value);
+      let count = 0;
+      document.querySelectorAll('.partner-row').forEach(row => {
+        const visible = normalize(row.textContent).includes(query);
+        row.hidden = !visible;
+        const detail = document.querySelector('[data-partner-detail="' + row.dataset.partnerRow + '"]');
+        if (!visible) {
+          row.classList.remove('active');
+          detail?.classList.remove('open');
+          row.querySelector('.partner-check').checked = false;
+        } else count++;
+      });
+      document.getElementById('partnerSearchEmpty').hidden = !query || count > 0 || !document.querySelector('.partner-row');
+      syncSelectAllPartners();
+    }
+    function openModal(){initPartnerAddress(document.getElementById('partnerModal'));document.getElementById('partnerModal').classList.add('is-visible');document.getElementById('tenDoiTac').focus()}
+    function closeModal(){document.getElementById('partnerModal').classList.remove('is-visible')}
+    let vehicleModalOpener = null;
+    let vehicleModalOverflow = '';
+    function openVehicleModal(id) {
+      const modal = document.getElementById('vehicleModal');
+      const form = document.getElementById('vehicleCreateForm');
+      const row = document.querySelector('[data-partner-row="' + id + '"]');
+      if (!row || modal.classList.contains('is-visible')) return;
+      vehicleModalOpener = document.activeElement;
+      vehicleModalOverflow = document.body.style.overflow;
+      form.reset();
+      form.dataset.partnerId = id;
+      const error = form.querySelector('[data-vehicle-error]');
+      error.textContent = '';
+      error.hidden = true;
+      document.getElementById('vehicleModalPartner').textContent = 'Nhà xe: ' + row.cells[2].textContent.trim();
+      document.body.style.overflow = 'hidden';
+      modal.setAttribute('aria-hidden', 'false');
+      modal.classList.add('is-visible');
+      setTimeout(() => {
+        if (modal.classList.contains('is-visible')) form.querySelector('[data-car-field="ten_xe"]').focus();
+      }, 50);
+    }
+    function closeVehicleModal() {
+      const modal = document.getElementById('vehicleModal');
+      if (!modal.classList.contains('is-visible') || document.getElementById('vehicleCreateSave').disabled) return;
+      modal.classList.remove('is-visible');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = vehicleModalOverflow;
+      vehicleModalOpener?.focus();
+    }
+    document.getElementById('vehicleModal').addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      if (event.key !== 'Tab') return;
+      const controls = Array.from(event.currentTarget.querySelectorAll('button, input, select, textarea')).filter(el => !el.disabled && el.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+    function saveNewVehicle(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (form.reportValidity()) saveCar(form.dataset.partnerId, form, document.getElementById('vehicleCreateSave'));
+    }
     function togglePartnerDetail(id){
       const row = document.querySelector('[data-partner-row="' + id + '"]');
       const detail = document.querySelector('[data-partner-detail="' + id + '"]');
@@ -261,13 +428,73 @@
       document.querySelectorAll('.partner-row').forEach(item => item.classList.remove('active'));
       if (!shouldOpen) return;
       detail.classList.add('open');
+      initPartnerAddress(detail);
       row?.classList.add('active');
     }
+    function chooseVehicle(id, value){
+      if(value==='new') { openVehicleModal(id); return; }
+      const d=document.querySelector('[data-partner-detail="'+id+'"]');
+      if(!d) return;
+      if(!d.classList.contains('open'))togglePartnerDetail(id);
+      showPartnerTab({stopPropagation(){}},id,'vehicles');
+      selectCar(d,value||d.querySelector('[data-car-select]').value);
+    }
+    function selectCar(d,value){
+      const picker=d.querySelector('[data-car-select]');
+      if(value==='new') {
+        picker.value=picker.dataset.selectedCar||picker.options[0].value;
+        openVehicleModal(d.dataset.partnerDetail);
+        return;
+      }
+      picker.value=value;
+      picker.dataset.selectedCar=value;
+      d.querySelectorAll('[data-car]').forEach(el=>{el.hidden=el.dataset.car!==value;});
+      setCarTab(d,'info');
+    }
+    function setCarTab(d,tab){d.querySelectorAll('[data-car-tab]').forEach(b=>{const active=b.dataset.carTab===tab;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});d.querySelectorAll('[data-car-panel]').forEach(p=>p.hidden=p.dataset.carPanel!==tab);if(tab==='customers')window.VehicleCustomers?.load(d);}
+    function carTab(btn,tab){const d=btn.closest('[data-partner-detail]');if(d.querySelector('[data-car-select]').value==='new' && tab!=='info'){alert('Vui lòng lưu xe trước khi xem lịch sử hoặc gán khách hàng.');return;}setCarTab(d,tab);}
+    function restoreVehicle(id, xe, tab) {
+      const url = new URL(location.href);
+      url.searchParams.set('partner', id); url.searchParams.set('vehicle', xe); url.searchParams.set('vehicleTab', tab);
+      location.assign(url.href);
+    }
+    async function vehicleRequest(url, payload) {
+      const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});
+      const data = await r.json().catch(()=>null);
+      if (!r.ok || !data?.success) throw new Error(data?.message || 'Không thực hiện được (HTTP '+r.status+'). Kiểm tra phiên đăng nhập và route API.');
+      return data;
+    }
+    async function saveCar(id,section,submitButton){
+      const btn=submitButton||section.querySelector('[data-car-panel="info"] .btn-primary');
+      if(btn.disabled) return;
+      const error=section.querySelector('[data-vehicle-error]');
+      function showError(message){if(error){error.textContent=message;error.hidden=false;}else alert(message);}
+      if(error){error.textContent='';error.hidden=true;}
+      const payload={}; section.querySelectorAll('[data-car-field]').forEach(e=>payload[e.dataset.carField]=e.type==='checkbox'?e.checked:e.value);
+      if(!payload.bien_so_xe.trim()){showError('Vui lòng nhập biển số xe');section.querySelector('[data-car-field="bien_so_xe"]').focus();return;}
+      if(section.dataset.car!=='new')payload.xe_id=section.dataset.car;
+      const originalText=btn.textContent;
+      btn.disabled=true;btn.textContent='Đang lưu…';section.setAttribute('aria-busy','true');
+      if(submitButton)document.querySelectorAll('[data-vehicle-dismiss]').forEach(button=>button.disabled=true);
+      try{const data=await vehicleRequest('/doi-tac-giao-hang/'+id+'/vehicles/save',payload);restoreVehicle(id,data.xe_id||payload.xe_id,'info');}
+      catch(e){showError(e.message);}
+      finally{
+        btn.disabled=false;btn.textContent=originalText;section.removeAttribute('aria-busy');
+        if(submitButton)document.querySelectorAll('[data-vehicle-dismiss]').forEach(button=>button.disabled=false);
+      }
+    }
+    document.addEventListener('DOMContentLoaded',()=>{
+      const q=new URLSearchParams(location.search),id=q.get('partner'),xe=q.get('vehicle');
+      if(!id||!xe)return;
+      const d=Array.from(document.querySelectorAll('[data-partner-detail]')).find(el=>el.dataset.partnerDetail===id);
+      if(!d||!Array.from(d.querySelector('[data-car-select]').options).some(o=>o.value===xe))return;
+      chooseVehicle(id,xe);setCarTab(d,['info','history','customers'].includes(q.get('vehicleTab'))?q.get('vehicleTab'):'info');
+    });
     function showPartnerTab(event,id,tab){
       event.stopPropagation();
       const detail = document.querySelector('[data-partner-detail="' + id + '"]');
       if (!detail) return;
-      detail.querySelectorAll('.detail-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+      detail.querySelectorAll('.detail-tab[data-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
       detail.querySelectorAll('.detail-panel').forEach(panel => panel.classList.toggle('active', panel.dataset.panel === tab));
     }
     async function savePartnerInline(event,id){
@@ -289,7 +516,7 @@
       return Array.from(document.querySelectorAll('.partner-check:checked')).map(input => input.value);
     }
     function syncSelectAllPartners(){
-      const all = Array.from(document.querySelectorAll('.partner-check'));
+      const all = Array.from(document.querySelectorAll('.partner-row:not([hidden]) .partner-check'));
       const selectAll = document.getElementById('selectAllPartners');
       if(!selectAll) return;
       selectAll.checked = all.length > 0 && all.every(input => input.checked);
@@ -297,7 +524,7 @@
     }
     function toggleAllPartners(event){
       event.stopPropagation();
-      document.querySelectorAll('.partner-check').forEach(input => { input.checked = event.target.checked; });
+      document.querySelectorAll('.partner-row:not([hidden]) .partner-check').forEach(input => { input.checked = event.target.checked; });
       syncSelectAllPartners();
     }
     async function deactivateSelectedPartners(event){
@@ -313,7 +540,7 @@
       location.reload();
     }
     async function savePartner(){
-      const res = await fetch('/doi-tac-giao-hang/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ma_doi_tac:maDoiTac.value,ten_doi_tac:tenDoiTac.value,sdt:sdt.value,email:email.value,dia_chi:diaChi.value,ghi_chu:ghiChu.value})});
+      const res = await fetch('/doi-tac-giao-hang/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ma_doi_tac:maDoiTac.value,ten_doi_tac:tenDoiTac.value,sdt:sdt.value,email:email.value,dia_chi_chi_tiet:diaChi.value,tinh_thanh:tinhThanh.value,phuong_xa:phuongXa.value,ghi_chu:ghiChu.value})});
       const data = await res.json(); if(!data.success)return alert(data.message||'Không lưu được'); location.reload();
     }
   </script>
