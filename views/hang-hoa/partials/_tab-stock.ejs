@@ -34,9 +34,34 @@
       </tr>
       <% if ((row.quy_cach_rows || []).length) { %>
         <tr><td colspan="9"><details><summary class="kv-section-title">Tồn theo phân loại</summary><table class="admin-table product-inner-table kv-table-text kv-table-text--standard"><thead><tr><th>Phân loại</th><th>Lô</th><th class="text-right">Thực tế</th><th class="text-right">KH đang đặt</th><th class="text-right">Khả dụng</th><th class="text-right">Giá vốn</th><th></th></tr></thead><tbody>
-          <% row.quy_cach_rows.forEach(function(qc) { %>
-            <tr><td><%= qc.ten_quy_cach || 'Chưa phân loại' %></td><td><%= qc.ten_lo || qc.ma_lo || (qc.lo_hang_id ? 'Có lô' : 'Không lô') %></td><td class="text-right"><%= Number(qc.so_luong || 0).toLocaleString('vi-VN') %></td><td class="text-right"><%= Number(qc.so_luong_dang_dat || 0).toLocaleString('vi-VN') %></td><td class="text-right"><%= Number(qc.so_luong_kha_dung || 0).toLocaleString('vi-VN') %></td><td class="text-right"><%= Number(qc.gia_von || 0).toLocaleString('vi-VN') %></td><td><button type="button" class="btn btn-light btn-sm stock-classify-trigger kv-button-text" data-classify-open data-hang-hoa-id="<%= row.hang_hoa_id && (row.hang_hoa_id._id || row.hang_hoa_id) || '' %>" data-kho-id="<%= row.kho_id && (row.kho_id._id || row.kho_id) || '' %>" data-lo-hang-id="<%= qc.lo_hang_id && (qc.lo_hang_id._id || qc.lo_hang_id) || '' %>" data-ten-quy-cach="<%= qc.ten_quy_cach || 'Chưa phân loại' %>" <%= warehouseStatus === 'inactive' ? 'disabled' : '' %>>Phân loại</button></td></tr>
-          <% }) %>
+          <%
+            var lotGroups = new Map();
+            row.quy_cach_rows.forEach(function(qc) {
+              var lotId = qc.lo_hang_id && (qc.lo_hang_id._id || qc.lo_hang_id);
+              var groupKey = lotId ? 'id:' + String(lotId) : (qc.ma_lo ? 'code:' + qc.ma_lo : 'no-lot');
+              if (!lotGroups.has(groupKey)) lotGroups.set(groupKey, []);
+              lotGroups.get(groupKey).push(qc);
+            });
+            lotGroups.forEach(function(lotRows) {
+              lotRows.forEach(function(qc, lotRowIndex) {
+          %>
+            <tr>
+              <td><%= qc.ten_quy_cach || 'Chưa phân loại' %></td>
+              <% if (lotRowIndex === 0) { %>
+              <td rowspan="<%= lotRows.length %>">
+                <div><%= qc.ten_lo || qc.ma_lo || (qc.lo_hang_id ? 'Không tìm thấy lô' : 'Không lô') %></div>
+                <% if (qc.ten_lo && qc.ma_lo && qc.ten_lo !== qc.ma_lo) { %>
+                  <div class="kv-table-secondary kv-text-secondary"><%= qc.ma_lo %></div>
+                <% } %>
+              </td>
+              <% } %>
+              <td class="text-right"><%= Number(qc.so_luong || 0).toLocaleString('vi-VN') %></td>
+              <td class="text-right"><%= Number(qc.so_luong_dang_dat || 0).toLocaleString('vi-VN') %></td>
+              <td class="text-right"><%= Number(qc.so_luong_kha_dung || 0).toLocaleString('vi-VN') %></td>
+              <td class="text-right"><%= Number(qc.gia_von || 0).toLocaleString('vi-VN') %></td>
+              <td><button type="button" class="btn btn-light btn-sm stock-classify-trigger kv-button-text" data-classify-open data-hang-hoa-id="<%= row.hang_hoa_id && (row.hang_hoa_id._id || row.hang_hoa_id) || '' %>" data-kho-id="<%= row.kho_id && (row.kho_id._id || row.kho_id) || '' %>" data-lo-hang-id="<%= qc.lo_hang_id && (qc.lo_hang_id._id || qc.lo_hang_id) || '' %>" data-ten-quy-cach="<%= qc.ten_quy_cach || 'Chưa phân loại' %>" <%= warehouseStatus === 'inactive' ? 'disabled' : '' %>>Phân loại</button></td>
+            </tr>
+          <% }); }); %>
         </tbody></table></details></td></tr>
       <% } %>
     <% }) %>

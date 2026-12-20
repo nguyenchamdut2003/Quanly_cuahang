@@ -4,6 +4,128 @@
   const knKeyword = document.getElementById('knKeyword');
   let knEditId = '';
   let knCurrentSubtab = 'khoan-nop';
+  const knPlaceModal = document.getElementById('knPlaceModal');
+  const knPlaceForm = document.getElementById('knPlaceForm');
+  let knPlaceSaving = false;
+
+  function openKnPlaceModal() {
+    if (!knPlaceModal || knPlaceSaving) return;
+    knPlaceForm.reset();
+    document.getElementById('knPlaceError').hidden = true;
+    document.getElementById('knPlaceError').textContent = '';
+    knModal.inert = true;
+    knModal.setAttribute('aria-hidden', 'true');
+    knPlaceModal.classList.add('is-open');
+    knPlaceModal.setAttribute('aria-hidden', 'false');
+    syncBodyModalOpen();
+    document.getElementById('knPlaceName').focus();
+  }
+
+  function closeKnPlaceModal(focusSelect) {
+    if (!knPlaceModal || knPlaceSaving) return;
+    knPlaceModal.classList.remove('is-open');
+    knPlaceModal.setAttribute('aria-hidden', 'true');
+    knModal.inert = false;
+    knModal.setAttribute('aria-hidden', knModal.classList.contains('is-open') ? 'false' : 'true');
+    syncBodyModalOpen();
+    document.getElementById(focusSelect === true ? 'knNoiNop' : 'knPlaceCreateBtn')?.focus();
+  }
+
+  function applyNoiNopToKhoanNop(data) {
+    const select = document.getElementById('knNoiNop');
+    const id = String(data._id);
+    let option = Array.from(select.options).find(function(item) { return item.value === id; });
+    if (!option) {
+      option = document.createElement('option');
+      option.value = id;
+      select.appendChild(option);
+    }
+    option.textContent = [data.ma_noi_nop, data.ten_noi_nop].filter(Boolean).join(' - ');
+    select.value = id;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const tbody = document.querySelector('[data-kn-subpane="noi-nop"] tbody');
+    if (tbody) {
+      tbody.querySelector('.hr-empty')?.closest('tr')?.remove();
+      const row = document.createElement('tr');
+      [data.ma_noi_nop || '---', data.ten_noi_nop || '---', '0', '0', 'Đang sử dụng'].forEach(function(value, index) {
+        const cell = document.createElement('td');
+        if (index === 2 || index === 3) cell.className = 'text-right';
+        const content = document.createElement(index === 1 ? 'strong' : 'span');
+        if (index === 4) content.className = 'status-pill is-active';
+        content.textContent = value;
+        cell.appendChild(content);
+        row.appendChild(cell);
+      });
+      tbody.appendChild(row);
+    }
+  }
+
+  document.getElementById('knPlaceCreateBtn')?.addEventListener('click', openKnPlaceModal);
+  document.getElementById('knPlaceCloseBtn')?.addEventListener('click', function() { closeKnPlaceModal(); });
+  document.getElementById('knPlaceCancelBtn')?.addEventListener('click', function() { closeKnPlaceModal(); });
+  document.addEventListener('keydown', function(event) {
+    if (!knPlaceModal?.classList.contains('is-open')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeKnPlaceModal();
+    } else if (event.key === 'Tab') {
+      const fields = Array.from(knPlaceModal.querySelectorAll('button:not([disabled]), input:not([disabled])'));
+      const first = fields[0], last = fields[fields.length - 1];
+      if (!first) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  }, true);
+  knPlaceForm?.addEventListener('submit', async function(event) {
+    event.preventDefault();
+    if (knPlaceSaving) return;
+    const name = document.getElementById('knPlaceName').value.trim();
+    const error = document.getElementById('knPlaceError');
+    error.hidden = true;
+    if (!name) {
+      error.textContent = 'Vui lòng nhập tên nơi nộp.';
+      error.hidden = false;
+      document.getElementById('knPlaceName').focus();
+      return;
+    }
+    knPlaceSaving = true;
+    const buttons = ['knPlaceSaveBtn', 'knPlaceCancelBtn', 'knPlaceCloseBtn'].map(function(id) { return document.getElementById(id); });
+    buttons.forEach(function(button) { button.disabled = true; });
+    document.getElementById('knPlaceSaveBtn').textContent = 'Đang lưu...';
+    let saved = false;
+    try {
+      const response = await fetch('/chamcongmoi/khoan-nop/noi-nop', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ ten_noi_nop: name })
+      });
+      const result = await response.json().catch(function() {
+        return { success: false, message: 'Không đọc được phản hồi máy chủ. Vui lòng thử lại.' };
+      });
+      if (!response.ok || !result.success || !result.data || !result.data._id) {
+        throw new Error(result.message || 'Không thêm được nơi nộp.');
+      }
+      applyNoiNopToKhoanNop(result.data);
+      saved = true;
+    } catch (failure) {
+      error.textContent = failure.name === 'TypeError' ? 'Không kết nối được máy chủ. Vui lòng thử lại.'
+        : (failure.message || 'Không thêm được nơi nộp. Vui lòng thử lại.');
+      error.hidden = false;
+    } finally {
+      knPlaceSaving = false;
+      buttons.forEach(function(button) { button.disabled = false; });
+      document.getElementById('knPlaceSaveBtn').textContent = 'Lưu';
+      if (saved) closeKnPlaceModal(true);
+    }
+  });
 
   function isEmployeeFormHostOpen() {
     const el = document.getElementById('ccEmployeeModal');

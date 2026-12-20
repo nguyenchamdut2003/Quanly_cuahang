@@ -12,7 +12,6 @@
     NguoiDung,
     DoiTacGiaoHang,
     BangGiaVanChuyen,
-    VanDon,
     GopDonHang,
     GopHoaDon,
     PhieuThuChi,
@@ -40,7 +39,6 @@
     applyOrderPaymentBalance,
     applyOrderTotals,
     applyReturnWorksheetFormat,
-    applyShipmentWorksheetFormat,
     assertVatChuaImportInput,
     assertVatChuaSignedInput,
     buildCustomerPaymentReceiptPayload,
@@ -54,9 +52,7 @@
     buildReturnExportRow,
     buildReturnFilter,
     buildReturnStockLine,
-    buildShipmentExportRow,
-    buildShipmentFilter,
-    buildShipmentOrderFilter,
+    buildDeliveryOrderFilter,
     buildVariantKey,
     calcInvoiceDetailLineTotal,
     calcLineTotal,
@@ -108,7 +104,6 @@
     generateMergeInvoiceCode,
     generateMergeOrderCode,
     generateOrderCode,
-    generateShipmentCode,
     getExpiredLotQuantity,
     getExpiredQuyCachQuantity,
     getInvoicePaidAmount,
@@ -134,7 +129,7 @@
     invoiceCustomerPhone,
     invoiceMergeLineKey,
     invoiceRemainDue,
-    invoiceShipmentBlocksMerge,
+    invoiceDeliveryBlocksMerge,
     isEnabled,
     isExpiredStockLot,
     isPaymentBookObjectId,
@@ -151,7 +146,6 @@
     loadReturnInvoiceContext,
     loadSalesReturnCopyDraft,
     loadSalesReturnLinkedNhapVatChuaLines,
-    loadShipmentExportData,
     luuPhiVanChuyenKhachHang,
     mergeInvoiceLotAllocations,
     mergeInvoicesInSession,
@@ -214,15 +208,10 @@
     returnStockLineKey,
     rollbackDeliveryInvoice,
     sameObjectIdValue,
-    seedVanDonIfEmpty,
     sendDeliveryPartnerWorkbook,
     sendInvoiceWorkbook,
     sendOrderWorkbook,
     sendReturnWorkbook,
-    sendShipmentWorkbook,
-    SHIPMENT_COD_STATUS_MAP,
-    SHIPMENT_EXPORT_COLUMNS,
-    shipmentCustomerName,
     SHIPPING_FEE_PAYER_MAP,
     SHIPPING_PRICE_TYPE_MAP,
     sortStockLotsFefo,
@@ -266,8 +255,8 @@ exports.getExportCsv = async (req, res, next) => {
 exports.getExportXlsx = async (req, res, next) => {
     try {
         const filter = await buildFullOrderFilter(req.query || {});
-        const { orders, detailMap, shipmentMap } = await loadOrderExportData(filter);
-        await sendOrderWorkbook(res, 'don-hang.xlsx', orders, detailMap, shipmentMap);
+        const { orders, detailMap, deliveryMap } = await loadOrderExportData(filter);
+        await sendOrderWorkbook(res, 'don-hang.xlsx', orders, detailMap, deliveryMap);
     } catch (error) {
         next(error);
     }
@@ -281,8 +270,8 @@ exports.postExportExcel = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Vui lòng chền ít nhất 1 cột để xuất.' });
         }
         const filter = await buildFullOrderFilter(req.body || {});
-        const { orders, detailMap, shipmentMap } = await loadOrderExportData(filter);
-        await sendOrderWorkbook(res, 'don-hang.xlsx', orders, detailMap, shipmentMap, columns);
+        const { orders, detailMap, deliveryMap } = await loadOrderExportData(filter);
+        await sendOrderWorkbook(res, 'don-hang.xlsx', orders, detailMap, deliveryMap, columns);
     } catch (error) {
         next(error);
     }
@@ -294,14 +283,14 @@ exports.getIdExportXlsx = async (req, res, next) => {
         if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id || ''))) {
             return next();
         }
-        const { orders, detailMap, shipmentMap } = await loadOrderExportData({ _id: req.params.id });
+        const { orders, detailMap, deliveryMap } = await loadOrderExportData({ _id: req.params.id });
         if (!orders.length) return res.status(404).send('Không tìm thấy đơn hàng');
         await sendOrderWorkbook(
             res,
             'don-hang-' + (orders[0].ma_don_hang || 'unknown') + '.xlsx',
             orders,
             detailMap,
-            shipmentMap
+            deliveryMap
         );
     } catch (error) {
         next(error);

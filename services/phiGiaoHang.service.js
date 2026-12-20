@@ -1,4 +1,5 @@
-const { BangGiaVanChuyen, PhiVanChuyenKhachHang, VanDon } = require('../models/kiot.model');
+const DeliveryInfo = require('./deliveryInfo.service');
+const { BangGiaVanChuyen, PhiVanChuyenKhachHang } = require('../models/kiot.model');
 
 function normalizeText(value) {
   return String(value || '').trim().toLowerCase();
@@ -27,7 +28,7 @@ async function findCustomerShippingFee({ khach_hang_id, dia_chi_khach_hang_id, d
   }).lean();
 }
 
-async function findRecentShipmentFee({ khach_hang_id, dia_chi_khach_hang_id, doi_tac_giao_hang_id, dia_chi_nhan }) {
+async function findRecentDeliveryFee({ khach_hang_id, dia_chi_khach_hang_id, doi_tac_giao_hang_id, dia_chi_nhan }) {
   if (!khach_hang_id || !dia_chi_khach_hang_id || !doi_tac_giao_hang_id) return null;
   const filter = {
     khach_hang_id,
@@ -39,7 +40,7 @@ async function findRecentShipmentFee({ khach_hang_id, dia_chi_khach_hang_id, doi
   filter.$or = [{ dia_chi_khach_hang_id }];
   if (addressText) filter.$or.push({ dia_chi_nhan: addressText });
 
-  return VanDon.findOne(filter).sort({ updated_at: -1, created_at: -1 }).lean();
+  return DeliveryInfo.findOne(filter).sort({ updated_at: -1, created_at: -1 }).lean();
 }
 
 async function luuPhiVanChuyenKhachHang({
@@ -94,19 +95,20 @@ async function tinhPhiGiaoHang({
     };
   }
 
-  const recentShipment = await findRecentShipmentFee({
+  const recentDelivery = await findRecentDeliveryFee({
     khach_hang_id,
     dia_chi_khach_hang_id,
     doi_tac_giao_hang_id,
     dia_chi_nhan: diem_den
   });
-  if (recentShipment) {
+  if (recentDelivery) {
     return {
       success: true,
-      phi_giao_hang: Math.max(0, Number(recentShipment.phi_giao_hang || 0)),
-      loai_tinh_phi: 'lich_su_van_don',
-      nguon_phi: 'lich_su_van_don',
-      van_don_id: recentShipment._id,
+      phi_giao_hang: Math.max(0, Number(recentDelivery.phi_giao_hang || 0)),
+      loai_tinh_phi: 'lich_su_giao_hang',
+      nguon_phi: 'lich_su_giao_hang',
+      hoa_don_id: recentDelivery.hoa_don_id || null,
+      don_hang_id: recentDelivery.don_hang_id || null,
       bang_gia_id: null,
       cho_phep_nhap_tay: true
     };

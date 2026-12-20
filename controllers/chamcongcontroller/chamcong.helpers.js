@@ -1,3 +1,4 @@
+const { employeeContributionLines } = require('../../services/payrollWithholding.service');
 const {
   NhanVien,
   ChamCong,
@@ -511,6 +512,12 @@ function buildPayrollFormulaLines(row) {
       type: 'plus',
       label: 'Lương tăng ca',
       amount: Number(row.luong_tang_ca || 0),
+      factor: deductionFactor,
+      factor_items: (row.khoan_trus || []).filter(function(item) {
+        return item && (item.danh_muc_khoan_nop_id || item._id || item.ma_khoan || item.ma_khoan_snapshot || item.ten_khoan || item.ten_khoan_snapshot);
+      }).map(function(item) {
+        return item.ten_khoan_snapshot || item.ten_khoan || item.ma_khoan_snapshot || item.ma_khoan || 'Khoản trừ';
+      }),
       formula: standardDays > 0
         ? '(' + formatFormulaNumber(row.cong_tang_ca || 0, 2) + ' / ' + formatFormulaNumber(standardDays, 2) + ') x hệ số ' + formatFormulaNumber(deductionFactor, 0) + ' (' + formatFormulaNumber(deductionCount, 0) + ' khoản trừ) x ' + formatFormulaMoney(salaryMonth) + ' = ' + formatFormulaMoney(row.luong_tang_ca)
         : formatFormulaNumber(row.cong_tang_ca || 0, 2) + ' công tăng ca'
@@ -696,7 +703,7 @@ function buildEmployerContributionSummary(row) {
   return { lines: lines, tong: total };
 }
 
-async function enrichPayrollEmployerRates(storeId, payroll, userId) {
+async function enrichPayrollEmployerRates(storeId, payroll, userId, options = {}) {
   if (!payroll || !Array.isArray(payroll.khoan_trus) || !payroll.khoan_trus.length) return payroll;
   var missingIds = payroll.khoan_trus.map(function(item) {
     if (Number(item.ti_le_nsdld_snapshot || 0) > 0) return '';
@@ -707,7 +714,7 @@ async function enrichPayrollEmployerRates(storeId, payroll, userId) {
   var catalogRows = await DanhMucKhoanNop.find({
     cua_hang_id: storeId,
     _id: { $in: missingIds }
-  }).select('_id ti_le_nsdld').lean();
+  }).select('_id ti_le_nsdld').session(options.session || null).lean();
   if (!catalogRows.length) return payroll;
 
   var rateMap = {};
@@ -735,7 +742,7 @@ async function enrichPayrollEmployerRates(storeId, payroll, userId) {
           nguoi_cap_nhat_id: userId
         }
       },
-      { runValidators: true }
+      { runValidators: true, ...(options.session ? { session: options.session } : {}) }
     );
   }
   return payroll;
@@ -751,7 +758,7 @@ function calcEmployerPaymentShare(totalEmployer, paidEmployer, salaryDue, salary
 }
 
 function isEmployeeSalaryPayment(payment) {
-  return !payment || payment.loai_thanh_toan !== 'nsdld';
+  return !!payment && (!payment.loai_thanh_toan || payment.loai_thanh_toan === 'nhan_vien');
 }
 
 function serializeBangLuong(row, paymentMap) {
@@ -759,7 +766,10 @@ function serializeBangLuong(row, paymentMap) {
   var due = Number(row.con_phai_tra != null ? row.con_phai_tra : (Number(row.thuc_nhan || 0) - paid));
   var payments = paymentMap[String(row._id)] || [];
   var employeePayments = payments.filter(isEmployeeSalaryPayment);
-  var employerPayments = payments.filter(function(payment) { return !isEmployeeSalaryPayment(payment); });
+  var employerPayments = payments.filter(function(payment) { return payment.loai_thanh_toan === 'nsdld'; });
+  var employeeContributionPayments = payments.filter(function(payment) { return payment.loai_thanh_toan === 'nld'; });
+  var paidEmployeeContributions = employeeContributionPayments.reduce(function(sum, payment) { return sum + Number(payment.so_tien || 0); }, 0);
+  var employeeContributionTotal = employeeContributionLines(row).reduce(function(sum, line) { return sum + line.so_tien; }, 0);
   var lastPayment = employeePayments[0] || null;
   var lastEmployerPayment = employerPayments[0] || null;
   var receipt = lastPayment && lastPayment.phieu_chi_id && typeof lastPayment.phieu_chi_id === 'object'
@@ -799,6 +809,9 @@ function serializeBangLuong(row, paymentMap) {
     tong_phu_cap: Number(row.tong_phu_cap || 0),
     tong_khoan_tru: Number(row.tong_khoan_tru || 0),
     tong_tam_ung: Number(row.tong_tam_ung || 0),
+    tong_nld: employeeContributionTotal,
+    da_thu_nld: paidEmployeeContributions,
+    con_nld: Math.max(0, employeeContributionTotal - paidEmployeeContributions),
     tong_nsdld: employerSummary.tong,
     da_tra_nsdld: paidEmployer,
     con_nsdld: Math.max(0, employerSummary.tong - paidEmployer),
@@ -824,6 +837,17 @@ function serializeBangLuong(row, paymentMap) {
         ma_phieu: payReceipt ? (payReceipt.ma_phieu || '') : (payment.ma_tham_chieu || ''),
         phieu_chi_id: payReceipt ? String(payReceipt._id) : '',
         ngay_thanh_toan_text: payment.ngay_thanh_toan ? formatDateText(new Date(payment.ngay_thanh_toan)) : ''
+      };
+    }),
+    thanh_toans_nld: employeeContributionPayments.map(function(payment) {
+      var payReceipt = payment.phieu_thu_id && typeof payment.phieu_thu_id === 'object' ? payment.phieu_thu_id : null;
+      return {
+        _id: String(payment._id),
+        so_tien: Number(payment.so_tien || 0),
+        ma_phieu: payReceipt ? (payReceipt.ma_phieu || '') : (payment.ma_tham_chieu || ''),
+        phieu_thu_id: payReceipt ? String(payReceipt._id) : '',
+        ngay_thanh_toan_text: payment.ngay_thanh_toan ? formatDateText(new Date(payment.ngay_thanh_toan)) : '',
+        chi_tiet_khoan_nop: payment.chi_tiet_khoan_nop || []
       };
     }),
     thanh_toans_nsdld: employerPayments.map(function(payment) {

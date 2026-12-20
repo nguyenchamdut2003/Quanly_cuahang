@@ -29,7 +29,6 @@ const DOCUMENT_TYPE_TO_FIELD = {
 
   phieu_tra_hang: 'phieu_tra_hang_id',
 
-  van_don: 'van_don_id',
 
 };
 
@@ -593,6 +592,8 @@ async function taoPhieuThuChi(data = {}, options = {}) {
 
     nhan_vien_id: partner.nhan_vien_id,
 
+    bang_luong_id: optionalId(data.bang_luong_id),
+
     doi_tac_giao_hang_id: partner.doi_tac_giao_hang_id,
 
     don_hang_id: docRefs.don_hang_id,
@@ -613,7 +614,6 @@ async function taoPhieuThuChi(data = {}, options = {}) {
 
     phieu_tra_hang_id: docRefs.phieu_tra_hang_id,
 
-    van_don_id: docRefs.van_don_id,
 
     ma_chung_tu_goc: docRefs.ma_chung_tu_goc,
 

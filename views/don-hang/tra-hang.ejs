@@ -199,7 +199,6 @@
           <div class="invoice-filter-card">
             <h3>Tìm kiếm</h3>
             <input class="invoice-filter-input" id="invoiceSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo mã hóa đơn">
-            <input class="invoice-filter-input" id="shipmentSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo mã vận đơn bán">
             <input class="invoice-filter-input" id="customerSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo khách hàng hoặc ĐT">
             <input class="invoice-filter-input" id="itemCodeSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo mã hàng">
             <input class="invoice-filter-input" id="itemNameSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo tên hàng">
@@ -270,7 +269,6 @@
         page: String(page),
         limit: '7',
         invoice_code: invoiceSearch.value.trim(),
-        shipment_code: shipmentSearch.value.trim(),
         customer: customerSearch.value.trim(),
         item_code: itemCodeSearch.value.trim(),
         item_name: itemNameSearch.value.trim(),
@@ -409,7 +407,6 @@
         ['Người gửi trả', slip.ten_nguoi_gui_tra],
         ['SĐT người gửi', slip.sdt_nguoi_gui_tra],
         ['Địa chỉ lấy hàng', slip.dia_chi_lay_hang],
-        ['Mã vận đơn trả hàng', slip.ma_van_don_tra_hang],
         ['Phí lấy hàng trả', Number(slip.phi_lay_hang_tra || 0) ? moneyText(slip.phi_lay_hang_tra) : ''],
         ['Người trả phí', Number(slip.phi_lay_hang_tra || 0) ? feePayerText : ''],
         ['Ghi chú vận chuyển', slip.ghi_chu_van_chuyen_tra]

@@ -7,14 +7,18 @@
     <form id="knForm" class="modal-body">
       <input type="hidden" id="knId">
       <label>Tên khoản *<input id="knTenKhoan" required></label>
-      <label>Nơi nộp *
+      <div class="kn-place-field">
+        <div class="kn-place-field-head">
+          <label for="knNoiNop">Nơi nộp *</label>
+          <button type="button" id="knPlaceCreateBtn" aria-haspopup="dialog" aria-controls="knPlaceModal">Tạo mới</button>
+        </div>
         <select id="knNoiNop" required>
           <option value="">Chọn nơi nộp</option>
           <% (noiNops || []).filter(function(item) { return item.trang_thai !== 'inactive'; }).forEach(function(item) { %>
             <option value="<%= item._id %>"><%= item.ma_noi_nop || '' %> - <%= item.ten_noi_nop || '' %></option>
           <% }) %>
         </select>
-      </label>
+      </div>
       <label>Người lao động (%)<input id="knTiLeNld" type="number" min="0" step="0.01" value="0"></label>
       <label>Người sử dụng lao động (%)<input id="knTiLeNsdld" type="number" min="0" step="0.01" value="0"></label>
       <label>Trạng thái
@@ -27,6 +31,31 @@
     <div class="modal-foot">
       <button type="button" class="btn btn-light" id="knCancelBtn">Bỏ qua</button>
       <button type="submit" class="btn btn-primary" form="knForm" id="knSaveBtn">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  #knModal .kn-place-field{display:grid;gap:4px}
+  #knModal .kn-place-field-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #knModal .kn-place-field-head button{border:0;background:transparent;color:#0070f4;font-size:12px;font-weight:800;padding:0;cursor:pointer}
+  #knModal .kn-place-field-head button:hover{text-decoration:underline}
+  #knPlaceModal{z-index:2300}
+  #knPlaceError{margin:0;color:#b42318;font-size:13px}
+</style>
+<div class="modal-overlay" id="knPlaceModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="knPlaceModalTitle">
+    <div class="modal-head">
+      <span id="knPlaceModalTitle">Thêm nơi nộp</span>
+      <button type="button" class="modal-close-btn" id="knPlaceCloseBtn" aria-label="Đóng">&times;</button>
+    </div>
+    <form id="knPlaceForm" class="modal-body">
+      <label for="knPlaceName">Tên nơi nộp *<input id="knPlaceName" name="ten_noi_nop" required autocomplete="off"></label>
+      <p id="knPlaceError" role="alert" hidden></p>
+    </form>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-light" id="knPlaceCancelBtn">Bỏ qua</button>
+      <button type="submit" class="btn btn-primary" form="knPlaceForm" id="knPlaceSaveBtn">Lưu</button>
     </div>
   </div>
 </div>

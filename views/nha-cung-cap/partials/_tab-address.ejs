@@ -171,7 +171,23 @@
                                         <%= Number(address.loi_nhuan || 0).toLocaleString('vi-VN') %>
                                       </strong></span>
                                   </div>
-                                  <% var addressProfitDetails=address.profit_detail_rows || []; %>
+                                  <%
+                                    var addressProfitDetails = address.profit_detail_rows || [];
+                                    var profitInvoiceGroups = new Map();
+                                    addressProfitDetails.forEach(function(detail, detailIndex) {
+                                      var invoiceKey = String(detail.hoa_don_id || detail.ma_hoa_don || ('row-' + detailIndex));
+                                      if (!profitInvoiceGroups.has(invoiceKey)) profitInvoiceGroups.set(invoiceKey, { rows: 0, products: new Map() });
+                                      var invoiceGroup = profitInvoiceGroups.get(invoiceKey);
+                                      invoiceGroup.rows += 1;
+                                      var productKey = String(detail.hang_hoa_id || JSON.stringify([detail.ma_hang || '', detail.ten_hang || '']));
+                                      if (!invoiceGroup.products.has(productKey)) invoiceGroup.products.set(productKey, { rows: 0, lots: new Map() });
+                                      var productGroup = invoiceGroup.products.get(productKey);
+                                      productGroup.rows += 1;
+                                      var lotKey = String(detail.lo_hang_id || JSON.stringify([detail.ma_lo || '', detail.ten_lo || '']));
+                                      if (!productGroup.lots.has(lotKey)) productGroup.lots.set(lotKey, []);
+                                      productGroup.lots.get(lotKey).push(detail);
+                                    });
+                                  %>
                                     <% if (!addressProfitDetails.length) { %>
                                       <div class="empty-cell">Chưa có dữ liệu bán hàng gắn với địa chỉ này.</div>
                                       <% } else { %>
@@ -182,6 +198,7 @@
                                               <th>Ngày bán</th>
                                               <th>Hàng hóa</th>
                                               <th>Lô</th>
+                                              <th>Phân loại</th>
                                               <th class="text-right">SL</th>
                                               <th class="text-right">Doanh thu</th>
                                               <th class="text-right">Giá vốn</th>
@@ -189,16 +206,28 @@
                                             </tr>
                                           </thead>
                                           <tbody>
-                                            <% addressProfitDetails.forEach(function(detail) { %>
+                                            <% profitInvoiceGroups.forEach(function(invoiceGroup) {
+                                              var showInvoice = true;
+                                              invoiceGroup.products.forEach(function(productGroup) {
+                                                var showProduct = true;
+                                                productGroup.lots.forEach(function(lotDetails) {
+                                                  lotDetails.forEach(function(detail, lotRowIndex) { %>
                                               <tr>
-                                                <td>
-                                                  <%= detail.ma_hoa_don || '---' %>
+                                                <% if (showInvoice) { %>
+                                                <td rowspan="<%= invoiceGroup.rows %>">
+                                                  <%- refLink('invoice', detail.hoa_don_id, detail.ma_hoa_don || '---') %>
                                                 </td>
-                                                <td>
+                                                <td rowspan="<%= invoiceGroup.rows %>">
                                                   <%= formatDate(detail.ngay_ban) %>
                                                 </td>
-                                                <td><%= [detail.ma_hang, detail.ten_hang].filter(Boolean).join(' - ') || '---' %></td>
-                                                <td><%= [detail.ma_lo, detail.ten_lo].filter(Boolean).join(' - ') || '---' %><%= detail.ten_quy_cach && detail.ten_quy_cach !== '---' ? (' / ' + detail.ten_quy_cach) : '' %></td>
+                                                <% } %>
+                                                <% if (showProduct) { %>
+                                                <td rowspan="<%= productGroup.rows %>"><%= [detail.ma_hang, detail.ten_hang].filter(Boolean).join(' - ') || '---' %></td>
+                                                <% } %>
+                                                <% if (lotRowIndex === 0) { %>
+                                                <td rowspan="<%= lotDetails.length %>"><%= [detail.ma_lo, detail.ten_lo].filter(Boolean).join(' - ') || '---' %></td>
+                                                <% } %>
+                                                <td><%= detail.ten_quy_cach || '---' %></td>
                                                 <td class="text-right"><%= Number(detail.so_luong || 0).toLocaleString('vi-VN') %></td>
                                                 <td class="text-right">
                                                   <%= Number(detail.doanh_thu || 0).toLocaleString('vi-VN') %>
@@ -212,7 +241,11 @@
                                                     <%= Number(detail.loi_nhuan || 0).toLocaleString('vi-VN') %>
                                                   </strong></td>
                                               </tr>
-                                              <% }) %>
+                                              <% showInvoice = false; showProduct = false;
+                                                  });
+                                                });
+                                              });
+                                            }); %>
                                           </tbody>
                                         </table>
                                         <% } %>

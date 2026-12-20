@@ -1,3 +1,4 @@
+const DeliveryInfo = require('../../services/deliveryInfo.service');
 const {
     DonHang,
     CTDonHang,
@@ -12,7 +13,6 @@ const {
     NguoiDung,
     DoiTacGiaoHang,
     BangGiaVanChuyen,
-    VanDon,
     GopDonHang,
     GopHoaDon,
     PhieuThuChi,
@@ -40,7 +40,6 @@ const {
     applyOrderPaymentBalance,
     applyOrderTotals,
     applyReturnWorksheetFormat,
-    applyShipmentWorksheetFormat,
     assertVatChuaImportInput,
     assertVatChuaSignedInput,
     buildCustomerPaymentReceiptPayload,
@@ -54,9 +53,7 @@ const {
     buildReturnExportRow,
     buildReturnFilter,
     buildReturnStockLine,
-    buildShipmentExportRow,
-    buildShipmentFilter,
-    buildShipmentOrderFilter,
+    buildDeliveryOrderFilter,
     buildVariantKey,
     calcInvoiceDetailLineTotal,
     calcLineTotal,
@@ -108,7 +105,6 @@ const {
     generateMergeInvoiceCode,
     generateMergeOrderCode,
     generateOrderCode,
-    generateShipmentCode,
     getExpiredLotQuantity,
     getExpiredQuyCachQuantity,
     getInvoicePaidAmount,
@@ -134,7 +130,7 @@ const {
     invoiceCustomerPhone,
     invoiceMergeLineKey,
     invoiceRemainDue,
-    invoiceShipmentBlocksMerge,
+    invoiceDeliveryBlocksMerge,
     isEnabled,
     isExpiredStockLot,
     isPaymentBookObjectId,
@@ -151,7 +147,6 @@ const {
     loadReturnInvoiceContext,
     loadSalesReturnCopyDraft,
     loadSalesReturnLinkedNhapVatChuaLines,
-    loadShipmentExportData,
     luuPhiVanChuyenKhachHang,
     mergeInvoiceLotAllocations,
     mergeInvoicesInSession,
@@ -214,15 +209,10 @@ const {
     returnStockLineKey,
     rollbackDeliveryInvoice,
     sameObjectIdValue,
-    seedVanDonIfEmpty,
     sendDeliveryPartnerWorkbook,
     sendInvoiceWorkbook,
     sendOrderWorkbook,
     sendReturnWorkbook,
-    sendShipmentWorkbook,
-    SHIPMENT_COD_STATUS_MAP,
-    SHIPMENT_EXPORT_COLUMNS,
-    shipmentCustomerName,
     SHIPPING_FEE_PAYER_MAP,
     SHIPPING_PRICE_TYPE_MAP,
     sortStockLotsFefo,
@@ -344,29 +334,29 @@ exports.getGopHoaDonCandidates = async (req, res, next) => {
         const normalizedPhone = normalizePhone(req.query.sdt);
         if (normalizedPhone) {
             const invoiceIds = invoices.map(item => item._id);
-            const shipments = invoiceIds.length
-                ? await VanDon.find({
+            const deliveries = invoiceIds.length
+                ? await DeliveryInfo.find({
                     $or: [
                         { hoa_don_id: { $in: invoiceIds } },
                         { don_hang_id: { $in: invoices.map(item => item.don_hang_id).filter(Boolean) } }
                     ]
                 }).select('hoa_don_id don_hang_id sdt_nguoi_nhan').lean()
                 : [];
-            const shipmentByInvoice = {};
-            shipments.forEach(row => {
-                if (row.hoa_don_id) shipmentByInvoice[String(row.hoa_don_id)] = row;
+            const deliveryByInvoice = {};
+            deliveries.forEach(row => {
+                if (row.hoa_don_id) deliveryByInvoice[String(row.hoa_don_id)] = row;
             });
             invoices.forEach(invoice => {
                 const orderId = String(invoice.don_hang_id || '');
                 if (!orderId) return;
-                const shipment = shipments.find(row => String(row.don_hang_id || '') === orderId);
-                if (shipment && !shipmentByInvoice[String(invoice._id)]) {
-                    shipmentByInvoice[String(invoice._id)] = shipment;
+                const delivery = deliveries.find(row => String(row.don_hang_id || '') === orderId);
+                if (delivery && !deliveryByInvoice[String(invoice._id)]) {
+                    deliveryByInvoice[String(invoice._id)] = delivery;
                 }
             });
             invoices = invoices.filter(invoice => {
-                const shipment = shipmentByInvoice[String(invoice._id)];
-                return invoiceCustomerPhone(invoice, shipment) === normalizedPhone;
+                const delivery = deliveryByInvoice[String(invoice._id)];
+                return invoiceCustomerPhone(invoice, delivery) === normalizedPhone;
             });
         }
 

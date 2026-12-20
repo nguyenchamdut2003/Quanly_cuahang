@@ -101,7 +101,7 @@ exports.listBangLuong = async function(req, res, next) {
       bang_luong_id: { $in: payrollIds },
       trang_thai: 'completed',
       trang_thai_du_lieu: { $ne: 'inactive' }
-    }).populate('phieu_chi_id', 'ma_phieu gia_tri ngay_lap').sort({ ngay_thanh_toan: -1, created_at: -1 }).lean() : [];
+    }).populate('phieu_chi_id', 'ma_phieu gia_tri ngay_lap').populate('phieu_thu_id', 'ma_phieu gia_tri ngay_lap').sort({ ngay_thanh_toan: -1, created_at: -1 }).lean() : [];
     var paymentMap = {};
     payments.forEach(function(payment) {
       var key = String(payment.bang_luong_id);
@@ -119,78 +119,43 @@ exports.listBangLuong = async function(req, res, next) {
 };
 
 exports.deleteBangLuong = async function(req, res, next) {
+  let session;
   try {
-    var storeId = getCurrentStoreId(req, res);
-    var id = String(req.params.id || '').trim();
+    const storeId = getCurrentStoreId(req, res), id = String(req.params.id || '').trim();
     if (!storeId || !id || !isValidObjectId(id)) {
-      return res.status(400).json({ success: false, message: 'Bảng lương không hợp lệ.' });
+      return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ.' });
     }
-
-    var relatedPayments = await ThanhToanLuong.find({
-      cua_hang_id: storeId,
-      bang_luong_id: id,
-      trang_thai_du_lieu: { $ne: 'inactive' }
-    }).select('_id phieu_chi_id').lean();
-    var relatedPaymentIds = relatedPayments.map(function(row) { return row._id; });
-    var relatedReceiptIds = relatedPayments.map(function(row) { return row.phieu_chi_id; }).filter(Boolean);
-
-    var updated = await BangLuong.findOneAndUpdate(
-      { _id: id, cua_hang_id: storeId, trang_thai_du_lieu: { $ne: 'inactive' } },
-      {
-        $set: {
-          trang_thai_du_lieu: 'inactive',
-          nguoi_cap_nhat_id: req.user && (req.user._id || req.user.id)
-        }
-      },
-      { new: true }
-    ).lean();
-    if (updated) {
-      if (relatedPaymentIds.length) {
-        await ThanhToanLuong.updateMany(
-          { _id: { $in: relatedPaymentIds }, cua_hang_id: storeId },
-          {
-            $set: {
-              trang_thai_du_lieu: 'inactive'
-            }
-          },
-          { runValidators: true }
-        );
-      }
-
-      if (relatedReceiptIds.length) {
-        await PhieuThuChi.updateMany(
-          { _id: { $in: relatedReceiptIds }, cua_hang_id: storeId },
-          {
-            $set: {
-              trang_thai_du_lieu: 'inactive',
-              nguoi_huy_id: req.user && (req.user._id || req.user.id),
-              ngay_huy: new Date(),
-              ly_do_huy: 'Xoa bang luong ' + (updated.ma_bang_luong || '')
-            }
-          },
-          { runValidators: true }
-        );
-      }
-    }
-    if (!updated) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy bảng lương active.' });
-    }
-
-    return res.json({
-      success: true,
-      message: 'Đã xóa bảng lương.',
-      item: {
-        _id: String(updated._id),
-        ma_bang_luong: updated.ma_bang_luong || '',
-        trang_thai_du_lieu: updated.trang_thai_du_lieu || 'inactive',
-        so_thanh_toan_inactive: relatedPaymentIds.length,
-        so_phieu_chi_inactive: relatedReceiptIds.length
-      }
+    session = await mongoose.startSession();
+    let item;
+    await session.withTransaction(async function() {
+      const updated = await BangLuong.findOneAndUpdate(
+        { _id: id, cua_hang_id: storeId, trang_thai_du_lieu: { $ne: 'inactive' } },
+        { $set: { trang_thai_du_lieu: 'inactive', nguoi_cap_nhat_id: req.user && (req.user._id || req.user.id) }, $inc: { __v: 1 } },
+        { new: true, session }
+      ).lean();
+      if (!updated) throw Object.assign(new Error('Không tìm thấy bảng lương active.'), { statusCode: 404 });
+      const payments = await ThanhToanLuong.find({ cua_hang_id: storeId, bang_luong_id: id,
+        trang_thai_du_lieu: { $ne: 'inactive' } }).select('_id phieu_chi_id phieu_thu_id').session(session).lean();
+      const paymentIds = payments.map(row => row._id);
+      const outIds = payments.map(row => row.phieu_chi_id).filter(Boolean);
+      const inIds = payments.map(row => row.phieu_thu_id).filter(Boolean);
+      if (paymentIds.length) await ThanhToanLuong.updateMany({ _id: { $in: paymentIds }, cua_hang_id: storeId },
+        { $set: { trang_thai_du_lieu: 'inactive' } }, { runValidators: true, session });
+      if (outIds.length || inIds.length) await PhieuThuChi.updateMany({ _id: { $in: [...outIds, ...inIds] }, cua_hang_id: storeId },
+        { $set: { trang_thai_du_lieu: 'inactive', nguoi_huy_id: req.user && (req.user._id || req.user.id),
+          ngay_huy: new Date(), ly_do_huy: 'Xoa bang luong ' + (updated.ma_bang_luong || '') } }, { runValidators: true, session });
+      item = { _id: String(updated._id), ma_bang_luong: updated.ma_bang_luong || '', trang_thai_du_lieu: 'inactive',
+        so_thanh_toan_inactive: paymentIds.length, so_phieu_chi_inactive: outIds.length, so_phieu_thu_inactive: inIds.length };
     });
+    return res.json({ success: true, message: 'Đã xóa bảng lương.', item });
   } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
     return next(error);
+  } finally {
+    if (session) await session.endSession();
   }
 };
+
 
 exports.exportBangLuongExcel = async function(req, res, next) {
   try {

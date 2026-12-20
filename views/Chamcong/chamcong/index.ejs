@@ -6,6 +6,7 @@
   <title>Chấm công mới</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/stylesheets/style.css">
+  <link rel="stylesheet" href="/stylesheets/buttons.css">
   <link rel="stylesheet" href="/stylesheets/responsive.css">
   <link rel="stylesheet" href="/stylesheets/toggle-switch.css">
   <%- include('../partials/_catalog-styles') %>
@@ -141,6 +142,7 @@
     .cc-money-input{text-align:right;font-variant-numeric:tabular-nums}
     .cc-money-combo{display:flex;align-items:center;gap:8px}
     .cc-money-combo .cc-input{flex:1;min-width:0}
+    #ccPayrollPayModal .cc-money-combo .kv-form-control{flex:1;min-width:0}
     .cc-btn-pay-all{flex:0 0 auto;height:34px;white-space:nowrap;padding:0 10px}
     .cc-pay-employer-block{border:1px solid #dbeafe;border-radius:8px;background:#f8fbff;padding:12px}
     .cc-pay-employer-title{font-size:13px;font-weight:800;color:#1d4ed8;margin-bottom:10px}
@@ -291,6 +293,46 @@
     .cc-board-title{margin:0;font-size:14px;font-weight:800;color:#111827}
     .cc-board-section .cc-board{min-width:980px}
     .cc-board-section.cc-month-section .cc-board{min-width:700px}
+    /* Payment modal uses the same typography and control roles as Cửa hàng. */
+    #ccPayrollPayModal .cc-pay-dialog{width:min(1120px,100%);font-family:var(--kv-font-family);font-size:var(--kv-font-size-body);font-weight:var(--kv-font-weight-body);line-height:var(--kv-line-height);color:var(--kv-text-primary)}
+    #ccPayrollPayModal [hidden],.cc-factor-popover[hidden]{display:none!important}
+    #ccPayrollPayModal .cc-pay-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 22px}
+    #ccPayrollPayModal .cc-pay-head h3{margin:0}
+    #ccPayrollPayModal .cc-pay-context{margin:4px 0 0;color:var(--kv-text-muted)}
+    #ccPayrollPayModal .cc-pay-header-close{padding:0;width:32px;min-height:32px;border:0;background:transparent;font-size:var(--kv-font-size-modal-title)}
+    #ccPayrollPayModal .cc-pay-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;min-height:0;flex:1 1 auto;overflow:auto;padding:20px 22px}
+    #ccPayrollPayModal .cc-pay-calculation{min-width:0;padding-right:24px;border-right:1px solid #e5e9ee}
+    #ccPayrollPayModal .cc-pay-layout h3{margin:0}
+    #ccPayrollPayModal .cc-pay-due{display:grid;gap:4px;padding:12px;margin-top:14px;background:var(--kv-control-readonly-background);border-radius:var(--kv-control-radius)}
+    #ccPayrollPayModal .cc-pay-total{font-size:var(--kv-font-size-modal-title);font-weight:var(--kv-font-weight-title);line-height:var(--kv-line-height)}
+    #ccPayrollPayModal .cc-pay-summary{font-size:var(--kv-font-size-body);font-weight:var(--kv-font-weight-label)}
+    #ccPayrollPayModal .cc-payroll-lines{margin-top:12px;border:0;border-radius:0;background:transparent;overflow:visible}
+    #ccPayrollPayModal .cc-payroll-line{padding:10px 0;gap:12px;font-size:var(--kv-font-size-table);font-weight:var(--kv-font-weight-body);color:var(--kv-text-primary);align-items:start}
+    #ccPayrollPayModal .cc-payroll-line b{font-size:var(--kv-font-size-table);font-weight:var(--kv-font-weight-label)}
+    #ccPayrollPayModal .cc-payroll-line small{font-size:var(--kv-font-size-help);font-weight:var(--kv-font-weight-help);line-height:var(--kv-line-height);color:var(--kv-text-muted);overflow-wrap:anywhere}
+    #ccPayrollPayModal .cc-payroll-line.is-total b{font-size:var(--kv-font-size-section-title)}
+    #ccPayrollPayModal .cc-payroll-line.is-subtotal,#ccPayrollPayModal .cc-payroll-line.is-total{font-weight:var(--kv-font-weight-label)}
+    #ccPayrollPayModal .cc-pay-allocation{min-width:0}
+    #ccPayrollPayModal .cc-pay-panel{padding:16px 0;border-bottom:1px solid #e5e9ee}
+    #ccPayrollPayModal .cc-pay-panel-title{margin:0 0 12px!important}
+    #ccPayrollPayModal .cc-pay-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+    #ccPayrollPayModal .cc-pay-all{flex:none;min-height:var(--kv-control-height-normal);padding:0 10px;white-space:nowrap}
+    #ccPayrollPayModal .cc-pay-sum-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin-top:10px}
+    #ccPayrollPayModal .cc-pay-sum-row>span:first-child{color:var(--kv-text-secondary)}
+    #ccPayrollPayModal .cc-pay-readonly{padding:14px;background:var(--kv-control-readonly-background);border-radius:var(--kv-control-radius);border-bottom:0;margin-top:16px}
+    #ccPayrollPayModal .cc-pay-readonly .kv-form-help{margin-top:8px;color:var(--kv-text-muted)}
+    #ccPayrollPayModal .cc-pay-footer{justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 22px}
+    #ccPayrollPayModal .cc-pay-footer-actions{display:flex;gap:8px;margin-left:auto}
+    #ccPayrollPayModal .cc-pay-grand-total{font-size:var(--kv-font-size-modal-title);font-weight:var(--kv-font-weight-title);color:#0070f4;font-variant-numeric:tabular-nums}
+    #ccPayrollPayModal .cc-pay-funds{margin-top:3px;color:var(--kv-text-muted)}
+    .cc-factor-help-button{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:none;width:24px;height:24px;padding:0;margin-left:4px;border:1px solid var(--kv-control-border-color);border-radius:50%;background:var(--kv-control-background);color:#0070f4;font-family:var(--kv-font-family);font-size:var(--kv-font-size-help);font-weight:var(--kv-font-weight-label);line-height:1;cursor:pointer}
+    .cc-factor-popover{position:fixed;z-index:2500;box-sizing:border-box;width:max-content;max-width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:12px 16px;border:1px solid var(--kv-control-border-color);border-radius:var(--kv-control-radius);background:var(--kv-control-background);box-shadow:0 8px 24px rgba(15,23,42,.14);color:var(--kv-text-primary);font-family:var(--kv-font-family);font-size:var(--kv-font-size-help);line-height:var(--kv-line-height)}
+    .cc-factor-popover strong{font-weight:var(--kv-font-weight-label)}
+    .cc-factor-popover ul{margin:6px 0 0;padding-left:19px}
+    .cc-factor-popover li+li{margin-top:4px}
+    @media(max-width:980px){#ccPayrollPayModal .cc-pay-layout{grid-template-columns:1fr;gap:18px}#ccPayrollPayModal .cc-pay-calculation{padding-right:0;padding-bottom:18px;border-right:0;border-bottom:1px solid #e5e9ee}}
+    @media(max-width:540px){#ccPayrollPayModal .cc-pay-layout{padding:16px}#ccPayrollPayModal .cc-pay-head,#ccPayrollPayModal .cc-pay-footer{padding:16px}#ccPayrollPayModal .cc-pay-form{grid-template-columns:1fr}#ccPayrollPayModal .cc-pay-footer-actions{width:100%;justify-content:flex-end}}
+    @media(pointer:coarse){.cc-factor-help-button{width:44px;height:44px}}
     @media (max-width: 760px){
       .cc-page{padding:12px}
       .cc-toolbar{align-items:stretch}
@@ -597,89 +639,109 @@
     </section>
   </main>
 
-  <div id="ccPayrollPayModal" class="cc-modal">
-    <div class="cc-dialog" style="width:min(720px,100%)">
-      <div class="cc-dialog-head" id="ccPayModalTitle">Thanh toán</div>
-      <div class="cc-pay-grid">
-        <label class="cc-field span-2">
-          <span>Cần thanh toán</span>
-          <div class="cc-pay-total" id="ccPayDue">0</div>
-        </label>
-        <div class="span-2" id="ccPayLines"></div>
-        <label class="cc-field">
-          <span>Tiền mặt</span>
-          <div class="cc-money-combo">
-            <input id="ccPayCash" class="cc-input cc-money-input" type="text" inputmode="numeric" placeholder="0">
-            <button type="button" class="cc-btn cc-btn-pay-all" id="ccPayCashAll" data-pay-all="cash">Tất cả</button>
-          </div>
-        </label>
-        <label class="cc-field">
-          <span>Sổ quỹ tiền mặt</span>
-          <select id="ccPayCashBook" class="cc-select"></select>
-        </label>
-        <label class="cc-field">
-          <span>Chuyển khoản</span>
-          <div class="cc-money-combo">
-            <input id="ccPayTransfer" class="cc-input cc-money-input" type="text" inputmode="numeric" placeholder="0">
-            <button type="button" class="cc-btn cc-btn-pay-all" id="ccPayTransferAll" data-pay-all="transfer">Tất cả</button>
-          </div>
-        </label>
-        <label class="cc-field">
-          <span>Sổ quỹ chuyển khoản</span>
-          <select id="ccPayTransferBook" class="cc-select"></select>
-        </label>
-        <label class="cc-field span-2">
-          <span>Tổng chi lương NV</span>
-          <div class="cc-pay-summary" id="ccPayTotal">0</div>
-        </label>
-        <label class="cc-field span-2">
-          <span>Thực chi lương NV</span>
-          <div class="cc-pay-total" id="ccPayActual">0</div>
-        </label>
-        <div class="span-2 cc-pay-employer-block" id="ccPayEmployerBlock" hidden>
-          <div class="cc-pay-employer-title">Chi người sử dụng lao động (NSDLĐ)</div>
-          <label class="cc-field span-2" style="display:grid;gap:5px;margin-bottom:10px">
-            <span>Cần chi NSDLĐ lần này</span>
-            <div class="cc-pay-total" id="ccPayEmployerDue">0</div>
-          </label>
-          <div class="cc-pay-grid" style="padding:0;gap:12px">
-            <label class="cc-field">
-              <span>Tiền mặt NSDLĐ</span>
-              <div class="cc-money-combo">
-                <input id="ccPayEmployerCash" class="cc-input cc-money-input" type="text" inputmode="numeric" placeholder="0">
-                <button type="button" class="cc-btn cc-btn-pay-all" id="ccPayEmployerCashAll">Tất cả</button>
-              </div>
-            </label>
-            <label class="cc-field">
-              <span>Sổ quỹ tiền mặt NSDLĐ</span>
-              <select id="ccPayEmployerCashBook" class="cc-select"></select>
-            </label>
-            <label class="cc-field">
-              <span>Chuyển khoản NSDLĐ</span>
-              <div class="cc-money-combo">
-                <input id="ccPayEmployerTransfer" class="cc-input cc-money-input" type="text" inputmode="numeric" placeholder="0">
-                <button type="button" class="cc-btn cc-btn-pay-all" id="ccPayEmployerTransferAll">Tất cả</button>
-              </div>
-            </label>
-            <label class="cc-field">
-              <span>Sổ quỹ chuyển khoản NSDLĐ</span>
-              <select id="ccPayEmployerTransferBook" class="cc-select"></select>
-            </label>
-            <label class="cc-field span-2">
-              <span>Tổng chi NSDLĐ</span>
-              <div class="cc-pay-summary" id="ccPayEmployerTotal">0</div>
-            </label>
-          </div>
+  <div id="ccPayrollPayModal" class="cc-modal" role="dialog" aria-modal="true" aria-labelledby="ccPayModalTitle" aria-hidden="true">
+    <div class="cc-dialog cc-pay-dialog">
+      <div class="cc-dialog-head cc-pay-head">
+        <div>
+          <h3 class="kv-modal-title" id="ccPayModalTitle">Thanh toán lương</h3>
+          <p class="kv-form-help cc-pay-context" id="ccPayEmployeeContext"></p>
         </div>
-        <div class="span-2" id="ccPayErrorWrap" hidden>
-          <div class="cc-pay-error" id="ccPayErrors"></div>
-        </div>
+        <button type="button" class="btn btn-light kv-button-text cc-pay-header-close" id="ccPayHeaderClose" aria-label="Đóng">×</button>
       </div>
-      <div class="cc-dialog-actions">
-        <button type="button" id="ccPaySubmit" class="cc-btn cc-btn-primary">Thanh toán</button>
-        <button type="button" id="ccPayClose" class="cc-btn">Đóng</button>
+      <div class="cc-pay-layout">
+        <section class="cc-pay-calculation" aria-labelledby="ccPayCalculationTitle">
+          <h3 class="kv-section-title" id="ccPayCalculationTitle">Chi tiết tính lương</h3>
+          <div class="cc-pay-due">
+            <span class="kv-form-label">Cần thanh toán</span>
+            <div class="cc-pay-total" id="ccPayDue">0</div>
+          </div>
+          <div id="ccPayLines"></div>
+        </section>
+        <section class="cc-pay-allocation" aria-labelledby="ccPayAllocationTitle">
+          <h3 class="kv-section-title" id="ccPayAllocationTitle">Thông tin thanh toán</h3>
+          <section class="cc-pay-panel" aria-labelledby="ccPaySalaryTitle">
+            <h4 class="kv-form-label cc-pay-panel-title" id="ccPaySalaryTitle">Chi lương nhân viên</h4>
+            <div class="cc-pay-form">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Tiền mặt</span>
+                <div class="cc-money-combo">
+                  <input id="ccPayCash" class="kv-form-control kv-form-control--normal cc-money-input" type="text" inputmode="numeric" placeholder="0">
+                  <button type="button" class="btn btn-light kv-button-text cc-pay-all" id="ccPayCashAll" data-pay-all="cash">Tất cả</button>
+                </div>
+              </label>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Sổ quỹ tiền mặt</span>
+                <select id="ccPayCashBook" class="kv-form-control kv-form-control--normal"></select>
+              </label>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Chuyển khoản</span>
+                <div class="cc-money-combo">
+                  <input id="ccPayTransfer" class="kv-form-control kv-form-control--normal cc-money-input" type="text" inputmode="numeric" placeholder="0">
+                  <button type="button" class="btn btn-light kv-button-text cc-pay-all" id="ccPayTransferAll" data-pay-all="transfer">Tất cả</button>
+                </div>
+              </label>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Sổ quỹ chuyển khoản</span>
+                <select id="ccPayTransferBook" class="kv-form-control kv-form-control--normal"></select>
+              </label>
+            </div>
+            <div class="cc-pay-sum-row kv-form-help"><span>Phiếu chi lương gồm khấu trừ NLĐ</span><span class="cc-pay-summary" id="ccPayTotal">0</span></div>
+            <div class="cc-pay-sum-row"><span class="kv-form-label">Thực chi lương NV</span><span class="cc-pay-summary" id="ccPayActual">0</span></div>
+          </section>
+          <section class="cc-pay-panel" id="ccPayEmployerBlock" aria-labelledby="ccPayEmployerTitle" hidden>
+            <h4 class="kv-form-label cc-pay-panel-title" id="ccPayEmployerTitle">Chi người sử dụng lao động (NSDLĐ)</h4>
+            <div class="cc-pay-sum-row kv-form-help"><span>Cần chi NSDLĐ lần này</span><span class="cc-pay-summary" id="ccPayEmployerDue">0</span></div>
+            <div class="cc-pay-form">
+              <label class="kv-form-group">
+                <span class="kv-form-label">Tiền mặt NSDLĐ</span>
+                <div class="cc-money-combo">
+                  <input id="ccPayEmployerCash" class="kv-form-control kv-form-control--normal cc-money-input" type="text" inputmode="numeric" placeholder="0">
+                  <button type="button" class="btn btn-light kv-button-text cc-pay-all" id="ccPayEmployerCashAll">Tất cả</button>
+                </div>
+              </label>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Sổ quỹ tiền mặt NSDLĐ</span>
+                <select id="ccPayEmployerCashBook" class="kv-form-control kv-form-control--normal"></select>
+              </label>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Chuyển khoản NSDLĐ</span>
+                <div class="cc-money-combo">
+                  <input id="ccPayEmployerTransfer" class="kv-form-control kv-form-control--normal cc-money-input" type="text" inputmode="numeric" placeholder="0">
+                  <button type="button" class="btn btn-light kv-button-text cc-pay-all" id="ccPayEmployerTransferAll">Tất cả</button>
+                </div>
+              </label>
+              <label class="kv-form-group">
+                <span class="kv-form-label">Sổ quỹ chuyển khoản NSDLĐ</span>
+                <select id="ccPayEmployerTransferBook" class="kv-form-control kv-form-control--normal"></select>
+              </label>
+            </div>
+            <div class="cc-pay-sum-row"><span class="kv-form-label">Tổng chi NSDLĐ</span><span class="cc-pay-summary" id="ccPayEmployerTotal">0</span></div>
+          </section>
+          <section class="cc-pay-panel cc-pay-readonly" id="ccPayEmployeeBlock" aria-labelledby="ccPayEmployeeTitle" hidden>
+            <h4 class="kv-form-label cc-pay-panel-title" id="ccPayEmployeeTitle">Thu khấu trừ người lao động (NLĐ)</h4>
+            <div class="cc-pay-sum-row"><span class="kv-form-label">Khấu trừ NLĐ lần này</span><span class="cc-pay-summary" id="ccPayEmployeeDue">0</span></div>
+            <p class="kv-form-help">Đã thu: <b id="ccPayEmployeePaid">0</b> / Tổng khoản trừ: <b id="ccPayEmployeeTotal">0</b></p>
+            <p class="kv-form-help">Phiếu thu NLĐ được tạo tự động đối ứng với phiếu chi lương; tổng tiền thực chi bằng số trả nhân viên và số chi NSDLĐ.</p>
+          </section>
+          <div id="ccPayErrorWrap" hidden><div class="kv-form-error" id="ccPayErrors" role="alert"></div></div>
+        </section>
+      </div>
+      <div class="cc-dialog-actions cc-pay-footer">
+        <div aria-live="polite">
+          <div class="kv-form-help">Tổng tiền thực chi lần này</div>
+          <div class="cc-pay-grand-total" id="ccPayGrandTotal">0</div>
+          <div class="kv-form-help cc-pay-funds" id="ccPayFundsSummary"></div>
+        </div>
+        <div class="cc-pay-footer-actions">
+          <button type="button" id="ccPayClose" class="btn btn-light kv-button-text">Đóng</button>
+          <button type="button" id="ccPaySubmit" class="btn btn-primary kv-button-text">Thanh toán</button>
+        </div>
       </div>
     </div>
+  </div>
+  <div class="cc-factor-popover" id="ccPayFactorPopover" role="tooltip" hidden>
+    <strong id="ccPayFactorTitle"></strong>
+    <ul id="ccPayFactorList"></ul>
   </div>
 
   <div id="ccBulkAttendanceModal" class="cc-modal">
@@ -1041,6 +1103,10 @@
       let employeeDetailId = '';
       let pendingPayrollPayId = '';
       let pendingPayrollPayDue = 0;
+      let pendingPayrollNetTotal = 0;
+      let pendingPayrollSalaryPaid = 0;
+      let pendingPayrollEmployeeLines = [];
+      let pendingPayrollPaymentRequestKey = '';
       let pendingPayrollEmployerTotal = 0;
       let pendingPayrollEmployerPaid = 0;
       let pendingPayrollEmployerDue = 0;
@@ -2449,6 +2515,17 @@
         };
       }
 
+      function calcPendingEmployeeShare(salaryPayAmount) {
+        const total = Math.max(0, Number(pendingPayrollNetTotal || 0));
+        const before = Math.min(total, Math.max(0, Number(pendingPayrollSalaryPaid || 0)));
+        const after = Math.min(total, before + Math.max(0, Number(salaryPayAmount || 0)));
+        if (!total || after <= before) return 0;
+        return pendingPayrollEmployeeLines.reduce(function(sum, line) {
+          const value = Math.max(0, Number(line.so_tien || 0));
+          return sum + Math.round(value * after / total) - Math.round(value * before / total);
+        }, 0);
+      }
+
       function refreshPayrollPaymentSummary() {
         const payment = readPayrollPaymentInput();
         pendingPayrollEmployerDue = calcPendingEmployerShare(payment.tong_chi);
@@ -2470,8 +2547,13 @@
         const employerTotalEl = document.getElementById('ccPayEmployerTotal');
         const errWrap = document.getElementById('ccPayErrorWrap');
         const errEl = document.getElementById('ccPayErrors');
-        if (totalEl) totalEl.textContent = moneyTextVnd(payment.tong_chi);
+        const employeeShare = calcPendingEmployeeShare(payment.tong_chi);
+        const employeeDueEl = document.getElementById('ccPayEmployeeDue');
+        if (employeeDueEl) employeeDueEl.textContent = moneyTextVnd(employeeShare);
+        if (totalEl) totalEl.textContent = moneyTextVnd(payment.tong_chi + employeeShare);
         if (actualEl) actualEl.textContent = moneyTextVnd(payment.tong_chi);
+        document.getElementById('ccPayGrandTotal').textContent = moneyTextVnd(payment.tong_chi + employerPayment.tong_chi);
+        document.getElementById('ccPayFundsSummary').textContent = 'Tiền mặt ' + moneyTextVnd(payment.tien_mat + employerPayment.tien_mat) + ' · Chuyển khoản ' + moneyTextVnd(payment.chuyen_khoan + employerPayment.chuyen_khoan);
         if (employerTotalEl) employerTotalEl.textContent = moneyTextVnd(employerPayment.tong_chi);
         if (errWrap && errEl) {
           if (errors.length) {
@@ -2514,6 +2596,96 @@
         return select.value || '';
       }
 
+      let activePayrollFactorButton = null;
+      let payrollFactorHelpPinned = false;
+
+      function hidePayrollFactorHelp() {
+        const popover = document.getElementById('ccPayFactorPopover');
+        if (popover) popover.hidden = true;
+        if (activePayrollFactorButton) {
+          activePayrollFactorButton.setAttribute('aria-expanded', 'false');
+          activePayrollFactorButton.removeAttribute('aria-describedby');
+        }
+        activePayrollFactorButton = null;
+        payrollFactorHelpPinned = false;
+      }
+
+      function showPayrollFactorHelp(button, pinned) {
+        const popover = document.getElementById('ccPayFactorPopover');
+        if (!popover || !button) return;
+        let names;
+        try { names = JSON.parse(button.dataset.payrollFactorItems || '[]'); }
+        catch (error) { return; }
+        if (!Array.isArray(names)) return;
+        if (activePayrollFactorButton !== button) hidePayrollFactorHelp();
+        activePayrollFactorButton = button;
+        payrollFactorHelpPinned = !!pinned;
+        document.getElementById('ccPayFactorTitle').textContent = 'Hệ số ' + button.dataset.payrollFactor + ' là:';
+        const list = document.getElementById('ccPayFactorList');
+        list.textContent = '';
+        (names.length ? names : ['Mặc định khi chưa có khoản trừ']).forEach(function(name) {
+          const row = document.createElement('li');
+          row.textContent = name;
+          list.appendChild(row);
+        });
+        popover.hidden = false;
+        const anchor = button.getBoundingClientRect();
+        const width = popover.offsetWidth, height = popover.offsetHeight;
+        const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12));
+        const below = anchor.bottom + 8;
+        const top = below + height <= window.innerHeight - 12 ? below : Math.max(12, anchor.top - height - 8);
+        popover.style.left = left + 'px';
+        popover.style.top = top + 'px';
+        button.setAttribute('aria-expanded', 'true');
+        button.setAttribute('aria-describedby', 'ccPayFactorPopover');
+      }
+
+      function renderPayrollFactorHelp(line) {
+        const factor = Number(line.factor);
+        if (!(factor > 0) || !Array.isArray(line.factor_items)) return '';
+        return '<button type="button" class="cc-factor-help-button" data-payroll-factor="' + factor + '"'
+          + ' data-payroll-factor-items="' + escapeHtml(JSON.stringify(line.factor_items)) + '"'
+          + ' aria-label="Giải thích hệ số ' + factor + '" aria-controls="ccPayFactorPopover" aria-expanded="false">!</button>';
+      }
+
+      document.addEventListener('click', function(event) {
+        const button = event.target.closest('.cc-factor-help-button');
+        if (button) {
+          event.preventDefault();
+          if (activePayrollFactorButton === button && payrollFactorHelpPinned) hidePayrollFactorHelp();
+          else showPayrollFactorHelp(button, true);
+          return;
+        }
+        if (!document.getElementById('ccPayFactorPopover').contains(event.target)) hidePayrollFactorHelp();
+      });
+      document.addEventListener('pointerover', function(event) {
+        const button = event.target.closest('.cc-factor-help-button');
+        if (button && !payrollFactorHelpPinned) showPayrollFactorHelp(button, false);
+      });
+      document.addEventListener('pointerout', function(event) {
+        if (!activePayrollFactorButton || payrollFactorHelpPinned) return;
+        const popover = document.getElementById('ccPayFactorPopover');
+        const related = event.relatedTarget;
+        if (related && (activePayrollFactorButton.contains(related) || popover.contains(related))) return;
+        if (activePayrollFactorButton.contains(event.target) || popover.contains(event.target)) hidePayrollFactorHelp();
+      });
+      document.addEventListener('focusin', function(event) {
+        const button = event.target.closest('.cc-factor-help-button');
+        if (button) showPayrollFactorHelp(button, payrollFactorHelpPinned && activePayrollFactorButton === button);
+        else if (!document.getElementById('ccPayFactorPopover').contains(event.target)) hidePayrollFactorHelp();
+      });
+      document.addEventListener('keydown', function(event) {
+        if (event.key !== 'Escape' || !activePayrollFactorButton) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        hidePayrollFactorHelp();
+      }, true);
+      document.addEventListener('scroll', function(event) {
+        const popover = document.getElementById('ccPayFactorPopover');
+        if (!popover.contains(event.target)) hidePayrollFactorHelp();
+      }, true);
+      window.addEventListener('resize', hidePayrollFactorHelp);
+
       function renderPayrollLines(item) {
         const lines = Array.isArray(item.payroll_lines) ? item.payroll_lines : [];
         if (!lines.length) return '';
@@ -2524,7 +2696,15 @@
           const cls = type === 'minus' ? 'is-minus' : (type === 'subtotal' ? 'is-subtotal' : (type === 'total' ? 'is-total' : 'is-plus'));
           const sign = type === 'minus' ? '- ' : (type === 'plus' ? '+ ' : '');
           const formula = line.formula || line.note || '';
-          const note = formula ? '<small>' + escapeHtml(formula) + '</small>' : '';
+          let formulaHtml = escapeHtml(formula);
+          const factorHelp = renderPayrollFactorHelp(line);
+          if (factorHelp) {
+            const factorText = escapeHtml('hệ số ' + Number(line.factor).toLocaleString('vi-VN'));
+            formulaHtml = formulaHtml.includes(factorText)
+              ? formulaHtml.replace(factorText, function(text) { return text + factorHelp; })
+              : formulaHtml + factorHelp;
+          }
+          const note = formula ? '<small>' + formulaHtml + '</small>' : '';
           return '<div class="cc-payroll-line ' + cls + '"><span>' + escapeHtml(line.label || '') + note + '</span><b>' + sign + escapeHtml(moneyText(line.amount)) + '</b></div>';
         }).join('') + '</div>';
       }
@@ -2558,8 +2738,8 @@
           + (renderPayrollLines({ payroll_lines: preview.payroll_lines || item.payroll_lines || [] }) || '<div class="cc-payroll-pay-note">Chưa có chi tiết khoản.</div>')
           + '</div>'
           + '<div class="span-2 cc-payroll-detail-section">'
-          + '<h4>Phiếu chi</h4>'
-          + renderPayrollReceiptDetail(item)
+          + '<h4>Phiếu thu/chi</h4>'
+          + renderPayrollReceiptDetail(Object.assign({}, item, { tong_nld: preview.tong_nld, da_thu_nld: preview.da_thu_nld, con_nld: preview.con_nld, thanh_toans_nld: preview.thanh_toans_nld || item.thanh_toans_nld || [] }))
           + '</div>';
       }
 
@@ -2586,6 +2766,7 @@
       }
 
       function renderPayrollPaymentLines(lines) {
+        hidePayrollFactorHelp();
         const wrap = document.getElementById('ccPayLines');
         if (!wrap) return;
         wrap.innerHTML = renderPayrollLines({ payroll_lines: lines || [] });
@@ -2600,6 +2781,23 @@
         if (select.options[0]) select.options[0].textContent = '\u2014 Ch\u1ecdn s\u1ed5 chuy\u1ec3n kho\u1ea3n \u2014';
         const defaultBook = (books || []).find(function(item) { return !!item.mac_dinh; }) || (books || [])[0];
         if (defaultBook && defaultBook._id) select.value = String(defaultBook._id);
+      }
+
+      function renderPayrollEmployeeReceipts(item) {
+        const receipts = item && Array.isArray(item.thanh_toans_nld) ? item.thanh_toans_nld : [];
+        if (!receipts.length && !(Number(item && item.tong_nld || 0) > 0)) return '';
+        let html = '<div class="cc-payroll-lines" style="margin-top:8px">'
+          + '<div class="cc-payroll-line"><span>Khấu trừ NLĐ đã thu</span><b>' + escapeHtml(moneyText(item.da_thu_nld || 0)) + ' / ' + escapeHtml(moneyText(item.tong_nld || 0)) + '</b></div>';
+        receipts.forEach(function(row) {
+          const href = row.phieu_thu_id ? receiptDocHref(row.phieu_thu_id) : '';
+          const code = href ? '<a class="cc-ref-link" href="' + href + '">' + escapeHtml(row.ma_phieu || 'Phiếu thu') + '</a>' : escapeHtml(row.ma_phieu || 'Phiếu thu');
+          const details = (row.chi_tiet_khoan_nop || []).map(function(line) {
+            return escapeHtml(line.ten_khoan_snapshot || line.ma_khoan_snapshot || 'Khoản trừ') + ': ' + escapeHtml(moneyText(line.so_tien || 0));
+          }).join('; ');
+          html += '<div class="cc-payroll-line is-plus"><span>Phiếu thu NLĐ ' + code + '<small>' + escapeHtml(row.ngay_thanh_toan_text || '') + (details ? ' · ' + details : '') + '</small></span><b>+ ' + escapeHtml(moneyText(row.so_tien || 0)) + '</b></div>';
+        });
+        if (!receipts.length) html += '<div class="cc-payroll-pay-note">Chưa phát sinh phiếu thu khấu trừ NLĐ.</div>';
+        return html + '</div>';
       }
 
       function renderPayrollReceiptDetail(item) {
@@ -2628,7 +2826,8 @@
             + '<div class="cc-payroll-line is-minus"><span>Giá trị</span><b>- ' + escapeHtml(moneyText(employerReceipt.gia_tri || 0)) + '</b></div>'
             + '</div>';
         }
-        return html || '<div class="cc-payroll-pay-note">Chưa có phiếu chi.</div>';
+        html += renderPayrollEmployeeReceipts(item);
+        return html || '<div class="cc-payroll-pay-note">Chưa có phiếu thu/chi.</div>';
       }
 
       function splitPayrollAmountEvenly(due) {
@@ -2653,7 +2852,22 @@
           await loadPayrollTable();
           return;
         }
+        const payrollItem = payrollItemsById[String(payrollId)] || {};
+        document.getElementById('ccPayEmployeeContext').textContent = [
+          payrollItem.ma_nhan_vien, payrollItem.ten_nhan_vien,
+          formatPayrollMonth(payrollItem.thang_bang_luong) || payrollItem.thang_text || preview.ma_bang_luong
+        ].filter(Boolean).join(' · ');
         pendingPayrollPayId = payrollId;
+        pendingPayrollPaymentRequestKey = window.crypto && window.crypto.randomUUID
+          ? window.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+        pendingPayrollNetTotal = Math.max(0, Number(preview.tong_luong || 0));
+        pendingPayrollSalaryPaid = Math.max(0, Number(preview.da_tra || 0));
+        pendingPayrollEmployeeLines = Array.isArray(preview.employee_lines) ? preview.employee_lines : [];
+        const employeeBlock = document.getElementById('ccPayEmployeeBlock');
+        if (employeeBlock) employeeBlock.hidden = !(Number(preview.tong_nld || 0) > 0);
+        document.getElementById('ccPayEmployeePaid').textContent = moneyTextVnd(preview.da_thu_nld || 0);
+        document.getElementById('ccPayEmployeeTotal').textContent = moneyTextVnd(preview.tong_nld || 0);
+
         pendingPayrollPayDue = Math.max(0, Number(preview.con_thanh_toan || 0));
         pendingPayrollEmployerTotal = Math.max(0, Number(preview.tong_nsdld || 0));
         pendingPayrollEmployerPaid = Math.max(0, Number(preview.da_tra_nsdld || 0));
@@ -2682,6 +2896,7 @@
         syncPayrollEmployerShareInputs(true);
         refreshPayrollPaymentSummary();
         payrollPayModal.classList.add('is-open');
+        payrollPayModal.setAttribute('aria-hidden', 'false');
         const cashBooks = await loadPayrollPayBooks('tien_mat');
         payrollPayCashBookId = renderPayrollCashBooks(cashBooks, 'ccPayCashBook');
         renderPayrollCashBooks(cashBooks, 'ccPayEmployerCashBook');
@@ -2699,7 +2914,14 @@
       }
 
       function closePayrollPayModal() {
+        hidePayrollFactorHelp();
         pendingPayrollPayId = '';
+        pendingPayrollNetTotal = 0;
+        pendingPayrollSalaryPaid = 0;
+        pendingPayrollEmployeeLines = [];
+        pendingPayrollPaymentRequestKey = '';
+        const employeeBlock = document.getElementById('ccPayEmployeeBlock');
+        if (employeeBlock) employeeBlock.hidden = true;
         pendingPayrollPayDue = 0;
         pendingPayrollEmployerTotal = 0;
         pendingPayrollEmployerPaid = 0;
@@ -2709,9 +2931,11 @@
         const employerBlock = document.getElementById('ccPayEmployerBlock');
         if (employerBlock) employerBlock.hidden = true;
         payrollPayModal.classList.remove('is-open');
+        payrollPayModal.setAttribute('aria-hidden', 'true');
       }
 
       async function submitPayrollPayModal() {
+        if (document.getElementById('ccPaySubmit')?.disabled) return;
         const payment = readPayrollPaymentInput();
         const employerPayment = readPayrollEmployerPaymentInput();
         if (!pendingPayrollPayId) return;
@@ -2767,6 +2991,7 @@
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             credentials: 'same-origin',
             body: JSON.stringify({
+              payment_request_key: pendingPayrollPaymentRequestKey,
               tien_mat: payment.tien_mat,
               chuyen_khoan: payment.chuyen_khoan,
               so_quy_tien_mat_id: cashBookId,
@@ -2785,6 +3010,7 @@
           const receiptCodes = [];
           if (json.receipt && json.receipt.ma_phieu) receiptCodes.push(json.receipt.ma_phieu);
           if (json.receipt_nsdld && json.receipt_nsdld.ma_phieu) receiptCodes.push(json.receipt_nsdld.ma_phieu);
+          if (json.receipt_nld && json.receipt_nld.ma_phieu) receiptCodes.push(json.receipt_nld.ma_phieu);
           setStatus((json.message || 'Đã thanh toán') + (receiptCodes.length ? (' (' + receiptCodes.join(', ') + ').') : '.'), 'ok');
           await Promise.all([
             loadPayrollTable(),
@@ -3304,14 +3530,17 @@
       });
       document.getElementById('ccPaySubmit').addEventListener('click', submitPayrollPayModal);
       document.getElementById('ccPayClose').addEventListener('click', closePayrollPayModal);
+      document.getElementById('ccPayHeaderClose').addEventListener('click', closePayrollPayModal);
       payrollPayModal.addEventListener('click', function(event) {
         if (event.target === payrollPayModal) closePayrollPayModal();
       });
       document.getElementById('ccPayrollDetailClose')?.addEventListener('click', function() {
+        hidePayrollFactorHelp();
         payrollDetailModal?.classList.remove('is-open');
       });
       payrollDetailModal?.addEventListener('click', function(event) {
         if (event.target === payrollDetailModal) {
+          hidePayrollFactorHelp();
           payrollDetailModal.classList.remove('is-open');
           return;
         }

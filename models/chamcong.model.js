@@ -1016,6 +1016,19 @@ const ThanhToanLuongSchema = new Schema({
     type: ObjectId,
     ref: 'PhieuThuChi'
   },
+  phieu_thu_id: { type: ObjectId, ref: 'PhieuThuChi' },
+  thanh_toan_luong_goc_id: { type: ObjectId, ref: 'ThanhToanLuong' },
+  request_key: { type: String, trim: true, maxlength: 120 },
+  chi_tiet_khoan_nop: [{
+    danh_muc_khoan_nop_id: { type: ObjectId, ref: 'DanhMucKhoanNop' },
+    noi_nop_id: { type: ObjectId, ref: 'NoiNopKhoanNop' },
+    ma_khoan_snapshot: String,
+    ten_khoan_snapshot: String,
+    ten_noi_nop_snapshot: String,
+    ti_le_snapshot: { type: Number, min: 0 },
+    muc_tinh: { type: Number, min: 0 },
+    so_tien: { type: Number, min: 0, required: true }
+  }],
 
   tien_mat: {
     type: Number,
@@ -1053,7 +1066,8 @@ const ThanhToanLuongSchema = new Schema({
     type: String,
     enum: [
       'nhan_vien',
-      'nsdld'
+      'nsdld',
+      'nld'
     ],
     default: 'nhan_vien',
     index: true
@@ -1102,6 +1116,11 @@ ThanhToanLuongSchema.index({
   cua_hang_id: 1,
   trang_thai_du_lieu: 1
 });
+
+ThanhToanLuongSchema.index(
+  { cua_hang_id: 1, bang_luong_id: 1, loai_thanh_toan: 1, request_key: 1 },
+  { unique: true, name: 'uq_payroll_payment_request', partialFilterExpression: { request_key: { $type: 'string' } } }
+);
 
 /**
  * =========================================================

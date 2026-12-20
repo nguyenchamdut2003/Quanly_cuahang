@@ -1,12 +1,11 @@
+const DeliveryInfo = require('../../services/deliveryInfo.service');
 const mongoose = require('mongoose');
 const { ChuyenXe, XeVanChuyen } = require('../../models/kiot.model');
 const {
     HoaDonBanHang,
     DoiTacGiaoHang,
-    VanDon,
     Counter,
     decorateInvoices,
-    generateShipmentCode,
     resolveStoreId
 } = require('./helpers/common.helper');
 
@@ -50,7 +49,7 @@ function formatTripRow(trip) {
     };
 }
 
-function formatInvoiceCandidate(invoice, shipment, trip) {
+function formatInvoiceCandidate(invoice, delivery, trip) {
     const customer = invoice.khach_hang_id || {};
     return {
         id: String(invoice._id),
@@ -63,9 +62,7 @@ function formatInvoiceCandidate(invoice, shipment, trip) {
         khach_da_tra: Number(invoice.khach_da_tra || 0),
         con_no: Number(invoice.con_no != null ? invoice.con_no : Math.max(0, Number(invoice.thanh_toan || 0) - Number(invoice.khach_da_tra || 0))),
         trang_thai: invoice.trang_thai_chuan || invoice.trang_thai || '',
-        van_don_id: shipment?._id ? String(shipment._id) : '',
-        ma_van_don: shipment?.ma_van_don || '',
-        chuyen_xe_id: trip?._id ? String(trip._id) : (shipment?.chuyen_xe_id ? String(shipment.chuyen_xe_id) : ''),
+        chuyen_xe_id: trip?._id ? String(trip._id) : (delivery?.chuyen_xe_id ? String(delivery.chuyen_xe_id) : ''),
         ma_chuyen: trip?.ma_chuyen || '',
         ten_doi_tac: trip?.doi_tac_giao_hang_id?.ten_doi_tac || '',
         ngay_gio_xuat_phat: trip?.ngay_gio_xuat_phat || null,
@@ -107,54 +104,25 @@ async function loadStoreInvoices(storeId) {
     return decorateInvoices(invoices);
 }
 
-function resolveShipmentForInvoice(invoice) {
-    return invoice.van_don || null;
+function resolveDeliveryForInvoice(invoice) {
+    return invoice.giao_hang || null;
 }
 
-async function ensureShipmentForInvoice(invoice, trip, options = {}) {
-    const allowReassign = options.allowReassign === true;
-    let shipment = await VanDon.findOne({
-        $or: [
-            { hoa_don_id: invoice._id },
-            ...(invoice.don_hang_id ? [{ don_hang_id: invoice.don_hang_id }] : [])
-        ]
-    });
-
-    if (!shipment) {
-        shipment = await VanDon.create({
-            ma_van_don: await generateShipmentCode(),
-            hoa_don_id: invoice._id,
-            don_hang_id: invoice.don_hang_id || null,
-            cua_hang_id: invoice.cua_hang_id || trip.cua_hang_id || null,
-            khach_hang_id: invoice.khach_hang_id || null,
-            doi_tac_giao_hang_id: trip.doi_tac_giao_hang_id || null,
-            trang_thai: trip.trang_thai === 'dang_giao' ? 'shipping' : 'draft'
-        });
-    }
-
-    if (shipment.chuyen_xe_id && String(shipment.chuyen_xe_id) !== String(trip._id) && !allowReassign) {
-        const err = new Error(`Hóa đơn ${invoice.ma_hoa_don || ''} đã thuộc chuyến xe khác.`);
-        err.status = 400;
-        throw err;
-    }
-
-    if (shipment.chuyen_xe_id && String(shipment.chuyen_xe_id) !== String(trip._id)) {
-        const previous = await ChuyenXe.findOne({ _id: shipment.chuyen_xe_id, cua_hang_id: trip.cua_hang_id });
-        if (!previous || previous.trang_thai === 'dang_giao' || shipment.trang_thai === 'completed' || shipment.trang_thai_cod === 'da_doi_soat') {
+async function ensureDeliveryForInvoice(invoice, trip, options = {}) {
+    const info = await DeliveryInfo.getInvoice(invoice) || {};
+    if (info.chuyen_xe_id && String(info.chuyen_xe_id) !== String(trip._id)) {
+        if (!options.allowReassign) throw Object.assign(new Error(`Hóa đơn ${invoice.ma_hoa_don || ''} đã thuộc chuyến xe khác.`), { status: 400 });
+        const previous = await ChuyenXe.findOne({ _id: info.chuyen_xe_id, cua_hang_id: trip.cua_hang_id });
+        if (!previous || previous.trang_thai !== 'draft' || info.trang_thai === 'completed' || info.trang_thai_cod === 'da_doi_soat') {
             throw Object.assign(new Error('Không thể chuyển hóa đơn đang giao hoặc đã hoàn tất/đối soát.'), { status: 400 });
         }
-        if (previous.trang_thai === 'draft') await ChuyenXe.updateOne({ _id: previous._id }, { $pull: { hoa_don_ids: invoice._id } });
+        await ChuyenXe.updateOne({ _id: previous._id }, { $pull: { hoa_don_ids: invoice._id } });
     }
-    shipment.chuyen_xe_id = trip._id;
-    if (trip.doi_tac_giao_hang_id) {
-        shipment.doi_tac_giao_hang_id = trip.doi_tac_giao_hang_id;
-    }
-    if (!shipment.hoa_don_id) shipment.hoa_don_id = invoice._id;
-    if (trip.trang_thai === 'dang_giao' && shipment.trang_thai === 'draft') {
-        shipment.trang_thai = 'shipping';
-    }
-    await shipment.save();
-    return shipment;
+    return DeliveryInfo.setInvoice(invoice, { ...info,
+        chuyen_xe_id: trip._id,
+        doi_tac_giao_hang_id: trip.doi_tac_giao_hang_id || info.doi_tac_giao_hang_id,
+        trang_thai: trip.trang_thai === 'dang_giao' ? 'shipping' : info.trang_thai || 'draft'
+    });
 }
 
 async function assignInvoicesToTrip(trip, hoaDonIds, options = {}) {
@@ -181,13 +149,11 @@ async function assignInvoicesToTrip(trip, hoaDonIds, options = {}) {
 
     const results = [];
     for (const invoice of invoices) {
-        const shipment = await ensureShipmentForInvoice(invoice, trip, options);
+        const delivery = await ensureDeliveryForInvoice(invoice, trip, options);
         await ChuyenXe.updateOne({ _id: trip._id }, { $addToSet: { hoa_don_ids: invoice._id } });
         results.push({
             hoa_don_id: String(invoice._id),
             ma_hoa_don: invoice.ma_hoa_don || '',
-            van_don_id: String(shipment._id),
-            ma_van_don: shipment.ma_van_don || ''
         });
     }
     return results;
@@ -197,10 +163,10 @@ exports.getChuyenXeHoaDonCandidates = async function(req, res, next) {
     try {
         const storeId = await resolveStoreId(req);
         const invoices = await loadStoreInvoices(storeId);
-        const shipmentTripIds = invoices
+        const deliveryTripIds = invoices
             .map(invoice => {
-                const shipment = resolveShipmentForInvoice(invoice);
-                return shipment?.chuyen_xe_id ? String(shipment.chuyen_xe_id) : '';
+                const delivery = resolveDeliveryForInvoice(invoice);
+                return delivery?.chuyen_xe_id ? String(delivery.chuyen_xe_id) : '';
             })
             .filter(Boolean);
 
@@ -213,8 +179,8 @@ exports.getChuyenXeHoaDonCandidates = async function(req, res, next) {
                 .populate('doi_tac_giao_hang_id', 'ma_doi_tac ten_doi_tac')
                 .sort({ ngay_gio_xuat_phat: -1, created_at: -1 })
                 .lean(),
-            shipmentTripIds.length
-                ? ChuyenXe.find({ _id: { $in: shipmentTripIds } })
+            deliveryTripIds.length
+                ? ChuyenXe.find({ _id: { $in: deliveryTripIds } })
                     .populate('doi_tac_giao_hang_id', 'ma_doi_tac ten_doi_tac')
                     .lean()
                 : Promise.resolve([]),
@@ -232,10 +198,10 @@ exports.getChuyenXeHoaDonCandidates = async function(req, res, next) {
         const withoutTrip = [];
         const withTrip = [];
         invoices.forEach(invoice => {
-            const shipment = resolveShipmentForInvoice(invoice);
-            const tripId = shipment?.chuyen_xe_id ? String(shipment.chuyen_xe_id) : '';
+            const delivery = resolveDeliveryForInvoice(invoice);
+            const tripId = delivery?.chuyen_xe_id ? String(delivery.chuyen_xe_id) : '';
             const trip = tripId ? tripMap[tripId] : null;
-            const row = formatInvoiceCandidate(invoice, shipment, trip);
+            const row = formatInvoiceCandidate(invoice, delivery, trip);
             if (tripId) withTrip.push(row);
             else withoutTrip.push(row);
         });
@@ -407,26 +373,18 @@ exports.unassignHoaDonFromChuyenXe = async function(req, res, next) {
 
         const removed = [];
         for (const invoice of invoices) {
-            const shipment = await VanDon.findOne({
-                $or: [
-                    { hoa_don_id: invoice._id },
-                    ...(invoice.don_hang_id ? [{ don_hang_id: invoice.don_hang_id }] : [])
-                ],
-                chuyen_xe_id: { $ne: null }
-            });
-            if (!shipment) continue;
+            const delivery = await DeliveryInfo.getInvoice(invoice);
+            if (!delivery || !delivery.chuyen_xe_id) continue;
 
-            const previous = await ChuyenXe.findOne({ _id: shipment.chuyen_xe_id, cua_hang_id: invoice.cua_hang_id || storeId, trang_thai: 'draft' });
+            const previous = await ChuyenXe.findOne({ _id: delivery.chuyen_xe_id, cua_hang_id: invoice.cua_hang_id || storeId, trang_thai: 'draft' });
             if (!previous) continue;
             await ChuyenXe.updateOne({ _id: previous._id }, { $pull: { hoa_don_ids: invoice._id } });
-            shipment.chuyen_xe_id = null;
-            shipment.thu_tu_giao = null;
-            await shipment.save();
+            delivery.chuyen_xe_id = null;
+            delivery.thu_tu_giao = null;
+            await DeliveryInfo.setInvoice(invoice, delivery);
             removed.push({
                 hoa_don_id: String(invoice._id),
                 ma_hoa_don: invoice.ma_hoa_don || '',
-                van_don_id: String(shipment._id),
-                ma_van_don: shipment.ma_van_don || ''
             });
         }
 

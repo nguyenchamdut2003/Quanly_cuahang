@@ -1074,11 +1074,11 @@
       const getStoreId = () => String(document.getElementById('storeId')?.value || '').trim();
       const sourceOrder = <%- JSON.stringify(sourceOrder || null) %>;
       const sourceOrderItems = <%- JSON.stringify((sourceOrderItems || []).map(row => ({ ct_don_hang_id: String(row._id || ''), hang_hoa_id: String(row.hang_hoa_id?._id || row.hang_hoa_id || ''), ma_hang: row.ma_hang_snapshot || row.hang_hoa_id?.ma_hang || '', ten_hang: row.ten_hang_snapshot || row.hang_hoa_id?.ten_hang || '', so_luong: Number(row.so_luong_da_giao || row.so_luong_dat || row.so_luong || 0), ton_kho: 0, don_gia_ban: Number(row.don_gia_ban || 0), chiet_khau: Number(row.chiet_khau || 0), kieu_chiet_khau: row.kieu_chiet_khau || 'vnd', lo_hang_id: row.lo_hang_id ? String(row.lo_hang_id) : '', gia_tri_thuoc_tinh_id: row.gia_tri_thuoc_tinh_id ? String(row.gia_tri_thuoc_tinh_id) : '', ten_quy_cach: row.ten_quy_cach || '', ten_thuoc_tinh: row.ten_thuoc_tinh || '', don_vi_tinh_id: row.don_vi_tinh_id ? String(row.don_vi_tinh_id) : '', ma_hang_snapshot: row.ma_hang_snapshot || row.hang_hoa_id?.ma_hang || '', ten_hang_snapshot: row.ten_hang_snapshot || row.hang_hoa_id?.ten_hang || '', don_vi_tinh_snapshot: row.don_vi_tinh_snapshot || '', ghi_chu: row.ghi_chu || '' }))) %>;
-      const sourceShipment = <%- JSON.stringify(sourceShipment || null) %>;
+      const sourceDelivery = <%- JSON.stringify(sourceDelivery || null) %>;
       const existingInvoice = <%- JSON.stringify(existingInvoice || null) %>;
       const sourceInvoice = <%- JSON.stringify(sourceInvoice || null) %>;
       const sourceInvoiceItems = <%- JSON.stringify((sourceInvoiceItems || []).map(row => ({ hang_hoa_id: String(row.hang_hoa_id?._id || row.hang_hoa_id || ''), ma_hang: row.ma_hang_snapshot || row.hang_hoa_id?.ma_hang || '', ten_hang: row.ten_hang_snapshot || row.hang_hoa_id?.ten_hang || '', so_luong: Number(row.so_luong || 0), ton_kho: 0, don_gia_ban: Number(row.don_gia || 0), chiet_khau: Number(row.chiet_khau || 0), kieu_chiet_khau: 'vnd', lo_hang_id: row.lo_hang_id ? String(row.lo_hang_id._id || row.lo_hang_id) : '', gia_tri_thuoc_tinh_id: row.gia_tri_thuoc_tinh_id ? String(row.gia_tri_thuoc_tinh_id) : '', ten_quy_cach: row.ten_quy_cach || '', ten_thuoc_tinh: row.ten_thuoc_tinh || '', don_vi_tinh_id: row.don_vi_tinh_id ? String(row.don_vi_tinh_id) : '', ma_hang_snapshot: row.ma_hang_snapshot || row.hang_hoa_id?.ma_hang || '', ten_hang_snapshot: row.ten_hang_snapshot || row.hang_hoa_id?.ten_hang || '', don_vi_tinh_snapshot: row.don_vi_tinh_snapshot || '', ghi_chu: row.ghi_chu || '' }))) %>;
-      const sourceInvoiceShipment = <%- JSON.stringify(sourceInvoiceShipment || null) %>;
+      const sourceInvoiceDelivery = <%- JSON.stringify(sourceInvoiceDelivery || null) %>;
       const copyFromError = <%- JSON.stringify(copyFromError || '') %>;
       const fmt = n => Number(n || 0).toLocaleString('vi-VN');
       const moneyFmt = n => `${fmt(n)} VNĐ`;
@@ -1931,7 +1931,7 @@
         shippingFee.disabled = false;
         shippingFeeHelp.textContent = shippingFeePayer.value === 'khach'
           ? 'Khách trả phí giao hàng trực tiếp, không cộng vào đơn.'
-          : 'Cửa hàng trả phí giao hàng, lưu vào vận đơn.';
+          : 'Cửa hàng trả phí giao hàng, lưu trong thông tin giao hàng.';
         renderCart();
       }
       function handleManualShippingFee() {
@@ -2196,15 +2196,15 @@
         orderDiscountType.value = 'vnd';
         const customerIdValue = String(sourceInvoice.khach_hang_id?._id || sourceInvoice.khach_hang_id || '');
         if (customerIdValue) fillRecipientFromCustomer(customers.find(x => x._id === customerIdValue));
-        if (sourceInvoiceShipment) {
-          if (sourceInvoiceShipment.dia_chi_khach_hang_id) {
-            document.getElementById('recipientAddressId').value = String(sourceInvoiceShipment.dia_chi_khach_hang_id);
+        if (sourceInvoiceDelivery) {
+          if (sourceInvoiceDelivery.dia_chi_khach_hang_id) {
+            document.getElementById('recipientAddressId').value = String(sourceInvoiceDelivery.dia_chi_khach_hang_id);
           }
-          recipientPhone.value = sourceInvoiceShipment.sdt_nguoi_nhan || recipientPhone.value;
-          if (sourceInvoiceShipment.dia_chi_nhan) recipientAddress.value = sourceInvoiceShipment.dia_chi_nhan;
-          shippingFee.value = fmt(sourceInvoiceShipment.phi_giao_hang || 0);
-          if (sourceInvoiceShipment.nguoi_tra_phi_giao_hang) shippingFeePayer.value = sourceInvoiceShipment.nguoi_tra_phi_giao_hang;
-          selectPartnerIfExists(String(sourceInvoiceShipment.doi_tac_giao_hang_id || ''));
+          recipientPhone.value = sourceInvoiceDelivery.sdt_nguoi_nhan || recipientPhone.value;
+          if (sourceInvoiceDelivery.dia_chi_nhan) recipientAddress.value = sourceInvoiceDelivery.dia_chi_nhan;
+          shippingFee.value = fmt(sourceInvoiceDelivery.phi_giao_hang || 0);
+          if (sourceInvoiceDelivery.nguoi_tra_phi_giao_hang) shippingFeePayer.value = sourceInvoiceDelivery.nguoi_tra_phi_giao_hang;
+          selectPartnerIfExists(String(sourceInvoiceDelivery.doi_tac_giao_hang_id || ''));
         }
         const noteInput = document.getElementById('deliveryNote');
         if (noteInput && sourceInvoice.ghi_chu) noteInput.value = sourceInvoice.ghi_chu;
@@ -2242,15 +2242,15 @@
         }
         const customerIdValue = String(sourceOrder.khach_hang_id?._id || sourceOrder.khach_hang_id || '');
         if (customerIdValue) fillRecipientFromCustomer(customers.find(x => x._id === customerIdValue));
-        if (sourceShipment) {
-          if (sourceShipment.dia_chi_khach_hang_id) {
-            document.getElementById('recipientAddressId').value = String(sourceShipment.dia_chi_khach_hang_id);
+        if (sourceDelivery) {
+          if (sourceDelivery.dia_chi_khach_hang_id) {
+            document.getElementById('recipientAddressId').value = String(sourceDelivery.dia_chi_khach_hang_id);
           }
-          recipientPhone.value = sourceShipment.sdt_nguoi_nhan || recipientPhone.value;
-          if (sourceShipment.dia_chi_nhan) recipientAddress.value = sourceShipment.dia_chi_nhan;
-          shippingFee.value = fmt(sourceShipment.phi_giao_hang || 0);
-          if (sourceShipment.nguoi_tra_phi_giao_hang) shippingFeePayer.value = sourceShipment.nguoi_tra_phi_giao_hang;
-          selectPartnerIfExists(String(sourceShipment.doi_tac_giao_hang_id || ''));
+          recipientPhone.value = sourceDelivery.sdt_nguoi_nhan || recipientPhone.value;
+          if (sourceDelivery.dia_chi_nhan) recipientAddress.value = sourceDelivery.dia_chi_nhan;
+          shippingFee.value = fmt(sourceDelivery.phi_giao_hang || 0);
+          if (sourceDelivery.nguoi_tra_phi_giao_hang) shippingFeePayer.value = sourceDelivery.nguoi_tra_phi_giao_hang;
+          selectPartnerIfExists(String(sourceDelivery.doi_tac_giao_hang_id || ''));
         }
         discount.value = sourceOrder.giam_gia || 0;
         orderDiscountType.value = sourceOrder.kieu_giam_gia || 'vnd';

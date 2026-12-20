@@ -222,10 +222,6 @@
             </select>
           </div>
           <div class="transport-field">
-            <label for="returnTrackingCode">Mã vận đơn trả hàng</label>
-            <input id="returnTrackingCode" placeholder="Nếu có">
-          </div>
-          <div class="transport-field">
             <label for="returnTransportNote">Ghi chú vận chuyển</label>
             <input id="returnTransportNote" placeholder="Ghi chú vận chuyển">
           </div>
@@ -295,7 +291,6 @@
           <div class="filter-card">
             <h3>Tìm kiếm</h3>
             <input class="filter-input" id="invoiceSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo mã hóa đơn">
-            <input class="filter-input" id="shipmentSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo mã vận đơn bán">
             <input class="filter-input" id="customerSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo khách hàng hoặc ĐT">
             <input class="filter-input" id="itemCodeSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo mã hàng">
             <input class="filter-input" id="itemNameSearch" oninput="scheduleInvoiceSearch()" placeholder="Theo tên hàng">
@@ -1050,7 +1045,6 @@
     async function loadInvoices(page = invoicePage){
       invoicePage = page;
       const invoiceSearchEl = $('invoiceSearch');
-      const shipmentSearchEl = $('shipmentSearch');
       const customerSearchEl = $('customerSearch');
       const itemCodeSearchEl = $('itemCodeSearch');
       const itemNameSearchEl = $('itemNameSearch');
@@ -1062,7 +1056,6 @@
         page: String(page),
         limit: '7',
         invoice_code: invoiceSearchEl ? invoiceSearchEl.value.trim() : '',
-        shipment_code: shipmentSearchEl ? shipmentSearchEl.value.trim() : '',
         customer: customerSearchEl ? customerSearchEl.value.trim() : '',
         item_code: itemCodeSearchEl ? itemCodeSearchEl.value.trim() : '',
         item_name: itemNameSearchEl ? itemNameSearchEl.value.trim() : '',
@@ -1625,7 +1618,6 @@
         sdt_nguoi_gui_tra: receiveMethod === 'tai_quay' ? '' : (returnSenderPhone.value || '').trim(),
         phi_lay_hang_tra: receiveMethod === 'tai_quay' ? 0 : num(returnPickupFee.value),
         nguoi_tra_phi_lay_hang: returnFeePayer.value,
-        ma_van_don_tra_hang: receiveMethod === 'tai_quay' ? '' : (returnTrackingCode.value || '').trim(),
         ghi_chu_van_chuyen_tra: receiveMethod === 'tai_quay' ? '' : (returnTransportNote.value || '').trim(),
         ly_do: (returnReason.value || '').trim(),
         ghi_chu: (returnNote.value || '').trim(),
@@ -1706,7 +1698,6 @@
       returnSenderPhone.value = copyDraft.sdt_nguoi_gui_tra || '';
       returnPickupFee.value = fmt(copyDraft.phi_lay_hang_tra || 0);
       returnFeePayer.value = copyDraft.nguoi_tra_phi_lay_hang || 'cua_hang';
-      returnTrackingCode.value = copyDraft.ma_van_don_tra_hang || '';
       returnTransportNote.value = copyDraft.ghi_chu_van_chuyen_tra || '';
       renderItems();
       renderSwapItems();

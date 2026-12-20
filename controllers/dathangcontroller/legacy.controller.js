@@ -11,7 +11,6 @@
     applyOrderPaymentBalance,
     applyOrderTotals,
     applyReturnWorksheetFormat,
-    applyShipmentWorksheetFormat,
     assertVatChuaImportInput,
     assertVatChuaSignedInput,
     buildCustomerPaymentReceiptPayload,
@@ -25,9 +24,7 @@
     buildReturnExportRow,
     buildReturnFilter,
     buildReturnStockLine,
-    buildShipmentExportRow,
-    buildShipmentFilter,
-    buildShipmentOrderFilter,
+    buildDeliveryOrderFilter,
     buildVariantKey,
     calcInvoiceDetailLineTotal,
     calcLineTotal,
@@ -79,7 +76,6 @@
     generateMergeInvoiceCode,
     generateMergeOrderCode,
     generateOrderCode,
-    generateShipmentCode,
     getExpiredLotQuantity,
     getExpiredQuyCachQuantity,
     getInvoicePaidAmount,
@@ -105,7 +101,7 @@
     invoiceCustomerPhone,
     invoiceMergeLineKey,
     invoiceRemainDue,
-    invoiceShipmentBlocksMerge,
+    invoiceDeliveryBlocksMerge,
     isEnabled,
     isExpiredStockLot,
     isPaymentBookObjectId,
@@ -122,7 +118,6 @@
     loadReturnInvoiceContext,
     loadSalesReturnCopyDraft,
     loadSalesReturnLinkedNhapVatChuaLines,
-    loadShipmentExportData,
     luuPhiVanChuyenKhachHang,
     mergeInvoiceLotAllocations,
     mergeInvoicesInSession,
@@ -185,15 +180,10 @@
     returnStockLineKey,
     rollbackDeliveryInvoice,
     sameObjectIdValue,
-    seedVanDonIfEmpty,
     sendDeliveryPartnerWorkbook,
     sendInvoiceWorkbook,
     sendOrderWorkbook,
     sendReturnWorkbook,
-    sendShipmentWorkbook,
-    SHIPMENT_COD_STATUS_MAP,
-    SHIPMENT_EXPORT_COLUMNS,
-    shipmentCustomerName,
     SHIPPING_FEE_PAYER_MAP,
     SHIPPING_PRICE_TYPE_MAP,
     sortStockLotsFefo,
@@ -210,11 +200,5 @@
     validatePaymentBooksForCustomer
 } = require('./helpers/common.helper');
 
-exports.postVanDonIdThuCodLegacy = async (req, res) => {
-    return res.status(410).json({
-        success: false,
-        message: 'Endpoint thu COD cũ đã ngừng sử dụng. Vui lòng dùng endpoint thu COD mới.'
-    });
-};
 
 

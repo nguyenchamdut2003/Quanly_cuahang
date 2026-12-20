@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { DoiTacGiaoHang, XeVanChuyen, KhachHang, KhachHangNhaXe, VanDon } = require('../../models/kiot.model');
+const { DoiTacGiaoHang, XeVanChuyen, KhachHang, KhachHangNhaXe, DonHang } = require('../../models/kiot.model');
 
 const idOf = value => String(value?._id || value || '');
 const assignedVehicles = link => [...new Set([...(link?.xe_ids || []), link?.xe_mac_dinh_id].filter(Boolean).map(idOf))];
@@ -40,10 +40,9 @@ exports.getCustomers = async (req, res) => {
         const customerIds = customers.map(customer => customer._id);
         const [links, pending] = await Promise.all([
             KhachHangNhaXe.find({ doi_tac_giao_hang_id: req.params.id, khach_hang_id: { $in: customerIds }, trang_thai: 'active' }).lean(),
-            VanDon.aggregate([
-                { $match: { cua_hang_id: new mongoose.Types.ObjectId(currentStore), khach_hang_id: { $in: customerIds }, trang_thai: 'draft', loai_van_don: { $nin: ['lay_hang_tra', 'doi_hang'] } } },
-                { $group: { _id: { customer: '$khach_hang_id', order: { $ifNull: ['$don_hang_id', { $ifNull: ['$hoa_don_id', '$_id'] }] } } } },
-                { $group: { _id: '$_id.customer', count: { $sum: 1 } } }
+            DonHang.aggregate([
+                { $match: { cua_hang_id: new mongoose.Types.ObjectId(currentStore), khach_hang_id: { $in: customerIds }, trang_thai: 'draft', trang_thai_du_lieu: 'active' } },
+                { $group: { _id: '$khach_hang_id', count: { $sum: 1 } } }
             ])
         ]);
         const linksByCustomer = new Map(links.map(link => [idOf(link.khach_hang_id), link]));

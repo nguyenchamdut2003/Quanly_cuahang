@@ -1051,7 +1051,7 @@
       const getStoreId = () => String(document.getElementById('storeId')?.value || '').trim();
       const sourceOrder = <%- JSON.stringify(sourceOrder || null) %>;
       const sourceOrderItems = <%- JSON.stringify((sourceOrderItems || []).map(row => ({ hang_hoa_id: String(row.hang_hoa_id?._id || row.hang_hoa_id || ''), ma_hang: row.hang_hoa_id?.ma_hang || '', ten_hang: row.hang_hoa_id?.ten_hang || '', so_luong: Number(row.so_luong_dat || row.so_luong || 0), don_gia_ban: Number(row.don_gia_ban || 0), chiet_khau: Number(row.chiet_khau || 0), kieu_chiet_khau: row.kieu_chiet_khau || 'vnd' }))) %>;
-      const sourceShipment = <%- JSON.stringify(sourceShipment || null) %>;
+      const sourceDelivery = <%- JSON.stringify(sourceDelivery || null) %>;
       const copyFromError = <%- JSON.stringify(copyFromError || '') %>;
       const fmt = n => Number(n || 0).toLocaleString('vi-VN');
       const moneyFmt = n => `${fmt(n)} VNĐ`;
@@ -1994,7 +1994,7 @@
         shippingFee.disabled = false;
         shippingFeeHelp.textContent = shippingFeePayer.value === 'khach'
           ? 'Khách trả phí giao hàng trực tiếp, không cộng vào đơn.'
-          : 'Cửa hàng trả phí giao hàng, lưu vào vận đơn.';
+          : 'Cửa hàng trả phí giao hàng, lưu trong thông tin giao hàng.';
         renderCart();
       }
       function handleManualShippingFee() {
@@ -2221,12 +2221,12 @@
         }
         const customerIdValue = String(sourceOrder.khach_hang_id?._id || sourceOrder.khach_hang_id || '');
         if (customerIdValue) fillRecipientFromCustomer(customers.find(x => x._id === customerIdValue));
-        if (sourceShipment) {
-          recipientPhone.value = sourceShipment.sdt_nguoi_nhan || recipientPhone.value;
-          if (sourceShipment.dia_chi_nhan) recipientAddress.value = sourceShipment.dia_chi_nhan;
-          shippingFee.value = fmt(sourceShipment.phi_giao_hang || 0);
-          if (sourceShipment.nguoi_tra_phi_giao_hang) shippingFeePayer.value = sourceShipment.nguoi_tra_phi_giao_hang;
-          selectPartnerIfExists(String(sourceShipment.doi_tac_giao_hang_id || ''));
+        if (sourceDelivery) {
+          recipientPhone.value = sourceDelivery.sdt_nguoi_nhan || recipientPhone.value;
+          if (sourceDelivery.dia_chi_nhan) recipientAddress.value = sourceDelivery.dia_chi_nhan;
+          shippingFee.value = fmt(sourceDelivery.phi_giao_hang || 0);
+          if (sourceDelivery.nguoi_tra_phi_giao_hang) shippingFeePayer.value = sourceDelivery.nguoi_tra_phi_giao_hang;
+          selectPartnerIfExists(String(sourceDelivery.doi_tac_giao_hang_id || ''));
         }
         codEnabled = false;
         cashCustomerGiven.value = fmt(sourceOrder.khach_thanh_toan || 0);

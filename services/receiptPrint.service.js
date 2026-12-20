@@ -531,7 +531,7 @@ function buildRelatedVoucherRows(receipt) {
     const vd = relDocObject(receipt.van_don_id);
     if (vd) {
         pushRow({
-            typeLabel: 'Vận đơn/COD',
+            typeLabel: 'Chứng từ cũ',
             code: vd.ma_van_don,
             docDate: vd.created_at,
             partner: vd.doi_tac_giao_hang_id

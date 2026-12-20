@@ -1067,7 +1067,29 @@ LichSuPhanLoaiSchema.index({ cua_hang_id: 1, kho_id: 1, hang_hoa_id: 1, lo_hang_
 LichSuPhanLoaiSchema.index({ cua_hang_id: 1, hang_hoa_id: 1, ngay_thuc_hien: -1 });
 
 // DON_HANG
+// Delivery information is owned by the order/invoice, without a separate voucher.
+const GiaoHangInfoSchema = new Schema({
+  doi_tac_giao_hang_id: { type: ObjectId, ref: 'DoiTacGiaoHang', default: null },
+  dia_chi_khach_hang_id: { type: ObjectId, ref: 'DiaChiKhachHang', default: null },
+  ten_nguoi_nhan: String,
+  sdt_nguoi_nhan: String,
+  dia_chi_nhan: String,
+  phi_giao_hang: { type: Number, min: 0, default: 0 },
+  don_gia_van_chuyen_ap_dung: { type: Number, min: 0, default: 0 },
+  so_luong_tinh_phi: { type: Number, min: 0, default: 1 },
+  thanh_tien_van_chuyen: { type: Number, min: 0, default: 0 },
+  nguoi_tra_phi_giao_hang: { type: String, enum: ['khach', 'cua_hang'], default: 'khach' },
+  cod_enabled: { type: Boolean, default: false },
+  cod_amount: { type: Number, min: 0, default: 0 },
+  trang_thai_cod: { type: String, enum: ['khong_cod', 'chua_thu', 'da_thu', 'da_doi_soat'], default: 'khong_cod' },
+  chuyen_xe_id: { type: ObjectId, ref: 'ChuyenXe', default: null },
+  thu_tu_giao: { type: Number, default: null },
+  trang_thai: { type: String, enum: ['draft', 'shipping', 'completed', 'cancelled'], default: 'draft' },
+  ghi_chu: String
+}, { _id: false });
+
 const DonHangSchema = new Schema({
+  giao_hang: { type: GiaoHangInfoSchema, default: undefined },
   vat_chua_request_key: { type: String, trim: true, maxlength: 120 },
   vat_chua_config: { type: Schema.Types.Mixed, default: undefined },
   ma_don_hang: { type: String, unique: true },
@@ -1191,6 +1213,7 @@ CTDonHangSchema.index({
 
 // HOA_DON_BAN_HANG
 const HoaDonBanHangSchema = new Schema({
+  giao_hang: { type: GiaoHangInfoSchema, default: undefined },
   // Optional request identity for one confirmed container delivery event.
   vat_chua_event_key: { type: String, trim: true, maxlength: 120 },
   ma_hoa_don: { type: String, unique: true },
@@ -1287,7 +1310,7 @@ const CTHoaDonBanHangSchema = new Schema({
 }, { collection: "ct_hoa_don_ban_hang" });
 CTHoaDonBanHangSchema.index({ hoa_don_id: 1, ct_don_hang_id: 1 });
 
-// VAN_DON
+// Archived delivery vouchers: retained only to read historical references.
 const VanDonSchema = new Schema({
   ma_van_don: { type: String, unique: true },
   don_hang_id: { type: ObjectId, ref: 'DonHang' },
@@ -1328,7 +1351,7 @@ const VanDonSchema = new Schema({
   },
   trang_thai: { type: String, enum: ['draft', 'shipping', 'completed', 'cancelled'], default: 'draft' },
   ghi_chu: { type: String }
-}, { collection: "van_don", timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
+}, { collection: "van_don", autoCreate: false, autoIndex: false, timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
 VanDonSchema.index(
   { don_hang_id: 1 }
 );
@@ -1339,7 +1362,7 @@ VanDonSchema.index(
   { chuyen_xe_id: 1, thu_tu_giao: 1 }
 );
 
-// CHUYEN_XE — chuyến giao của nhà xe (gom nhiều vận đơn)
+// CHUYEN_XE — chuyến giao của nhà xe (gom nhiều hóa đơn)
 const ChuyenXeSchema = new Schema({
   ma_chuyen: {
     type: String,
@@ -1862,6 +1885,8 @@ const PhieuThuChiSchema = new Schema({
   nguoi_tao_id: { type: ObjectId, ref: 'NguoiDung' },
   khach_hang_id: { type: ObjectId, ref: 'KhachHang' },
   nha_cung_cap_id: { type: ObjectId, ref: 'NhaCungCap' },
+  nhan_vien_id: { type: ObjectId, ref: 'NhanVien' },
+  bang_luong_id: { type: ObjectId, ref: 'BangLuong' },
   doi_tac_giao_hang_id: { type: ObjectId, ref: 'DoiTacGiaoHang' },
   don_hang_id: { type: ObjectId, ref: 'DonHang' },
   hoa_don_id: { type: ObjectId, ref: 'HoaDonBanHang' },

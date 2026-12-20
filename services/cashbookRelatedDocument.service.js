@@ -6,8 +6,7 @@ const {
   PhieuNhap,
   PhieuTraHangNhap,
   PhieuTraHangTongHop,
-  PhieuTraHang,
-  VanDon
+  PhieuTraHang
 } = require('../models/kiot.model');
 const {
   computeNetPaidFromReceiptRows,
@@ -139,35 +138,6 @@ async function listHoaDonThu(storeId, customerId) {
   return rows;
 }
 
-async function listVanDonThu(storeId, customerId, carrierId) {
-  const filter = {
-    cua_hang_id: storeId,
-    trang_thai: CANCELLED_EXCLUDE,
-    cod_enabled: true,
-    trang_thai_cod: 'chua_thu',
-    cod_amount: { $gt: 0 }
-  };
-  if (customerId) filter.khach_hang_id = customerId;
-  if (carrierId) filter.doi_tac_giao_hang_id = carrierId;
-
-  const shipments = await VanDon.find(filter)
-    .select('ma_van_don khach_hang_id doi_tac_giao_hang_id cod_amount')
-    .populate('khach_hang_id', 'ten_khach_hang')
-    .populate('doi_tac_giao_hang_id', 'ten_doi_tac')
-    .sort({ created_at: -1 })
-    .limit(200)
-    .lean();
-
-  return shipments.map(row => mapRow({
-    _id: row._id,
-    code: row.ma_van_don,
-    total: Number(row.cod_amount || 0),
-    remaining: Number(row.cod_amount || 0),
-    nhom: row.khach_hang_id ? 'khach_hang' : 'doi_tac_giao_hang',
-    entity_id: row.khach_hang_id?._id || row.khach_hang_id || row.doi_tac_giao_hang_id?._id || row.doi_tac_giao_hang_id,
-    partner: row.khach_hang_id?.ten_khach_hang || row.doi_tac_giao_hang_id?.ten_doi_tac || ''
-  }));
-}
 
 function purchaseReturnRemaining(row) {
   return Math.max(0, Number(row.ncc_can_tra || 0) - Number(row.ncc_da_tra || 0));
@@ -284,43 +254,6 @@ async function listPhieuTraHangChi(storeId, customerId) {
   return result;
 }
 
-async function listVanDonChi(storeId, carrierId) {
-  const filter = {
-    cua_hang_id: storeId,
-    trang_thai: CANCELLED_EXCLUDE,
-    nguoi_tra_phi_giao_hang: 'cua_hang',
-    $or: [
-      { phi_giao_hang: { $gt: 0 } },
-      { thanh_tien_van_chuyen: { $gt: 0 } }
-    ]
-  };
-  if (carrierId) filter.doi_tac_giao_hang_id = carrierId;
-
-  const rows = await VanDon.find(filter)
-    .select('ma_van_don doi_tac_giao_hang_id phi_giao_hang thanh_tien_van_chuyen')
-    .populate('doi_tac_giao_hang_id', 'ten_doi_tac')
-    .sort({ created_at: -1 })
-    .limit(200)
-    .lean();
-
-  const result = [];
-  for (const row of rows) {
-    const target = Math.max(Number(row.phi_giao_hang || 0), Number(row.thanh_tien_van_chuyen || 0));
-    const paid = await sumReceiptAmount('chi', { van_don_id: row._id });
-    const remaining = Math.max(0, target - paid);
-    if (remaining <= 0) continue;
-    result.push(mapRow({
-      _id: row._id,
-      code: row.ma_van_don,
-      total: target,
-      remaining,
-      nhom: 'doi_tac_giao_hang',
-      entity_id: row.doi_tac_giao_hang_id?._id || row.doi_tac_giao_hang_id,
-      partner: row.doi_tac_giao_hang_id?.ten_doi_tac || ''
-    }));
-  }
-  return result;
-}
 
 async function listDonHangChiRefund(storeId, customerId) {
   const filter = {
@@ -409,6 +342,7 @@ async function listRelatedDocuments({
   if (!['thu', 'chi'].includes(loai_phieu)) throw new Error('Loại phiếu không hợp lệ');
 
   const docType = String(document_type || '').trim();
+  if (docType === 'van_don') throw Object.assign(new Error('Loại chứng từ không được hỗ trợ.'), { statusCode: 400 });
   if (!docType || docType === 'khac') {
     return { items: [], message: docType === 'khac' ? 'Loại Khác không cần chọn chứng từ' : '' };
   }
@@ -434,12 +368,6 @@ async function listRelatedDocuments({
     } else if (docType === 'hoa_don') {
       if (group !== 'khach_hang') return { items: [], message: 'Hóa đơn chỉ áp dụng nhóm Khách hàng' };
       items = await listHoaDonThu(storeId, entityId);
-    } else if (docType === 'van_don') {
-      items = await listVanDonThu(
-        storeId,
-        group === 'khach_hang' ? entityId : null,
-        group === 'doi_tac_giao_hang' ? entityId : null
-      );
     } else if (docType === 'phieu_tra_hang_nhap') {
       if (group !== 'nha_cung_cap') return { items: [], message: 'Phiếu trả hàng nhập chỉ áp dụng nhóm Nhà cung cấp' };
       items = await listPhieuTraHangNhapThu(storeId, entityId);
@@ -451,11 +379,6 @@ async function listRelatedDocuments({
     } else if (docType === 'phieu_tra_hang') {
       if (group !== 'khach_hang') return { items: [], message: 'Phiếu trả hàng bán chỉ áp dụng nhóm Khách hàng' };
       items = await listPhieuTraHangChi(storeId, entityId);
-    } else if (docType === 'van_don') {
-      if (group !== 'doi_tac_giao_hang') {
-        return { items: [], message: 'Phí giao hàng chỉ áp dụng nhóm Đối tác giao hàng' };
-      }
-      items = await listVanDonChi(storeId, entityId);
     } else if (docType === 'don_hang') {
       if (group !== 'khach_hang') return { items: [], message: 'Hoàn tiền đơn hàng chỉ áp dụng nhóm Khách hàng' };
       items = await listDonHangChiRefund(storeId, entityId);
@@ -474,7 +397,6 @@ const DOC_REF_FIELD = {
   phieu_nhap: 'phieu_nhap_id',
   phieu_tra_hang_nhap: 'phieu_tra_hang_nhap_id',
   phieu_tra_hang: 'phieu_tra_hang_id',
-  van_don: 'van_don_id',
 };
 
 async function getDocumentRemaining({
@@ -484,6 +406,7 @@ async function getDocumentRemaining({
   const storeId = toObjectId(cua_hang_id);
   const docId = toObjectId(phieu_tra_tong_hop_id || document_id);
   const docType = String(document_type || '').trim();
+  if (docType === 'van_don') throw Object.assign(new Error('Loại chứng từ không được hỗ trợ.'), { statusCode: 400 });
   if (!storeId || !docId || !DOC_REF_FIELD[docType]) {
     return { remaining: 0, found: false };
   }
@@ -539,13 +462,6 @@ async function getDocumentRemaining({
       const remaining = purchaseReturnRemaining(row);
       return { remaining, found: remaining > 0, code: row.ma_phieu_tra_nhap };
     }
-    if (docType === 'van_don') {
-      const row = await VanDon.findOne({ _id: docId, cua_hang_id: storeId }).lean();
-      if (!row || row.trang_thai === 'cancelled') return { remaining: 0, found: false };
-      if (!row.cod_enabled || row.trang_thai_cod !== 'chua_thu') return { remaining: 0, found: false };
-      const remaining = Number(row.cod_amount || 0);
-      return { remaining, found: remaining > 0, code: row.ma_van_don };
-    }
   } else {
     if (docType === 'phieu_nhap') {
       const row = await PhieuNhap.findOne({ _id: docId, cua_hang_id: storeId, deleted_at: null }).lean();
@@ -559,14 +475,6 @@ async function getDocumentRemaining({
       const paid = await sumReceiptAmount('chi', { phieu_tra_hang_id: docId }, session);
       const remaining = Math.max(0, Number(row.can_tra_khach || 0) - paid);
       return { remaining, found: remaining > 0, code: row.ma_phieu_tra };
-    }
-    if (docType === 'van_don') {
-      const row = await readSession(VanDon.findOne({ _id: docId, cua_hang_id: storeId }), session).lean();
-      if (!row || row.trang_thai === 'cancelled') return { remaining: 0, found: false };
-      const target = Math.max(Number(row.phi_giao_hang || 0), Number(row.thanh_tien_van_chuyen || 0));
-      const paid = await sumReceiptAmount('chi', { van_don_id: docId }, session);
-      const remaining = Math.max(0, target - paid);
-      return { remaining, found: remaining > 0, code: row.ma_van_don };
     }
     if (docType === 'don_hang') {
       const order = await DonHang.findOne({ _id: docId, cua_hang_id: storeId }).lean();

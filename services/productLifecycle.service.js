@@ -135,9 +135,6 @@ function createProductLifecycleService(models, suppliedAdapters = {}) {
         }
         const returnGroups = (data.PhieuTraHangNhap || []).map(row => row.phieu_tra_tong_hop_id).filter(Boolean);
         if (returnGroups.length) merge('PhieuTraHangTongHop', await read('PhieuTraHangTongHop', { _id: { $in: returnGroups } }, session));
-        const deliveryClauses = [['DonHang', 'don_hang_id'], ['HoaDonBanHang', 'hoa_don_id'], ['PhieuTraHang', 'phieu_tra_hang_id']]
-            .filter(([name]) => (data[name] || []).length).map(([name, field]) => ({ [field]: { $in: data[name].map(row => row._id) } }));
-        if (deliveryClauses.length) merge('VanDon', await read('VanDon', { $or: deliveryClauses }, session));
         const warehouseIds = [...new Set(Object.values(data).flat().map(row => ref(row.kho_id)).filter(Boolean))];
         const warehouses = warehouseIds.length ? await read('Kho', { _id: { $in: warehouseIds } }, session) : [];
         const warehouseMap = new Map(warehouses.map(row => [ref(row._id), row]));
@@ -266,15 +263,6 @@ function createProductLifecycleService(models, suppliedAdapters = {}) {
             addDocuments(code, pending, label);
             if (orphans.length) addDocuments('unresolved_' + detail, orphans, 'dòng chứng từ thiếu phiếu nguồn cần kiểm tra');
         }
-        // Active delivery/return pickup is still a goods obligation, including a
-        // shipment whose source header has already reached completed.
-        const selectedReturns = new Set((data.PhieuTraHang || []).map(row => ref(row._id)));
-        const selectedPickups = new Set((data.CTPhieuTraHang || []).filter(row => row.loai_dong !== 'hang_doi').map(row => ref(row.phieu_tra_hang_id)));
-        addDocuments('delivery_pending', (data.VanDon || []).filter(row => effective(row) && !['completed', 'failed'].includes(row.trang_thai)
-            // Pickup/exchange contents come from return lines. Its original
-            // invoice/order may contain other products that are not on the trip.
-            && (row.loai_van_don === 'lay_hang_tra' ? selectedPickups.has(ref(row.phieu_tra_hang_id))
-                : row.loai_van_don !== 'doi_hang' || selectedReturns.has(ref(row.phieu_tra_hang_id)))), 'vận đơn chưa hoàn tất');
         const dependencies = Object.fromEntries(Object.entries(data).filter(([, rows]) => rows.length).map(([name, rows]) => [name, rows.length]));
         const hasDependencies = Object.keys(dependencies).length > 0;
         const action = reasons.length ? 'blocked' : hasDependencies ? 'deactivate' : 'delete';

@@ -191,8 +191,6 @@ app.use(function(req, res, next) {
       phieu_xuat_noi_bo: '/xuat-dung-noi-bo/' + safeId + '/export.xlsx',
       lot: '/lo-hang/' + safeId,
       lo_hang: '/lo-hang/' + safeId,
-      shipment: '/don-hang/van-don/' + safeId,
-      van_don: '/don-hang/van-don/' + safeId,
       receipt: '/so-quy/phieu-thu-chi/' + safeId,
       phieu_thu_chi: '/so-quy/phieu-thu-chi/' + safeId,
       warehouse: '/cua-hang?kho=' + encodeURIComponent(safeId),

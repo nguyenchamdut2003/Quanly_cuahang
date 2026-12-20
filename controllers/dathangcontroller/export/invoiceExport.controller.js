@@ -12,7 +12,6 @@
     NguoiDung,
     DoiTacGiaoHang,
     BangGiaVanChuyen,
-    VanDon,
     GopDonHang,
     GopHoaDon,
     PhieuThuChi,
@@ -40,7 +39,6 @@
     applyOrderPaymentBalance,
     applyOrderTotals,
     applyReturnWorksheetFormat,
-    applyShipmentWorksheetFormat,
     assertVatChuaImportInput,
     assertVatChuaSignedInput,
     buildCustomerPaymentReceiptPayload,
@@ -54,9 +52,7 @@
     buildReturnExportRow,
     buildReturnFilter,
     buildReturnStockLine,
-    buildShipmentExportRow,
-    buildShipmentFilter,
-    buildShipmentOrderFilter,
+    buildDeliveryOrderFilter,
     buildVariantKey,
     calcInvoiceDetailLineTotal,
     calcLineTotal,
@@ -108,7 +104,6 @@
     generateMergeInvoiceCode,
     generateMergeOrderCode,
     generateOrderCode,
-    generateShipmentCode,
     getExpiredLotQuantity,
     getExpiredQuyCachQuantity,
     getInvoicePaidAmount,
@@ -134,7 +129,7 @@
     invoiceCustomerPhone,
     invoiceMergeLineKey,
     invoiceRemainDue,
-    invoiceShipmentBlocksMerge,
+    invoiceDeliveryBlocksMerge,
     isEnabled,
     isExpiredStockLot,
     isPaymentBookObjectId,
@@ -151,7 +146,6 @@
     loadReturnInvoiceContext,
     loadSalesReturnCopyDraft,
     loadSalesReturnLinkedNhapVatChuaLines,
-    loadShipmentExportData,
     luuPhiVanChuyenKhachHang,
     mergeInvoiceLotAllocations,
     mergeInvoicesInSession,
@@ -214,15 +208,10 @@
     returnStockLineKey,
     rollbackDeliveryInvoice,
     sameObjectIdValue,
-    seedVanDonIfEmpty,
     sendDeliveryPartnerWorkbook,
     sendInvoiceWorkbook,
     sendOrderWorkbook,
     sendReturnWorkbook,
-    sendShipmentWorkbook,
-    SHIPMENT_COD_STATUS_MAP,
-    SHIPMENT_EXPORT_COLUMNS,
-    shipmentCustomerName,
     SHIPPING_FEE_PAYER_MAP,
     SHIPPING_PRICE_TYPE_MAP,
     sortStockLotsFefo,
@@ -272,8 +261,8 @@ exports.getHoaDonExportCsv = async (req, res, next) => {
 exports.getHoaDonExportXlsx = async (req, res, next) => {
     try {
         const filter = await buildInvoiceFilter(req.query || {});
-        const { invoices, detailMap, shipmentMap, paidMap, debtMap } = await loadInvoiceExportData(filter);
-        await sendInvoiceWorkbook(res, 'hoa-don-ban-hang.xlsx', invoices, detailMap, shipmentMap, paidMap, debtMap);
+        const { invoices, detailMap, deliveryMap, paidMap, debtMap } = await loadInvoiceExportData(filter);
+        await sendInvoiceWorkbook(res, 'hoa-don-ban-hang.xlsx', invoices, detailMap, deliveryMap, paidMap, debtMap);
     } catch (error) {
         next(error);
     }
@@ -285,14 +274,14 @@ exports.getHoaDonIdExportXlsx = async (req, res, next) => {
         if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id || ''))) {
             return res.status(404).send('Không tìm thấy hóa đơn');
         }
-        const { invoices, detailMap, shipmentMap, paidMap, debtMap } = await loadInvoiceExportData({ _id: req.params.id, trang_thai_du_lieu: 'active' });
+        const { invoices, detailMap, deliveryMap, paidMap, debtMap } = await loadInvoiceExportData({ _id: req.params.id, trang_thai_du_lieu: 'active' });
         if (!invoices.length) return res.status(404).send('Không tìm thấy hóa đơn');
         await sendInvoiceWorkbook(
             res,
             'hoa-don-' + (invoices[0].ma_hoa_don || 'unknown') + '.xlsx',
             invoices,
             detailMap,
-            shipmentMap,
+            deliveryMap,
             paidMap,
             debtMap
         );

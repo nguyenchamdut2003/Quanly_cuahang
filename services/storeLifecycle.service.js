@@ -90,7 +90,7 @@ function createStoreLifecycleService(models, finance = {}) {
             return result;
         } };
         const warehouseUsage = await createWarehouseLifecycleService(scopedModels).inspectWarehouseUsage({ warehouseId: virtualId, storeId, session });
-        const blockers = warehouseUsage.blockers.filter(row => !['container_stock', 'shipments_pending', 'shipment_cod_pending'].includes(row.code));
+        const blockers = warehouseUsage.blockers.filter(row => row.code !== 'container_stock');
         const stockModels = { goods_stock: ['TonKho', 'so_luong'], lot_stock: ['TonKhoLo', 'so_luong'],
             specification_stock: ['TonKhoLoQuyCach', 'so_luong'], lot_balance: ['LoHang', 'so_luong_con_lai'] };
         for (const blocker of blockers) if (stockModels[blocker.code]) {
@@ -127,7 +127,6 @@ function createStoreLifecycleService(models, finance = {}) {
             ['DonHang', 'don_hang', 'thu', 'order_receivable', 'đơn hàng còn phải thu'],
             ['HoaDonBanHang', 'hoa_don', 'thu', 'invoice_receivable', 'hóa đơn còn phải thu'],
             ['PhieuTraHang', 'phieu_tra_hang', 'chi', 'customer_refund', 'tiền còn phải hoàn khách'],
-            ['VanDon', 'van_don', 'chi', 'carrier_payable', 'phí vận chuyển còn phải trả']
         ]) {
             const pending = [];
             for (const row of (data[name] || []).filter(effective)) {
@@ -137,11 +136,6 @@ function createStoreLifecycleService(models, finance = {}) {
             }
             add(code, pending, 'Còn ' + label + ': ' + pending.map(row => `${row.code || ref(row._id)}: ${money(row.remaining)}`).join('; ') + '.');
         }
-        const shipments = (data.VanDon || []).filter(effective);
-        const shipping = shipments.filter(row => row.trang_thai !== 'completed');
-        add('shipments_pending', shipping, `Còn ${shipping.length} vận đơn/giao hàng chưa hoàn tất.`);
-        const cod = shipments.filter(row => row.cod_enabled && Number(row.cod_amount || 0) > 0 && !['khong_cod', 'da_doi_soat'].includes(row.trang_thai_cod));
-        add('shipment_cod_pending', cod, `Còn ${cod.length} vận đơn chưa hoàn tất thu/đối soát COD.`);
         const manualContainers = (data.NhapVatChua || []).filter(row => effective(row) && row.source_type === 'manual' && row.doi_tuong_type === 'nha_cung_cap');
         if (manualContainers.length && finance.loadContainerPaymentTotals && finance.loadContainerReturnTotals) {
             const paid = await finance.loadContainerPaymentTotals(manualContainers, { storeId, session });

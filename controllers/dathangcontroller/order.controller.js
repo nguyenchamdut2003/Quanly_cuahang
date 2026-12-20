@@ -1,3 +1,4 @@
+const DeliveryInfo = require('../../services/deliveryInfo.service');
 const { loadGroupedSalesPage } = require('../../services/salesGroupListPage.service');
 const orderContainers = require('../../services/orderContainers.service');
 const { loadSalesListOptions } = require('../../services/salesListOptions.service');
@@ -18,7 +19,6 @@ const {
     NguoiDung,
     DoiTacGiaoHang,
     BangGiaVanChuyen,
-    VanDon,
     GopDonHang,
     GopHoaDon,
     PhieuThuChi,
@@ -46,7 +46,6 @@ const {
     applyOrderPaymentBalance,
     applyOrderTotals,
     applyReturnWorksheetFormat,
-    applyShipmentWorksheetFormat,
     assertVatChuaImportInput,
     assertVatChuaSignedInput,
     buildCustomerPaymentReceiptPayload,
@@ -60,9 +59,7 @@ const {
     buildReturnExportRow,
     buildReturnFilter,
     buildReturnStockLine,
-    buildShipmentExportRow,
-    buildShipmentFilter,
-    buildShipmentOrderFilter,
+    buildDeliveryOrderFilter,
     buildVariantKey,
     calcInvoiceDetailLineTotal,
     calcLineTotal,
@@ -114,7 +111,6 @@ const {
     generateMergeInvoiceCode,
     generateMergeOrderCode,
     generateOrderCode,
-    generateShipmentCode,
     getExpiredLotQuantity,
     getExpiredQuyCachQuantity,
     getInvoicePaidAmount,
@@ -140,7 +136,7 @@ const {
     invoiceCustomerPhone,
     invoiceMergeLineKey,
     invoiceRemainDue,
-    invoiceShipmentBlocksMerge,
+    invoiceDeliveryBlocksMerge,
     isEnabled,
     isExpiredStockLot,
     isPaymentBookObjectId,
@@ -157,7 +153,6 @@ const {
     loadReturnInvoiceContext,
     loadSalesReturnCopyDraft,
     loadSalesReturnLinkedNhapVatChuaLines,
-    loadShipmentExportData,
     luuPhiVanChuyenKhachHang,
     mergeInvoiceLotAllocations,
     mergeInvoicesInSession,
@@ -221,15 +216,10 @@ const {
     returnStockLineKey,
     rollbackDeliveryInvoice,
     sameObjectIdValue,
-    seedVanDonIfEmpty,
     sendDeliveryPartnerWorkbook,
     sendInvoiceWorkbook,
     sendOrderWorkbook,
     sendReturnWorkbook,
-    sendShipmentWorkbook,
-    SHIPMENT_COD_STATUS_MAP,
-    SHIPMENT_EXPORT_COLUMNS,
-    shipmentCustomerName,
     SHIPPING_FEE_PAYER_MAP,
     SHIPPING_PRICE_TYPE_MAP,
     sortStockLotsFefo,
@@ -271,8 +261,8 @@ function buildOrderListQueryString(query, overrides) {
 exports.index = async (req, res, next) => {
     try {
         const filter = buildOrderFilter(req.query);
-        const shipmentOrderIds = await buildShipmentOrderFilter(req.query);
-        if (shipmentOrderIds) filter._id = { $in: shipmentOrderIds };
+        const deliveryOrderIds = await buildDeliveryOrderFilter(req.query);
+        if (deliveryOrderIds) filter._id = { $in: deliveryOrderIds };
 
         if (req.query?.phuong_thuc_tt && req.query.phuong_thuc_tt.trim() !== '') {
             const invoices = await HoaDonBanHang.find({ phuong_thuc_tt: req.query.phuong_thuc_tt.trim(), don_hang_id: { $ne: null } }).select('don_hang_id');
@@ -364,7 +354,7 @@ exports.getCreate = async (req, res, next) => {
         if (vatChuaList.length) await addAverageCostToVatChuaOptions(storeId, vatChuaList);
         let sourceOrder = null;
         let sourceOrderItems = [];
-        let sourceShipment = null;
+        let sourceDelivery = null;
         let copyFromError = '';
         const copyFromId = String(req.query?.copy_from || '').trim();
         if (/^[0-9a-fA-F]{24}$/.test(copyFromId)) {
@@ -379,13 +369,13 @@ exports.getCreate = async (req, res, next) => {
                 copyFromError = `Đơn hàng ${sourceOrder.ma_don_hang} đã được gộp vào ${sourceOrder.merged_to_ma_don_hang || 'đơn khác'}, không thể sao chép riêng.`;
                 sourceOrder = null;
                 sourceOrderItems = [];
-                sourceShipment = null;
+                sourceDelivery = null;
             } else {
                 sourceOrderItems = await CTDonHang.find({ don_hang_id: sourceOrder._id }).populate('hang_hoa_id').lean();
                 if (!sourceOrderItems.length) {
                     copyFromError = 'Đơn hàng chưa có sản phẩm để sao chép.';
                 }
-                sourceShipment = await VanDon.findOne({ don_hang_id: sourceOrder._id }).lean();
+                sourceDelivery = await DeliveryInfo.getOrder(sourceOrder);
             }
         }
         res.render('don-hang/create', {
@@ -396,7 +386,7 @@ exports.getCreate = async (req, res, next) => {
             vatChuaList,
             sourceOrder,
             sourceOrderItems,
-            sourceShipment,
+            sourceDelivery,
             copyFromError
         });
     } catch (error) {
@@ -662,9 +652,7 @@ exports.postAdd = async (req, res, next) => {
                 }], { session });
             }
 
-            const shipment = (await VanDon.create([{
-                ma_van_don: await generateShipmentCode({ session }),
-                don_hang_id: order._id,
+            await DeliveryInfo.setOrder(order, {
                 doi_tac_giao_hang_id: doi_tac_giao_hang_id || null,
                 cua_hang_id: sessionStoreId,
                 khach_hang_id: khach_hang_id || null,
@@ -679,7 +667,7 @@ exports.postAdd = async (req, res, next) => {
                 trang_thai_cod: codEnabled ? 'chua_thu' : 'khong_cod',
                 ghi_chu: ghi_chu_giao_hang,
                 trang_thai: 'draft'
-            }], { session }))[0];
+            }, { session });
 
             if (orderPayment.tong_khach_dua > 0) {
                 const customerName = khach_hang_id
@@ -692,7 +680,6 @@ exports.postAdd = async (req, res, next) => {
                     nguoi_tao_id: req.user?._id,
                     khach_hang_id,
                     don_hang_id: order._id,
-                    van_don_id: shipment._id,
                     ma_chung_tu_goc: ma_don_hang,
                     doi_tuong: customerName || ten_nguoi_nhan || 'Khách lẻ',
                     nhom_doi_tuong: 'khach_hang'
@@ -726,12 +713,9 @@ exports.getIdDetail = async (req, res, next) => {
             .populate('cua_hang_id')
             .populate('nguoi_tao_id');
         if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
-        const [items, shipment, invoices] = await Promise.all([
+        const [items, delivery, invoices] = await Promise.all([
             CTDonHang.find({ don_hang_id: order._id }).populate('hang_hoa_id').populate('lo_hang_id'),
-            VanDon.findOne({ don_hang_id: order._id })
-                .populate('doi_tac_giao_hang_id')
-                .populate('cua_hang_id')
-                .populate('dia_chi_khach_hang_id'),
+            DeliveryInfo.getOrder(order, { populate: true }),
             HoaDonBanHang.find({ don_hang_id: order._id })
                 .select('_id ma_hoa_don trang_thai thanh_toan ngay_ban created_at')
                 .sort({ created_at: -1 })
@@ -756,7 +740,7 @@ exports.getIdDetail = async (req, res, next) => {
             data: {
                 order,
                 items,
-                shipment,
+                delivery,
                 invoices,
                 receipts,
                 invoice: invoices[0] || null,
@@ -793,15 +777,10 @@ exports.putIdDetail = async (req, res, next) => {
         await order.save({ session });
         await syncOrderReservations(order, { session });
 
-        const shipmentPayload = body.shipment || {};
-        let shipment = await VanDon.findOne({ don_hang_id: order._id }).session(session);
-        if (shipment) {
-            if (shipmentPayload.ten_nguoi_nhan !== undefined) shipment.ten_nguoi_nhan = String(shipmentPayload.ten_nguoi_nhan || '').trim();
-            if (shipmentPayload.sdt_nguoi_nhan !== undefined) shipment.sdt_nguoi_nhan = String(shipmentPayload.sdt_nguoi_nhan || '').trim();
-            if (shipmentPayload.dia_chi_nhan !== undefined) shipment.dia_chi_nhan = String(shipmentPayload.dia_chi_nhan || '').trim();
-            if (shipmentPayload.ghi_chu !== undefined) shipment.ghi_chu = String(shipmentPayload.ghi_chu || '').trim();
-            if (shipmentPayload.phi_giao_hang !== undefined) shipment.phi_giao_hang = Math.max(0, Number(shipmentPayload.phi_giao_hang || 0));
-            await shipment.save({ session });
+        const deliveryPayload = body.delivery || {};
+        const delivery = await DeliveryInfo.getOrder(order, { session });
+        if (delivery || Object.keys(deliveryPayload).length) {
+            await DeliveryInfo.setOrder(order, { ...(delivery || {}), ...deliveryPayload }, { session });
         }
         });
         res.json({ success: true, message: 'Đã lưu thông tin đơn hàng' });
@@ -926,11 +905,11 @@ exports.postIdDuplicate = async (req, res, next) => {
             const availability = await validateOrderAvailability({ khoId: sourceOrder.kho_id, normalizedItems, session });
             if (!availability.valid) throw Object.assign(new Error(availability.message), { statusCode: 400 });
 
-            const sourceShipment = await VanDon.findOne({ don_hang_id: sourceOrder._id }).session(session).lean();
+            const sourceDelivery = await DeliveryInfo.getOrder(sourceOrder, { session });
             const now = new Date();
             const maDonHang = await generateOrderCode({ session });
             const payable = Number(sourceOrder.tong_thanh_toan || sourceOrder.tong_tien || sourceOrder.khach_can_tra || 0);
-            const codEnabled = sourceShipment ? Boolean(sourceShipment.cod_enabled) : Boolean(sourceOrder.cod_enabled);
+            const codEnabled = sourceDelivery ? Boolean(sourceDelivery.cod_enabled) : Boolean(sourceOrder.cod_enabled);
 
             const newOrder = (await DonHang.create([{
                 ma_don_hang: maDonHang,
@@ -985,28 +964,12 @@ exports.postIdDuplicate = async (req, res, next) => {
 
             await syncOrderReservations(newOrder, { session });
 
-            if (sourceShipment) {
-                await VanDon.create([{
-                    ma_van_don: await generateShipmentCode({ session }),
-                    don_hang_id: newOrder._id,
-                    doi_tac_giao_hang_id: sourceShipment.doi_tac_giao_hang_id || null,
-                    cua_hang_id: sourceShipment.cua_hang_id || sourceOrder.cua_hang_id || null,
-                    khach_hang_id: sourceShipment.khach_hang_id || sourceOrder.khach_hang_id || null,
-                    dia_chi_khach_hang_id: sourceShipment.dia_chi_khach_hang_id || null,
-                    ten_nguoi_nhan: sourceShipment.ten_nguoi_nhan || '',
-                    sdt_nguoi_nhan: sourceShipment.sdt_nguoi_nhan || '',
-                    dia_chi_nhan: sourceShipment.dia_chi_nhan || '',
-                    phi_giao_hang: Number(sourceShipment.phi_giao_hang || 0),
-                    don_gia_van_chuyen_ap_dung: Number(sourceShipment.don_gia_van_chuyen_ap_dung || 0),
-                    so_luong_tinh_phi: Number(sourceShipment.so_luong_tinh_phi || 1),
-                    thanh_tien_van_chuyen: Number(sourceShipment.thanh_tien_van_chuyen || 0),
-                    nguoi_tra_phi_giao_hang: sourceShipment.nguoi_tra_phi_giao_hang === 'cua_hang' ? 'cua_hang' : 'khach',
-                    cod_enabled: codEnabled,
-                    cod_amount: codEnabled ? Number(sourceOrder.khach_can_tra || payable || 0) : 0,
-                    trang_thai_cod: codEnabled ? 'chua_thu' : 'khong_cod',
-                    trang_thai: 'draft',
-                    ghi_chu: sourceShipment.ghi_chu || ''
-                }], { session });
+            if (sourceDelivery) {
+                await DeliveryInfo.setOrder(newOrder, { ...sourceDelivery,
+                    chuyen_xe_id: null, thu_tu_giao: null, trang_thai: 'draft',
+                    cod_enabled: codEnabled, cod_amount: codEnabled ? payable : 0,
+                    trang_thai_cod: codEnabled ? 'chua_thu' : 'khong_cod'
+                }, { session });
             }
 
             responseData = {
@@ -1054,7 +1017,6 @@ exports.postIdPhieuThu = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Vui lòng chọn sổ quỹ để thu tiền đơn hàng.' });
         }
 
-        const shipment = await VanDon.findOne({ don_hang_id: order._id }).lean();
         const receipts = [];
         const customerName = order.khach_hang_id
             ? (await KhachHang.findById(order.khach_hang_id).select('ten_khach_hang').lean())?.ten_khach_hang
@@ -1071,7 +1033,6 @@ exports.postIdPhieuThu = async (req, res, next) => {
                 doi_tuong: customerName || 'Khách lẻ',
                 don_hang_id: order._id,
                 hoa_don_id: primaryInvoice?._id,
-                van_don_id: shipment?._id,
                 ma_chung_tu_goc: primaryInvoice?.ma_hoa_don || order.ma_don_hang,
                 nhom_doi_tuong: 'khach_hang',
                 hach_toan: false
@@ -1281,11 +1242,11 @@ async function deliverOrderInSession(req, sessionStoreId, session, groupId) {
             const ma_hoa_don = await generateInvoiceCode({ session });
             const invoicePaidTotal = Math.min(payable, deliveryDue.prepayment_credit + deliveryPayment.thuc_thu);
             const invoiceStatus = resolveInvoiceStatus(payable, invoicePaidTotal);
-            const shipmentRow = await VanDon.findOne({ don_hang_id: order._id }).session(session).lean();
+            const deliveryRow = await DeliveryInfo.getOrder(order, { session });
             const [invoice] = await HoaDonBanHang.create([{
                 ma_hoa_don, ngay_ban: new Date(), tong_tien: tong_tien_hang, giam_gia: discountShare,
                 thanh_toan: payable, vat_chua_event_key: eventKey,
-                phuong_thuc_tt: shipmentRow?.cod_enabled ? 'COD' : normalizePaymentMethodValue(phuong_thuc_thanh_toan) || 'Tiền mặt',
+                phuong_thuc_tt: deliveryRow?.cod_enabled ? 'COD' : normalizePaymentMethodValue(phuong_thuc_thanh_toan) || 'Tiền mặt',
                 trang_thai: invoiceStatus, ghi_chu: 'Giao hang don ' + order.ma_don_hang,
                 cua_hang_id: sessionStoreId, kho_id, don_hang_id: order._id,
                 khach_hang_id: order.khach_hang_id, nguoi_ban_id: req.user?._id
@@ -1378,7 +1339,7 @@ async function deliverOrderInSession(req, sessionStoreId, session, groupId) {
                 const result = await recordCustomerPaymentReceipts(buildCustomerPaymentReceiptPayload(body, deliveryPayment, {
                     loai_thu_chi: 'Thu tien khi giao hang', ngay_lap: new Date(), cua_hang_id: order.cua_hang_id,
                     nguoi_tao_id: req.user?._id, khach_hang_id: order.khach_hang_id, doi_tuong: customerName || 'Khách lẻ',
-                    don_hang_id: order._id, hoa_don_id: invoice._id, van_don_id: shipmentRow?._id,
+                    don_hang_id: order._id, hoa_don_id: invoice._id,
                     ma_chung_tu_goc: ma_hoa_don, nhom_doi_tuong: 'khach_hang', hach_toan: false
                 }), deliveryPayment, { session });
                 receipt = result.thu;
@@ -1386,7 +1347,11 @@ async function deliverOrderInSession(req, sessionStoreId, session, groupId) {
             await applyOrderPaymentBalance(order, order._id, { session });
             await order.save({ session });
             await syncOrderReservations(order, { session });
-            if (shipmentRow) await VanDon.updateOne({ _id: shipmentRow._id }, { $set: { hoa_don_id: invoice._id } }, { session });
+            if (deliveryRow) {
+                const deliveryState = allDelivered ? 'completed' : 'shipping';
+                await DeliveryInfo.setOrder(order, { ...deliveryRow, trang_thai: deliveryState }, { session });
+                await DeliveryInfo.setInvoice(invoice, { ...deliveryRow, trang_thai: deliveryState }, { session });
+            }
             response = {
                 success: true, message: 'Đã xác nhận giao và tạo hóa đơn ' + ma_hoa_don,
                 data: {

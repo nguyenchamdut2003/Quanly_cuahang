@@ -754,7 +754,6 @@ exports.postAdd = async (req, res, next) => {
             phieu_tra_hang_nhap_id: body.phieu_tra_hang_nhap_id,
             phieu_tra_tong_hop_id: body.phieu_tra_tong_hop_id,
             phieu_tra_hang_id: body.phieu_tra_hang_id,
-            van_don_id: body.van_don_id,
         });
         const receipt = await taoPhieuThuChi({
             cua_hang_id: storeId,
@@ -781,7 +780,6 @@ exports.postAdd = async (req, res, next) => {
             phieu_tra_hang_nhap_id: body.phieu_tra_hang_nhap_id,
             phieu_tra_tong_hop_id: body.document_type === 'phieu_tra_hang_nhap' ? body.phieu_tra_tong_hop_id : undefined,
             phieu_tra_hang_id: body.phieu_tra_hang_id,
-            van_don_id: body.van_don_id,
             ma_chung_tu_goc: body.ma_chung_tu_goc,
             chung_tu_khac: body.chung_tu_khac,
             ma_phieu: body.ma_phieu,

@@ -1,3 +1,4 @@
+const DeliveryInfo = require('../../services/deliveryInfo.service');
 const { stockRequestParams } = require('../../services/salesFifo.service');
 const { beginStockRequest, finishStockRequest, lookupStockRequest } = require('../../services/stockRequest.service');
 const {
@@ -14,7 +15,6 @@ const {
     NguoiDung,
     DoiTacGiaoHang,
     BangGiaVanChuyen,
-    VanDon,
     GopDonHang,
     GopHoaDon,
     PhieuThuChi,
@@ -42,7 +42,6 @@ const {
     applyOrderPaymentBalance,
     applyOrderTotals,
     applyReturnWorksheetFormat,
-    applyShipmentWorksheetFormat,
     assertVatChuaImportInput,
     assertVatChuaSignedInput,
     buildCustomerPaymentReceiptPayload,
@@ -56,9 +55,7 @@ const {
     buildReturnExportRow,
     buildReturnFilter,
     buildReturnStockLine,
-    buildShipmentExportRow,
-    buildShipmentFilter,
-    buildShipmentOrderFilter,
+    buildDeliveryOrderFilter,
     buildVariantKey,
     calcInvoiceDetailLineTotal,
     calcLineTotal,
@@ -110,7 +107,6 @@ const {
     generateMergeInvoiceCode,
     generateMergeOrderCode,
     generateOrderCode,
-    generateShipmentCode,
     getExpiredLotQuantity,
     getExpiredQuyCachQuantity,
     getInvoicePaidAmount,
@@ -136,7 +132,7 @@ const {
     invoiceCustomerPhone,
     invoiceMergeLineKey,
     invoiceRemainDue,
-    invoiceShipmentBlocksMerge,
+    invoiceDeliveryBlocksMerge,
     isEnabled,
     isExpiredStockLot,
     isPaymentBookObjectId,
@@ -153,7 +149,6 @@ const {
     loadReturnInvoiceContext,
     loadSalesReturnCopyDraft,
     loadSalesReturnLinkedNhapVatChuaLines,
-    loadShipmentExportData,
     luuPhiVanChuyenKhachHang,
     mergeInvoiceLotAllocations,
     mergeInvoicesInSession,
@@ -217,15 +212,10 @@ const {
     returnStockLineKey,
     rollbackDeliveryInvoice,
     sameObjectIdValue,
-    seedVanDonIfEmpty,
     sendDeliveryPartnerWorkbook,
     sendInvoiceWorkbook,
     sendOrderWorkbook,
     sendReturnWorkbook,
-    sendShipmentWorkbook,
-    SHIPMENT_COD_STATUS_MAP,
-    SHIPMENT_EXPORT_COLUMNS,
-    shipmentCustomerName,
     SHIPPING_FEE_PAYER_MAP,
     SHIPPING_PRICE_TYPE_MAP,
     sortStockLotsFefo,
@@ -425,14 +415,6 @@ exports.getTraHangInvoicesSearch = async (req, res, next) => {
             if (to && !Number.isNaN(to.getTime())) filter.ngay_ban.$lte = to;
         }
 
-        if (req.query.shipment_code && req.query.shipment_code.trim() !== '') {
-            const shipments = await VanDon.find({
-                ma_van_don: { $regex: escapedRegex(req.query.shipment_code), $options: 'i' },
-                hoa_don_id: { $ne: null }
-            }).select('hoa_don_id');
-            intersectIdFilters(filter, shipments.map(item => item.hoa_don_id));
-        }
-
         if (req.query.customer && req.query.customer.trim() !== '') {
             const q = escapedRegex(req.query.customer);
             const customers = await KhachHang.find({
@@ -444,9 +426,9 @@ exports.getTraHangInvoicesSearch = async (req, res, next) => {
                 ]
             }).select('_id');
             const customerIds = customers.map(item => item._id);
-            const [customerInvoices, recipientShipments] = await Promise.all([
+            const [customerInvoices, recipientDeliveries] = await Promise.all([
                 customerIds.length ? HoaDonBanHang.find({ khach_hang_id: { $in: customerIds }, trang_thai_du_lieu: 'active' }).select('_id') : [],
-                VanDon.find({
+                DeliveryInfo.find({
                     hoa_don_id: { $ne: null },
                     $or: [
                         { ten_nguoi_nhan: { $regex: q, $options: 'i' } },
@@ -456,7 +438,7 @@ exports.getTraHangInvoicesSearch = async (req, res, next) => {
             ]);
             intersectIdFilters(filter, [
                 ...customerInvoices.map(item => item._id),
-                ...recipientShipments.map(item => item.hoa_don_id)
+                ...recipientDeliveries.map(item => item.hoa_don_id)
             ]);
         }
 
@@ -574,7 +556,6 @@ exports.postTraHangAdd = async (req, res, next) => {
             sdt_nguoi_gui_tra,
             phi_lay_hang_tra,
             nguoi_tra_phi_lay_hang,
-            ma_van_don_tra_hang,
             ghi_chu_van_chuyen_tra
         } = req.body || {};
         const receiveMethods = ['tai_quay', 'lay_tai_nha', 'khach_gui_ve'];
@@ -584,7 +565,6 @@ exports.postTraHangAdd = async (req, res, next) => {
         const cleanSenderPhone = receiveMethod === 'tai_quay' ? '' : String(sdt_nguoi_gui_tra || '').trim();
         const cleanPickupFee = receiveMethod === 'tai_quay' ? 0 : Math.max(Number(phi_lay_hang_tra || 0), 0);
         const pickupFeePayer = nguoi_tra_phi_lay_hang === 'khach' ? 'khach' : 'cua_hang';
-        const cleanReturnTrackingCode = receiveMethod === 'tai_quay' ? '' : String(ma_van_don_tra_hang || '').trim();
         const cleanReturnShippingNote = receiveMethod === 'tai_quay' ? '' : String(ghi_chu_van_chuyen_tra || '').trim();
         if (receiveMethod === 'lay_tai_nha' && !cleanPickupAddress) {
             return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ lấy hàng trả' });
@@ -946,14 +926,12 @@ exports.postTraHangAdd = async (req, res, next) => {
                 trang_thai: 'completed',
                 ghi_chu,
                 hinh_thuc_nhan_hang_tra: receiveMethod,
-                van_don_id: null,
                 doi_tac_giao_hang_id: receiveMethod === 'tai_quay' ? null : (doi_tac_giao_hang_id || null),
                 dia_chi_lay_hang: cleanPickupAddress,
                 ten_nguoi_gui_tra: cleanSenderName,
                 sdt_nguoi_gui_tra: cleanSenderPhone,
                 phi_lay_hang_tra: cleanPickupFee,
                 nguoi_tra_phi_lay_hang: pickupFeePayer,
-                ma_van_don_tra_hang: cleanReturnTrackingCode,
                 ghi_chu_van_chuyen_tra: cleanReturnShippingNote,
                 cua_hang_id: invoice?.cua_hang_id || warehouse.cua_hang_id || null,
                 kho_id: warehouseId,

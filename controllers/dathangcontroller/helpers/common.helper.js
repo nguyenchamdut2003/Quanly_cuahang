@@ -1,3 +1,4 @@
+const DeliveryInfo = require('../../../services/deliveryInfo.service');
 function permittedExportColumns(res, columns) {
     const classify = require('../../../utils/permissionData').typeForKey;
     return columns.filter(column => {
@@ -22,7 +23,6 @@ const {
     NguoiDung,
     DoiTacGiaoHang,
     BangGiaVanChuyen,
-    VanDon,
     GopDonHang,
     GopHoaDon,
     PhieuThuChi,
@@ -343,40 +343,12 @@ const SHIPPING_PRICE_TYPE_MAP = {
     theo_tuyen: 'Theo tuyến'
 };
 
-const SHIPMENT_COD_STATUS_MAP = {
-    khong_cod: 'Không COD',
-    chua_thu: 'Chưa thu',
-    da_thu: 'Đã thu',
-    da_doi_soat: 'Đã đối soát'
-};
 
 const SHIPPING_FEE_PAYER_MAP = {
     khach: 'Khách hàng',
     cua_hang: 'Cửa hàng'
 };
 
-const SHIPMENT_EXPORT_COLUMNS = [
-    { header: 'Mã vận đơn', key: 'ma_van_don' },
-    { header: 'Mã đơn hàng', key: 'ma_don_hang' },
-    { header: 'Mã hóa đơn', key: 'ma_hoa_don' },
-    { header: 'Khách hàng', key: 'khach_hang' },
-    { header: 'Người nhận', key: 'nguoi_nhan' },
-    { header: 'Điện thoại người nhận', key: 'dien_thoai_nguoi_nhan' },
-    { header: 'Địa chỉ nhận', key: 'dia_chi_nhan' },
-    { header: 'Đối tác giao hàng', key: 'doi_tac_giao_hang' },
-    { header: 'Phí giao hàng', key: 'phi_giao_hang', style: { numFmt: '#,##0' } },
-    { header: 'Đơn giá vận chuyển áp dụng', key: 'don_gia_van_chuyen_ap_dung', style: { numFmt: '#,##0' } },
-    { header: 'Số lượng tính phí', key: 'so_luong_tinh_phi', style: { numFmt: '#,##0.##' } },
-    { header: 'Thành tiền vận chuyển', key: 'thanh_tien_van_chuyen', style: { numFmt: '#,##0' } },
-    { header: 'Người trả phí giao hàng', key: 'nguoi_tra_phi_giao_hang' },
-    { header: 'COD', key: 'cod' },
-    { header: 'Số tiền COD', key: 'so_tien_cod', style: { numFmt: '#,##0' } },
-    { header: 'Trạng thái COD', key: 'trang_thai_cod' },
-    { header: 'Trạng thái vận đơn', key: 'trang_thai_van_don' },
-    { header: 'Ghi chú', key: 'ghi_chu' },
-    { header: 'Ngày tạo', key: 'ngay_tao' },
-    { header: 'Ngày cập nhật', key: 'ngay_cap_nhat' }
-];
 
 function parseItems(rawItems) {
     if (Array.isArray(rawItems)) return rawItems;
@@ -471,12 +443,12 @@ function exportCustomerName(customer) {
     return customer ? (customer.ten_khach_hang || customer.ten_ca_nhan || customer.ten_cong_ty || customer.ma_khach_hang || '') : 'Khách hàng';
 }
 
-function exportCustomerPhone(customer, shipment) {
-    return shipment?.sdt_nguoi_nhan || customer?.sdt || customer?.sdt2 || '';
+function exportCustomerPhone(customer, delivery) {
+    return delivery?.sdt_nguoi_nhan || customer?.sdt || customer?.sdt2 || '';
 }
 
-function exportAddress(customer, shipment) {
-    return shipment?.dia_chi_nhan || customer?.dia_chi_day_du || customer?.khu_vuc_giao_hang || '';
+function exportAddress(customer, delivery) {
+    return delivery?.dia_chi_nhan || customer?.dia_chi_day_du || customer?.khu_vuc_giao_hang || '';
 }
 
 function exportLotName(lot) {
@@ -923,12 +895,12 @@ async function loadReturnInvoiceContext(invoiceId) {
     };
 }
 
-function buildOrderExportRow(order, detail, shipment) {
+function buildOrderExportRow(order, detail, delivery) {
     const product = detail?.hang_hoa_id || {};
     const customer = order.khach_hang_id || {};
-    const shippingFee = Number(shipment?.phi_giao_hang || 0);
-    const codOn = order.cod_enabled === true || shipment?.cod_enabled === true;
-    const codAmount = Number(order.cod_amount || shipment?.cod_amount || 0);
+    const shippingFee = Number(delivery?.phi_giao_hang || 0);
+    const codOn = order.cod_enabled === true || delivery?.cod_enabled === true;
+    const codAmount = Number(order.cod_amount || delivery?.cod_amount || 0);
     return {
         ma_don_hang: order.ma_don_hang || '',
         ngay_dat: formatExportDate(order.ngay_dat || order.ngay_tao),
@@ -942,11 +914,11 @@ function buildOrderExportRow(order, detail, shipment) {
         ghi_chu: order.ghi_chu || '',
         ma_khach_hang: customer.ma_khach_hang || '',
         ten_khach_hang: exportCustomerName(customer),
-        ten_nguoi_nhan: shipment?.ten_nguoi_nhan || '',
-        sdt_nguoi_nhan: shipment?.sdt_nguoi_nhan || customer.sdt || customer.sdt2 || '',
-        dia_chi_nhan: shipment?.dia_chi_nhan || '',
-        doi_tac_giao_hang: shipment?.doi_tac_giao_hang_id ? (shipment.doi_tac_giao_hang_id.ten_doi_tac || '') : '',
-        nguoi_tra_phi_giao_hang: SHIPPING_FEE_PAYER_MAP[shipment?.nguoi_tra_phi_giao_hang] || '',
+        ten_nguoi_nhan: delivery?.ten_nguoi_nhan || '',
+        sdt_nguoi_nhan: delivery?.sdt_nguoi_nhan || customer.sdt || customer.sdt2 || '',
+        dia_chi_nhan: delivery?.dia_chi_nhan || '',
+        doi_tac_giao_hang: delivery?.doi_tac_giao_hang_id ? (delivery.doi_tac_giao_hang_id.ten_doi_tac || '') : '',
+        nguoi_tra_phi_giao_hang: SHIPPING_FEE_PAYER_MAP[delivery?.nguoi_tra_phi_giao_hang] || '',
         tong_so_luong_dat: Number(order.tong_so_luong_dat || 0),
         tong_tien_hang: Number(order.tong_tien_hang || order.tong_tien || 0),
         giam_gia: Number(order.giam_gia || 0),
@@ -1095,69 +1067,30 @@ function applyReturnWorksheetFormat(worksheet) {
     });
 }
 
-function applyShipmentWorksheetFormat(worksheet) {
-    const headerRow = worksheet.getRow(1);
-    headerRow.eachCell(cell => {
-        cell.font = { bold: true, color: { argb: 'FF111827' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF3FF' } };
-        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-        cell.border = {
-            top: { style: 'thin', color: { argb: 'FFD8E8FB' } },
-            bottom: { style: 'thin', color: { argb: 'FFD8E8FB' } },
-            left: { style: 'thin', color: { argb: 'FFD8E8FB' } },
-            right: { style: 'thin', color: { argb: 'FFD8E8FB' } }
-        };
-    });
-    worksheet.autoFilter = {
-        from: { row: 1, column: 1 },
-        to: { row: 1, column: SHIPMENT_EXPORT_COLUMNS.length }
-    };
-    worksheet.views = [{ state: 'frozen', ySplit: 1 }];
-    worksheet.eachRow((row, rowNumber) => {
-        if (rowNumber === 1) return;
-        row.eachCell(cell => {
-            cell.border = {
-                top: { style: 'thin', color: { argb: 'FFE5E7EB' } },
-                bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } },
-                left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
-                right: { style: 'thin', color: { argb: 'FFE5E7EB' } }
-            };
-            cell.alignment = { vertical: 'middle' };
-        });
-    });
-    worksheet.columns.forEach(column => {
-        let maxLength = String(column.header || '').length;
-        column.eachCell({ includeEmpty: true }, cell => {
-            const value = cell.value == null ? '' : String(cell.value);
-            maxLength = Math.max(maxLength, value.length);
-        });
-        column.width = Math.min(Math.max(maxLength + 2, 12), 38);
-    });
-}
 
-async function buildShipmentOrderFilter(query = {}) {
-    const shipmentFilter = {};
-    if (query.doi_tac && query.doi_tac !== 'all') shipmentFilter.doi_tac_giao_hang_id = query.doi_tac;
-    if (query.khu_vuc && query.khu_vuc.trim() !== '') shipmentFilter.dia_chi_nhan = { $regex: query.khu_vuc.trim(), $options: 'i' };
-    if (query.nguoi_nhan && query.nguoi_nhan.trim() !== '') shipmentFilter.ten_nguoi_nhan = { $regex: query.nguoi_nhan.trim(), $options: 'i' };
+async function buildDeliveryOrderFilter(query = {}) {
+    const deliveryFilter = {};
+    if (query.doi_tac && query.doi_tac !== 'all') deliveryFilter.doi_tac_giao_hang_id = query.doi_tac;
+    if (query.khu_vuc && query.khu_vuc.trim() !== '') deliveryFilter.dia_chi_nhan = { $regex: query.khu_vuc.trim(), $options: 'i' };
+    if (query.nguoi_nhan && query.nguoi_nhan.trim() !== '') deliveryFilter.ten_nguoi_nhan = { $regex: query.nguoi_nhan.trim(), $options: 'i' };
 
     const deliveryFrom = query.delivery_from ? new Date(query.delivery_from + 'T00:00:00') : null;
     const deliveryTo = query.delivery_to ? new Date(query.delivery_to + 'T23:59:59') : null;
     if (deliveryFrom || deliveryTo) {
-        shipmentFilter.created_at = {};
-        if (deliveryFrom && !Number.isNaN(deliveryFrom.getTime())) shipmentFilter.created_at.$gte = deliveryFrom;
-        if (deliveryTo && !Number.isNaN(deliveryTo.getTime())) shipmentFilter.created_at.$lte = deliveryTo;
+        deliveryFilter.created_at = {};
+        if (deliveryFrom && !Number.isNaN(deliveryFrom.getTime())) deliveryFilter.created_at.$gte = deliveryFrom;
+        if (deliveryTo && !Number.isNaN(deliveryTo.getTime())) deliveryFilter.created_at.$lte = deliveryTo;
     }
 
-    if (!Object.keys(shipmentFilter).length) return null;
-    const shipments = await VanDon.find(shipmentFilter).select('don_hang_id');
-    return shipments.map(item => item.don_hang_id).filter(Boolean);
+    if (!Object.keys(deliveryFilter).length) return null;
+    const deliveries = await DeliveryInfo.find(deliveryFilter).select('don_hang_id');
+    return deliveries.map(item => item.don_hang_id).filter(Boolean);
 }
 
 async function buildFullOrderFilter(query = {}) {
     const filter = buildOrderFilter(query);
-    const shipmentOrderIds = await buildShipmentOrderFilter(query);
-    if (shipmentOrderIds) filter._id = { $in: shipmentOrderIds };
+    const deliveryOrderIds = await buildDeliveryOrderFilter(query);
+    if (deliveryOrderIds) filter._id = { $in: deliveryOrderIds };
 
     if (query?.phuong_thuc_tt && query.phuong_thuc_tt.trim() !== '') {
         const invoices = await HoaDonBanHang.find({
@@ -1191,7 +1124,7 @@ async function loadOrderExportData(filter) {
         .sort({ created_at: -1 })
         .lean();
     const orderIds = orders.map(order => order._id);
-    const [details, shipments] = await Promise.all([
+    const [details, deliveries] = await Promise.all([
         orderIds.length
             ? CTDonHang.find({ don_hang_id: { $in: orderIds } })
                 .populate('hang_hoa_id', 'ma_hang ten_hang')
@@ -1199,7 +1132,7 @@ async function loadOrderExportData(filter) {
                 .sort({ created_at: 1 })
             : [],
         orderIds.length
-            ? VanDon.find({ don_hang_id: { $in: orderIds } })
+            ? DeliveryInfo.find({ don_hang_id: { $in: orderIds } })
                 .populate('doi_tac_giao_hang_id')
                 .sort({ created_at: -1 })
                 .lean()
@@ -1211,9 +1144,9 @@ async function loadOrderExportData(filter) {
         map[key].push(detail);
         return map;
     }, {});
-    const shipmentMap = shipments.reduce((map, shipment) => {
-        const key = String(shipment.don_hang_id || '');
-        if (!map[key]) map[key] = shipment;
+    const deliveryMap = deliveries.reduce((map, delivery) => {
+        const key = String(delivery.don_hang_id || '');
+        if (!map[key]) map[key] = delivery;
         return map;
     }, {});
 
@@ -1224,10 +1157,10 @@ async function loadOrderExportData(filter) {
         }, 0);
     });
 
-    return { orders, detailMap, shipmentMap };
+    return { orders, detailMap, deliveryMap };
 }
 
-async function sendOrderWorkbook(res, filename, orders, detailMap, shipmentMap, selectedColumns) {
+async function sendOrderWorkbook(res, filename, orders, detailMap, deliveryMap, selectedColumns) {
     const columns = permittedExportColumns(res, selectedColumns && selectedColumns.length ? selectedColumns : ORDER_EXPORT_COLUMNS);
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Đơn hàng');
@@ -1235,13 +1168,13 @@ async function sendOrderWorkbook(res, filename, orders, detailMap, shipmentMap, 
 
     orders.forEach(order => {
         const details = detailMap[String(order._id)] || [];
-        const shipment = shipmentMap[String(order._id)] || null;
+        const delivery = deliveryMap[String(order._id)] || null;
         if (!details.length) {
-            worksheet.addRow(pickOrderExportRowValues(buildOrderExportRow(order, null, shipment), columns));
+            worksheet.addRow(pickOrderExportRowValues(buildOrderExportRow(order, null, delivery), columns));
             return;
         }
         details.forEach(detail => {
-            worksheet.addRow(pickOrderExportRowValues(buildOrderExportRow(order, detail, shipment), columns));
+            worksheet.addRow(pickOrderExportRowValues(buildOrderExportRow(order, detail, delivery), columns));
         });
     });
 
@@ -1252,20 +1185,20 @@ async function sendOrderWorkbook(res, filename, orders, detailMap, shipmentMap, 
     res.end();
 }
 
-function buildInvoiceExportRow(invoice, detail, shipment, paidAmount, debtAmount) {
+function buildInvoiceExportRow(invoice, detail, delivery, paidAmount, debtAmount) {
     const product = detail?.hang_hoa_id || {};
     const customer = invoice.khach_hang_id || {};
     const order = invoice.don_hang_id || {};
     const payable = Number(invoice.thanh_toan || invoice.tong_tien || 0);
-    const shippingFee = Number(shipment?.phi_giao_hang || 0);
+    const shippingFee = Number(delivery?.phi_giao_hang || 0);
     const quantity = detail ? Number(detail.so_luong || 0) : 0;
     return {
         ma_hoa_don: invoice.ma_hoa_don || '',
         thoi_gian_ban: formatExportDate(invoice.ngay_ban || invoice.created_at),
         ma_don_hang: order.ma_don_hang || '',
         khach_hang: exportCustomerName(customer),
-        dien_thoai: exportCustomerPhone(customer, shipment),
-        dia_chi: exportAddress(customer, shipment),
+        dien_thoai: exportCustomerPhone(customer, delivery),
+        dia_chi: exportAddress(customer, delivery),
         kho: invoice.kho_id ? (invoice.kho_id.ten_kho || invoice.kho_id.ma_kho || '') : '',
         bang_gia: order.bang_gia_id ? (order.bang_gia_id.ten_bang_gia || order.bang_gia_id.ma_bang_gia || '') : '',
         nhan_vien_ban_hang: exportUserName(invoice.nguoi_ban_id),
@@ -1277,7 +1210,7 @@ function buildInvoiceExportRow(invoice, detail, shipment, paidAmount, debtAmount
         tien_thua_tra_khach: Math.max(0, Number(paidAmount || 0) - payable),
         cong_no: Number(debtAmount || 0),
         phuong_thuc_thanh_toan: invoice.phuong_thuc_tt || '',
-        cod: invoice.phuong_thuc_tt === 'COD' || order.cod_enabled || shipment?.cod_enabled ? 'Có' : 'Không',
+        cod: invoice.phuong_thuc_tt === 'COD' || order.cod_enabled || delivery?.cod_enabled ? 'Có' : 'Không',
         trang_thai_hoa_don: INVOICE_EXPORT_STATUS_MAP[normalizeInvoiceStatus(invoice.trang_thai)] || INVOICE_EXPORT_STATUS_MAP[invoice.trang_thai] || invoice.trang_thai || '',
         ghi_chu: invoice.ghi_chu || '',
         ma_hang: product.ma_hang || '',
@@ -1306,7 +1239,7 @@ async function loadInvoiceExportData(filter) {
         .sort({ ngay_ban: -1, created_at: -1 });
     const invoiceIds = invoices.map(invoice => invoice._id);
     const orderIds = invoices.map(invoice => invoice.don_hang_id?._id || invoice.don_hang_id).filter(Boolean);
-    const [details, shipments, receipts, debts] = await Promise.all([
+    const [details, deliveries, receipts, debts] = await Promise.all([
         invoiceIds.length
             ? CTHoaDonBanHang.find({ hoa_don_id: { $in: invoiceIds } })
                 .populate({
@@ -1321,7 +1254,7 @@ async function loadInvoiceExportData(filter) {
                 .sort({ created_at: 1 })
             : [],
         (invoiceIds.length || orderIds.length)
-            ? VanDon.find({
+            ? DeliveryInfo.find({
                 $or: [
                     { hoa_don_id: { $in: invoiceIds } },
                     { don_hang_id: { $in: orderIds } }
@@ -1347,14 +1280,14 @@ async function loadInvoiceExportData(filter) {
         map[key].push(detail);
         return map;
     }, {});
-    const shipmentMap = {};
-    shipments.forEach(shipment => {
-        if (shipment.hoa_don_id) shipmentMap[String(shipment.hoa_don_id)] = shipment;
+    const deliveryMap = {};
+    deliveries.forEach(delivery => {
+        if (delivery.hoa_don_id) deliveryMap[String(delivery.hoa_don_id)] = delivery;
     });
-    shipments.forEach(shipment => {
-        if (!shipment.don_hang_id) return;
-        const invoice = invoices.find(row => String(row.don_hang_id?._id || row.don_hang_id || '') === String(shipment.don_hang_id));
-        if (invoice && !shipmentMap[String(invoice._id)]) shipmentMap[String(invoice._id)] = shipment;
+    deliveries.forEach(delivery => {
+        if (!delivery.don_hang_id) return;
+        const invoice = invoices.find(row => String(row.don_hang_id?._id || row.don_hang_id || '') === String(delivery.don_hang_id));
+        if (invoice && !deliveryMap[String(invoice._id)]) deliveryMap[String(invoice._id)] = delivery;
     });
     const orderToInvoiceId = invoices.reduce((map, invoice) => {
         const orderId = String(invoice.don_hang_id?._id || invoice.don_hang_id || '');
@@ -1380,25 +1313,25 @@ async function loadInvoiceExportData(filter) {
         return map;
     }, {});
 
-    return { invoices, detailMap, shipmentMap, paidMap, debtMap };
+    return { invoices, detailMap, deliveryMap, paidMap, debtMap };
 }
 
-async function sendInvoiceWorkbook(res, filename, invoices, detailMap, shipmentMap, paidMap, debtMap) {
+async function sendInvoiceWorkbook(res, filename, invoices, detailMap, deliveryMap, paidMap, debtMap) {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Hóa đơn bán hàng');
     worksheet.columns = permittedExportColumns(res, INVOICE_EXPORT_COLUMNS);
 
     invoices.forEach(invoice => {
         const details = detailMap[String(invoice._id)] || [];
-        const shipment = shipmentMap[String(invoice._id)] || null;
+        const delivery = deliveryMap[String(invoice._id)] || null;
         const paid = paidMap[String(invoice._id)] || 0;
         const payable = Number(invoice.thanh_toan || invoice.tong_tien || 0);
         const debt = Math.max(0, payable - paid);
         if (!details.length) {
-            worksheet.addRow(buildInvoiceExportRow(invoice, null, shipment, paid, debt));
+            worksheet.addRow(buildInvoiceExportRow(invoice, null, delivery, paid, debt));
             return;
         }
-        details.forEach(detail => worksheet.addRow(buildInvoiceExportRow(invoice, detail, shipment, paid, debt)));
+        details.forEach(detail => worksheet.addRow(buildInvoiceExportRow(invoice, detail, delivery, paid, debt)));
     });
 
     applyInvoiceWorksheetFormat(worksheet);
@@ -1521,90 +1454,10 @@ async function sendReturnWorkbook(res, filename, returns, detailMap) {
     res.end();
 }
 
-async function buildShipmentFilter(query = {}) {
-    const filter = {};
-    if (query?.q && query.q.trim() !== '') {
-        filter.ma_van_don = { $regex: query.q.trim(), $options: 'i' };
-    }
-    if (query?.trang_thai && query.trang_thai !== 'all') {
-        filter.trang_thai = query.trang_thai;
-    }
-    if (query?.doi_tac_giao_hang_id && query.doi_tac_giao_hang_id !== 'all') {
-        filter.doi_tac_giao_hang_id = query.doi_tac_giao_hang_id;
-    }
-    const createdRange = dateRange(query, 'created_from', 'created_to', false);
-    if (createdRange) filter.created_at = createdRange;
-    if (query?.khu_vuc && query.khu_vuc.trim() !== '') {
-        filter.dia_chi_nhan = { $regex: query.khu_vuc.trim(), $options: 'i' };
-    }
-    if (query?.cod === 'yes') {
-        filter.cod_enabled = true;
-    } else if (query?.cod === 'no') {
-        filter.$or = [{ cod_enabled: { $exists: false } }, { cod_enabled: false }, { cod_enabled: null }];
-    }
-    return filter;
-}
 
-function shipmentCustomerName(shipment) {
-    return exportCustomerName(shipment.khach_hang_id || shipment.hoa_don_id?.khach_hang_id || shipment.don_hang_id?.khach_hang_id) || shipment.ten_nguoi_nhan || '';
-}
 
-function buildShipmentExportRow(shipment) {
-    const order = shipment.don_hang_id || {};
-    const invoice = shipment.hoa_don_id || {};
-    return {
-        ma_van_don: shipment.ma_van_don || '',
-        ma_don_hang: order.ma_don_hang || '',
-        ma_hoa_don: invoice.ma_hoa_don || '',
-        khach_hang: shipmentCustomerName(shipment),
-        nguoi_nhan: shipment.ten_nguoi_nhan || '',
-        dien_thoai_nguoi_nhan: shipment.sdt_nguoi_nhan || '',
-        dia_chi_nhan: shipment.dia_chi_nhan || '',
-        doi_tac_giao_hang: shipment.doi_tac_giao_hang_id ? (shipment.doi_tac_giao_hang_id.ten_doi_tac || '') : 'Tự giao hàng',
-        phi_giao_hang: Number(shipment.phi_giao_hang || 0),
-        don_gia_van_chuyen_ap_dung: Number(shipment.don_gia_van_chuyen_ap_dung || 0),
-        so_luong_tinh_phi: Number(shipment.so_luong_tinh_phi || 0),
-        thanh_tien_van_chuyen: Number(shipment.thanh_tien_van_chuyen || shipment.phi_giao_hang || 0),
-        nguoi_tra_phi_giao_hang: SHIPPING_FEE_PAYER_MAP[shipment.nguoi_tra_phi_giao_hang] || shipment.nguoi_tra_phi_giao_hang || '',
-        cod: shipment.cod_enabled ? 'Có' : 'Không',
-        so_tien_cod: Number(shipment.cod_amount || 0),
-        trang_thai_cod: SHIPMENT_COD_STATUS_MAP[shipment.trang_thai_cod] || shipment.trang_thai_cod || '',
-        trang_thai_van_don: ORDER_EXPORT_STATUS_MAP[shipment.trang_thai] || shipment.trang_thai || '',
-        ghi_chu: shipment.ghi_chu || '',
-        ngay_tao: formatExportDate(shipment.created_at),
-        ngay_cap_nhat: formatExportDate(shipment.updated_at)
-    };
-}
 
-async function loadShipmentExportData(filter = {}) {
-    const shipments = await VanDon.find(filter)
-        .populate({
-            path: 'don_hang_id',
-            populate: { path: 'khach_hang_id' }
-        })
-        .populate({
-            path: 'hoa_don_id',
-            populate: { path: 'khach_hang_id' }
-        })
-        .populate('khach_hang_id')
-        .populate('doi_tac_giao_hang_id')
-        .sort({ created_at: -1 });
-    return shipments;
-}
 
-async function sendShipmentWorkbook(res, filename, shipments) {
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('Vận đơn');
-    worksheet.columns = SHIPMENT_EXPORT_COLUMNS;
-
-    shipments.forEach(shipment => worksheet.addRow(buildShipmentExportRow(shipment)));
-
-    applyShipmentWorksheetFormat(worksheet);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="' + filename + '"');
-    await workbook.xlsx.write(res);
-    res.end();
-}
 
 function applyOrderIdFilter(filter, ids) {
     if (!filter._id) {
@@ -1969,8 +1822,6 @@ async function recordCustomerPaymentReceipts(data, payment, options = {}) {
             payload.document_type = 'don_hang';
         } else if (payload.hoa_don_id) {
             payload.document_type = 'hoa_don';
-        } else if (payload.van_don_id) {
-            payload.document_type = 'van_don';
         }
     }
     return taoPhieuThuKhachHang(Object.assign({}, payload, { payment, ...(options.session ? { session: options.session } : {}) }));
@@ -2445,23 +2296,6 @@ async function generateOrderCode(options = {}) {
     return 'DH' + String(counter.seq).padStart(6, '0');
 }
 
-async function generateShipmentCode(options = {}) {
-    const lastShipment = await customerReadSession(VanDon.findOne({ ma_van_don: /^VD\d+$/ })
-        .sort({ ma_van_don: -1 })
-        .select('ma_van_don'), options).lean();
-    const currentMax = Number(String(lastShipment?.ma_van_don || '').replace(/^VD/, '')) || 0;
-    await Counter.updateOne(
-        { _id: 'van_don' },
-        { $max: { seq: currentMax } },
-        { upsert: true, ...(options.session ? { session: options.session } : {}) }
-    );
-    const counter = await Counter.findOneAndUpdate(
-        { _id: 'van_don' },
-        { $inc: { seq: 1 } },
-        { new: true, upsert: true, ...(options.session ? { session: options.session } : {}) }
-    ).lean();
-    return 'VD' + String(counter.seq).padStart(6, '0');
-}
 
 async function generateMergeInvoiceCode(session = null) {
     const lastMerge = await GopHoaDon.findOne({ ma_gop_hoa_don: /^GHD\d+$/ })
@@ -2483,12 +2317,12 @@ async function generateMergeInvoiceCode(session = null) {
     return 'GHD' + String(counter.seq).padStart(6, '0');
 }
 
-function invoiceCustomerPhone(invoice, shipment) {
+function invoiceCustomerPhone(invoice, delivery) {
     return normalizePhone(
         invoice?.khach_hang_id?.sdt
         || invoice?.khach_hang_id?.sdt2
         || invoice?.khach_hang_id?.dien_thoai
-        || shipment?.sdt_nguoi_nhan
+        || delivery?.sdt_nguoi_nhan
     );
 }
 
@@ -2609,9 +2443,9 @@ async function loadInvoiceNetPaidMap(invoiceIds, session) {
     return paidMap;
 }
 
-function invoiceShipmentBlocksMerge(shipment) {
-    if (!shipment) return false;
-    return ['shipping', 'completed'].includes(String(shipment.trang_thai || ''));
+function invoiceDeliveryBlocksMerge(delivery) {
+    if (!delivery) return false;
+    return ['shipping', 'completed'].includes(String(delivery.trang_thai || ''));
 }
 
 async function mergeInvoicesInSession(req, session) {
@@ -2661,8 +2495,8 @@ async function mergeInvoicesInSession(req, session) {
         throw error;
     }
 
-    const [shipments] = await Promise.all([
-        VanDon.find({
+    const [deliveries] = await Promise.all([
+        DeliveryInfo.find({
             $or: [
                 { hoa_don_id: { $in: invoiceIds } },
                 { don_hang_id: { $in: invoices.map(item => item.don_hang_id).filter(Boolean) } }
@@ -2670,22 +2504,22 @@ async function mergeInvoicesInSession(req, session) {
             trang_thai: { $ne: 'cancelled' }
         }).session(session)
     ]);
-    const shipmentByInvoice = {};
-    shipments.forEach(shipment => {
-        if (shipment.hoa_don_id) shipmentByInvoice[String(shipment.hoa_don_id)] = shipment;
+    const deliveryByInvoice = {};
+    deliveries.forEach(delivery => {
+        if (delivery.hoa_don_id) deliveryByInvoice[String(delivery.hoa_don_id)] = delivery;
     });
     invoices.forEach(invoice => {
         const orderId = String(invoice.don_hang_id || '');
         if (!orderId) return;
-        const shipment = shipments.find(row => String(row.don_hang_id || '') === orderId);
-        if (shipment && !shipmentByInvoice[String(invoice._id)]) {
-            shipmentByInvoice[String(invoice._id)] = shipment;
+        const delivery = deliveries.find(row => String(row.don_hang_id || '') === orderId);
+        if (delivery && !deliveryByInvoice[String(invoice._id)]) {
+            deliveryByInvoice[String(invoice._id)] = delivery;
         }
     });
     const customerIds = new Set(invoices.map(invoice => String(invoice.khach_hang_id?._id || invoice.khach_hang_id || '')).filter(Boolean));
     const phones = new Set(invoices.map(invoice => {
-        const shipment = shipmentByInvoice[String(invoice._id)];
-        return invoiceCustomerPhone(invoice, shipment);
+        const delivery = deliveryByInvoice[String(invoice._id)];
+        return invoiceCustomerPhone(invoice, delivery);
     }).filter(Boolean));
     if (customerIds.size !== 1 && phones.size !== 1) {
         const error = new Error('Không thể gộp các hóa đơn khác khách hàng hoặc khác số điện thoại.');
@@ -2808,19 +2642,10 @@ async function mergeInvoicesInSession(req, session) {
         { $set: { hoa_don_id: receivingInvoice._id } },
         { session }
     );
-    await VanDon.updateMany(
-        {
-            hoa_don_id: { $in: sourceInvoices.map(invoice => invoice._id) },
-            trang_thai: { $ne: 'cancelled' }
-        },
-        {
-            $set: {
-                trang_thai: 'cancelled',
-                ghi_chu: `Vận đơn bị hủy do hóa đơn đã gộp vào ${receivingInvoice.ma_hoa_don}`
-            }
-        },
-        { session }
-    );
+    for (const sourceInvoice of sourceInvoices) {
+        const info = deliveryByInvoice[String(sourceInvoice._id)];
+        if (info) await DeliveryInfo.setInvoice(sourceInvoice, { ...info, trang_thai: 'cancelled' }, { session });
+    }
 
     const maGopHoaDon = await generateMergeInvoiceCode(session);
     const mergeRecord = await GopHoaDon.create([{
@@ -2829,7 +2654,7 @@ async function mergeInvoicesInSession(req, session) {
         hoa_don_nhan_id: receivingInvoice._id,
         ma_hoa_don_nhan: receivingInvoice.ma_hoa_don,
         khach_hang_id: receivingInvoice.khach_hang_id?._id || receivingInvoice.khach_hang_id || null,
-        sdt_khach_hang: invoiceCustomerPhone(receivingInvoice, shipmentByInvoice[receivingInvoiceId]),
+        sdt_khach_hang: invoiceCustomerPhone(receivingInvoice, deliveryByInvoice[receivingInvoiceId]),
         hoa_don_nguon_ids: sourceInvoices.map(invoice => invoice._id),
         ma_hoa_don_nguon: sourceInvoices.map(invoice => invoice.ma_hoa_don),
         tong_tien_hang_truoc_gop: allGoodsBefore,
@@ -3018,174 +2843,6 @@ async function userIdFilter(value) {
     return users.map(user => user._id);
 }
 
-async function seedVanDonIfEmpty(userId) {
-    const shipmentCount = await VanDon.countDocuments();
-    if (shipmentCount > 0) return;
-
-    let store = await CuaHang.findOne().sort({ created_at: 1 });
-    if (!store) {
-        store = await CuaHang.create({
-            ma_cua_hang: 'CH_DEMO_VD',
-            ten_cua_hang: 'Cua hang demo',
-            dia_chi_chi_tiet: '12 Nguyen Trai',
-            dia_chi_day_du: '12 Nguyen Trai, Thuong Dinh, Ha Noi',
-            tinh_thanh: 'Ha Noi',
-            phuong_xa: 'Thuong Dinh',
-            sdt: '0901000001',
-            email: 'demo-store@example.com',
-            trang_thai: 'active'
-        });
-    }
-
-    let partners = await DoiTacGiaoHang.find({ trang_thai: 'active' }).sort({ ten_doi_tac: 1 });
-    if (partners.length === 0) {
-        partners = await DoiTacGiaoHang.insertMany([
-            {
-                cua_hang_id: store._id,
-                ma_doi_tac: 'GHN_DEMO',
-                ten_doi_tac: 'GHN Express',
-                sdt: '1900636677',
-                email: 'demo-ghn@example.com',
-                dia_chi_chi_tiet: 'Ha Noi',
-                dia_chi_day_du: 'Ha Noi',
-                ghi_chu: 'Du lieu mau',
-                trang_thai: 'active'
-            },
-            {
-                cua_hang_id: store._id,
-                ma_doi_tac: 'GHTK_DEMO',
-                ten_doi_tac: 'Giao Hang Tiet Kiem',
-                sdt: '19006092',
-                email: 'demo-ghtk@example.com',
-                dia_chi_chi_tiet: 'TP Ho Chi Minh',
-                dia_chi_day_du: 'TP Ho Chi Minh',
-                ghi_chu: 'Du lieu mau',
-                trang_thai: 'active'
-            }
-        ]);
-    }
-
-    let customers = await KhachHang.find().sort({ created_at: 1 }).limit(3);
-    if (customers.length === 0) {
-        customers = await KhachHang.insertMany([
-            {
-                cua_hang_id: store._id,
-                ma_khach_hang: 'KH_DEMO_001',
-                ten_khach_hang: 'Nguyen Van Minh',
-                ten_ca_nhan: 'Nguyen Van Minh',
-                sdt: '0912345678',
-                email: 'minh.demo@example.com',
-                khu_vuc_giao_hang: 'Ha Noi',
-                trang_thai: 'active'
-            },
-            {
-                cua_hang_id: store._id,
-                ma_khach_hang: 'KH_DEMO_002',
-                ten_khach_hang: 'Tran Thi Lan',
-                ten_ca_nhan: 'Tran Thi Lan',
-                sdt: '0987654321',
-                email: 'lan.demo@example.com',
-                khu_vuc_giao_hang: 'TP Ho Chi Minh',
-                trang_thai: 'active'
-            },
-            {
-                cua_hang_id: store._id,
-                ma_khach_hang: 'KH_DEMO_003',
-                ten_khach_hang: 'Cong ty An Phat',
-                ten_cong_ty: 'Cong ty An Phat',
-                sdt: '0909888777',
-                email: 'anphat.demo@example.com',
-                khu_vuc_giao_hang: 'Da Nang',
-                trang_thai: 'active'
-            }
-        ]);
-    }
-
-    const now = new Date();
-    const rows = [
-        {
-            suffix: '001',
-            customer: customers[0],
-            partner: partners[0],
-            status: 'shipping',
-            total: 1250000,
-            fee: 30000,
-            address: '12 Nguyen Trai, Thanh Xuan, Ha Noi',
-            receiver: customers[0]?.ten_khach_hang || 'Nguyen Van Minh',
-            phone: customers[0]?.sdt || '0912345678'
-        },
-        {
-            suffix: '002',
-            customer: customers[1] || customers[0],
-            partner: partners[1] || partners[0],
-            status: 'completed',
-            total: 890000,
-            fee: 25000,
-            address: '25 Le Loi, Quan 1, TP Ho Chi Minh',
-            receiver: customers[1]?.ten_khach_hang || 'Tran Thi Lan',
-            phone: customers[1]?.sdt || '0987654321'
-        },
-        {
-            suffix: '003',
-            customer: customers[2] || customers[0],
-            partner: partners[0],
-            status: 'draft',
-            total: 2140000,
-            fee: 45000,
-            address: '40 Bach Dang, Hai Chau, Da Nang',
-            receiver: customers[2]?.ten_khach_hang || 'Cong ty An Phat',
-            phone: customers[2]?.sdt || '0909888777'
-        }
-    ];
-
-    for (const row of rows) {
-        const order = await DonHang.create({
-            ma_don_hang: 'DH_DEMO_VD_' + row.suffix,
-            khach_hang_id: row.customer?._id || null,
-            cua_hang_id: store._id,
-            nguoi_tao_id: userId || null,
-            ngay_dat: now,
-            ngay_tao: now,
-            tong_tien: row.total + row.fee,
-            tong_tien_hang: row.total,
-            tong_thanh_toan: row.total + row.fee,
-            trang_thai: row.status === 'completed' ? 'completed' : 'shipping',
-            trang_thai_giao_hang: row.status === 'completed' ? 'giao_du' : 'chua_giao',
-            ngay_giao_thuc_te: row.status === 'completed' ? now : null,
-            ghi_chu: 'Du lieu mau van don'
-        });
-
-        const invoice = await HoaDonBanHang.create({
-            ma_hoa_don: 'HD_DEMO_VD_' + row.suffix,
-            ngay_ban: now,
-            tong_tien: row.total,
-            giam_gia: 0,
-            thanh_toan: row.total + row.fee,
-            phuong_thuc_tt: 'COD',
-            trang_thai: row.status === 'completed' ? 'completed' : 'processing',
-            ghi_chu: 'Du lieu mau van don',
-            cua_hang_id: store._id,
-            don_hang_id: order._id,
-            khach_hang_id: row.customer?._id || null,
-            nguoi_ban_id: userId || null
-        });
-
-        await VanDon.create({
-            ma_van_don: 'VD_DEMO_' + row.suffix,
-            don_hang_id: order._id,
-            hoa_don_id: invoice._id,
-            doi_tac_giao_hang_id: row.partner?._id || null,
-            cua_hang_id: store._id,
-            khach_hang_id: row.customer?._id || null,
-            ten_nguoi_nhan: row.receiver,
-            sdt_nguoi_nhan: row.phone,
-            dia_chi_nhan: row.address,
-            phi_giao_hang: row.fee,
-            trang_thai: row.status,
-            ghi_chu: 'Du lieu mau van don'
-        });
-    }
-}
 
 const INVOICE_DEBT_WARN_DEFAULT_DAYS = 10;
 
@@ -3346,30 +3003,30 @@ async function buildInvoiceFilter(query = {}) {
     const creatorIds = await userIdFilter(query.nguoi_tao || '');
     if (creatorIds && !filter.nguoi_ban_id) filter.nguoi_ban_id = { $in: creatorIds };
 
-    const shipmentFilter = {};
-    if (query.doi_tac && query.doi_tac !== 'all') shipmentFilter.doi_tac_giao_hang_id = query.doi_tac;
-    if (query.trang_thai_giao_hang && query.trang_thai_giao_hang !== 'all') shipmentFilter.trang_thai = query.trang_thai_giao_hang;
-    if (query.khu_vuc && query.khu_vuc.trim() !== '') shipmentFilter.dia_chi_nhan = { $regex: query.khu_vuc.trim(), $options: 'i' };
+    const deliveryFilter = {};
+    if (query.doi_tac && query.doi_tac !== 'all') deliveryFilter.doi_tac_giao_hang_id = query.doi_tac;
+    if (query.trang_thai_giao_hang && query.trang_thai_giao_hang !== 'all') deliveryFilter.trang_thai = query.trang_thai_giao_hang;
+    if (query.khu_vuc && query.khu_vuc.trim() !== '') deliveryFilter.dia_chi_nhan = { $regex: query.khu_vuc.trim(), $options: 'i' };
     const deliveryRange = dateRange(query, 'delivery_from', 'delivery_to', query.delivery_time_type === 'this_month');
-    if (deliveryRange) shipmentFilter.created_at = deliveryRange;
+    if (deliveryRange) deliveryFilter.created_at = deliveryRange;
 
     const invoiceTypes = cleanArray(query.loai_hoa_don);
-    const needsShipmentLookup = Object.keys(shipmentFilter).length || invoiceTypes.length;
-    if (needsShipmentLookup) {
-        const shipments = await VanDon.find(shipmentFilter).select('hoa_don_id don_hang_id');
-        const shipmentInvoiceIds = shipments.map(item => item.hoa_don_id).filter(Boolean);
-        const shipmentOrderIds = shipments.map(item => item.don_hang_id).filter(Boolean);
-        if (shipmentOrderIds.length) {
-            const invoicesByOrder = await HoaDonBanHang.find({ don_hang_id: { $in: shipmentOrderIds }, trang_thai_du_lieu: 'active' }).select('_id');
-            shipmentInvoiceIds.push(...invoicesByOrder.map(item => item._id));
+    const needsDeliveryLookup = Object.keys(deliveryFilter).length || invoiceTypes.length;
+    if (needsDeliveryLookup) {
+        const deliveries = await DeliveryInfo.find(deliveryFilter).select('hoa_don_id don_hang_id');
+        const deliveryInvoiceIds = deliveries.map(item => item.hoa_don_id).filter(Boolean);
+        const deliveryOrderIds = deliveries.map(item => item.don_hang_id).filter(Boolean);
+        if (deliveryOrderIds.length) {
+            const invoicesByOrder = await HoaDonBanHang.find({ don_hang_id: { $in: deliveryOrderIds }, trang_thai_du_lieu: 'active' }).select('_id');
+            deliveryInvoiceIds.push(...invoicesByOrder.map(item => item._id));
         }
         if (invoiceTypes.includes('giao_hang') && !invoiceTypes.includes('khong_giao_hang')) {
-            applyIdIntersection(filter, '_id', shipmentInvoiceIds);
+            applyIdIntersection(filter, '_id', deliveryInvoiceIds);
         } else if (invoiceTypes.includes('khong_giao_hang') && !invoiceTypes.includes('giao_hang')) {
             filter._id = filter._id || {};
-            filter._id.$nin = shipmentInvoiceIds;
-        } else if (Object.keys(shipmentFilter).length) {
-            applyIdIntersection(filter, '_id', shipmentInvoiceIds);
+            filter._id.$nin = deliveryInvoiceIds;
+        } else if (Object.keys(deliveryFilter).length) {
+            applyIdIntersection(filter, '_id', deliveryInvoiceIds);
         }
     }
 
@@ -3379,8 +3036,8 @@ async function buildInvoiceFilter(query = {}) {
 async function decorateInvoices(invoices) {
     const invoiceIds = invoices.map(item => item._id);
     const orderIds = invoices.map(item => item.don_hang_id?._id || item.don_hang_id).filter(Boolean);
-    const [shipments, receipts, returns, debts] = await Promise.all([
-        VanDon.find({
+    const [deliveries, receipts, returns, debts] = await Promise.all([
+        DeliveryInfo.find({
             $or: [
                 { hoa_don_id: { $in: invoiceIds } },
                 { don_hang_id: { $in: orderIds } }
@@ -3408,14 +3065,14 @@ async function decorateInvoices(invoices) {
         CongNoKhachHang.find({ hoa_don_id: { $in: invoiceIds } }).lean()
     ]);
 
-    const shipmentByInvoice = {};
-    shipments.forEach(row => {
-        if (row.hoa_don_id) shipmentByInvoice[String(row.hoa_don_id)] = row;
+    const deliveryByInvoice = {};
+    deliveries.forEach(row => {
+        if (row.hoa_don_id) deliveryByInvoice[String(row.hoa_don_id)] = row;
     });
-    shipments.forEach(row => {
+    deliveries.forEach(row => {
         if (!row.don_hang_id) return;
         const invoice = invoices.find(item => String(item.don_hang_id?._id || item.don_hang_id || '') === String(row.don_hang_id));
-        if (invoice && !shipmentByInvoice[String(invoice._id)]) shipmentByInvoice[String(invoice._id)] = row;
+        if (invoice && !deliveryByInvoice[String(invoice._id)]) deliveryByInvoice[String(invoice._id)] = row;
     });
 
     const orderToInvoiceId = invoices.reduce((map, invoice) => {
@@ -3466,7 +3123,7 @@ async function decorateInvoices(invoices) {
     return invoices.map(invoice => {
         const object = invoice.toObject ? invoice.toObject() : invoice;
         const id = String(object._id);
-        object.van_don = shipmentByInvoice[id] || null;
+        object.giao_hang = deliveryByInvoice[id] || null;
         object.phieu_tra_hang = returnByInvoice[id] || null;
         object.khach_da_tra = paidByInvoice[id] || 0;
         object.con_no = Math.max(0, Number(object.thanh_toan || 0) - object.khach_da_tra);
@@ -3581,16 +3238,16 @@ async function mergeOrdersInSession(req, session) {
         throw error;
     }
 
-    const shipments = await VanDon.find({ don_hang_id: { $in: orderIds } }).session(session);
-    const shipmentByOrder = shipments.reduce((map, shipment) => {
-        map[String(shipment.don_hang_id || '')] = shipment;
+    const deliveries = await DeliveryInfo.find({ don_hang_id: { $in: orderIds } }).session(session);
+    const deliveryByOrder = deliveries.reduce((map, delivery) => {
+        map[String(delivery.don_hang_id || '')] = delivery;
         return map;
     }, {});
 
     const customerIds = new Set(orders.map(order => String(order.khach_hang_id?._id || order.khach_hang_id || '')).filter(Boolean));
     const phones = new Set(orders.map(order => {
-        const shipment = shipmentByOrder[String(order._id)];
-        return orderCustomerPhone(order) || normalizePhone(shipment?.sdt_nguoi_nhan);
+        const delivery = deliveryByOrder[String(order._id)];
+        return orderCustomerPhone(order) || normalizePhone(delivery?.sdt_nguoi_nhan);
     }).filter(Boolean));
     if (customerIds.size !== 1 && phones.size !== 1) {
         const error = new Error('Không thể gộp các đơn khác khách hàng hoặc khác số điện thoại.');
@@ -3713,16 +3370,10 @@ async function mergeOrdersInSession(req, session) {
     }
     await syncOrderReservations(receivingOrder, { session });
 
-    await VanDon.updateMany(
-        { don_hang_id: { $in: sourceOrders.map(order => order._id) }, trang_thai: { $ne: 'cancelled' } },
-        {
-            $set: {
-                trang_thai: 'cancelled',
-                ghi_chu: `Vận đơn bị hủy do đơn hàng đã gộp vào ${receivingOrder.ma_don_hang}`
-            }
-        },
-        { session }
-    );
+    for (const sourceOrder of sourceOrders) {
+        const info = deliveryByOrder[String(sourceOrder._id)];
+        if (info) await DeliveryInfo.setOrder(sourceOrder, { ...info, trang_thai: 'cancelled' }, { session });
+    }
 
     const maGopDon = await generateMergeOrderCode(session);
     const mergeRecord = await GopDonHang.create([{
@@ -3731,7 +3382,7 @@ async function mergeOrdersInSession(req, session) {
         don_nhan_id: receivingOrder._id,
         ma_don_nhan: receivingOrder.ma_don_hang,
         khach_hang_id: receivingOrder.khach_hang_id?._id || receivingOrder.khach_hang_id || null,
-        sdt_khach_hang: orderCustomerPhone(receivingOrder) || normalizePhone(shipmentByOrder[receivingOrderId]?.sdt_nguoi_nhan),
+        sdt_khach_hang: orderCustomerPhone(receivingOrder) || normalizePhone(deliveryByOrder[receivingOrderId]?.sdt_nguoi_nhan),
         don_nguon_ids: sourceOrders.map(order => order._id),
         ma_don_nguon: sourceOrders.map(order => order.ma_don_hang),
         tong_tien_hang_truoc_gop: allGoodsBefore,
@@ -3782,7 +3433,6 @@ async function loadSalesReturnCopyDraft(copyFromId) {
         sdt_nguoi_gui_tra: slip.sdt_nguoi_gui_tra || '',
         phi_lay_hang_tra: Number(slip.phi_lay_hang_tra || 0),
         nguoi_tra_phi_lay_hang: slip.nguoi_tra_phi_lay_hang || 'cua_hang',
-        ma_van_don_tra_hang: slip.ma_van_don_tra_hang || '',
         ghi_chu_van_chuyen_tra: slip.ghi_chu_van_chuyen_tra || '',
         return_items: lines
             .filter(row => row.loai_dong !== 'hang_doi')
@@ -3890,7 +3540,6 @@ module.exports = {
     NguoiDung,
     DoiTacGiaoHang,
     BangGiaVanChuyen,
-    VanDon,
     GopDonHang,
     GopHoaDon,
     PhieuThuChi,
@@ -3918,7 +3567,6 @@ module.exports = {
     applyOrderPaymentBalance,
     applyOrderTotals,
     applyReturnWorksheetFormat,
-    applyShipmentWorksheetFormat,
     assertVatChuaImportInput,
     assertVatChuaSignedInput,
     buildCustomerPaymentReceiptPayload,
@@ -3932,9 +3580,7 @@ module.exports = {
     buildReturnExportRow,
     buildReturnFilter,
     buildReturnStockLine,
-    buildShipmentExportRow,
-    buildShipmentFilter,
-    buildShipmentOrderFilter,
+    buildDeliveryOrderFilter,
     buildVariantKey,
     calcInvoiceDetailLineTotal,
     calcLineTotal,
@@ -3986,7 +3632,6 @@ module.exports = {
     generateMergeInvoiceCode,
     generateMergeOrderCode,
     generateOrderCode,
-    generateShipmentCode,
     getExpiredLotQuantity,
     getExpiredQuyCachQuantity,
     getInvoicePaidAmount,
@@ -4012,7 +3657,7 @@ module.exports = {
     invoiceCustomerPhone,
     invoiceMergeLineKey,
     invoiceRemainDue,
-    invoiceShipmentBlocksMerge,
+    invoiceDeliveryBlocksMerge,
     isEnabled,
     isExpiredStockLot,
     isPaymentBookObjectId,
@@ -4029,7 +3674,6 @@ module.exports = {
     loadReturnInvoiceContext,
     loadSalesReturnCopyDraft,
     loadSalesReturnLinkedNhapVatChuaLines,
-    loadShipmentExportData,
     luuPhiVanChuyenKhachHang,
     mergeInvoiceLotAllocations,
     mergeInvoicesInSession,
@@ -4093,15 +3737,10 @@ module.exports = {
     returnStockLineKey,
     rollbackDeliveryInvoice,
     sameObjectIdValue,
-    seedVanDonIfEmpty,
     sendDeliveryPartnerWorkbook,
     sendInvoiceWorkbook,
     sendOrderWorkbook,
     sendReturnWorkbook,
-    sendShipmentWorkbook,
-    SHIPMENT_COD_STATUS_MAP,
-    SHIPMENT_EXPORT_COLUMNS,
-    shipmentCustomerName,
     SHIPPING_FEE_PAYER_MAP,
     SHIPPING_PRICE_TYPE_MAP,
     sortStockLotsFefo,

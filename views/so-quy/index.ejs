@@ -77,7 +77,7 @@
   if (item.xuat_vat_chua_id) return refLink('xuat_vat_chua', item.xuat_vat_chua_id, code);
   if (item.don_hang_id) return refLink('order', item.don_hang_id, code);
   if (item.hoa_don_id) return refLink('invoice', item.hoa_don_id, code);
-  if (item.van_don_id) return refLink('shipment', item.van_don_id, code);
+  if (item.van_don_id) return String(code || '');
   const allocs = item.allocations || [];
   if (allocs.length) {
   const first = allocs[0];
@@ -2271,8 +2271,7 @@
                             id="hoaDonId"><input type="hidden" name="phieu_nhap_id" id="phieuNhapId"><input
                             type="hidden" name="phieu_tra_hang_nhap_id" id="phieuTraHangNhapId"><input type="hidden"
                             name="phieu_tra_tong_hop_id" id="phieuTraTongHopId"><input type="hidden"
-                            name="phieu_tra_hang_id" id="phieuTraHangId"><input type="hidden" name="van_don_id"
-                            id="vanDonId"><input type="hidden" name="ma_chung_tu_goc" id="maChungTuGoc">
+                            name="phieu_tra_hang_id" id="phieuTraHangId"><input type="hidden" name="ma_chung_tu_goc" id="maChungTuGoc">
                           <input type="hidden" name="gia_tri" id="amountInput" value="0"><input type="hidden"
                             name="payment_v2" value="true">
                           <div class="receipt-payment-block" id="receiptPaymentBlock">
@@ -2352,12 +2351,12 @@
                   const employees = <%- JSON.stringify(safeEmployees.map(item => ({ _id: String(item._id), name: item.ten_nhan_vien, code: item.ma_nhan_vien, phone: item.sdt || '' }))) %>;
                   const carriers = <%- JSON.stringify(safeCarriers.map(item => ({ _id: String(item._id), name: item.ten_doi_tac, code: item.ma_doi_tac, phone: item.sdt || '' }))) %>;
                   const partnerLists = { khach_hang: customers, nha_cung_cap: suppliers, nhan_vien: employees, doi_tac_giao_hang: carriers };
-                  const thuDocOptions = [{ value: '', label: 'Không chọn' }, { value: 'don_hang', label: 'Đơn hàng' }, { value: 'hoa_don', label: 'Hóa đơn bán hàng' }, { value: 'phieu_tra_hang_nhap', label: 'Phiếu trả hàng nhập' }, { value: 'van_don', label: 'Vận đơn/COD' }, { value: 'khac', label: 'Khác' }];
-                  const chiDocOptions = [{ value: '', label: 'Không chọn' }, { value: 'phieu_nhap', label: 'Phiếu nhập' }, { value: 'phieu_tra_hang', label: 'Phiếu trả hàng bán' }, { value: 'van_don', label: 'Vận đơn/phí giao hàng' }, { value: 'don_hang', label: 'Đơn hàng (hoàn tiền)' }, { value: 'hoa_don', label: 'Hóa đơn (hoàn tiền)' }, { value: 'khac', label: 'Khác' }];
+                  const thuDocOptions = [{ value: '', label: 'Không chọn' }, { value: 'don_hang', label: 'Đơn hàng' }, { value: 'hoa_don', label: 'Hóa đơn bán hàng' }, { value: 'phieu_tra_hang_nhap', label: 'Phiếu trả hàng nhập' }, { value: 'khac', label: 'Khác' }];
+                  const chiDocOptions = [{ value: '', label: 'Không chọn' }, { value: 'phieu_nhap', label: 'Phiếu nhập' }, { value: 'phieu_tra_hang', label: 'Phiếu trả hàng bán' }, { value: 'don_hang', label: 'Đơn hàng (hoàn tiền)' }, { value: 'hoa_don', label: 'Hóa đơn (hoàn tiền)' }, { value: 'khac', label: 'Khác' }];
                   let relatedDocRows = [];
                   let selectedRelatedDoc = null;
                   let receiptRequestKey = '';
-                  const DOC_HIDDEN_IDS = ['donHangId', 'hoaDonId', 'phieuNhapId', 'phieuTraHangNhapId', 'phieuTraTongHopId', 'phieuTraHangId', 'vanDonId', 'maChungTuGoc'];
+                  const DOC_HIDDEN_IDS = ['donHangId', 'hoaDonId', 'phieuNhapId', 'phieuTraHangNhapId', 'phieuTraTongHopId', 'phieuTraHangId', 'maChungTuGoc'];
                   const fmt = n => Number(n || 0).toLocaleString('vi-VN');
                   const fmtMoney = n => fmt(n) + ' VNĐ';
                   let cashBookState = [];
@@ -2918,7 +2917,6 @@
                       else phieuTraHangNhapId.value = row._id;
                     }
                     if (type === 'phieu_tra_hang') phieuTraHangId.value = row._id;
-                    if (type === 'van_don') vanDonId.value = row._id;
                     setPartnerFromDoc(row);
                     documentSelect.value = selectedId;
                     updateSelectedRelatedDocHint();
@@ -3107,7 +3105,7 @@
                   function closeInlineReceiptDetail() { document.querySelectorAll('.receipt-inline-row').forEach(row => row.remove()); document.querySelectorAll('.receipt-inline-main-row').forEach(row => row.classList.remove('is-open')) }
                   function openReceiptPrint(id) { if (!id) return; window.open('/so-quy/' + encodeURIComponent(String(id)) + '/in-tong-hop', '_blank') }
                   function receiptDocId(doc) { if (!doc) return ''; if (typeof doc === 'string') return String(doc); return doc._id ? String(doc._id) : '' }
-                  function receiptDocHref(type, id) { const safeId = String(id || '').trim(); if (!safeId) return ''; const map = { order: '/don-hang?order=', invoice: '/don-hang/hoa-don?invoice=', purchase: '/nhap-hang?purchase=', nhap_vat_chua: '/vat-chua?nhap_vat_chua=', xuat_vat_chua: '/vat-chua?xuat_vat_chua=', supplier_return: '/tra-hang-nhap?openReturn=', phieu_tra_hang_nhap: '/tra-hang-nhap?openReturn=', customer_return: '/don-hang/tra-hang?return=', phieu_tra_hang: '/don-hang/tra-hang?return=', shipment: '/don-hang/van-don/', van_don: '/don-hang/van-don/', payroll: '/cham-cong?tab=payroll&bang_luong=', bang_luong: '/cham-cong?tab=payroll&bang_luong=', advance: '/cham-cong?tab=employees&tam_ung=', tam_ung: '/cham-cong?tab=employees&tam_ung=' }; const base = map[type]; return base ? base + encodeURIComponent(safeId) : '' }
+                  function receiptDocHref(type, id) { const safeId = String(id || '').trim(); if (!safeId) return ''; const map = { order: '/don-hang?order=', invoice: '/don-hang/hoa-don?invoice=', purchase: '/nhap-hang?purchase=', nhap_vat_chua: '/vat-chua?nhap_vat_chua=', xuat_vat_chua: '/vat-chua?xuat_vat_chua=', supplier_return: '/tra-hang-nhap?openReturn=', phieu_tra_hang_nhap: '/tra-hang-nhap?openReturn=', customer_return: '/don-hang/tra-hang?return=', phieu_tra_hang: '/don-hang/tra-hang?return=', payroll: '/cham-cong?tab=payroll&bang_luong=', bang_luong: '/cham-cong?tab=payroll&bang_luong=', advance: '/cham-cong?tab=employees&tam_ung=', tam_ung: '/cham-cong?tab=employees&tam_ung=' }; const base = map[type]; return base ? base + encodeURIComponent(safeId) : '' }
                   function receiptDocLink(type, id, code) { const label = escapeHtml(code || '—'); const href = getRelatedDocumentLink(type, id, code); return href ? `<a class="receipt-inline-link ref-link" href="${escapeHtml(href)}">${label}</a>` : label }
                   function relDocObject(doc) { return doc && typeof doc === 'object' ? doc : null }
                   function relMoneyCell(value) { if (value == null || value === '' || Number.isNaN(Number(value))) return '—'; return fmtMoney(Math.abs(Number(value) || 0)) }
@@ -3212,7 +3210,7 @@
                     const vd = relDocObject(receipt.van_don_id);
                     if (vd) {
                       const partner = vd.doi_tac_giao_hang_id ? relPartnerLabel(vd.doi_tac_giao_hang_id) : relPartnerLabel(vd.khach_hang_id);
-                      pushRow({ type: 'shipment', typeLabel: 'Vận đơn/COD', code: vd.ma_van_don, docId: receiptDocId(vd), docDate: vd.created_at, partner, docValue: Number(vd.cod_amount || 0) || null, paidBefore: null, receiptValue: defaultReceiptValue, remainAfter: null, status: getRelatedDocumentStatus('shipment', vd) });
+                      pushRow({ type: 'shipment', typeLabel: 'Chứng từ cũ', code: vd.ma_van_don, docId: receiptDocId(vd), docDate: vd.created_at, partner, docValue: Number(vd.cod_amount || 0) || null, paidBefore: null, receiptValue: defaultReceiptValue, remainAfter: null, status: getRelatedDocumentStatus('shipment', vd) });
                     }
                     const otherDoc = String(receipt.chung_tu_khac || '').trim();
                     if (!rows.length && (otherDoc || String(receipt.ma_chung_tu_goc || '').trim() || (receipt._docLinkType && receipt._docLinkId))) {

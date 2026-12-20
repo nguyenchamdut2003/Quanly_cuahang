@@ -1,7 +1,7 @@
 <%
   const allVehicles = locals.vehicles || [];
   const safePartners = Array.isArray(locals.partners) ? locals.partners : [];
-  const safeShipmentMap = locals.shipmentMap || {};
+  const safeDeliveryMap = locals.deliveryMap || {};
   const fmt = value => Number(value || 0).toLocaleString('vi-VN');
   const statusText = status => ({ draft: 'Phiếu tạm', shipping: 'Đang giao hàng', completed: 'Hoàn thành', cancelled: 'Đã hủy' })[status] || 'Phiếu tạm';
 %>
@@ -49,7 +49,7 @@
     <%- include('../partials/flash-message', { flash: locals.flash || locals.query || {} }) %>
     <div class="store-table-panel kv-list-content"><div class="table-wrap kv-list-table-scroll"><table class="admin-table store-table kv-table-text partner-table"><thead><tr><th class="check-cell"><input type="checkbox" id="selectAllPartners" onclick="toggleAllPartners(event)"></th><th>Mã đối tác</th><th>Tên đối tác / nhà xe</th><th>Điện thoại</th><th>Email</th><th>Danh sách xe</th><th>Trạng thái</th></tr></thead><tbody>
       <% if (safePartners.length) { %>
-        <% safePartners.forEach(p => { const shipments = safeShipmentMap[String(p._id)] || []; const cars = allVehicles.filter(v=>String(v.doi_tac_giao_hang_id)===String(p._id)); %>
+        <% safePartners.forEach(p => { const deliveries = safeDeliveryMap[String(p._id)] || []; const cars = allVehicles.filter(v=>String(v.doi_tac_giao_hang_id)===String(p._id)); %>
           <tr class="partner-row" data-partner-row="<%= p._id %>" onclick="togglePartnerDetail('<%= p._id %>')">
             <td class="check-cell"><input type="checkbox" class="partner-check" value="<%= p._id %>" onclick="event.stopPropagation();syncSelectAllPartners()"></td><td><button type="button" class="partner-code kv-table-code" onclick="event.stopPropagation();togglePartnerDetail('<%= p._id %>')"><%= p.ma_doi_tac %></button></td><td><strong><%= p.ten_doi_tac %></strong></td><td><%= p.sdt || '' %></td><td><%= p.email || '' %></td><td onclick="event.stopPropagation()"><div class="vehicle-picker"><select aria-label="Danh sách xe" onchange="chooseVehicle('<%= p._id %>',this.value);this.value=''"><option value="" selected disabled hidden><%= cars.length %> xe</option><% cars.forEach(v=>{ %><option value="<%= v._id %>"><%= v.ten_xe || v.bien_so_xe %></option><% }) %></select><button type="button" class="btn btn-light" aria-label="Thêm xe" onclick="chooseVehicle('<%= p._id %>','new')"><i class="fa-solid fa-plus"></i></button></div></td><td><span class="status-pill <%= p.trang_thai !== 'inactive' ? 'is-active' : '' %>"><%= p.trang_thai === 'inactive' ? 'Ngừng hoạt động' : 'Đang hoạt động' %></span></td>
           </tr>
@@ -90,20 +90,20 @@
 <div class="vehicle-picker"><select class="kv-form-control kv-form-control--normal" aria-label="Chọn xe" data-car-select onchange="selectCar(this.closest('[data-partner-detail]'),this.value)"><% if (!cars.length) { %><option value="">Chưa có xe</option><% } %><% cars.forEach(v=>{ %><option value="<%= v._id %>"><%= v.ma_xe %> – <%= v.bien_so_xe %></option><% }) %></select><button type="button" class="btn btn-light kv-button-text" onclick="chooseVehicle('<%= p._id %>','new')">+ Thêm xe</button></div>
 <% if (!cars.length) { %><p class="detail-empty kv-body-text">Chưa có xe. Nhấn “Thêm xe” để tạo xe cho nhà xe này.</p><% } %>
 <div class="detail-tabs vehicle-subtabs" role="tablist" aria-label="Chi tiết xe" <%= !cars.length ? 'hidden' : '' %>><button type="button" role="tab" aria-selected="true" class="detail-tab kv-tab-text active" data-car-tab="info" onclick="carTab(this,'info')">Thông tin</button><button type="button" role="tab" aria-selected="false" class="detail-tab kv-tab-text" data-car-tab="customers" onclick="carTab(this,'customers')">Danh sách khách hàng</button><button type="button" role="tab" aria-selected="false" class="detail-tab kv-tab-text" data-car-tab="history" onclick="carTab(this,'history')">Lịch sử vận chuyển</button></div>
-<% cars.forEach((v, index)=>{ const vid=String(v._id); const vehicleShipments=shipments.filter(s=>String(s.chuyen_xe_id?.xe_id||'')===vid); %>
+<% cars.forEach((v, index)=>{ const vid=String(v._id); const vehicleDeliveries=deliveries.filter(s=>String(s.chuyen_xe_id?.xe_id||'')===vid); %>
 <section data-car="<%= vid %>" <%= index ? 'hidden' : '' %>>
 <div data-car-panel="info"><div class="partner-form-grid">
 <%- include('./_vehicle-fields', { vehicle: v, fieldIdPrefix: 'vehicle-' + vid }) %>
 </div><div class="detail-actions"><label class="kv-form-choice"><input type="checkbox" data-car-field="mac_dinh" <%= v.mac_dinh?'checked':'' %>> Xe mặc định của nhà xe</label><button class="btn btn-primary kv-button-text" type="button" onclick="saveCar('<%= p._id %>',this.closest('[data-car]'))">Lưu</button></div></div>
 <div data-car-panel="history" hidden><table class="admin-table kv-table-text mini-table">
-                    <thead><tr><th>Mã vận đơn</th><th>Thời gian tạo</th><th>Mã đơn/hóa đơn</th><th>Khách hàng</th><th class="num">Phí giao hàng</th><th>Trạng thái</th></tr></thead>
+                    <thead><tr><th>Thời gian tạo</th><th>Mã đơn/hóa đơn</th><th>Khách hàng</th><th class="num">Phí giao hàng</th><th>Trạng thái</th></tr></thead>
                     <tbody>
-                      <% if (vehicleShipments.length) { %>
-                        <% vehicleShipments.forEach(s => { %>
-                          <tr><td><%- refLink('shipment', s, s.ma_van_don || '') %></td><td><%= s.created_at ? new Date(s.created_at).toLocaleString('vi-VN') : '' %></td><td><%- s.hoa_don_id ? refLink('invoice', s.hoa_don_id, s.hoa_don_id.ma_hoa_don || '') : s.don_hang_id ? refLink('order', s.don_hang_id, s.don_hang_id.ma_don_hang || '') : '' %></td><td><%= s.khach_hang_id?.ten_khach_hang || s.ten_nguoi_nhan || '' %></td><td class="num"><%= fmt(s.phi_giao_hang) %></td><td><span class="status-chip <%= s.trang_thai === 'completed' ? 'completed' : s.trang_thai === 'cancelled' ? 'cancelled' : '' %>"><%= statusText(s.trang_thai) %></span></td></tr>
+                      <% if (vehicleDeliveries.length) { %>
+                        <% vehicleDeliveries.forEach(s => { %>
+                          <tr><td><%= s.created_at ? new Date(s.created_at).toLocaleString('vi-VN') : '' %></td><td><%- s.hoa_don_id ? refLink('invoice', s.hoa_don_id, s.hoa_don_id.ma_hoa_don || '') : s.don_hang_id ? refLink('order', s.don_hang_id, s.don_hang_id.ma_don_hang || '') : '' %></td><td><%= s.khach_hang_id?.ten_khach_hang || s.ten_nguoi_nhan || '' %></td><td class="num"><%= fmt(s.phi_giao_hang) %></td><td><span class="status-chip <%= s.trang_thai === 'completed' ? 'completed' : s.trang_thai === 'cancelled' ? 'cancelled' : '' %>"><%= statusText(s.trang_thai) %></span></td></tr>
                         <% }) %>
                       <% } else { %>
-                        <tr><td colspan="6" class="detail-empty">Chưa có đơn vận chuyển từ đối tác này</td></tr>
+                        <tr><td colspan="5" class="detail-empty">Chưa có đơn vận chuyển từ đối tác này</td></tr>
                       <% } %>
                     </tbody>
                   </table></div>
@@ -113,14 +113,14 @@
 </div></section><% }) %></div>
                 <div class="detail-panel" data-panel="history">
                   <table class="admin-table kv-table-text mini-table">
-                    <thead><tr><th>Mã vận đơn</th><th>Thời gian tạo</th><th>Mã đơn/hóa đơn</th><th>Khách hàng</th><th class="num">Phí giao hàng</th><th>Trạng thái</th></tr></thead>
+                    <thead><tr><th>Thời gian tạo</th><th>Mã đơn/hóa đơn</th><th>Khách hàng</th><th class="num">Phí giao hàng</th><th>Trạng thái</th></tr></thead>
                     <tbody>
-                      <% if (shipments.length) { %>
-                        <% shipments.forEach(s => { %>
-                          <tr><td><%- refLink('shipment', s, s.ma_van_don || '') %></td><td><%= s.created_at ? new Date(s.created_at).toLocaleString('vi-VN') : '' %></td><td><%- s.hoa_don_id ? refLink('invoice', s.hoa_don_id, s.hoa_don_id.ma_hoa_don || '') : s.don_hang_id ? refLink('order', s.don_hang_id, s.don_hang_id.ma_don_hang || '') : '' %></td><td><%= s.khach_hang_id?.ten_khach_hang || s.ten_nguoi_nhan || '' %></td><td class="num"><%= fmt(s.phi_giao_hang) %></td><td><span class="status-chip <%= s.trang_thai === 'completed' ? 'completed' : s.trang_thai === 'cancelled' ? 'cancelled' : '' %>"><%= statusText(s.trang_thai) %></span></td></tr>
+                      <% if (deliveries.length) { %>
+                        <% deliveries.forEach(s => { %>
+                          <tr><td><%= s.created_at ? new Date(s.created_at).toLocaleString('vi-VN') : '' %></td><td><%- s.hoa_don_id ? refLink('invoice', s.hoa_don_id, s.hoa_don_id.ma_hoa_don || '') : s.don_hang_id ? refLink('order', s.don_hang_id, s.don_hang_id.ma_don_hang || '') : '' %></td><td><%= s.khach_hang_id?.ten_khach_hang || s.ten_nguoi_nhan || '' %></td><td class="num"><%= fmt(s.phi_giao_hang) %></td><td><span class="status-chip <%= s.trang_thai === 'completed' ? 'completed' : s.trang_thai === 'cancelled' ? 'cancelled' : '' %>"><%= statusText(s.trang_thai) %></span></td></tr>
                         <% }) %>
                       <% } else { %>
-                        <tr><td colspan="6" class="detail-empty">Chưa có đơn vận chuyển từ đối tác này</td></tr>
+                        <tr><td colspan="5" class="detail-empty">Chưa có đơn vận chuyển từ đối tác này</td></tr>
                       <% } %>
                     </tbody>
                   </table>

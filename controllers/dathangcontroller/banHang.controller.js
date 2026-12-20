@@ -1,11 +1,12 @@
+const DeliveryInfo = require('../../services/deliveryInfo.service');
 const mongoose = require('mongoose');
-const { DonHang, CTDonHang, HangHoa, Kho, VanDon } = require('../../models/kiot.model');
+const { DonHang, CTDonHang, HangHoa, Kho } = require('../../models/kiot.model');
 const { resolveUserStoreId } = require('../../utils/storeScope');
 const { stockQuantity } = require('../../utils/stockQuantity');
 const { lockStockScope } = require('../../services/kho.service');
 const { syncOrderReservations, stockRequestParams } = require('../../services/salesFifo.service');
 const { lookupStockRequest, beginStockRequest, finishStockRequest } = require('../../services/stockRequest.service');
-const { validateOrderAvailability, generateOrderCode, generateShipmentCode } = require('./helpers/common.helper');
+const { validateOrderAvailability, generateOrderCode } = require('./helpers/common.helper');
 
 const ref = value => String(value && value._id || value || '');
 const error = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -103,15 +104,14 @@ exports.postDraft = async (req, res, next) => {
       const shippingFields = ['doi_tac_giao_hang_id', 'dia_chi_khach_hang_id', 'ten_nguoi_nhan',
         'sdt_nguoi_nhan', 'dia_chi_nhan', 'ghi_chu_giao_hang'];
       if (shippingFields.some(field => body[field]) || Number(body.phi_van_chuyen) > 0) {
-        const shipment = await VanDon.findOne({ don_hang_id: order._id }).session(session);
-        const shipmentValues = { don_hang_id: order._id, cua_hang_id: storeId,
+        const delivery = await DeliveryInfo.getOrder(order, { session });
+        const deliveryValues = { don_hang_id: order._id, cua_hang_id: storeId,
           khach_hang_id: body.khach_hang_id || null, trang_thai: 'draft' };
         for (const field of shippingFields) if (body[field] !== undefined) {
-          shipmentValues[field === 'ghi_chu_giao_hang' ? 'ghi_chu' : field] = body[field] || null;
+          deliveryValues[field === 'ghi_chu_giao_hang' ? 'ghi_chu' : field] = body[field] || null;
         }
-        if (body.phi_van_chuyen !== undefined) shipmentValues.phi_giao_hang = Math.max(0, Number(body.phi_van_chuyen || 0));
-        if (shipment) { shipment.set(shipmentValues); await shipment.save({ session }); }
-        else await VanDon.create([{ ...shipmentValues, ma_van_don: await generateShipmentCode({ session }) }], { session });
+        if (body.phi_van_chuyen !== undefined) deliveryValues.phi_giao_hang = Math.max(0, Number(body.phi_van_chuyen || 0));
+        await DeliveryInfo.setOrder(order, { ...(delivery || {}), ...deliveryValues }, { session });
       }
       response = { success: true, message: 'Đã lưu đơn nháp', draft_order_id: ref(order._id), ma_don_hang: order.ma_don_hang };
       await finishStockRequest({ ...stockRequest, session, documentId: order._id, result: response });

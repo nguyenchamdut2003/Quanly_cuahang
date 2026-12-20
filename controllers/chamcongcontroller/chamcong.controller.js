@@ -465,7 +465,7 @@ exports.saveTuan = async function(req, res, next) {
         bang_luong_id: { $in: payrollIds },
         trang_thai: 'completed',
         trang_thai_du_lieu: { $ne: 'inactive' }
-      }).populate('phieu_chi_id', 'ma_phieu gia_tri ngay_lap').sort({ ngay_thanh_toan: -1, created_at: -1 }).lean() : [];
+      }).populate('phieu_chi_id', 'ma_phieu gia_tri ngay_lap').populate('phieu_thu_id', 'ma_phieu gia_tri ngay_lap').sort({ ngay_thanh_toan: -1, created_at: -1 }).lean() : [];
       var paymentMap = {};
       payments.forEach(function(payment) {
         var key = String(payment.bang_luong_id);

@@ -251,7 +251,7 @@
                 <td></td>
               </tr>
               <% if (safeInvoices.length) { %>
-                <% safeInvoices.forEach(i => { const st = invoiceStatus(i); const debtAmount = invoiceRemainDue(i); const shipStatus = i.van_don?.trang_thai || 'none'; %>
+                <% safeInvoices.forEach(i => { const st = invoiceStatus(i); const debtAmount = invoiceRemainDue(i); const shipStatus = i.giao_hang?.trang_thai || 'none'; %>
                   <% if(i.is_sales_group) { %>
                   <tr class="sales-group-row" data-sales-group-row="<%=i._id%>" data-kind="invoice"><td class="check-col"></td><td><button type="button" class="sales-group-code"><%=i.ma_phieu_tong_hop%></button></td><td><%=new Date(i.created_at).toLocaleString('vi-VN')%></td><td></td><td><%- i.khach_hang_id ? refLink('customer', i.khach_hang_id, i.khach_hang_id.ma_khach_hang || '', 'onclick="event.stopPropagation()"') : '' %></td><td><%=i.khach_hang_id?.ten_khach_hang||'—'%></td><td><%=fmtMoney(i.tong_tien)%></td><td><%=fmtMoney(i.khach_da_tra)%></td><td class="num"><%=fmtMoney(debtAmount)%><% if(i.debt_warning){%> <span title="Có phiếu nguồn cảnh báo nợ">⚠️</span><%}%></td><td><span class="status <%=statusClass(st)%>"><%=st==='mixed'?'Nhiều trạng thái':statusText(st)%></span></td></tr><tr class="detail-row" data-sales-group-detail><td class="detail-cell sales-group-detail-cell" colspan="10"></td></tr>
                   <% } else { %>
@@ -753,7 +753,7 @@
       if (value === 'merged') return 'merged';
       return 'processing';
     };
-    const shipmentStatusText = value => ({ draft:'Phiếu tạm', shipping:'Đang giao', completed:'Hoàn thành', cancelled:'Đã hủy' }[value] || value || '');
+    const deliveryStatusText = value => ({ draft:'Phiếu tạm', shipping:'Đang giao', completed:'Hoàn thành', cancelled:'Đã hủy' }[value] || value || '');
 
     function formatInvoiceLotCell(item, product) {
       const allocs = Array.isArray(item.lot_allocations)
@@ -884,7 +884,7 @@
     function renderInvoiceDetail(data) {
       const invoice = data.invoice || {};
       const customer = invoice.khach_hang_id || {};
-      const shipment = data.shipment || {};
+      const delivery = data.delivery || {};
       const items = data.items || [];
       const histories = [...(data.debtHistory || []), ...(data.receipts || [])];
       const paymentSummary = paymentSummaryFromReceipts(data.receipts || []);
@@ -938,15 +938,15 @@
         const signedText = receipt.loai_phieu === 'chi' ? '-' + moneyText(amount) : moneyText(amount);
         return `<tr><td>${refAnchor(receiptHref, code)}</td><td>${escapeHtml(date)}</td><td>${escapeHtml(receipt.nguoi_tao_id?.ho_ten || '')}</td><td>${grossText || moneyText(amount)}</td><td>${cashText}</td><td>${transferText}</td><td>${changeText}</td><td><span class="status completed">${escapeHtml(type)}</span></td><td>${signedText}</td></tr>`;
       }).join('') || '<tr><td colspan="9" class="loading-detail">Chưa có lịch sử thanh toán hoặc công nợ</td></tr>';
-      const shipmentPanel = shipment._id ? `
+      const deliveryPanel = delivery._id ? `
         <div class="panel" data-panel="shipping">
           <div class="ship-grid">
-            <div class="mini-field"><label>Đối tác giao hàng</label><span>${escapeHtml(shipment.doi_tac_giao_hang_id?.ten_doi_tac || 'Tự giao hàng')}</span></div>
-            <div class="mini-field"><label>Phí giao hàng</label><span>${moneyText(shipment.phi_giao_hang)}</span></div>
-            <div class="mini-field"><label>Trạng thái giao hàng</label><span>${escapeHtml(shipmentStatusText(shipment.trang_thai))}</span></div>
-            <div class="mini-field"><label>Ngày giao</label><span>${shipment.updated_at ? escapeHtml(new Date(shipment.updated_at).toLocaleString('vi-VN')) : ''}</span></div>
+            <div class="mini-field"><label>Đối tác giao hàng</label><span>${escapeHtml(delivery.doi_tac_giao_hang_id?.ten_doi_tac || 'Tự giao hàng')}</span></div>
+            <div class="mini-field"><label>Phí giao hàng</label><span>${moneyText(delivery.phi_giao_hang)}</span></div>
+            <div class="mini-field"><label>Trạng thái giao hàng</label><span>${escapeHtml(deliveryStatusText(delivery.trang_thai))}</span></div>
+            <div class="mini-field"><label>Ngày giao</label><span>${delivery.updated_at ? escapeHtml(new Date(delivery.updated_at).toLocaleString('vi-VN')) : ''}</span></div>
           </div>
-        </div>` : '<div class="panel" data-panel="shipping"><div class="loading-detail">Hóa đơn không có vận đơn</div></div>';
+        </div>` : '<div class="panel" data-panel="shipping"><div class="loading-detail">Hóa đơn không có thông tin giao hàng</div></div>';
 
       return `
         <div class="tabs">
@@ -998,7 +998,7 @@
               data-has-linked-containers="${(data.vat_chua_lines || []).length ? '1' : '0'}" aria-live="polite">Chọn tab để tải lịch sử vật chứa.</div>
           </section>
         </div>
-        ${shipmentPanel}`;
+        ${deliveryPanel}`;
     }
 
     function readInvoiceReceiptPayment() {
@@ -1124,7 +1124,7 @@
     }
 
     async function cancelInvoice(id) {
-      if (!(await window.KvDeleteConfirm.ask('Hủy hóa đơn này? Hệ thống sẽ hoàn kho, hủy phiếu thu, đảo công nợ và hủy vận đơn liên quan.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
+      if (!(await window.KvDeleteConfirm.ask('Hủy hóa đơn này? Hệ thống sẽ hoàn kho, hủy phiếu thu, đảo công nợ và cập nhật thông tin giao hàng.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
       const res = await fetch('/don-hang/hoa-don/' + id + '/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
       const data = await res.json();
       if (!data.success) return alert(data.message || 'Không hủy được hóa đơn');
@@ -2136,7 +2136,7 @@
         async function submitUnassignFromTrip() {
           const ids = workingInvoiceIds();
           if (!ids.length) return alert('Vui lòng chọn hóa đơn.');
-          if (!confirm('Bỏ hóa đơn khỏi chuyến xe? Vận đơn và đối tác giao hàng sẽ được giữ nguyên.')) return;
+          if (!confirm('Bỏ hóa đơn khỏi chuyến xe? Thông tin giao hàng và đối tác giao hàng sẽ được giữ nguyên.')) return;
           const btn = document.getElementById('invoiceTripEditUnassignBtn');
           if (btn) btn.disabled = true;
           try {

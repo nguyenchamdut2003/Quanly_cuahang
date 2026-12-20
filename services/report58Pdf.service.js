@@ -259,7 +259,7 @@ function collectRelatedDocuments(receipt) {
     push('Phiếu nhập hàng', receipt.phieu_nhap_id?.ma_phieu_nhap);
     push('Phiếu trả hàng bán', receipt.phieu_tra_hang_id?.ma_phieu_tra);
     push('Phiếu trả hàng nhập', receipt.phieu_tra_hang_nhap_id?.ma_phieu_tra_nhap);
-    push('Vận đơn', receipt.van_don_id?.ma_van_don);
+    push('Chứng từ cũ', receipt.van_don_id?.ma_van_don);
     if (Array.isArray(receipt.allocations)) {
         receipt.allocations.forEach(alloc => {
             const code = safeText(alloc?.ma_phieu_nhap);

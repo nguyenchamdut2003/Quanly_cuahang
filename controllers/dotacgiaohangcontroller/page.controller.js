@@ -1,6 +1,7 @@
+const DeliveryInfo = require('../../services/deliveryInfo.service');
 const {
     DoiTacGiaoHang,
-    VanDon, XeVanChuyen, KhachHangNhaXe, Counter
+    XeVanChuyen, KhachHangNhaXe, Counter
 } = require('../../models/kiot.model');
 const { normalizeAddress } = require('../../utils/address');
 
@@ -8,22 +9,22 @@ exports.getDoiTacGiaoHang = async (req, res, next) => {
     try {
         const partners = await DoiTacGiaoHang.find({ trang_thai: 'active' }).sort({ created_at: -1 });
         const partnerIds = partners.map(partner => partner._id);
-        const shipments = partnerIds.length
-            ? await VanDon.find({ doi_tac_giao_hang_id: { $in: partnerIds } })
+        const deliveries = partnerIds.length
+            ? await DeliveryInfo.find({ doi_tac_giao_hang_id: { $in: partnerIds } })
                 .populate('don_hang_id')
                 .populate('hoa_don_id')
                 .populate('khach_hang_id')
                 .populate('chuyen_xe_id', 'xe_id')
                 .sort({ created_at: -1 })
             : [];
-        const shipmentMap = {};
-        partnerIds.forEach(id => { shipmentMap[String(id)] = []; });
-        shipments.forEach(item => {
+        const deliveryMap = {};
+        partnerIds.forEach(id => { deliveryMap[String(id)] = []; });
+        deliveries.forEach(item => {
             const key = String(item.doi_tac_giao_hang_id || '');
-            if (shipmentMap[key]) shipmentMap[key].push(item);
+            if (deliveryMap[key]) deliveryMap[key].push(item);
         });
         const vehicles = await XeVanChuyen.find({doi_tac_giao_hang_id: {$in: partnerIds}}).sort({ma_xe:1}).lean();
-        res.render('don-hang/doi-tac-giao-hang', { partners, shipmentMap, vehicles, flash: req.query || {} });
+        res.render('don-hang/doi-tac-giao-hang', { partners, deliveryMap, vehicles, flash: req.query || {} });
     } catch (error) {
         next(error);
     }

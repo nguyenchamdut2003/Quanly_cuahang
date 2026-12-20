@@ -6,8 +6,7 @@ const {
   DonHang,
   KhachHang,
   HangHoa,
-  NhaCungCap,
-  VanDon
+  NhaCungCap
 } = require('../models/kiot.model');
 
 function startOfDay(date = new Date()) {
@@ -192,7 +191,7 @@ async function getDashboardData(user) {
     PhieuNhap.find().populate('nha_cung_cap_id').sort({ created_at: -1 }).limit(5),
     DonHang.find().populate('khach_hang_id').sort({ created_at: -1 }).limit(5),
     HangHoa.countDocuments({ trang_thai: 'active', $expr: { $lte: ['$ton_kho', '$dinh_muc_ton_thap'] } }),
-    VanDon.countDocuments({ trang_thai: 'shipping' }),
+    DonHang.countDocuments({ trang_thai: 'shipping', trang_thai_du_lieu: 'active' }),
     KhachHang.countDocuments({ trang_thai: { $ne: 'inactive' } }),
     NhaCungCap.countDocuments({ trang_thai: 'active' })
   ]);

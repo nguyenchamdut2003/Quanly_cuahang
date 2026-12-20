@@ -386,7 +386,7 @@ async function resolveProductForTab(productId, req) {
             { cua_hang_id: { $exists: false } }
         ];
     }
-    var item = await HangHoa.findOne(productQuery).select('_id quan_ly_theo_lo han_su_dung han_su_dung_mac_dinh_so_ngay created_at ngay_tao').lean();
+    var item = await HangHoa.findOne(productQuery).select('_id quan_ly_theo_lo gia_von han_su_dung han_su_dung_mac_dinh_so_ngay created_at ngay_tao').lean();
     if (!item) return null;
     return {
         item: item,
@@ -480,16 +480,21 @@ async function loadProductStockTab(productId, req) {
 
     var expiryMap = {};
     var stockSummaryByWarehouse = {};
+    var lotMap = {};
+    var lotRows = [];
     if (tab.item.quan_ly_theo_lo) {
-        var lotMatch = { hang_hoa_id: tab.item._id };
+        var lotMatch = { hang_hoa_id: tab.item._id, kho_id: { $in: warehouseIds } };
         if (tab.hasStoreScope) lotMatch.cua_hang_id = new mongoose.Types.ObjectId(String(tab.storeId));
-        var lotRows = await TonKhoLo.find(lotMatch).select('kho_id lo_hang_id so_luong').lean();
-        var lotIds = uniqueValues(lotRows, 'lo_hang_id').filter(function(id) {
+        lotRows = await TonKhoLo.find(lotMatch).select('kho_id lo_hang_id so_luong gia_von').lean();
+        var lotIds = uniqueValues(lotRows.concat(variants), 'lo_hang_id').filter(function(id) {
             return mongoose.Types.ObjectId.isValid(id);
         });
+        var lotDocQuery = { _id: { $in: lotIds }, hang_hoa_id: tab.item._id,
+            trang_thai_du_lieu: { $ne: 'inactive' } };
+        if (tab.hasStoreScope) lotDocQuery.cua_hang_id = tab.storeId;
         var lotDocs = lotIds.length
-            ? await LoHang.find({ _id: { $in: lotIds }, trang_thai_du_lieu: { $ne: 'inactive' } })
-                .select('han_su_dung trang_thai so_luong_con_lai kho_id phieu_nhap_id')
+            ? await LoHang.find(lotDocQuery)
+                .select('ma_lo ten_lo han_su_dung trang_thai so_luong_con_lai kho_id phieu_nhap_id gia_von don_gia_nhap')
                 .populate({ path: 'phieu_nhap_id', select: 'trang_thai_du_lieu' })
                 .lean()
             : [];
@@ -497,7 +502,7 @@ async function loadProductStockTab(productId, req) {
             var purchase = lot.phieu_nhap_id || null;
             return !purchase || purchase.trang_thai_du_lieu !== 'inactive';
         });
-        var lotMap = mapBy(lotDocs, '_id');
+        lotMap = mapBy(lotDocs, '_id');
         lotRows.forEach(function(row) {
             var warehouseId = String(row.kho_id || '');
             var lot = lotMap[String(row.lo_hang_id)] || {};
@@ -515,6 +520,41 @@ async function loadProductStockTab(productId, req) {
             }
         });
     }
+
+    // Legacy stock without classification records is implicitly unclassified,
+    // matching ensureQuyCachStock's read-only context. Do not bootstrap records
+    // or infer a remainder for a scope that already has classification records.
+    var classificationScopeKey = function(row) {
+        return String(row.kho_id || '') + '|' + String(row.lo_hang_id || '');
+    };
+    var classifiedScopes = new Set(variants.map(classificationScopeKey));
+    var unclassifiedByScope = new Map();
+    (tab.item.quan_ly_theo_lo ? lotRows : rows).forEach(function(stock) {
+        var lot = tab.item.quan_ly_theo_lo ? lotMap[String(stock.lo_hang_id || '')] : null;
+        if (tab.item.quan_ly_theo_lo && (!lot || lot.trang_thai === 'huy' || String(lot.kho_id || '') !== String(stock.kho_id || ''))) return;
+        var scopeKey = classificationScopeKey(stock);
+        if (classifiedScopes.has(scopeKey)) return;
+        var qty = normalizeStockNumber(stock.so_luong);
+        var cost = lot ? (stock.gia_von ?? lot.gia_von ?? lot.don_gia_nhap ?? tab.item.gia_von) : tab.item.gia_von;
+        cost = normalizeStockNumber(cost);
+        if (!unclassifiedByScope.has(scopeKey)) {
+            unclassifiedByScope.set(scopeKey, {
+                kho_id: stock.kho_id, hang_hoa_id: tab.item._id,
+                lo_hang_id: lot ? stock.lo_hang_id : null,
+                ten_quy_cach: 'Chưa phân loại', ten_thuoc_tinh: 'Chưa phân loại',
+                so_luong: 0, thanh_tien: 0
+            });
+        }
+        var unclassified = unclassifiedByScope.get(scopeKey);
+        unclassified.so_luong += qty;
+        unclassified.thanh_tien += qty * cost;
+    });
+    unclassifiedByScope.forEach(function(stock) {
+        if (stock.so_luong <= 0) return;
+        stock.gia_von = stock.thanh_tien / stock.so_luong;
+        stock.so_luong = Number(stock.so_luong.toFixed(6));
+        variants.push(stock);
+    });
 
     var productDefaultExpiry = null;
     if (tab.item.han_su_dung) {
@@ -541,12 +581,14 @@ async function loadProductStockTab(productId, req) {
         row.quan_ly_theo_lo = Boolean(tab.item.quan_ly_theo_lo);
         row.quy_cach_rows = variants.filter(function(qc) { return String(qc.kho_id) === warehouseId; })
             .map(function(qc) {
+                var lot = lotMap[String(qc.lo_hang_id || '')] || {};
                 var reservedQty = reservationForStock(reservedMapsByWarehouse[warehouseId], {
                     hang_hoa_id: tab.item._id, lo_hang_id: qc.lo_hang_id || null,
                     ten_quy_cach: qc.ten_quy_cach || qc.ten_thuoc_tinh || '',
                     gia_tri_thuoc_tinh_id: qc.gia_tri_thuoc_tinh_id || null
                 });
-                return { ...qc, so_luong_dang_dat: reservedQty,
+                return { ...qc, ten_lo: lot.ten_lo || '', ma_lo: lot.ma_lo || '',
+                    so_luong_dang_dat: reservedQty,
                     so_luong_kha_dung: Math.max(0, Number(qc.so_luong || 0) - reservedQty) };
             });
         return row;

@@ -179,18 +179,6 @@ function createWarehouseLifecycleService(models) {
             pendingAllocationIds.has(ref(row._id)) && (!row.don_hang_id || pendingOrders.some(order => ref(order._id) === ref(row.don_hang_id))));
         addBlocker('allocations_pending', pendingAllocations.length, `Kho còn ${pendingAllocations.length} phiếu phân bổ đang xử lý hoặc đang giữ hàng.`);
 
-        const links = [
-            ['don_hang_id', documents.DonHang], ['hoa_don_id', documents.HoaDonBanHang], ['phieu_tra_hang_id', documents.PhieuTraHang]
-        ].filter(([, list]) => list.length).map(([field, list]) => ({ [field]: { $in: list.map(row => row._id) } }));
-        const shipments = links.length ? await rows('VanDon', { $or: links }, session,
-            '_id trang_thai cod_enabled cod_amount trang_thai_cod chuyen_xe_id') : [];
-        if (shipments.length) hasDependencies = true;
-        const shipping = shipments.filter(row => !['completed', 'cancelled'].includes(row.trang_thai));
-        addBlocker('shipments_pending', shipping.length, `Kho còn ${shipping.length} vận đơn/giao hàng đang xử lý.`);
-        const pendingCod = shipments.filter(row => row.trang_thai !== 'cancelled' && row.cod_enabled && Number(row.cod_amount || 0) > 0 &&
-            !['khong_cod', 'da_doi_soat'].includes(row.trang_thai_cod));
-        addBlocker('shipment_cod_pending', pendingCod.length, `Kho còn ${pendingCod.length} vận đơn chưa hoàn tất thu/đối soát COD.`);
-
         // Containers currently have store-level inventory, with warehouse
         // attribution only through their source documents. Never assign an
         // unrelated store balance to a warehouse that has never been used.

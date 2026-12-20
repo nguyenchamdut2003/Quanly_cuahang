@@ -801,13 +801,13 @@
           return;
         }
         const order = data.data.order;
-        const shipment = data.data.shipment;
+        const delivery = data.data.delivery;
         const invoice = data.data.invoice;
         const items = data.data.items || [];
         orderDetailCache[id] = data.data;
         const totalGoods = items.reduce((sum, item) => sum + Number(item.thanh_tien || 0), 0);
         const discount = Math.max(totalGoods - Number(order.tong_thanh_toan || order.tong_tien || 0), 0);
-        panel.innerHTML = renderOrderDetail(order, shipment, data.data.invoices || (invoice ? [invoice] : []), items, totalGoods, discount, data.data.receipts || [], data.data.payment_balance || null, data.data.vat_chua_lines || []);
+        panel.innerHTML = renderOrderDetail(order, delivery, data.data.invoices || (invoice ? [invoice] : []), items, totalGoods, discount, data.data.receipts || [], data.data.payment_balance || null, data.data.vat_chua_lines || []);
         initDeliveryAddressSelects(panel);
         detailRow.dataset.loaded = 'true';
       } catch (err) {
@@ -834,11 +834,11 @@
       return detail.replace(/\s*,\s*,+/g, ', ').replace(/^\s*,\s*|\s*,\s*$/g, '').trim();
     }
 
-    function deliveryAddressParts(shipment, customer) {
-      const addressRef = shipment?.dia_chi_khach_hang_id || {};
+    function deliveryAddressParts(delivery, customer) {
+      const addressRef = delivery?.dia_chi_khach_hang_id || {};
       const province = normalizeAddressPart(addressRef.tinh_thanh || customer.tinh_thanh || '');
       const ward = normalizeAddressPart(addressRef.phuong_xa || customer.phuong_xa || '');
-      const fullAddress = normalizeAddressPart(shipment?.dia_chi_nhan || addressRef.dia_chi_day_du || customer.dia_chi_day_du || '');
+      const fullAddress = normalizeAddressPart(delivery?.dia_chi_nhan || addressRef.dia_chi_day_du || customer.dia_chi_day_du || '');
       const detail = normalizeAddressPart(addressRef.dia_chi_chi_tiet || addressRef.so_nha || splitLegacyDeliveryAddress(fullAddress, province, ward));
       const full = [detail, ward, province].filter(Boolean).join(', ') || fullAddress;
       return { detail, province, ward, full };
@@ -970,7 +970,7 @@
       </section>` };
     }
 
-    function renderOrderDetail(order, shipment, invoices, items, totalGoods, discount, receipts, paymentBalance, vatChuaLines) {
+    function renderOrderDetail(order, delivery, invoices, items, totalGoods, discount, receipts, paymentBalance, vatChuaLines) {
       const invoiceList = Array.isArray(invoices) ? invoices : (invoices ? [invoices] : []);
       const customer = order.khach_hang_id || {};
       if (order.trang_thai === 'merged') {
@@ -986,9 +986,9 @@
         `;
       }
       const containerPanels = renderOrderVatChuaPanels(vatChuaLines, order);
-      const receiver = shipment?.ten_nguoi_nhan || customer.ten_khach_hang || '';
-      const phone = shipment?.sdt_nguoi_nhan || customer.sdt || '';
-      const addressParts = deliveryAddressParts(shipment, customer);
+      const receiver = delivery?.ten_nguoi_nhan || customer.ten_khach_hang || '';
+      const phone = delivery?.sdt_nguoi_nhan || customer.sdt || '';
+      const addressParts = deliveryAddressParts(delivery, customer);
       const address = addressParts.full;
       const itemRows = items.map(item => {
         const product = item.hang_hoa_id || {};
@@ -1082,16 +1082,15 @@
         <div class="delivery-box">
           <div class="delivery-title"><span><i class="fa-regular fa-hand-point-right"></i> Tự giao đến: <strong>${escapeHtml(address || 'Chưa có địa chỉ giao hàng')}</strong></span><i class="fa-solid fa-chevron-up"></i></div>
           <div class="delivery-grid">
-            <div class="mini-field delivery-code-field"><label>Mã vận đơn</label><span>${refAnchor(shipment?._id ? '/don-hang/van-don/' + shipment._id : '', shipment?.ma_van_don || '')}</span></div>
-            <div class="mini-field delivery-receiver-field"><label>Người nhận</label><input class="mini-input js-shipment-receiver" value="${escapeHtml(receiver)}"></div>
-            <div class="mini-field delivery-phone-field"><label>Điện thoại</label><input class="mini-input js-shipment-phone" value="${escapeHtml(phone)}"></div>
+            <div class="mini-field delivery-receiver-field"><label>Người nhận</label><input class="mini-input js-delivery-receiver" value="${escapeHtml(receiver)}"></div>
+            <div class="mini-field delivery-phone-field"><label>Điện thoại</label><input class="mini-input js-delivery-phone" value="${escapeHtml(phone)}"></div>
             <div class="mini-field delivery-address-province"><label>Tỉnh/Thành phố</label><select class="mini-select js-delivery-province" data-selected-name="${escapeHtml(addressParts.province)}"><option value="${escapeHtml(addressParts.province)}" selected>${escapeHtml(addressParts.province || 'Chọn Tỉnh/Thành phố')}</option></select></div>
             <div class="mini-field delivery-address-ward"><label>Phường/Xã</label><select class="mini-select js-delivery-ward" data-selected-name="${escapeHtml(addressParts.ward)}"><option value="${escapeHtml(addressParts.ward)}" selected>${escapeHtml(addressParts.ward || 'Chọn Phường/Xã')}</option></select></div>
-            <div class="mini-field delivery-address-detail"><label>Địa chỉ chi tiết</label><input class="mini-input js-shipment-address-detail" value="${escapeHtml(addressParts.detail)}"></div>
-            <div class="mini-field delivery-courier-field"><label>Người giao</label><input class="mini-input" value="${escapeHtml(shipment?.doi_tac_giao_hang_id?.ten_doi_tac || 'Tự giao hàng')}"></div>
-            <div class="mini-field delivery-fee-field"><label>Phí trả ĐTGH</label><input class="mini-input" value="${money(shipment?.phi_giao_hang || 0)}"></div>
+            <div class="mini-field delivery-address-detail"><label>Địa chỉ chi tiết</label><input class="mini-input js-delivery-address-detail" value="${escapeHtml(addressParts.detail)}"></div>
+            <div class="mini-field delivery-courier-field"><label>Người giao</label><input class="mini-input" value="${escapeHtml(delivery?.doi_tac_giao_hang_id?.ten_doi_tac || 'Tự giao hàng')}"></div>
+            <div class="mini-field delivery-fee-field"><label>Phí trả ĐTGH</label><input class="mini-input" value="${money(delivery?.phi_giao_hang || 0)}"></div>
           </div>
-          <textarea class="note js-shipment-note" data-order-id="${order._id}" placeholder="Ghi chú giao...">${escapeHtml(shipment?.ghi_chu || '')}</textarea>
+          <textarea class="note js-delivery-note" data-order-id="${order._id}" placeholder="Ghi chú giao...">${escapeHtml(delivery?.ghi_chu || '')}</textarea>
         </div>
         ${containerPanels.info}
         <table class="items-table"><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Lô</th><th class="num">SL đặt</th><th class="num">SL xác nhận</th><th class="num">SL đã giao</th><th class="num">SL còn thiếu</th><th>Trạng thái giao</th><th>Thuộc tính</th><th class="num">Giảm giá</th><th class="num">Giá bán</th><th class="num">Thành tiền</th></tr></thead><tbody>${itemRows}</tbody></table>
@@ -1461,17 +1460,17 @@
       const detailRow = document.querySelector('[data-order-detail="' + id + '"]');
       const panel = detailRow?.querySelector('.order-detail');
       if (!panel) return alert('Vui lòng mở chi tiết đơn trước khi lưu.');
-      const addressDetail = panel.querySelector('.js-shipment-address-detail')?.value || '';
+      const addressDetail = panel.querySelector('.js-delivery-address-detail')?.value || '';
       const addressWard = panel.querySelector('.js-delivery-ward')?.value || '';
       const addressProvince = panel.querySelector('.js-delivery-province')?.value || '';
       const fullAddress = [addressDetail, addressWard, addressProvince].map(item => String(item || '').trim()).filter(Boolean).join(', ');
       const payload = {
         ghi_chu: panel.querySelector('.js-order-note')?.value || '',
-        shipment: {
-          ten_nguoi_nhan: panel.querySelector('.js-shipment-receiver')?.value || '',
-          sdt_nguoi_nhan: panel.querySelector('.js-shipment-phone')?.value || '',
+        delivery: {
+          ten_nguoi_nhan: panel.querySelector('.js-delivery-receiver')?.value || '',
+          sdt_nguoi_nhan: panel.querySelector('.js-delivery-phone')?.value || '',
           dia_chi_nhan: fullAddress,
-          ghi_chu: panel.querySelector('.js-shipment-note')?.value || ''
+          ghi_chu: panel.querySelector('.js-delivery-note')?.value || ''
         }
       };
       const res = await fetch('/don-hang/' + id + '/detail', {
