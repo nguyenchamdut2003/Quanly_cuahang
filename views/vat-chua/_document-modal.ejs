@@ -1,9 +1,9 @@
 <div class="vc-doc-modal kv-body-text" data-vc-doc-code="<%= ma_chung_tu || '' %>">
   <% if (locals.source_type === 'independent_return') { %>
     <h4 class="kv-section-title">Phân bổ vào chứng từ nguồn</h4>
-    <table class="admin-table kv-table-text"><thead><tr><th>Chứng từ nguồn</th><th>Số lượng trả</th></tr></thead><tbody>
+    <table class="admin-table kv-table-text"><thead><tr><th>Chứng từ nguồn</th><th>Đã phân bổ</th><% if (locals.return_direction === 'supplier') { %><th>Trả dư</th><% } %></tr></thead><tbody>
     <% (locals.return_allocations || []).forEach(function(a) { %>
-      <tr><td><a class="table-code-link" href="<%= a.source_href %>" target="_blank" rel="noopener"><%= a.source_code || a.movement_id %></a></td><td><%= Number(a.so_luong).toLocaleString('vi-VN') %></td></tr>
+      <tr><td><a class="table-code-link" href="<%= a.source_href %>" target="_blank" rel="noopener"><%= a.source_code || a.movement_id %></a></td><td><%= Number(a.so_luong).toLocaleString('vi-VN') %></td><% if (locals.return_direction === 'supplier') { %><td><%= Number(a.so_luong_tra_du || 0).toLocaleString('vi-VN') %></td><% } %></tr>
     <% }) %></tbody></table>
     <% if (trang_thai !== 'cancelled') { %><button type="button" class="btn btn-light" data-cancel-independent-return="<%= locals.document_id %>" data-direction="<%= locals.return_direction %>" data-party-id="<%= locals.doi_tuong_id %>">Hủy phiếu trả vật chứa</button><% } %>
   <% } %>

@@ -42,18 +42,21 @@ async function movements(g,received,forLedger=false){
     // Count only the portion assigned to imports in this group. The actual
     // shipment and its value remain unchanged on the THN and supplier account.
     const allocatedReturn = d.source_type === 'phieu_tra_hang_nhap' && typeof d.tu_dong_phan_bo === 'boolean';
-    if (d.source_type === 'independent_return' || (!forLedger && allocatedReturn)) {
+    if (!forLedger && (d.source_type === 'independent_return' || allocatedReturn)) {
+      const priced = d.source_type === 'independent_return' && d.return_allocations?.length
+        && d.return_allocations.every(a => a.don_gia_giao_dich != null);
+      const itemKey = item => ref(item.vat_chua_id) + (priced ? ':' + item.don_gia_giao_dich : '');
       const quantities = new Map();
       for (const a of d.return_allocations || []) {
-        if (!receivedIds.has(ref(a.movement_id))) continue;
-        const key = ref(a.vat_chua_id);
+        if (!receivedIds.has(ref(a.movement_id)) || !a.so_luong) continue;
+        const key = itemKey(a);
         quantities.set(key, (quantities.get(key) || 0) + Number(a.so_luong));
       }
-      const items = (d.items || []).filter(i => quantities.has(ref(i.vat_chua_id))).map(i => {
-        const qty = quantities.get(ref(i.vat_chua_id));
+      const items = (d.items || []).filter(i => quantities.has(itemKey(i))).map(i => {
+        const qty = quantities.get(itemKey(i));
         return { ...i, so_luong: qty, thanh_tien_giao_dich: qty * Number(i.don_gia_giao_dich || 0) };
       });
-      if (allocatedReturn && !items.length) return null;
+      if (!items.length) return null;
       d = { ...d, items, tong_so_luong: items.reduce((sum, i) => sum + i.so_luong, 0) };
     }
     return d;

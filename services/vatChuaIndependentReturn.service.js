@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const crypto = require('node:crypto');
+const internal = require('./giaoDichSoQuyNoiBo.service');
 const models = require('../models/kiot.model');
 const { inTransaction, money } = require('./vatChuaLinkedMoney.service');
 const ref = value => String(value && value._id || value || '');
@@ -28,11 +29,25 @@ function sourceHref(type, sourceId) {
     phieu_tra_hang_nhap: '/tra-hang-nhap?openReturn=' }[type] || '') + encodeURIComponent(ref(sourceId));
 }
 
+// Legacy manual transactions recorded their negotiated unit price in gia_von.
+// Linked documents can have a zero transaction price and a non-zero stock cost.
+function containerUnitPrice(doc, item) {
+  const amount = doc.source_type === 'manual' ? item.gia_von ?? item.don_gia_giao_dich : item.don_gia_giao_dich;
+  if (amount != null && Number.isFinite(Number(amount))) return Number(amount);
+  const total = doc.source_type === 'manual' ? item.thanh_tien : item.thanh_tien_giao_dich;
+  return total != null && item.so_luong > 0 ? Number(total) / item.so_luong : null;
+}
+
 // Pure reconciliation: uncertain historical returns block their candidate sources.
 // No FIFO or fabricated allocation is used for historical documents with multiple deliveries.
 function reconcile(sources, returns) {
   const flat = sources.flatMap(doc => (doc.items || []).map(line => ({
     movement_id: ref(doc._id), vat_chua_id: ref(line.vat_chua_id),
+    ...(doc.doi_tuong_type === 'nha_cung_cap' ? {
+      don_gia: containerUnitPrice(doc, line),
+      che_do_ghi_so: doc.che_do_ghi_so || (doc.so_quy_noi_bo_id ? 'noi_bo' : doc.ghi_nhan_thu_chi ? 'thuc_te' : 'none'),
+      so_quy_noi_bo_id: ref(doc.so_quy_noi_bo_id)
+    } : {}),
     ten_vat_chua: line.ten_vat_chua || line.ma_vat_chua || '',
     movement_code: doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua,
     source_type: doc.source_type, source_id: ref(doc.source_id), source_code: doc.source_code || '',
@@ -51,6 +66,15 @@ function reconcile(sources, returns) {
   }
   const rows = [...grouped.values()];
   for (const doc of returns.filter(active)) {
+    // New independent returns may have several price lines for the same type.
+    // Their allocation list already identifies each source once.
+    if (doc.source_type === 'independent_return' && doc.return_allocations?.length) {
+      for (const a of doc.return_allocations) {
+        const row = grouped.get(ref(a.movement_id) + ':' + ref(a.vat_chua_id));
+        if (row) record(row, doc, Number(a.so_luong), a.don_gia_giao_dich, a.so_luong_tra_du);
+      }
+      continue;
+    }
     for (const line of doc.items || []) {
       const vc = ref(line.vat_chua_id);
       if (doc.source_type === 'phieu_nhap_tong_hop') {
@@ -120,9 +144,12 @@ function supplierBalances(sources, returns) {
   add(returns, 'returned');
   return [...totals.values()].map(row => ({ ...row, balance: row.received - row.returned }));
 }
-function record(row, doc, qty) {
+// Older returns contain only the applied quantity.
+const physicalQty = a => a.so_luong + (a.so_luong_tra_du ?? 0);
+
+function record(row, doc, qty, price, excess = 0) {
   row.returned += qty;
-  row.history.push({ id: ref(doc._id), code: doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua,
+  row.history.push({ id: ref(doc._id), price, ...(excess > 0 ? { excess } : {}), code: doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua,
     kind: doc.ma_nhap_vat_chua ? 'nhap' : 'xuat', quantity: qty, date: doc.ngay_thuc_hien || doc.created_at,
     independent: doc.source_type === 'independent_return' });
 }
@@ -178,6 +205,13 @@ async function loadBalances(options, session) {
   const rows = reconcile(sources, returns);
   return { rows, sources, returns };
 }
+function returnPrice(value) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(value.trim()))) {
+    throw fail('Đơn giá vật chứa không hợp lệ.');
+  }
+  return money(value);
+}
+
 function normalizeInput(data) {
   const { direction, partyId, storeId, kho_id } = data;
   const parsed = scope({ direction, partyId, storeId });
@@ -186,24 +220,42 @@ function normalizeInput(data) {
   const seen = new Set();
   const allocations = data.allocations.map(a => {
     const movement_id = id(a.movement_id, 'Nguồn vật chứa'), vat_chua_id = id(a.vat_chua_id, 'Vật chứa');
-    const so_luong = Number(a.so_luong);
+    const so_luong = typeof a.so_luong === 'number' || (typeof a.so_luong === 'string' && /^\d+$/.test(a.so_luong))
+      ? Number(a.so_luong) : NaN;
     if (!Number.isSafeInteger(so_luong) || so_luong <= 0) throw fail('Số lượng trả phải là số nguyên dương.');
     const key = movement_id + ':' + vat_chua_id;
     if (seen.has(key)) throw fail('Một nguồn vật chứa chỉ được phân bổ một lần.');
     seen.add(key);
-    return { movement_id, vat_chua_id, so_luong };
+    const edited = direction === 'supplier' && a.don_gia != null;
+    return { movement_id, vat_chua_id, so_luong, ...(edited ? { don_gia_giao_dich: returnPrice(a.don_gia) } : {}) };
   }).sort((a, b) => (a.movement_id + a.vat_chua_id).localeCompare(b.movement_id + b.vat_chua_id));
-  const recognizeCash = data.ghi_nhan_thu_chi === true;
+  const mode = data.che_do_ghi_so ?? (data.ghi_nhan_thu_chi === true ? 'thuc_te' : 'none');
+  const recognizeCash = mode === 'thuc_te';
+  if (!['none', 'thuc_te', 'noi_bo'].includes(mode) || (mode === 'noi_bo' && direction !== 'supplier')) {
+    throw fail('Chế độ ghi sổ vật chứa không hợp lệ.');
+  }
+  if (data.ghi_nhan_thu_chi != null && data.ghi_nhan_thu_chi !== recognizeCash) {
+    throw fail('Chế độ ghi sổ không khớp với lựa chọn thu chi thực tế.');
+  }
+  const bookId = ref(data.so_quy_noi_bo_id);
+  if (mode === 'noi_bo') id(bookId, 'Sổ quỹ nội bộ');
+  else if (bookId) throw fail('Chỉ chọn sổ nội bộ khi ghi sổ nội bộ.');
+  if (!recognizeCash && data.che_do_ghi_so != null && (money(data.payment?.tien_mat) || money(data.payment?.chuyen_khoan)
+    || data.payment?.so_quy_tien_mat_id || data.payment?.so_quy_chuyen_khoan_id)) {
+    throw fail('Không gửi thanh toán thực tế khi chọn chế độ ghi sổ này.');
+  }
   const payment = recognizeCash ? {
     tien_mat: money(data.payment && data.payment.tien_mat), chuyen_khoan: money(data.payment && data.payment.chuyen_khoan),
     so_quy_tien_mat_id: ref(data.payment && data.payment.so_quy_tien_mat_id), so_quy_chuyen_khoan_id: ref(data.payment && data.payment.so_quy_chuyen_khoan_id), tien_tra_khach: 0
   } : { tien_mat: 0, chuyen_khoan: 0 };
   if (recognizeCash && payment.tien_mat + payment.chuyen_khoan <= 0) throw fail('Vui lòng nhập số tiền thực hoàn.');
   if (recognizeCash && data.xac_nhan_doi_chieu !== true) throw fail('Cần xác nhận đã đối chiếu số tiền thực hoàn và các khoản đã hoàn trước đó.');
-  const price = money(data.don_gia);
+  const price = direction === 'supplier'
+    ? (data.don_gia == null ? null : returnPrice(data.don_gia))
+    : money(data.don_gia);
   const requestKey = String(data.request_key || '');
   if (!/^[a-zA-Z0-9:_-]{16,120}$/.test(requestKey)) throw fail('Thiếu mã chống gửi trùng. Vui lòng mở lại form.');
-  return { ...parsed, direction, warehouseId, allocations, recognizeCash, payment, price, requestKey,
+  return { ...parsed, direction, warehouseId, allocations, mode, bookId, recognizeCash, payment, price, requestKey,
     note: String(data.ghi_chu || '').trim(), date: data.ngay_thuc_hien ? new Date(data.ngay_thuc_hien) : null };
 }
 // Supplier returns have their own sequence per store. Keep legacy codes intact.
@@ -230,7 +282,7 @@ async function nextSupplierReturnCode(storeId, session) {
   // The counter serializes concurrent writers. Also skip an occupied code if
   // a legacy/imported document was added after the counter was initialized.
   for (;;) {
-    const counter = await models.Counter.findOneAndUpdate(filter, { $inc: { seq: 1 } }, { new: true, session }).lean();
+    const counter = await models.Counter.findOneAndUpdate(filter, { $inc: { seq: 1 } }, { returnDocument: 'after', session }).lean();
     if (!counter || !Number.isSafeInteger(counter.seq) || counter.seq < 1) throw fail('Không thể cấp mã phiếu trả vật chứa.');
     const code = 'TVC_NCC' + String(counter.seq).padStart(4, '0');
     const occupied = await models.XuatVatChua.findOne({ cua_hang_id: storeId, ma_xuat_vat_chua: code })
@@ -241,8 +293,9 @@ async function nextSupplierReturnCode(storeId, session) {
 async function createReturn(data, userId) {
   const input = normalizeInput(data);
   if (input.date && Number.isNaN(input.date.getTime())) throw fail('Ngày thực hiện không hợp lệ.');
+  if (input.mode === 'noi_bo') await internal.ensureReady();
   const hash = crypto.createHash('sha256').update(JSON.stringify({ direction: input.direction, party: input.partyId, warehouse: input.warehouseId,
-    allocations: input.allocations, cash: input.recognizeCash, payment: input.payment, price: input.price, note: input.note, date: input.date })).digest('hex');
+    allocations: input.allocations, ...(input.bookId ? { internalBook: input.bookId } : {}), cash: input.recognizeCash, payment: input.payment, price: input.price, note: input.note, date: input.date })).digest('hex');
   return inTransaction(null, async session => {
     const existing = await input.Return.findOne({ cua_hang_id: input.store, return_request_key: input.requestKey }).session(session);
     if (existing) {
@@ -261,32 +314,52 @@ async function createReturn(data, userId) {
         doi_tuong_id: input.partyId, trang_thai: 'active', deleted_at: null }, { $inc: { return_revision: 1 } }, { session });
       if (!locked.matchedCount) throw fail('Nguồn vật chứa sai đối tượng, cửa hàng hoặc không còn hiệu lực.');
     }
-    const balances = await loadBalances(data, session);
+    const balances = await loadBalances({ direction: input.direction, storeId: input.store, partyId: input.partyId }, session);
     const allocations = input.allocations.map(a => {
       const row = balances.rows.find(r => r.movement_id === a.movement_id && r.vat_chua_id === a.vat_chua_id);
       if (!row || !row.reconciled) throw fail(row && row.warning || 'Nguồn vật chứa chưa đối chiếu được.');
       if (row.kho_id && row.kho_id !== input.warehouseId) throw fail('Kho trả/nhận phải khớp kho của nguồn vật chứa.');
-      if (a.so_luong > row.remaining) throw fail('Số lượng trả vượt số còn lại của ' + row.source_code + ' (' + row.remaining + ').', 409);
-      return { ...a, source_type: row.source_type, source_id: row.source_id || undefined, source_code: row.source_code || row.movement_code, kho_id: row.kho_id || input.warehouseId };
+      if (input.direction !== 'supplier' && a.so_luong > row.remaining) throw fail('Số lượng trả vượt số còn lại của ' + row.source_code + ' (' + row.remaining + ').', 409);
+      const price = a.don_gia_giao_dich ?? input.price ?? row.don_gia ?? 0;
+      if (!Number.isSafeInteger(price) || price < 0) throw fail('Vui lòng nhập đơn giá trả hợp lệ.');
+      // Split against the locked source. Never transfer the excess to another PN.
+      const applied = Math.min(a.so_luong, row.remaining);
+      const excess = a.so_luong - applied;
+      return { ...a, so_luong: applied, ...(excess > 0 ? { so_luong_tra_du: excess } : {}),
+        ...(input.direction === 'supplier' ? { don_gia_giao_dich: price } : {}),
+        source_type: row.source_type, source_id: row.source_id || undefined,
+        source_code: row.source_code || row.movement_code, kho_id: row.kho_id || input.warehouseId };
     });
     const totals = new Map();
-    for (const a of allocations) totals.set(a.vat_chua_id, (totals.get(a.vat_chua_id) || 0) + a.so_luong);
+    for (const a of allocations) totals.set(a.vat_chua_id, (totals.get(a.vat_chua_id) || 0) + physicalQty(a));
     const qty = [...totals.values()].reduce((sum, n) => sum + n, 0);
-    const total = qty * input.price;
+    const total = allocations.reduce((sum, a) => sum + physicalQty(a) * (a.don_gia_giao_dich ?? input.price), 0);
+    if (input.mode === 'noi_bo' && total <= 0) throw fail('Giá trị ghi giảm nội bộ phải lớn hơn 0.');
     if (!Number.isSafeInteger(total) || !Number.isSafeInteger(qty)) throw fail('Giá trị phiếu vượt giới hạn.');
     const paid = input.payment.tien_mat + input.payment.chuyen_khoan;
     if (paid > total) throw fail('Tiền thực hoàn không được vượt giá trị vật chứa đã đối chiếu.');
-    if (paid > 0) await assertRefundBudget(input, balances, allocations, paid, session);
+    if (paid > 0) await assertRefundBudget(input, balances, allocations, paid, total, session);
     const items = [];
     for (const [vc, quantity] of [...totals].sort()) {
       const item = await models.VatChua.findOneAndUpdate({ _id: vc, cua_hang_id: input.store, trang_thai: 'active',
         ...(input.direction === 'supplier' ? { so_luong_ton: { $gte: quantity } } : {}) },
       { $inc: { so_luong_ton: input.direction === 'supplier' ? -quantity : quantity, return_revision: 1 } }, { session });
       if (!item) throw fail('Vật chứa không hợp lệ hoặc tồn không đủ để trả.');
-      const originals = allocations.filter(a => a.vat_chua_id === vc).map(a => ({ a, source: balances.sources.find(s => ref(s._id) === a.movement_id) }));
-      const costTotal = originals.reduce((sum, { a, source }) => sum + sourceCost(source, vc) * a.so_luong, 0);
-      items.push({ vat_chua_id: vc, ma_vat_chua: item.ma_vat_chua, ten_vat_chua: item.ten_vat_chua,
-        so_luong: quantity, gia_von: costTotal / quantity, thanh_tien: costTotal, don_gia_giao_dich: input.price, thanh_tien_giao_dich: input.price * quantity });
+      // Decrease stock once per type, keeping separate value lines for distinct
+      // transaction prices. The stock valuation stays tied to each source.
+      const byPrice = new Map();
+      for (const a of allocations.filter(a => a.vat_chua_id === vc)) {
+        const source = balances.sources.find(s => ref(s._id) === a.movement_id);
+        const price = a.don_gia_giao_dich ?? input.price;
+        const bucket = byPrice.get(price) || { count: 0, cost: 0 };
+        bucket.count += physicalQty(a);
+        bucket.cost += sourceCost(source, vc) * physicalQty(a);
+        byPrice.set(price, bucket);
+      }
+      for (const [price, { count, cost }] of byPrice) {
+        items.push({ vat_chua_id: vc, ma_vat_chua: item.ma_vat_chua, ten_vat_chua: item.ten_vat_chua,
+          so_luong: count, gia_von: cost / count, thanh_tien: cost, don_gia_giao_dich: price, thanh_tien_giao_dich: price * count });
+      }
     }
     const kind = input.kind, codeField = kind === 'nhap' ? 'ma_nhap_vat_chua' : 'ma_xuat_vat_chua';
     const code = input.direction === 'supplier'
@@ -294,9 +367,10 @@ async function createReturn(data, userId) {
       : 'NVC-TRA-' + new mongoose.Types.ObjectId().toHexString().toUpperCase();
     const [doc] = await input.Return.create([{ [codeField]: code,
       ...(kind === 'nhap' ? { loai_nhap: 'khach_tra_lai' } : { loai_xuat: 'tra_hang_nhap' }),
-      source_type: 'independent_return', source_code: allocations.map(a => a.source_code).join(', '),
+      source_type: 'independent_return', source_code: [...new Set(allocations.map(a => a.source_code))].join(', '),
       doi_tuong_type: input.party, doi_tuong_id: input.partyId, doi_tuong_ten: partner.ten_ncc || partner.ten_khach_hang,
       cua_hang_id: input.store, kho_id: input.warehouseId, nguoi_tao_id: userId, ngay_thuc_hien: input.date || new Date(),
+      ...(input.direction === 'supplier' ? { che_do_ghi_so: input.mode, so_quy_noi_bo_id: input.bookId || undefined } : {}),
       return_allocations: allocations, return_request_key: input.requestKey, return_payload_hash: hash,
       items, tong_so_luong: qty, tong_tien: items.reduce((n, l) => n + l.thanh_tien, 0), ghi_nhan_thu_chi: input.recognizeCash, ghi_chu: input.note }], { session });
     if (input.direction === 'supplier') {
@@ -317,10 +391,14 @@ async function createReturn(data, userId) {
       }
       if (debtReduction) await models.NhaCungCap.updateOne({ _id: input.partyId }, { $inc: { tong_no: -debtReduction } }, { session });
     }
-    if (input.recognizeCash) {
+    if (input.mode === 'noi_bo') {
+      const roots = new Set(allocations.map(a => a.source_type === 'phieu_nhap' ? ref(a.source_id) : ''));
+      const purchaseId = roots.size === 1 ? [...roots][0] || undefined : undefined;
+      await internal.recordPurchaseReturn(doc, input.bookId, userId, purchaseId, session);
+    } else if (input.recognizeCash) {
       const direction = kind === 'nhap' ? 'chi' : 'thu';
       const payload = { loai_phieu: direction, loai_thu_chi: direction === 'chi' ? 'Hoàn tiền vật chứa khách trả' : 'NCC hoàn tiền vật chứa',
-        gia_tri: paid, cua_hang_id: input.store, nguoi_tao_id: userId, document_type: kind + '_vat_chua', [kind + '_vat_chua_id']: doc._id,
+        gia_tri: paid, ...(input.direction === 'supplier' ? { ngay_lap: doc.ngay_thuc_hien } : {}), cua_hang_id: input.store, nguoi_tao_id: userId, document_type: kind + '_vat_chua', [kind + '_vat_chua_id']: doc._id,
         ma_chung_tu_goc: code, nhom_doi_tuong: input.party, [input.party + '_id']: input.partyId, doi_tuong: doc.doi_tuong_ten,
         payment_v2: true, chi_tiet_thanh_toan: input.payment, hach_toan: false, ghi_chu: 'Đã đối chiếu hoàn tiền theo ' + code };
       // Reuse existing cash book validation and accounting; do not mutate merchandise debt.
@@ -337,7 +415,7 @@ function sourceCost(source, vc) {
   const qty = lines.reduce((n, l) => n + Number(l.so_luong || 0), 0);
   return qty ? lines.reduce((n, l) => n + Number(l.gia_von || 0) * Number(l.so_luong || 0), 0) / qty : 0;
 }
-async function assertRefundBudget(input, balances, allocations, amount, session) {
+async function assertRefundBudget(input, balances, allocations, amount, total, session) {
   const originalKind = input.direction === 'supplier' ? 'nhap' : 'xuat';
   const originalField = originalKind + '_vat_chua_id', returnField = input.kind + '_vat_chua_id';
   const receipts = await models.PhieuThuChi.find({ cua_hang_id: input.store, deleted_at: null,
@@ -346,7 +424,9 @@ async function assertRefundBudget(input, balances, allocations, amount, session)
       { [returnField]: { $in: balances.returns.map(r => r._id) } },
       { ma_chung_tu_goc: { $in: balances.returns.map(r => r.ma_nhap_vat_chua || r.ma_xuat_vat_chua).filter(Boolean) } }]
   }).setOptions({ strictQuery: false }).session(session).lean();
-  const requestedQty = allocations.reduce((n, a) => n + a.so_luong, 0);
+  // Split a partial refund by transaction value, since unit prices may differ.
+  const sourceValue = (lines, sourceId) => lines.filter(a => ref(a.movement_id) === sourceId)
+    .reduce((sum, a) => sum + physicalQty(a) * (a.don_gia_giao_dich ?? input.price), 0);
   for (const sourceId of new Set(allocations.map(a => a.movement_id))) {
     const originalPaid = receipts.filter(r => r.loai_phieu === (originalKind === 'nhap' ? 'chi' : 'thu') && ref(r[originalField]) === sourceId)
       .reduce((n, r) => n + Number(r.gia_tri || 0), 0);
@@ -357,12 +437,20 @@ async function assertRefundBudget(input, balances, allocations, amount, session)
       const docCode = doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua;
       const cash = receipts.filter(r => r.loai_phieu === (input.kind === 'nhap' ? 'chi' : 'thu')
         && (ref(r[returnField]) === ref(doc._id) || r.ma_chung_tu_goc === docCode)).reduce((n, r) => n + Number(r.gia_tri || 0), 0);
+      if (!cash) continue;
+      const lines = doc.return_allocations || [];
+      if (doc.source_type === 'independent_return' && lines.length && lines.every(a => a.don_gia_giao_dich != null)) {
+        const recorded = lines.reduce((sum, a) => sum + physicalQty(a) * a.don_gia_giao_dich, 0);
+        if (recorded > 0) {
+          refunded += cash * sourceValue(lines, sourceId) / recorded;
+          continue;
+        }
+      }
       const docQty = (doc.items || []).reduce((n, l) => n + Number(l.so_luong || 0), 0);
       const returnedQty = balances.rows.filter(row => row.movement_id === sourceId).reduce((n, row) => n + row.history.filter(h => h.id === ref(doc._id)).reduce((sum, h) => sum + h.quantity, 0), 0);
       if (docQty) refunded += cash * returnedQty / docQty;
     }
-    const sourceRequested = allocations.filter(a => a.movement_id === sourceId).reduce((n, a) => n + a.so_luong, 0);
-    if (amount * sourceRequested / requestedQty > Math.max(0, originalPaid - refunded)) {
+    if (amount * sourceValue(allocations, sourceId) / total > Math.max(0, originalPaid - refunded)) {
       throw fail('Tiền hoàn vượt khoản đã thanh toán còn lại của nguồn; cần đối chiếu các lần hoàn trước.');
     }
   }
@@ -381,9 +469,13 @@ async function cancelReturn(options, userId) {
       { $inc: { so_luong_ton: kind === 'nhap' ? -line.so_luong : line.so_luong } }, { session });
       if (!result.modifiedCount) throw fail('Tồn vật chứa không đủ để hoàn tác phiếu nhận lại.');
     }
-    // Preserve cash receipts and trace links. Existing cash accounting excludes cancelled receipts.
-    await models.PhieuThuChi.updateMany({ cua_hang_id: store, [kind + '_vat_chua_id']: doc._id, trang_thai: { $ne: 'cancelled' } },
-      { $set: { trang_thai: 'cancelled', ngay_huy: new Date(), ly_do_huy: String(options.reason) } }, { session });
+    if (kind === 'xuat' && doc.che_do_ghi_so === 'noi_bo') {
+      await internal.cancelPurchaseReturn(doc, session);
+    } else {
+      // Preserve cash receipts and trace links. Existing cash accounting excludes cancelled receipts.
+      await models.PhieuThuChi.updateMany({ cua_hang_id: store, [kind + '_vat_chua_id']: doc._id, trang_thai: { $ne: 'cancelled' } },
+        { $set: { trang_thai: 'cancelled', ngay_huy: new Date(), ly_do_huy: String(options.reason) } }, { session });
+    }
     if (kind === 'xuat') await require('./vatChuaExport.service').reverseSupplierDebtForXuatVatChua(doc, session);
     doc.trang_thai = 'cancelled'; doc.ngay_huy = new Date(); doc.nguoi_huy_id = userId; doc.ly_do_huy = String(options.reason);
     await doc.save({ session });
@@ -395,7 +487,7 @@ async function assertSourceUnreturned(doc, kind, session) {
   const direction = kind === 'nhap' ? 'supplier' : 'customer';
   if (doc.doi_tuong_type !== config(direction).party || !doc.doi_tuong_id) return;
   const result = await loadBalances({ direction, storeId: doc.cua_hang_id, partyId: doc.doi_tuong_id }, session);
-  if (result.rows.some(r => r.movement_id === ref(doc._id) && (r.returned > 0 || !r.reconciled))) {
+  if (result.rows.some(r => r.movement_id === ref(doc._id) && (r.returned > 0 || r.history.some(h => h.excess > 0) || !r.reconciled))) {
     throw fail('Nguồn vật chứa đã có lịch sử trả hoặc chưa đối chiếu được. Hãy xử lý phiếu trả trước khi sửa/hủy nguồn.', 409);
   }
 }
@@ -435,4 +527,4 @@ async function assertRootUnreturned({ storeId, sourceType, sourceId }, session) 
     }
   }
 }
-module.exports = { nextSupplierReturnCode, supplierBalances, loadBalances, createReturn, cancelReturn, assertSourceUnreturned, assertRootUnreturned, allocateGoodsReturn, reconcile, normalizeInput, sourceHref };
+module.exports = { containerUnitPrice, nextSupplierReturnCode, supplierBalances, loadBalances, createReturn, cancelReturn, assertSourceUnreturned, assertRootUnreturned, allocateGoodsReturn, reconcile, normalizeInput, sourceHref };

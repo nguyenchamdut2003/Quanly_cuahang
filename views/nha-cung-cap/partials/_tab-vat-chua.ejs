@@ -1,5 +1,16 @@
 <%
-  const lines = supplierVatChuaHistory || [];
+  // The server pages complete movements. Keep the container rows and all
+  // distinct source links together, including multi-source returns.
+  const movements = new Map();
+  for (const line of supplierVatChuaHistory || []) {
+    const key = (line.incoming ? 'in:' : 'out:') + (line.code || line.id);
+    if (!movements.has(key)) movements.set(key, { lines: [], links: new Map() });
+    const group = movements.get(key);
+    group.lines.push(line);
+    for (const link of line.links || []) {
+      if (link.code) group.links.set(link.href || link.code, link);
+    }
+  }
   const totals = locals.supplierContainerTotals || [];
   const paging = locals.supplierContainerPagination || { total: 0, totalPages: 1, page: 1 };
   const party = String(selectedSupplier._id);
@@ -24,7 +35,7 @@
     <table class="admin-table warehouse-table kv-table-text supplier-containers-table" aria-describedby="container-note-<%= party %>">
       <thead>
         <tr>
-          <th scope="col">Mã phiếu trả/nhập vật chứa</th>
+          <th scope="col">Mã phiếu</th>
           <th scope="col">Mã phiếu nhập/trả</th>
           <th scope="col">Thời gian</th>
           <th scope="col">Mã vật chứa</th>
@@ -38,36 +49,44 @@
           <th scope="col" class="text-center">Thao tác</th>
         </tr>
       </thead>
-      <tbody>
-        <% if (!lines.length) { %>
-          <tr><td colspan="12" class="empty-cell">Chưa có phiếu nhập hoặc trả vật chứa của nhà cung cấp này.</td></tr>
-        <% } %>
-        <% lines.forEach(function(row, index) {
-          const detailsId = 'supplier-container-' + party + '-' + index;
-          const movementDate = row.date ? new Date(row.date) : null;
-          const hasDate = movementDate && Number.isFinite(+movementDate);
-          const kind = row.cancelled ? 'Đã hủy' : row.incoming ? 'Nhập' : row.independent ? 'Trả độc lập' : 'Trả';
-          const showReturn = locals.canReturnContainers && row.incoming && !row.cancelled && row.remaining > 0;
-        %>
+      <% if (!movements.size) { %>
+        <tbody><tr><td colspan="12" class="empty-cell">Chưa có phiếu nhập hoặc trả vật chứa của nhà cung cấp này.</td></tr></tbody>
+      <% } %>
+      <% let groupIndex = 0; movements.forEach(function(group) {
+        const movement = group.lines[0];
+        const lineCount = group.lines.length;
+        const detailsId = 'supplier-container-' + party + '-' + groupIndex++;
+        const showReturn = locals.canReturnContainers && movement.incoming && !movement.cancelled
+          && group.lines.some(line => line.remaining != null && !line.warning);
+      %>
+      <tbody class="supplier-container-group">
+        <% group.lines.forEach(function(row, index) { %>
           <tr class="supplier-container-line<%= row.cancelled ? ' is-cancelled' : '' %>" data-movement-id="<%= row.id %>">
-            <td>
-              <a class="table-code-link" href="<%= row.href %>"><%= row.code || '—' %></a>
-              <span class="kv-table-secondary movement-kind <%= row.incoming ? 'is-in' : 'is-out' %>"><%= kind %></span>
-            </td>
-            <td>
-              <% if (!row.links.length) { %>—<% } %>
-              <% row.links.forEach(function(link) { %>
-                <% if (link.href) { %><a class="table-code-link" href="<%= link.href %>"><%= link.code %></a>
-                <% } else { %><span><%= link.code %></span><% } %>
-              <% }) %>
-            </td>
-            <td>
-              <% if (hasDate) { %>
-                <time datetime="<%= movementDate.toISOString() %>"><%= dateFmt.format(movementDate) %>
-                  <span class="kv-table-secondary"><%= timeFmt.format(movementDate) %></span>
-                </time>
-              <% } else { %>—<% } %>
-            </td>
+            <% if (index === 0) {
+              const movementDate = row.date ? new Date(row.date) : null;
+              const hasDate = movementDate && Number.isFinite(+movementDate);
+              const kind = row.cancelled ? 'Đã hủy' : row.incoming ? 'Nhập' : row.independent ? 'Trả độc lập' : 'Trả';
+            %>
+              <%# The shared cells end above the full-width detail row. %>
+              <td rowspan="<%= lineCount %>" class="movement-cell">
+                <a class="table-code-link" href="<%= row.href %>"><%= row.code || '—' %></a>
+                <span class="kv-table-secondary movement-kind <%= row.incoming ? 'is-in' : 'is-out' %>"><%= kind %></span>
+              </td>
+              <td rowspan="<%= lineCount %>" class="movement-cell">
+                <% if (!group.links.size) { %>—<% } %>
+                <% group.links.forEach(function(link) { %>
+                  <% if (link.href) { %><a class="table-code-link" href="<%= link.href %>"><%= link.code %></a>
+                  <% } else { %><span><%= link.code %></span><% } %>
+                <% }) %>
+              </td>
+              <td rowspan="<%= lineCount %>" class="movement-cell">
+                <% if (hasDate) { %>
+                  <time datetime="<%= movementDate.toISOString() %>"><%= dateFmt.format(movementDate) %>
+                    <span class="kv-table-secondary"><%= timeFmt.format(movementDate) %></span>
+                  </time>
+                <% } else { %>—<% } %>
+              </td>
+            <% } %>
             <td><%= row.containerCode || '—' %></td>
             <td><%= row.name || '—' %>
               <% if (row.warning && !row.cancelled) { %><span class="kv-table-secondary needs-review" title="<%= row.warning %>">Cần đối chiếu</span><% } %>
@@ -75,36 +94,49 @@
             </td>
             <td class="num"><%= number(row.received) %></td>
             <td class="num"><% if (row.remaining > 0) { %><strong><%= number(row.remaining) %></strong><% } else { %><%= number(row.remaining) %><% } %></td>
-            <td class="num"><%= number(row.returned) %></td>
-            <td><span class="container-book is-<%= row.book %>"><%= bookLabels[row.book] || '—' %></span></td>
+            <td class="num"><%= number(row.returned) %>
+              <% if (row.excess > 0) { %><span class="kv-table-secondary needs-review">Trả dư <%= number(row.excess) %></span><% } %>
+            </td>
+            <% if (index === 0) { %>
+              <td rowspan="<%= lineCount %>" class="movement-cell">
+                <span class="container-book is-<%= movement.book %>"><%= bookLabels[movement.book] || '—' %></span>
+              </td>
+            <% } %>
             <td class="num"><%= number(row.price) %></td>
             <td class="num"><strong><%= number(row.total) %></strong></td>
-            <td class="text-center">
-              <div class="container-actions">
-                <button type="button" class="btn btn-light btn-icon kv-button-text" data-container-detail aria-expanded="false"
-                  aria-controls="<%= detailsId %>" title="Xem chi tiết" aria-label="Xem chi tiết <%= row.code %> · <%= row.name %>">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
-                  </svg>
-                </button>
-                <% if (showReturn) { %>
-                  <button type="button" class="btn btn-light kv-button-text btn-sm" data-vc-independent-return data-direction="supplier"
-                    data-party-id="<%= party %>" data-movement-id="<%= row.id %>" data-container-id="<%= row.containerId %>"
-                    <% if (row.purchaseId) { %>data-source-type="phieu_nhap" data-source-id="<%= row.purchaseId %>"<% } %>
-                    aria-label="Trả <%= row.name %> cho phiếu <%= row.code %>">Trả</button>
-                <% } %>
-              </div>
-            </td>
+            <% if (index === 0) { %>
+              <td rowspan="<%= lineCount %>" class="movement-cell text-center">
+                <div class="container-actions">
+                  <button type="button" class="btn btn-light btn-icon kv-button-text" data-container-detail aria-expanded="false"
+                    aria-controls="<%= detailsId %>" title="Xem chi tiết" aria-label="Xem chi tiết <%= movement.code %>">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                    </svg>
+                  </button>
+                  <% if (showReturn) { %>
+                    <button type="button" class="btn btn-light kv-button-text btn-sm" data-vc-independent-return data-direction="supplier"
+                      data-party-id="<%= party %>" data-movement-id="<%= movement.id %>"
+                      <% if (movement.purchaseId) { %>data-source-type="phieu_nhap" data-source-id="<%= movement.purchaseId %>"<% } %>
+                      aria-label="Trả vật chứa cho phiếu <%= movement.code %>">Trả</button>
+                  <% } %>
+                </div>
+              </td>
+            <% } %>
           </tr>
-          <tr class="supplier-container-detail" id="<%= detailsId %>" hidden>
-            <td colspan="12">
-              <div class="container-detail-body">
-                <strong><%= row.code %> · <%= row.name || row.containerCode || 'Vật chứa' %></strong>
+        <% }) %>
+        <tr class="supplier-container-detail" id="<%= detailsId %>" hidden>
+          <td colspan="12">
+            <div class="container-detail-body">
+              <% group.lines.forEach(function(row) { %>
+                <strong><%= row.name || row.containerCode || 'Vật chứa' %></strong>
                 <span><%= row.incoming ? 'Nhập' : 'Trả' %> <%= number(row.qty) %> cái<% if (row.price != null) { %> × <%= number(row.price) %> VNĐ = <b><%= number(row.total) %> VNĐ</b><% } %></span>
                 <% if (row.cancelled) { %>
                   <span>Phiếu đã hủy, không tính vào số dư.</span>
                 <% } else { %>
                   <% if (row.warning) { %><span class="needs-review"><%= row.warning %></span><% } %>
+                  <% if (row.excess > 0) { %>
+                    <span>Đã phân bổ <b><%= number(row.qty - row.excess) %></b> · Trả dư <b><%= number(row.excess) %></b></span>
+                  <% } %>
                   <% if (row.unallocated != null) { %>
                     <span>Đã phân bổ <b><%= number(row.qty - row.unallocated) %></b> · Chưa phân bổ <b><%= number(row.unallocated) %></b></span>
                   <% } %>
@@ -112,21 +144,22 @@
                     <div class="container-matches">
                       <span><%= row.incoming ? 'Phiếu trả đã phân bổ' : 'Phiếu nhập vật chứa đã phân bổ' %></span>
                       <% row.matches.forEach(function(match) { %>
-                        <span><a class="table-code-link" href="<%= match.href %>"><%= match.code %></a> (<%= number(match.quantity) %> cái)</span>
+                        <span><a class="table-code-link" href="<%= match.href %>"><%= match.code %></a> (<%= number(match.quantity) %> cái<% if (match.excess) { %> đã phân bổ, trả dư <%= number(match.excess) %> cái<% } %>)</span>
                       <% }) %>
                     </div>
                   <% } %>
                 <% } %>
-                <% if (row.note) { %><span class="kv-table-secondary"><%= row.note %></span><% } %>
-                <% if (row.independent && !row.cancelled && locals.canCancelContainerReturn) { %>
-                  <div><button type="button" class="btn btn-light kv-button-text btn-sm" data-cancel-independent-return="<%= row.id %>"
-                    data-return-code="<%= row.code %>" data-direction="supplier" data-party-id="<%= party %>">Hủy phiếu <%= row.code %></button></div>
-                <% } %>
-              </div>
-            </td>
-          </tr>
-        <% }) %>
+              <% }) %>
+              <% if (movement.note) { %><span class="kv-table-secondary"><%= movement.note %></span><% } %>
+              <% if (movement.independent && !movement.cancelled && locals.canCancelContainerReturn) { %>
+                <div><button type="button" class="btn btn-light kv-button-text btn-sm" data-cancel-independent-return="<%= movement.id %>"
+                  data-return-code="<%= movement.code %>" data-direction="supplier" data-party-id="<%= party %>">Hủy phiếu <%= movement.code %></button></div>
+              <% } %>
+            </div>
+          </td>
+        </tr>
       </tbody>
+      <% }) %>
     </table>
   </div>
   <% if (paging.totalPages > 1) { %>
@@ -139,7 +172,7 @@
       </div>
     </div>
   <% } %>
-  <p class="kv-table-secondary" id="container-note-<%= party %>">Cột “Đã trả” trên dòng nhập là số đã phân bổ cho phiếu. Trên dòng trả, đây là số thực trả cho nhà cung cấp.</p>
+  <p class="kv-table-secondary" id="container-note-<%= party %>">Cột “Đã trả” trên dòng nhập là số đã phân bổ cho phiếu. Trên dòng trả, đây là số thực trả cho nhà cung cấp, gồm cả phần trả dư. Số dư bên dưới được tính trên tất cả các phiếu.</p>
   <% if (totals.length) { %>
     <details class="supplier-container-totals">
       <summary class="kv-table-text">Số dư theo loại vật chứa (<%= totals.length %>)</summary>

@@ -2764,9 +2764,17 @@ XuatVatChuaSchema.index({ cua_hang_id: 1, phieu_tra_tong_hop_id: 1 }, { unique: 
 
 // Return allocations refer to actual stock movements, never planned order quantities.
 const VatChuaReturnAllocationSchema = new Schema({
+  // Optional on old allocations. A single container can have a different
+  // negotiated return price on each source movement.
+  don_gia_giao_dich: { type: Number, min: 0, validate: Number.isSafeInteger },
   movement_id: { type: ObjectId, required: true },
   vat_chua_id: { type: ObjectId, ref: 'VatChua', required: true },
-  so_luong: { type: Number, required: true, min: 1 },
+  // Only the applied quantity reduces this source. A settled supplier
+  // receipt can still be referenced by a return consisting entirely of surplus.
+  so_luong: { type: Number, required: true, min: 0, validate: function (n) {
+    return Number.isSafeInteger(n) && (n > 0 || this.so_luong_tra_du > 0);
+  } },
+  so_luong_tra_du: { type: Number, min: 0, validate: Number.isSafeInteger },
   source_type: String, source_id: ObjectId, source_code: String,
   kho_id: { type: ObjectId, ref: 'Kho' }
 }, { _id: false });

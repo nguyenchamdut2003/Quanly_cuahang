@@ -346,3 +346,158 @@ body .order-container-card .order-container-table .num { text-align: right; whit
   min-width: 0;
 }
 .vc-return-status.is-unreconciled { background: #fff4d6; color: #9a6700; }
+
+@media screen {
+  .vc-return-modal [hidden] { display: none !important; }
+  .vc-return-modal .vc-return-modal-body { grid-template-columns: minmax(0, 1fr); }
+  .vc-return-modal .vc-return-section,
+  .vc-return-modal .vc-return-cash-box,
+  .vc-return-modal .vc-return-form-grid > * { min-width: 0; }
+  .vc-return-modal .vc-return-book-modes {
+    display: flex;
+    gap: 12px 24px;
+    flex-wrap: wrap;
+  }
+  .vc-return-modal .vc-return-book-modes label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    margin: 0;
+  }
+  .vc-return-modal .vc-return-book-modes input[type="radio"] {
+    margin: 0;
+    width: 16px;
+    height: 16px;
+    accent-color: #0d6efd;
+  }
+  .vc-return-modal .vc-return-payment {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .vc-return-modal .vc-return-payment button { white-space: nowrap; }
+  .vc-return-modal input[data-vc-number] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .vc-return-modal .vc-return-price-input { min-width: 124px; }
+  .vc-return-modal .vc-return-allocation-table th { white-space: normal; }
+  .vc-return-modal [data-internal-help] { margin: 10px 0 0; }
+  .vc-return-modal [data-allocation-help] { margin: 0 0 10px; }
+}
+
+/* The customer return dialog shares this form and keeps its existing layout. */
+@media screen {
+  .vc-return-overlay[data-direction="supplier"] > .vc-return-modal {
+    /* Override the common responsive modal width without sizing its children. */
+    width: min(1360px, calc(100vw - 32px)) !important;
+    max-width: calc(100vw - 32px) !important;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 32px);
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-modal-body {
+    display: grid;
+    align-content: start;
+    align-items: start;
+    gap: 14px;
+    min-height: 0;
+    max-height: none;
+    padding: 16px 18px;
+  }
+  .vc-return-overlay[data-direction="supplier"] :is(.vc-return-info, [data-return-error]) {
+    grid-column: 1 / -1;
+  }
+  .vc-return-overlay[data-direction="supplier"] [data-return-error]:empty { display: none; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-info-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 14px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-info-grid .kv-form-control {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-note {
+    display: grid;
+    margin: 14px 0 0;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-lines .vc-return-allocation-table {
+    table-layout: fixed;
+    min-width: 700px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table :is(th, td) {
+    padding: 9px 7px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table th {
+    text-wrap: balance;
+    overflow-wrap: normal;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table th:nth-child(2) { width: 17%; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table th:nth-child(3) { width: 10%; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table th:nth-child(4) { width: 11%; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table th:nth-child(5) { width: 12%; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table th:nth-child(6) { width: 19%; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table th:last-child { width: 15%; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-excess:not([hidden]) {
+    display: block;
+    margin-top: 4px;
+    color: #965300;
+    font-weight: 600;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-allocation-table input[data-vc-number] {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-posting .vc-return-book-modes {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-book-modes legend {
+    padding: 0;
+    margin-bottom: 14px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-posting .vc-return-cash-box:not(.vc-return-book-modes) {
+    margin: 16px 0 0;
+    padding: 12px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-posting .vc-return-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    gap: 10px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-posting .vc-return-checkbox-line {
+    align-items: flex-start;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-checkbox-line input { flex-shrink: 0; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-total-value { overflow-wrap: anywhere; }
+}
+@media screen and (min-width: 1120px) {
+  .vc-return-overlay[data-direction="supplier"] .vc-return-modal-body {
+    grid-template-columns: minmax(0, 1fr) clamp(304px, 26%, 350px);
+  }
+}
+@media screen and (max-width: 1119px) and (min-width: 769px) {
+  .vc-return-overlay[data-direction="supplier"] .vc-return-posting .vc-return-book-modes {
+    flex-direction: row;
+    gap: 12px 22px;
+  }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-posting .vc-return-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 768px) {
+  .vc-return-overlay[data-direction="supplier"] .vc-return-info-grid { grid-template-columns: minmax(0, 1fr); }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-modal-body { padding: 10px; }
+  .vc-return-overlay[data-direction="supplier"] .vc-return-section { padding: 12px; }
+}

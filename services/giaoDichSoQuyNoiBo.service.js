@@ -41,7 +41,9 @@ async function cancelPurchaseImport(doc, session) {
 // Return amounts are transaction values, not inventory costs. One GNB per XVC.
 async function recordPurchaseReturn(doc, bookId, userId, purchaseId, session) {
   requireSession(session);
-  if (!['phieu_tra_hang_nhap', 'phieu_nhap_tong_hop'].includes(doc.source_type) || doc.loai_xuat !== 'tra_hang_nhap' || doc.trang_thai !== 'active' || doc.ghi_nhan_thu_chi || doc.che_do_ghi_so !== 'noi_bo' || !ref(bookId) || ref(doc.so_quy_noi_bo_id) !== ref(bookId)) throw new Error('Chứng từ trả vật chứa không hợp lệ để ghi sổ nội bộ.');
+  const independent = doc.source_type === 'independent_return' && doc.doi_tuong_type === 'nha_cung_cap'
+    && doc.doi_tuong_id && doc.return_allocations?.length;
+  if ((!independent && !['phieu_tra_hang_nhap', 'phieu_nhap_tong_hop'].includes(doc.source_type)) || doc.loai_xuat !== 'tra_hang_nhap' || doc.trang_thai !== 'active' || doc.ghi_nhan_thu_chi || doc.che_do_ghi_so !== 'noi_bo' || !ref(bookId) || ref(doc.so_quy_noi_bo_id) !== ref(bookId)) throw new Error('Chứng từ trả vật chứa không hợp lệ để ghi sổ nội bộ.');
   return recordExportDecrease(doc, bookId, userId, purchaseId, session);
 }
 async function recordSalesDelivery(doc, bookId, userId, session) {
@@ -64,9 +66,13 @@ async function recordExportDecrease(doc, bookId, userId, purchaseId, session) {
   const ma_phieu = await nextCode('giam', session);
   const [entry] = await Ledger.create([{ ...filter, ma_phieu, so_quy_noi_bo_id: bookId, loai_giao_dich: 'giam', gia_tri: total,
     source_code: doc.ma_xuat_vat_chua, phieu_nhap_id: purchaseId || undefined,
+    ...(doc.source_type === 'independent_return' ? { ngay_giao_dich: doc.ngay_thuc_hien || new Date() } : {}),
     nha_cung_cap_id: doc.doi_tuong_type === 'nha_cung_cap' ? doc.doi_tuong_id : undefined,
     khach_hang_id: doc.doi_tuong_type === 'khach_hang' ? doc.doi_tuong_id : undefined,
-    nguoi_tao_id: userId || undefined, ghi_chu: (['hoa_don','hoa_don_tong_hop'].includes(doc.source_type) ? 'Xuất vật chứa khi giao hàng ' : 'Trả vật chứa kèm ') + (doc.source_code || ''), trang_thai: 'active' }], { session });
+    nguoi_tao_id: userId || undefined, ghi_chu: doc.source_type === 'independent_return'
+      ? 'Trả vật chứa cho NCC theo ' + doc.ma_xuat_vat_chua + (doc.source_code ? ' (' + doc.source_code + ')' : '')
+      : (['hoa_don','hoa_don_tong_hop'].includes(doc.source_type) ? 'Xuất vật chứa khi giao hàng ' : 'Trả vật chứa kèm ') + (doc.source_code || ''),
+    trang_thai: 'active' }], { session });
   return entry;
 }
 async function cancelPurchaseReturn(doc, session) {

@@ -1,7 +1,7 @@
 'use strict';
 
 const { VatChua, PhieuThuChi, PhieuTraHangTongHop } = require('../models/kiot.model');
-const { loadBalances, supplierBalances } = require('./vatChuaIndependentReturn.service');
+const { loadBalances, supplierBalances, containerUnitPrice } = require('./vatChuaIndependentReturn.service');
 const { loadNhapVatChuaPaymentTotals } = require('./vatChuaPaymentTotals.service');
 
 const ref = value => String(value?._id || value || '');
@@ -36,15 +36,6 @@ function sourceLink(doc, groups) {
     return { code: root.ma_phieu_tong_hop || doc.source_code, href: id && '/nhap-hang?group=' + id };
   }
   return null;
-}
-
-// Legacy manual transactions recorded their negotiated unit price in gia_von.
-// Linked documents can have a zero transaction price and a non-zero stock cost.
-function linePrice(doc, item) {
-  const amount = doc.source_type === 'manual' ? item.gia_von ?? item.don_gia_giao_dich : item.don_gia_giao_dich;
-  if (amount != null && Number.isFinite(Number(amount))) return Number(amount);
-  const total = doc.source_type === 'manual' ? item.thanh_tien : item.thanh_tien_giao_dich;
-  return total != null && item.so_luong > 0 ? Number(total) / item.so_luong : null;
 }
 
 async function pageLookups(docs, storeId) {
@@ -98,7 +89,7 @@ async function loadSupplierContainerHistory(storeId, partyId, requestedPage) {
     for (const event of row.history) {
       const k = key(event.id, row.vat_chua_id);
       if (!applied.has(k)) applied.set(k, []);
-      applied.get(k).push({ id: row.movement_id, quantity: event.quantity });
+      applied.get(k).push({ id: row.movement_id, quantity: event.quantity, price: event.price, excess: event.excess });
     }
   }
 
@@ -116,14 +107,15 @@ async function loadSupplierContainerHistory(storeId, partyId, requestedPage) {
       const k = key(doc, containerId);
       const balance = balances.get(k);
       const qty = Number(item.so_luong || 0);
-      const price = linePrice(doc, item);
-      const related = incoming ? balance?.history || [] : applied.get(k) || [];
+      const price = containerUnitPrice(doc, item);
+      const related = incoming ? balance?.history || [] : (applied.get(k) || [])
+        .filter(event => event.price == null || event.price === price);
       const links = mainSource?.code ? [mainSource] : [];
       const matches = [];
       for (const event of related) {
         const other = byId.get(event.id);
         if (!other) continue;
-        matches.push({ code: codeOf(other), href: movementHref(other), quantity: event.quantity });
+        matches.push({ code: codeOf(other), href: movementHref(other), quantity: event.quantity, excess: event.excess || 0 });
         if (!incoming && !mainSource) {
           const source = sourceLink(other, lookups.groups);
           if (source?.code && !links.some(link => link.href === source.href)) links.push(source);
@@ -139,6 +131,8 @@ async function loadSupplierContainerHistory(storeId, partyId, requestedPage) {
         received: incoming ? qty : null,
         remaining: incoming && balance?.reconciled ? balance.remaining : null,
         returned: incoming ? (balance?.reconciled ? balance.returned : null) : qty,
+        excess: !incoming && independent && !cancelled
+          ? related.reduce((sum, event) => sum + (event.excess || 0), 0) : 0,
         unallocated: explicit && !cancelled ? Math.max(0, qty - allocated) : null,
         warning: incoming && !balance?.reconciled ? balance?.warning || 'Chưa đối chiếu được phiếu nhập.' : '',
         purchaseId: incoming && doc.source_type === 'phieu_nhap' ? ref(doc.source_id) : '',
@@ -148,7 +142,7 @@ async function loadSupplierContainerHistory(storeId, partyId, requestedPage) {
   }
   return { lines, totals: supplierBalances(sources, actualReturns),
     pagination: { page, totalPages, total: docs.length, from: docs.length ? start + 1 : 0, to: start + visible.length },
-    canReturn: rows.some(row => row.reconciled && row.remaining > 0) };
+    canReturn: rows.some(row => row.reconciled) };
 }
 
 module.exports = { loadSupplierContainerHistory };

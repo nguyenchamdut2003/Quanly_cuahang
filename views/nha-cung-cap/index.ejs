@@ -1905,11 +1905,11 @@
           var url = requestedUrl || pane.getAttribute('data-lazy-tab-url') || '';
           if (!url) return;
           var containerTab = pane.getAttribute('data-lazy-tab') === 'vat-chua';
-          var showWait = containerTab && typeof window.showGlobalLoading === 'function';
-          if (showWait && window.showGlobalLoading('Đang tải phiếu nhập/trả vật chứa...') === false) return;
           pane.removeAttribute('data-lazy-loaded');
           pane.setAttribute('data-lazy-loading', '1');
-          pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder kv-body-text kv-text-muted">Đang tải dữ liệu...</div>';
+          pane.innerHTML = containerTab
+            ? '<div class="kv-detail-panel product-detail kv-detail-loading" role="status"><p class="kv-detail-loading-text">Đang tải thông tin...</p></div>'
+            : '<div class="empty-cell supplier-lazy-tab-placeholder kv-body-text kv-text-muted">Đang tải dữ liệu...</div>';
           var requestUrl = new URL(url, window.location.origin);
           new URLSearchParams(window.location.search).forEach(function(value, key) {
             if (!requestUrl.searchParams.has(key)) requestUrl.searchParams.append(key, value);
@@ -1932,13 +1932,13 @@
               applySupplierDebtRowWarnings(pane);
             })
             .catch(function(err) {
+              if (!pane.isConnected) return;
               pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder kv-body-text kv-text-muted">Không tải được dữ liệu. Vui lòng thử lại.</div>';
               if (containerTab && window.KvToast) window.KvToast.show({ icon: 'error', text: 'Không tải được phiếu nhập/trả vật chứa.' });
               console.warn('[SUPPLIER_LAZY_TAB]', err && err.message ? err.message : err);
             })
             .finally(function() {
               pane.removeAttribute('data-lazy-loading');
-              if (showWait) window.hideGlobalLoading();
             });
         }
 
