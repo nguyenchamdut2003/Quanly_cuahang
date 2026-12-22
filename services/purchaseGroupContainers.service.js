@@ -31,7 +31,7 @@ function summarize(incoming, outgoing){
   incoming.filter(live).forEach(d=>add(d.items,'received'));outgoing.filter(live).forEach(d=>add(d.items,'returned'));
   return [...rows.values()].map(r=>({...r,remaining:r.received-r.returned,price:r.received?Math.round(r.amount/r.received):0}));
 }
-async function movements(g,received){
+async function movements(g,received,forLedger=false){
   const headers=await M.PhieuTraHangNhap.find({cua_hang_id:g.cua_hang_id,phieu_nhap_id:{$in:g.phieu_nguon_ids}}).select('_id trang_thai trang_thai_du_lieu deleted_at').lean();
   const headerMap=new Map(headers.map(h=>[ref(h._id),h]));
   const docIds=received.map(d=>d._id), receivedIds=new Set(docIds.map(ref));
@@ -39,9 +39,25 @@ async function movements(g,received){
   return docs.map(d=>{
     if(d.deleted_at||d.trang_thai_du_lieu==='inactive')d={...d,trang_thai:'cancelled'};
     if(d.source_type==='phieu_tra_hang_nhap'){const h=headerMap.get(ref(d.source_id));if(!h||h.trang_thai!=='completed'||h.trang_thai_du_lieu==='inactive'||h.deleted_at)d={...d,trang_thai:'cancelled'};}
-    if(d.source_type==='independent_return') {const quantities=new Map();for(const a of d.return_allocations||[])if(receivedIds.has(ref(a.movement_id))) quantities.set(ref(a.vat_chua_id),(quantities.get(ref(a.vat_chua_id))||0)+Number(a.so_luong));d={...d,items:(d.items||[]).filter(i=>quantities.has(ref(i.vat_chua_id))).map(i=>({...i,so_luong:quantities.get(ref(i.vat_chua_id)),thanh_tien_giao_dich:quantities.get(ref(i.vat_chua_id))*Number(i.don_gia_giao_dich||0)}))};}
+    // Count only the portion assigned to imports in this group. The actual
+    // shipment and its value remain unchanged on the THN and supplier account.
+    const allocatedReturn = d.source_type === 'phieu_tra_hang_nhap' && typeof d.tu_dong_phan_bo === 'boolean';
+    if (d.source_type === 'independent_return' || (!forLedger && allocatedReturn)) {
+      const quantities = new Map();
+      for (const a of d.return_allocations || []) {
+        if (!receivedIds.has(ref(a.movement_id))) continue;
+        const key = ref(a.vat_chua_id);
+        quantities.set(key, (quantities.get(key) || 0) + Number(a.so_luong));
+      }
+      const items = (d.items || []).filter(i => quantities.has(ref(i.vat_chua_id))).map(i => {
+        const qty = quantities.get(ref(i.vat_chua_id));
+        return { ...i, so_luong: qty, thanh_tien_giao_dich: qty * Number(i.don_gia_giao_dich || 0) };
+      });
+      if (allocatedReturn && !items.length) return null;
+      d = { ...d, items, tong_so_luong: items.reduce((sum, i) => sum + i.so_luong, 0) };
+    }
     return d;
-  });
+  }).filter(Boolean);
 }
 async function history(groupId,storeId){
   const g=await group(groupId,storeId);const received=await imports(g);const outgoing=await movements(g,received);
@@ -50,7 +66,7 @@ async function history(groupId,storeId){
   return {rows:summarize(received,outgoing),history:outgoing,catalog,warning:ambiguous?'Có lượt trả thủ công chưa xác định nguồn; số đối chiếu chỉ gồm các lượt đã xác định.':'',allowed:g.trang_thai==='active'&&received.length>0};
 }
 async function ledgerHistory(groupId,storeId){
-  const g=await group(groupId,storeId);const received=await imports(g,null,true);const outgoing=await movements(g,received);
+  const g=await group(groupId,storeId);const received=await imports(g,null,true);const outgoing=await movements(g,received,true);
   const docs=new Map([...received,...outgoing].map(d=>[ref(d._id),d]));
   const rows=await Ledger.find({cua_hang_id:storeId,$or:[{source_type:'nhap_vat_chua',source_id:{$in:received.map(d=>d._id)}},{source_type:'xuat_vat_chua',source_id:{$in:outgoing.map(d=>d._id)}}]}).populate('so_quy_noi_bo_id','ten_so_quy').populate('nguoi_tao_id','ho_ten username').sort({ngay_giao_dich:-1}).lean();
   return {history:rows.map(r=>{const items=(docs.get(ref(r.source_id))?.items||[]).map(i=>({...i,thanh_tien_giao_dich:Number(i.so_luong)*Number(i.don_gia_giao_dich||0)}));const sum=items.reduce((n,i)=>n+i.thanh_tien_giao_dich,0);return {...r,items,items_total:sum,items_match:items.length?sum===r.gia_tri:null};})};

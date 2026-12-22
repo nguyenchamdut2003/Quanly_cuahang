@@ -3,8 +3,85 @@
 const { parsePurchaseContainers, lineSignature } = require('./purchaseContainers.service');
 const ref = value => String(value && value._id || value || '');
 
-// A return is immutable after completion. Keep one export per actual THN and
-// The purchase is a reference, not a cap on store-wide container stock.
+// Normalize new THNs once, before the draft and replay checks. Clients never
+// specify movement IDs or allocation quantities. Older saved drafts keep their
+// original (unmarked) config and their historical completion path.
+function parseReturnContainers(body) {
+  const parsed = parsePurchaseContainers(body, { validate: body.submitMode === 'completed', allowInternalBook: true });
+  if (!parsed.hasItems) return parsed;
+  const flag = body.tu_dong_phan_bo;
+  if (![undefined, false, true, 'false', 'true', '0', '1', 'on', 0, 1].includes(flag)) {
+    throw new Error('Lựa chọn phân bổ vật chứa không hợp lệ.');
+  }
+  const auto = [true, 'true', '1', 'on', 1].includes(flag);
+  if (auto && !/^[a-f\d]{24}$/i.test(ref(body.phieu_nhap_id))) {
+    throw new Error('Vui lòng chọn phiếu nhập gốc để phân bổ vật chứa.');
+  }
+  if (!parsed.isMulti) {
+    const line = parsed.parsed;
+    const multi = parsePurchaseContainers({ vat_chua_items: [{ vat_chua_id: line.vatChuaId,
+      so_luong: line.qty, don_gia_giao_dich: line.transactionPrice }],
+      vat_chua_ghi_nhan_thu_chi: line.recognizeCash, vat_chua_thanh_toan: line.payment }, { allowInternalBook: true });
+    multi.config.tu_dong_phan_bo = auto;
+    return multi;
+  }
+  parsed.config.tu_dong_phan_bo = auto;
+  return parsed;
+}
+
+// Use the same reconciliation for the create form, independent returns and
+// completion. A balance is scoped to one actual receipt, not all stock of the NCC.
+async function purchaseBalances(storeId, purchaseId, models, session, ticket) {
+  const purchase = await models.PhieuNhap.findOne({
+    _id: purchaseId, cua_hang_id: storeId, trang_thai: 'completed',
+    trang_thai_du_lieu: { $ne: 'inactive' }, deleted_at: null
+  }).select('nha_cung_cap_id ma_phieu_nhap kho_id').session(session || null).lean();
+  const partyId = ref(purchase?.nha_cung_cap_id);
+  if (ticket && (!partyId || partyId !== ref(ticket.nha_cung_cap_id)
+      || (purchase.kho_id && ref(purchase.kho_id) !== ref(ticket.kho_id)))) {
+    throw new Error('Phiếu nhập gốc không còn hợp lệ hoặc không khớp nhà cung cấp, kho trả.');
+  }
+  if (!partyId) return [];
+  const { rows } = await require('./vatChuaIndependentReturn.service').loadBalances({
+    direction: 'supplier', storeId, partyId, purchaseId
+  }, session);
+  return rows.filter(row => row.source_type === 'phieu_nhap' && row.source_id === purchaseId)
+    .map(row => ({ ...row, source_code: purchase.ma_phieu_nhap || row.source_code,
+      kho_id: row.kho_id || ref(purchase.kho_id) }));
+}
+
+async function allocateToPurchase(ticket, lines, session, models) {
+  const storeId = ref(ticket.cua_hang_id), purchaseId = ref(ticket.phieu_nhap_id);
+  if (!purchaseId || ticket.phieu_tra_tong_hop_id) throw new Error('Cần một phiếu nhập gốc để phân bổ vật chứa.');
+  const rows = await purchaseBalances(storeId, purchaseId, models, session, ticket);
+  const allocations = [];
+  const requested = new Map(lines.map(line => [line.vat_chua_id, line.so_luong]));
+  for (const row of rows.sort((a,b) => a.movement_id.localeCompare(b.movement_id))) {
+    const left = requested.get(row.vat_chua_id);
+    if (!left) continue;
+    if (!row.reconciled || (row.kho_id && row.kho_id !== ref(ticket.kho_id))) {
+      throw new Error('Chưa thể đối chiếu ' + row.ten_vat_chua + ' với phiếu nhập gốc. Kiểm tra lại hoặc bỏ chọn tự động phân bổ.');
+    }
+    const qty = Math.min(left, row.remaining);
+    if (!qty) continue;
+    allocations.push({ movement_id: row.movement_id, vat_chua_id: row.vat_chua_id, so_luong: qty,
+      source_type: 'phieu_nhap', source_id: purchaseId, source_code: row.source_code, kho_id: row.kho_id || undefined });
+    requested.set(row.vat_chua_id, left - qty);
+  }
+  // Same write fence as independent returns. If a concurrent return consumed
+  // this balance, Mongo retries the transaction with a fresh snapshot.
+  for (const id of new Set(allocations.map(a => a.movement_id))) {
+    const result = await models.NhapVatChua.updateOne({ _id: id, cua_hang_id: storeId,
+      source_type: 'phieu_nhap', source_id: purchaseId, doi_tuong_type: 'nha_cung_cap',
+      doi_tuong_id: ticket.nha_cung_cap_id, trang_thai: 'active', deleted_at: null,
+      trang_thai_du_lieu: { $ne: 'inactive' } }, { $inc: { return_revision: 1 } }, { session });
+    if (result.matchedCount !== 1) throw new Error('Phiếu nhập vật chứa đã thay đổi. Vui lòng tải lại.');
+  }
+  return allocations;
+}
+
+// One export per completed THN. Only the allocation is capped by the PN.
+// Stock, cash and internal ledger always use the full physical quantities.
 async function exportPurchaseReturnContainers(returnDoc, data, session, deps = {}) {
   const parsed = parsePurchaseContainers(data, { allowInternalBook: true });
   if (!parsed.isMulti) throw new Error('Thiếu danh sách vật chứa trả nhập.');
@@ -16,6 +93,7 @@ async function exportPurchaseReturnContainers(returnDoc, data, session, deps = {
   if (!returnDoc?._id || returnDoc.trang_thai !== 'completed') return null;
   const imports = deps.imports || require('./vatChuaImport.service');
   const makeCode = deps.makeCode || require('./vatChuaExport.service').makeXuatVatChuaCode;
+  const auto = returnDoc.vat_chua_config?.tu_dong_phan_bo ?? data.tu_dong_phan_bo;
   const storeId = ref(returnDoc.cua_hang_id), sourceId = ref(returnDoc._id), partyId = ref(returnDoc.nha_cung_cap_id);
   const options = { storeId, sourceId, sourceType: 'phieu_tra_hang_nhap', doiTuongId: partyId,
     recognizeCash: parsed.recognizeCash, linkedPayment: parsed.payment, userId: data.nguoi_tao_id || data.user_id };
@@ -24,7 +102,7 @@ async function exportPurchaseReturnContainers(returnDoc, data, session, deps = {
     source_id: sourceId, trang_thai: 'active', deleted_at: null }).session(session);
   if (docs.length) {
     const existing = docs[0];
-    if (docs.length !== 1 || lineSignature(existing.items) !== lineSignature(parsed.lines)
+    if (docs.length !== 1 || existing.tu_dong_phan_bo !== auto || lineSignature(existing.items) !== lineSignature(parsed.lines)
       || (existing.che_do_ghi_so || (existing.ghi_nhan_thu_chi ? 'thuc_te' : 'none')) !== parsed.mode
       || ref(existing.so_quy_noi_bo_id) !== parsed.bookId
       || Boolean(existing.ghi_nhan_thu_chi) !== parsed.recognizeCash || ref(existing.doi_tuong_id) !== partyId) {
@@ -48,6 +126,10 @@ async function exportPurchaseReturnContainers(returnDoc, data, session, deps = {
     if (Number(row.so_luong_ton || 0) < line.so_luong) throw new Error('Tồn vật chứa không đủ: ' + (row.ten_vat_chua || line.vat_chua_id));
   }
   if (parsed.recognizeCash) await linked.validateLinkedPayment(parsed.payment, storeId, 'thu', parsed.total, session);
+  const allocationFields = typeof auto === 'boolean' ? {
+    tu_dong_phan_bo: auto,
+    return_allocations: auto ? await allocateToPurchase(returnDoc, parsed.lines, session, models) : []
+  } : {};
   const costs = await imports.loadAverageCostByVatChuaIds(storeId, ids, session);
   const items = parsed.lines.map(line => {
     const row = byId.get(line.vat_chua_id), cost = Math.max(0, Number(costs[line.vat_chua_id] || 0));
@@ -68,7 +150,7 @@ async function exportPurchaseReturnContainers(returnDoc, data, session, deps = {
   }
   const code = returnDoc.ma_phieu_tra_nhap || '';
   const [doc] = await models.XuatVatChua.create([{ cua_hang_id: storeId, ma_xuat_vat_chua: await makeCode(storeId, session, options.sourceType),
-    source_type: options.sourceType, source_id: sourceId, source_code: code, operation_key: linked.operationKey(options),
+    ...allocationFields, source_type: options.sourceType, source_id: sourceId, source_code: code, operation_key: linked.operationKey(options),
     loai_xuat: 'tra_hang_nhap', doi_tuong_type: partyId ? 'nha_cung_cap' : 'none', doi_tuong_id: partyId || undefined,
     doi_tuong_ten: supplierName, ghi_nhan_thu_chi: parsed.recognizeCash,
     che_do_ghi_so: parsed.mode, so_quy_noi_bo_id: parsed.bookId || undefined, items, tong_so_luong: parsed.quantity,
@@ -116,35 +198,25 @@ async function assertReturnContainerAvailability(storeId, configs, session, deps
   }
 }
 
-// Reference totals only: compare actual completed THN movements against their PN.
-// Independent returns retain their own allocation rules and are not THN totals.
 async function loadReturnContainerContext(storeId, purchaseIds, deps = {}) {
   const models = deps.models || require('../models/kiot.model');
   const ids = [...new Set(purchaseIds.filter(Boolean).map(ref))];
-  const active = { cua_hang_id: storeId, trang_thai: 'active', deleted_at: null };
-  const [stock, imports, headers] = await Promise.all([
-    models.VatChua.find({ cua_hang_id: storeId, trang_thai: 'active' }).select('ten_vat_chua so_luong_ton').lean(),
-    ids.length ? models.NhapVatChua.find({ ...active, source_type: 'phieu_nhap', source_id: { $in: ids } }).select('source_id items.vat_chua_id items.so_luong').lean() : [],
-    ids.length ? models.PhieuTraHangNhap.find({ cua_hang_id: storeId, phieu_nhap_id: { $in: ids }, trang_thai: 'completed',
-      trang_thai_du_lieu: { $ne: 'inactive' }, deleted_at: null }).select('phieu_nhap_id').lean() : []
-  ]);
-  const byReturn = new Map(headers.map(row => [ref(row._id), ref(row.phieu_nhap_id)]));
-  const exports = headers.length ? await models.XuatVatChua.find({ ...active, source_type: 'phieu_tra_hang_nhap',
-    source_id: { $in: [...byReturn.keys()] } }).select('source_id items.vat_chua_id items.so_luong').lean() : [];
-  const bySource = new Map(ids.map(id => [id, new Map()]));
-  function accumulate(purchaseId, items, field) {
-    const rows = bySource.get(purchaseId);
-    if (!rows) return;
-    for (const item of items || []) {
-      const id = ref(item.vat_chua_id);
-      const row = rows.get(id) || { vat_chua_id: id, da_nhap: 0, da_tra: 0 };
-      row[field] += Number(item.so_luong || 0);
-      rows.set(id, row);
+  const stock = await models.VatChua.find({ cua_hang_id: storeId, trang_thai: 'active' })
+    .select('ten_vat_chua so_luong_ton').lean();
+  const sources = {};
+  for (const id of ids) {
+    const byType = new Map();
+    for (const row of await purchaseBalances(storeId, id, models)) {
+      const key = row.vat_chua_id;
+      const sum = byType.get(key) || { vat_chua_id: key, da_nhap: 0, da_tra: 0, can_doi_chieu: false };
+      sum.da_nhap += row.original;
+      sum.da_tra += row.returned;
+      if (!row.reconciled) sum.can_doi_chieu = true;
+      byType.set(key, sum);
     }
+    sources[id] = [...byType.values()];
   }
-  for (const doc of imports) accumulate(ref(doc.source_id), doc.items, 'da_nhap');
-  for (const doc of exports) accumulate(byReturn.get(ref(doc.source_id)), doc.items, 'da_tra');
-  return { stock, sources: Object.fromEntries([...bySource].map(([id, rows]) => [id, [...rows.values()]])) };
+  return { stock, sources };
 }
 
-module.exports = { exportPurchaseReturnContainers, assertReturnContainerAvailability, loadReturnContainerContext };
+module.exports = { parseReturnContainers, exportPurchaseReturnContainers, assertReturnContainerAvailability, loadReturnContainerContext };

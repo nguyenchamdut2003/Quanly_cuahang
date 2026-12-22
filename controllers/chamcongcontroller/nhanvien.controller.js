@@ -12,6 +12,7 @@ const {
 } = require('../../models/chamcong.model');
 const { PhieuThuChi } = require('../../models/kiot.model');
 const { taoPhieuThuChi } = require('../../services/soQuy.service');
+const { advanceBalances } = require('../../services/payrollAllocation.service');
 const { employerContributionAmount } = require('./chamcong.helpers');
 
 function getCurrentStoreId(req, res) {
@@ -80,10 +81,10 @@ function attendanceWorkUnits(row) {
     + Number(row.cong_tang_ca || 0);
 }
 
-function serializeAdvanceRow(row, receiptMap) {
+function serializeAdvanceRow(row, receiptMap, balance) {
   var code = String(row.ma_tam_ung || '');
   var receipt = receiptMap && code ? receiptMap[code] : null;
-  var payroll = row._payroll || null;
+  const payrolls = balance.payrolls.slice().reverse();
   return {
     _id: String(row._id),
     ma_tam_ung: code,
@@ -102,11 +103,10 @@ function serializeAdvanceRow(row, receiptMap) {
       trang_thai: receipt.trang_thai || '',
       ghi_chu: receipt.ghi_chu || ''
     } : null,
-    bang_luong: payroll ? {
-      _id: String(payroll._id),
-      ma_bang_luong: payroll.ma_bang_luong || '',
-      trang_thai_thanh_toan: payroll.trang_thai_thanh_toan || ''
-    } : null
+    da_khau_tru: balance.deducted,
+    con_lai: balance.remaining,
+    bang_luongs: payrolls,
+    bang_luong: payrolls[0] || null
   };
 }
 
@@ -121,7 +121,6 @@ async function listAdvanceRowsWithReceipts(storeId, employeeId, limit) {
     return String(row.ma_tam_ung || '').trim();
   }).filter(Boolean);
   var receiptMap = {};
-  var payrollMap = {};
   if (codes.length) {
     var receipts = await PhieuThuChi.find({
       cua_hang_id: storeId,
@@ -140,28 +139,22 @@ async function listAdvanceRowsWithReceipts(storeId, employeeId, limit) {
     });
   }
 
-  var advanceIds = advances.map(function(row) { return row._id; });
-  if (advanceIds.length) {
-    var payrollRows = await BangLuong.find({
-      cua_hang_id: storeId,
-      nhan_vien_id: employeeId,
-      tam_ung_ids: { $in: advanceIds },
-      trang_thai_du_lieu: { $ne: 'inactive' }
-    }).select('_id ma_bang_luong tam_ung_ids trang_thai_thanh_toan')
-      .sort({ nam: -1, thang: -1, created_at: -1 })
-      .lean();
-    payrollRows.forEach(function(payroll) {
-      (payroll.tam_ung_ids || []).forEach(function(advanceId) {
-        var key = String(advanceId);
-        if (!payrollMap[key]) payrollMap[key] = payroll;
-      });
-    });
-  }
-
-  return advances.map(function(row) {
-    row._payroll = payrollMap[String(row._id)] || null;
-    return serializeAdvanceRow(row, receiptMap);
-  });
+  if (!advances.length) return [];
+  const scope = { cua_hang_id: storeId, nhan_vien_id: employeeId };
+  const ids = advances.map(row => String(row._id));
+  const payrolls = await BangLuong.find({
+    ...scope, tam_ung_ids: { $in: ids }, trang_thai_du_lieu: 'active'
+  }).select('cua_hang_id nhan_vien_id ma_bang_luong trang_thai_thanh_toan tam_ung_ids chi_tiet_tam_ung '
+    + 'tong_tam_ung tong_luong tong_khoan_tru thuc_nhan').sort({ created_at: 1, _id: 1 }).lean();
+  // A legacy payroll can span both sides of the 120-row display limit.
+  const visible = new Set(ids);
+  const otherIds = payrolls.filter(row => !Array.isArray(row.chi_tiet_tam_ung))
+    .flatMap(row => row.tam_ung_ids || []).filter(id => !visible.has(String(id)));
+  const others = otherIds.length ? await TamUngNhanVien.find({
+    ...scope, _id: { $in: otherIds }, trang_thai: 'active'
+  }).select('cua_hang_id nhan_vien_id so_tien').lean() : [];
+  const balances = advanceBalances(advances.concat(others), payrolls);
+  return advances.map(row => serializeAdvanceRow(row, receiptMap, balances.get(String(row._id))));
 }
 
 function normalizeEmployeePayload(body) {

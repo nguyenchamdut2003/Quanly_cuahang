@@ -2666,6 +2666,8 @@ NhapVatChuaSchema.index(
 );
 
 const XuatVatChuaSchema = new Schema({
+  // Missing on historical THN exports, whose PN was inferred at reconciliation.
+  tu_dong_phan_bo: { type: Boolean, default: undefined },
   che_do_ghi_so: { type: String, enum: ['none', 'thuc_te', 'noi_bo'] },
   so_quy_noi_bo_id: { type: ObjectId, ref: 'SoQuyNoiBo' },
   don_hang_id: { type: ObjectId, ref: 'DonHang' },

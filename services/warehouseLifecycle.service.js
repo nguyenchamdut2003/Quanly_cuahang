@@ -187,12 +187,15 @@ function createWarehouseLifecycleService(models) {
             ['don_hang', documents.DonHang], ['hoa_don', documents.HoaDonBanHang],
             ['tra_hang_ban', documents.PhieuTraHang], ['xuat_noi_bo', documents.PhieuXuatNoiBo]
         ].filter(([, list]) => list.length).map(([source_type, list]) => ({ source_type, source_id: { $in: list.map(row => row._id) } }));
+        const directExportLinks = [
+            ['don_hang_id', documents.DonHang], ['hoa_don_id', documents.HoaDonBanHang]
+        ].filter(([, list]) => list.length).map(([field, list]) => ({ [field]: { $in: list.map(row => row._id) } }));
         const linkedContainers = [];
         for (const name of ['NhapVatChua', 'XuatVatChua']) {
             // NhapVatChua has no direct order/invoice fields. An unknown $or
             // branch would become {} under strictQuery and match every import.
             const containerLinks = name === 'XuatVatChua'
-                ? [...containerSources, ...links.filter(link => !link.phieu_tra_hang_id)] : containerSources;
+                ? [...containerSources, ...directExportLinks] : containerSources;
             if (containerLinks.length) {
                 linkedContainers.push(...await rows(name, { cua_hang_id: storeId, $or: containerLinks }, session,
                     '_id trang_thai items'));

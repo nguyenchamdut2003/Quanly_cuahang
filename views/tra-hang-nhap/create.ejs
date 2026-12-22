@@ -102,6 +102,17 @@
     @media(max-width:1100px){.create-page{width:100%;grid-template-columns:minmax(0,1fr) 370px}.search{width:330px}.product-pop{left:120px;width:420px}}
   </style>
   <link rel="stylesheet" href="/stylesheets/purchase-containers.css">
+  <style media="screen">
+    #vatChuaRow .return-allocation { display: grid; gap: 4px; }
+    #vatChuaRow .return-allocation label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+    #vatChuaRow .return-allocation input[type="checkbox"] {
+      width: 16px; height: 16px; flex: 0 0 16px; margin: 0; accent-color: #0070f4;
+    }
+    #vatChuaRow .return-allocation .kv-form-help { margin: 0 0 0 24px; line-height: 1.4; }
+    #vatChuaRow .return-vc-stock, #vatChuaRow .return-vc-reference { font-size: var(--kv-font-size-help); }
+    #vatChuaRow .return-vc-allocation { display: block; margin-top: 4px; color: #075eac; }
+    #vatChuaRow .return-vc-allocation[hidden] { display: none; }
+  </style>
   <script src="/javascripts/purchase-containers.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
   <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
@@ -218,6 +229,15 @@
         </div>
       </div>
       <div id="vatChuaRow"></div>
+      <template id="returnAllocationTemplate">
+        <div class="return-allocation">
+          <label class="kv-form-label">
+            <input type="checkbox" id="returnAutoAllocate" aria-describedby="returnAllocationHint" disabled>
+            Tự động phân bổ vào phiếu nhập gốc
+          </label>
+          <p id="returnAllocationHint" class="kv-form-help">Chọn phiếu nhập gốc để phân bổ.</p>
+        </div>
+      </template>
       <template id="returnVatChuaTemplate">
         <div class="purchase-container-editor pc-editor-compact">
           <select data-vc-options hidden>
@@ -310,7 +330,22 @@
       }
       return results;
     }
+    function previewAllocation(source, quantity, enabled) {
+      const remaining = Math.max(0, Number(source?.da_nhap || 0) - Number(source?.da_tra || 0));
+      const assigned = enabled && !source?.can_doi_chieu ? Math.min(quantity, remaining) : 0;
+      return { assigned, unassigned: quantity - assigned };
+    }
     function renderReturnContainerStock() {
+      const toggle = document.getElementById('returnAutoAllocate');
+      const purchaseId = document.getElementById('phieuNhapId').value;
+      if (toggle) {
+        toggle.disabled = !!purchaseGroupReturn || !purchaseId || !Array.isArray(returnContainerReferences?.[purchaseId]);
+        if (toggle.disabled) toggle.checked = false;
+        document.getElementById('returnAllocationHint').textContent = toggle.disabled
+          ? 'Chọn phiếu nhập gốc để phân bổ.'
+          : toggle.checked ? 'Chỉ phân bổ tối đa số còn lại trên phiếu gốc. Phần dư vẫn tính vào số đã trả NCC.'
+            : 'Ghi nhận đủ số thực trả cho NCC và giữ nguyên số còn lại trên phiếu gốc.';
+      }
       const results = summarizeReturnContainerStock(returnContainerLines());
       // Remove orphaned stock rows when the shared editor deletes a container row.
       for (const stockRow of returnStockWrapper.querySelectorAll('.return-vc-stock-row')) {
@@ -333,6 +368,10 @@
           reference.className = 'return-vc-reference';
           reference.setAttribute('aria-live', 'polite');
           cell.appendChild(reference);
+          const allocation = document.createElement('small');
+          allocation.className = 'return-vc-allocation kv-form-help';
+          allocation.setAttribute('aria-live', 'polite');
+          cell.appendChild(allocation);
           stockRow.appendChild(cell);
           row.after(stockRow);
         }
@@ -356,10 +395,23 @@
         const requested = purchaseGroupReturn && result ? result.qty : Number(String(qty.value || '').replace(/[.,\s]/g, '')) || 0;
         const over = Math.max(0, requested - Math.max(0, remaining));
         reference.hidden = !result || !Array.isArray(sourceRows);
-        reference.classList.toggle('is-warning', over > 0);
-        reference.textContent = 'Đã nhập: ' + returnStockFormat(imported) + ' · Đã trả: ' + returnStockFormat(returned)
-          + (purchaseGroupReturn ? ' · Còn theo GPN: ' : ' · Còn theo phiếu: ') + returnStockFormat(remaining)
-          + (over > 0 ? (purchaseGroupReturn ? ' · Vượt theo GPN ' : ' · Vượt phiếu gốc ') + returnStockFormat(over) + ' (vẫn được trả nếu đủ tồn)' : '');
+        const allocation = stockRow.querySelector('.return-vc-allocation');
+        allocation.hidden = reference.hidden || !!purchaseGroupReturn || !(requested > 0);
+        if (purchaseGroupReturn) {
+          reference.classList.toggle('is-warning', over > 0);
+          reference.textContent = 'Đã nhập: ' + returnStockFormat(imported) + ' · Đã trả: ' + returnStockFormat(returned)
+            + ' · Còn theo GPN: ' + returnStockFormat(remaining)
+            + (over > 0 ? ' · Vượt theo GPN ' + returnStockFormat(over) + ' (vẫn được trả nếu đủ tồn)' : '');
+          continue;
+        }
+        reference.classList.toggle('is-warning', !!selected?.can_doi_chieu);
+        reference.textContent = selected?.can_doi_chieu ? 'Cần đối chiếu lịch sử trả của phiếu gốc trước khi phân bổ.'
+          : 'Đã nhập: ' + returnStockFormat(imported) + ' · Đã phân bổ: ' + returnStockFormat(returned)
+            + ' · Còn theo phiếu: ' + returnStockFormat(remaining);
+        const plan = previewAllocation(selected, requested, toggle?.checked);
+        allocation.textContent = toggle?.checked && selected?.can_doi_chieu
+          ? 'Bỏ chọn tự động phân bổ nếu chỉ ghi nhận số thực trả.'
+          : 'Dự kiến phân bổ: ' + returnStockFormat(plan.assigned) + ' · Chưa phân bổ: ' + returnStockFormat(plan.unassigned);
       }
     }
     // Delegation runs after the shared editor updates its rows; no effect on NH/đơn hàng.
@@ -387,6 +439,7 @@
       section.appendChild(editor);
       wrapper.appendChild(section);
       returnContainerEditors.set('', window.KVPurchaseContainers.mount(editor, { editorMode: 'purchase-return', loadPaymentBooks: fetchReturnBooks }));
+      if (!context) editor.querySelector('.pc-head').after(document.getElementById('returnAllocationTemplate').content.cloneNode(true));
       renderReturnContainerStock();
     }
     mountReturnContainerEditors(null);
@@ -484,7 +537,12 @@
     }
 
     function currentKho(){ return document.getElementById('khoId').value; }
-    function showError(msg){ const box=document.getElementById('errorBox'); box.textContent=msg; box.style.display='block'; }
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.style.display = 'block';
+      window.KvToast?.show({ icon: 'error', text: msg });
+    }
     function clearError(){ document.getElementById('errorBox').style.display='none'; }
     function setSupplierLink(supplier) {
       const hidden = document.getElementById('nccId');
@@ -948,6 +1006,7 @@
         },
         ghi_chu: document.getElementById('ghiChu').value,
         ...returnContainerEditors.get('').payload(),
+        ...(!purchaseGroupReturn ? { tu_dong_phan_bo: !!document.getElementById('returnAutoAllocate')?.checked } : {}),
         items_json: JSON.stringify(sendItems.map(it => ({
           ct_phieu_nhap_id: it.ct_phieu_nhap_id,
           phieu_nhap_id: purchaseId || it.phieu_nhap_id || '',

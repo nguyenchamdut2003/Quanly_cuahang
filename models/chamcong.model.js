@@ -551,12 +551,6 @@ ChamCongSchema.index({
   ngay_cham_cong: 1
 });
 
-ChamCongSchema.index({
-  cua_hang_id: 1,
-  nhan_vien_id: 1,
-  ngay_cham_cong: 1
-});
-
 const TamUngNhanVienSchema = new Schema({
   cua_hang_id: {
     type: ObjectId,
@@ -875,6 +869,16 @@ const BangLuongSchema = new Schema({
     ref: 'TamUngNhanVien'
   }],
 
+  // undefined identifies older payrolls that only stored tam_ung_ids.
+  chi_tiet_tam_ung: {
+    type: [new Schema({
+      tam_ung_id: { type: ObjectId, ref: 'TamUngNhanVien', required: true },
+      ma_tam_ung_snapshot: { type: String, trim: true },
+      so_tien: { type: Number, required: true, min: 0 }
+    }, { _id: false })],
+    default: undefined
+  },
+
   tong_tam_ung: {
     type: Number,
     default: 0,
@@ -939,6 +943,16 @@ const BangLuongSchema = new Schema({
     updatedAt: 'updated_at'
   }
 });
+
+// A cancelled payroll releases its attendance days for a later batch.
+BangLuongSchema.index(
+  { cua_hang_id: 1, cham_cong_ids: 1 },
+  {
+    name: 'uq_bang_luong_cham_cong_active',
+    unique: true,
+    partialFilterExpression: { trang_thai_du_lieu: 'active', 'cham_cong_ids.0': { $exists: true } }
+  }
+);
 
 BangLuongSchema.index(
   {

@@ -1,0 +1,416 @@
+/* Attendance uses the same typography tokens as Cửa hàng. */
+@media screen {
+  body.kv-attendance-page :is(.cc-page, .cc-modal, .modal-overlay) {
+    font-family: var(--kv-font-family);
+    font-size: var(--kv-font-size-body);
+    font-weight: var(--kv-font-weight-body);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-head h1, .hr-toolbar h1) {
+    font-size: var(--kv-font-size-page-title);
+    font-weight: var(--kv-font-weight-title);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-dialog-head, .modal-head, .cc-payroll-detail-head h3) {
+    font-size: var(--kv-font-size-modal-title);
+    font-weight: var(--kv-font-weight-title);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-form-section h3, .cc-detail-head h3,
+    .cc-board-title, .cc-payroll-detail-section h4) {
+    font-size: var(--kv-font-size-section-title);
+    font-weight: var(--kv-font-weight-section);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-field label, .cc-day-body label,
+    .cc-filter-picker-head label, .cc-field-head label, .modal-body label,
+    .cc-radio-line, .cc-allowance-check, .cc-contribution-item,
+    .cc-bulk-option-title, .cc-attendance-warning-date, .cc-pay-employer-title) {
+    font-size: var(--kv-font-size-label);
+    font-weight: var(--kv-font-weight-label);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-input, .cc-select, .cc-textarea,
+    .cc-overtime-input, .cc-time, .cc-note, .hr-search input,
+    .kn-place-form input, .modal-body input, .modal-body select, .modal-body textarea) {
+    font-family: var(--kv-font-family);
+    font-size: var(--kv-control-font-size);
+    font-weight: var(--kv-font-weight-body);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-btn, .cc-detail-tab, .cc-nav-switch,
+    .cc-section-head button, .cc-filter-picker-head button, .cc-field-head button,
+    .cc-tab-header .detail-tab, .kn-subtab, .cc-attendance-warning-links a) {
+    font-size: var(--kv-font-size-button);
+    font-weight: var(--kv-font-weight-button);
+    line-height: 1;
+  }
+
+  /* This nested dialog adds its own ID-scoped styles after the page head. */
+  body.kv-attendance-page #knModal .kn-place-field-head button {
+    font-size: var(--kv-font-size-button);
+    font-weight: var(--kv-font-weight-button);
+    line-height: 1;
+  }
+
+  body.kv-attendance-page :is(.cc-table, .cc-small-table, .hr-table,
+    .employee-payroll-inner-table, .product-inner-table) th {
+    font-size: var(--kv-font-size-table);
+    font-weight: var(--kv-font-weight-table-header);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-table, .cc-small-table, .hr-table,
+    .employee-payroll-inner-table, .product-inner-table) td {
+    font-size: var(--kv-font-size-table);
+    font-weight: var(--kv-font-weight-table);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-pill, .cc-ref-link, .cc-day-title,
+    .cc-payroll-day-line, .cc-payroll-day-summary) {
+    font-size: var(--kv-font-size-table);
+    font-weight: var(--kv-font-weight-table);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-day-title, .cc-payroll-day-line strong,
+    .cc-payroll-day-summary strong, .cc-payroll-day-range, .cc-contribution-rate) {
+    font-weight: var(--kv-font-weight-label);
+  }
+
+  body.kv-attendance-page .cc-payroll-day-summary strong {
+    font-size: var(--kv-font-size-table);
+  }
+
+  body.kv-attendance-page :is(.cc-empty, .hr-empty) {
+    font-size: var(--kv-font-size-body);
+    font-weight: var(--kv-font-weight-body);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-toolbar-status, .cc-day-date, .cc-status,
+    .cc-help-text, .cc-allowance-preview, .cc-payroll-note, .cc-payroll-day-note,
+    .cc-payroll-warn, .cc-payroll-pay-note, .cc-bulk-option-note,
+    .cc-attendance-warning-note, .cc-nav-label, .cc-info-grid span,
+    .cc-payroll-detail-meta span) {
+    font-size: var(--kv-font-size-help);
+    font-weight: var(--kv-font-weight-help);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-today, .cc-work-unit) {
+    font-size: var(--kv-font-size-help);
+    font-weight: var(--kv-font-weight-label);
+    line-height: 1;
+  }
+
+  body.kv-attendance-page :is(.cc-attendance-total, .cc-week-label, .cc-list-loading) {
+    font-size: var(--kv-font-size-table);
+    font-weight: var(--kv-font-weight-label);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-info-grid strong, .cc-payroll-detail-meta strong) {
+    font-size: var(--kv-font-size-body);
+    font-weight: var(--kv-font-weight-body);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page .cc-payroll-line {
+    font-size: var(--kv-font-size-table);
+    font-weight: var(--kv-font-weight-body);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-payroll-line.is-subtotal,
+    .cc-payroll-line.is-total, .cc-payroll-line b, .cc-pay-summary) {
+    font-weight: var(--kv-font-weight-label);
+  }
+
+  body.kv-attendance-page .cc-pay-summary {
+    font-size: var(--kv-font-size-body);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-payroll-line.is-total b, .cc-pay-total) {
+    font-size: var(--kv-font-size-section-title);
+    font-weight: var(--kv-font-weight-section);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page :is(.cc-payroll-line small, .cc-pay-error) {
+    font-size: var(--kv-font-size-help);
+    font-weight: var(--kv-font-weight-help);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page #knPlaceError {
+    font-size: var(--kv-font-size-help);
+    font-weight: var(--kv-font-weight-error);
+    line-height: var(--kv-line-height);
+  }
+
+  /* Keep all seven day cards and their controls inside the same column grid. */
+  body.kv-attendance-page .cc-board,
+  body.kv-attendance-page .cc-board * {
+    box-sizing: border-box;
+  }
+
+  body.kv-attendance-page .cc-board-section:not(.cc-month-section) .cc-board {
+    grid-template-columns: repeat(7, minmax(180px, 1fr));
+    min-width: 1262px;
+  }
+
+  body.kv-attendance-page :is(.cc-day, .cc-day-head, .cc-day-body,
+    .cc-day-body > label, .cc-shift-list) {
+    min-width: 0;
+  }
+
+  body.kv-attendance-page .cc-day-head {
+    display: grid;
+    grid-template-rows: 44px auto;
+    gap: 4px;
+    align-content: start;
+    padding: 10px 12px;
+  }
+
+  body.kv-attendance-page .cc-day-title {
+    align-items: center;
+  }
+
+  body.kv-attendance-page .cc-day-title > span:first-child {
+    white-space: nowrap;
+  }
+
+  body.kv-attendance-page .cc-day-top-actions {
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    max-width: 80px;
+    row-gap: 4px;
+  }
+
+  body.kv-attendance-page .cc-day-date {
+    margin-top: 0;
+  }
+
+  body.kv-attendance-page .cc-day-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  body.kv-attendance-page .cc-day-body > label {
+    gap: 6px;
+    margin: 0;
+  }
+
+  body.kv-attendance-page .cc-shift-list {
+    grid-template-rows: repeat(2, 22px);
+    gap: 8px;
+  }
+
+  body.kv-attendance-page .cc-day-body .cc-check {
+    min-height: 22px;
+    margin: 0;
+    gap: 8px;
+  }
+
+  body.kv-attendance-page .cc-check input {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
+
+  body.kv-attendance-page .cc-day-body :is(.cc-overtime-input, .cc-time, .cc-note) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    border-radius: var(--kv-control-radius);
+  }
+
+  body.kv-attendance-page .cc-day-body :is(.cc-overtime-input, .cc-time) {
+    height: var(--kv-control-height-normal);
+    padding: 0 var(--kv-control-padding-inline);
+  }
+
+  body.kv-attendance-page .cc-day-body .cc-work-unit {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page .cc-day-body .cc-note {
+    height: var(--kv-control-textarea-min-height);
+    min-height: var(--kv-control-textarea-min-height);
+    padding: 8px var(--kv-control-padding-inline);
+    text-align: left;
+  }
+
+  body.kv-attendance-page .cc-attendance-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.kv-attendance-page .cc-attendance-total {
+    white-space: normal;
+  }
+
+  body.kv-attendance-page .cc-attendance-rate-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: 1px solid var(--kv-control-border-color);
+    border-radius: 50%;
+    background: var(--kv-control-background);
+    color: #0070f4;
+    font-family: var(--kv-font-family);
+    font-size: var(--kv-font-size-button);
+    font-weight: var(--kv-font-weight-button);
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  body.kv-attendance-page .cc-attendance-rate-help:focus-visible {
+    outline: 2px solid var(--kv-control-focus-color);
+    outline-offset: 2px;
+  }
+
+  body.kv-attendance-page .cc-attendance-rate-popover {
+    position: fixed;
+    z-index: 2500;
+    box-sizing: border-box;
+    width: min(440px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 14px 16px;
+    border: 1px solid var(--kv-control-border-color);
+    border-radius: var(--kv-control-radius);
+    background: var(--kv-control-background);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .14);
+    color: var(--kv-text-primary);
+    font-family: var(--kv-font-family);
+    font-size: var(--kv-font-size-help);
+    font-weight: var(--kv-font-weight-help);
+    line-height: var(--kv-line-height);
+  }
+
+  body.kv-attendance-page .cc-attendance-rate-popover[hidden] {
+    display: none;
+  }
+
+  body.kv-attendance-page .cc-attendance-rate-popover strong {
+    font-size: var(--kv-font-size-label);
+    font-weight: var(--kv-font-weight-label);
+  }
+
+  body.kv-attendance-page .cc-attendance-rate-popover p {
+    margin: 8px 0 0;
+  }
+
+  body.kv-attendance-page .cc-attendance-rate-popover p:last-child {
+    color: var(--kv-text-muted);
+  }
+}
+
+@media screen and (pointer: coarse) {
+  body.kv-attendance-page .cc-attendance-rate-help {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media screen {
+  body.kv-attendance-page .cc-employee-inline-detail [data-tab-panel="employee-advance"] .employee-advance-table {
+    min-width: 1160px;
+    table-layout: auto;
+  }
+
+  body.kv-attendance-page .employee-advance-table .text-right {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  body.kv-attendance-page .employee-advance-table .cc-ref-link {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media screen {
+  body.kv-attendance-page .cc-day[data-date] .cc-day-date {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 26px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  body.kv-attendance-page .cc-day[data-date] .cc-day-state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    height: 26px;
+    gap: 5px;
+    padding: 0 7px;
+    border-radius: var(--kv-control-radius);
+    border: 0;
+    font-family: inherit;
+    font-size: var(--kv-font-size-help);
+    font-weight: var(--kv-font-weight-label);
+    white-space: nowrap;
+    background: #f8fafc;
+    color: #475467;
+  }
+
+  body.kv-attendance-page .cc-day[data-date] .cc-day-state.is-editable {
+    background: #fff4db;
+    color: #8a4504;
+  }
+
+  body.kv-attendance-page .cc-day[data-date] .cc-day-state.is-paid {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  body.kv-attendance-page .cc-day button.cc-day-state:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
+
+  body.kv-attendance-page .cc-day.is-locked .cc-day-body,
+  body.kv-attendance-page .cc-day.is-locked :is(input, textarea):disabled {
+    background: #f8fafc;
+    color: #475467;
+  }
+
+  body.kv-attendance-page .cc-day.is-locked :is(label, input, textarea, .kv-toggle-track) {
+    cursor: not-allowed;
+  }
+
+  body.kv-attendance-page .cc-day.is-locked .kv-toggle-track {
+    opacity: .6;
+  }
+}

@@ -46,7 +46,22 @@
     || options.sourceType === 'don_hang' && row.don_hang_id === options.sourceId
     || options.sourceType === 'hoa_don' && row.hoa_don_id === options.sourceId;
 
-  function allocationTable(rows, editable) {
+  function supplierTotalsTable(totals) {
+    if (!totals?.length) return '';
+    return `<h4 class="kv-section-title">Số dư vật chứa với nhà cung cấp</h4>
+      <div class="table-wrap vc-return-allocation-wrap">
+        <table class="admin-table kv-table-text">
+          <thead><tr><th>Vật chứa</th><th class="num">Đã nhận</th><th class="num">Thực trả</th>
+            <th class="num">Còn nợ NCC</th><th class="num">Trả dư</th></tr></thead>
+          <tbody>${totals.map(row => `<tr><td>${esc(row.ten_vat_chua)}</td>
+            <td class="num">${fmt(row.received)}</td><td class="num">${fmt(row.returned)}</td>
+            <td class="num">${fmt(Math.max(0, row.balance))}</td>
+            <td class="num">${fmt(Math.max(0, -row.balance))}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function allocationTable(rows, editable, supplier) {
     return `
       <div class="table-wrap vc-return-allocation-wrap">
         <table class="admin-table kv-table-text vc-return-allocation-table">
@@ -54,9 +69,9 @@
             <tr>
               <th>Vật chứa</th>
               <th>Chứng từ nguồn / lần giao</th>
-              <th class="num">${state?.options?.direction === 'customer' && editable ? 'Đã giao' : 'Đã nhận/giao'}</th>
-              <th class="num">${editable && state?.options?.direction === 'customer' ? 'Đã nhận lại' : 'Đã trả'}</th>
-              <th class="num">Còn lại</th>
+              <th class="num">${supplier ? 'Đã nhận' : editable ? 'Đã giao' : 'Đã nhận/giao'}</th>
+              <th class="num">${supplier ? 'Đã phân bổ' : editable ? 'Đã nhận lại' : 'Đã trả'}</th>
+              <th class="num">${supplier ? 'Còn theo phiếu' : 'Còn lại'}</th>
               ${editable ? `<th class="num">${state?.options?.direction === 'customer' ? 'SL nhận lại' : 'Số lượng trả'}</th>` : '<th>Lịch sử trả</th>'}
             </tr>
           </thead>
@@ -127,7 +142,7 @@
     const rows = state.rows || [];
     const partyLabel = getSelectedText(form.elements.party) || '—';
     const warehouseLabel = getSelectedText(form.elements.warehouse) || '—';
-    const sourceLabel = state.options.sourceId
+    const sourceLabel = state.options.sourceId || state.options.movementId
       ? (rows[0] && (rows[0].source_code || rows[0].movement_code) ? rows[0].source_code || rows[0].movement_code : `${sourceTypeLabel(state.options.sourceType)} đã chọn`)
       : 'Tất cả nguồn của đối tượng';
     const totalRemaining = rows.reduce((sum, row) => sum + (row.reconciled ? Number(row.remaining || 0) : 0), 0);
@@ -164,6 +179,7 @@
 
   function showError(error) {
     form.querySelector('[data-return-error]').textContent = error.message;
+    if (state?.options.supplierTab) window.KvToast?.show({ icon: 'error', text: error.message });
   }
 
   function ensureModal() {
@@ -262,17 +278,21 @@
           <p class="kv-form-error" role="alert" data-return-error></p>
         </form>
         <div class="modal-footer vc-return-modal-footer">
-          <button type="button" class="btn btn-light" data-close-return>Đóng</button>
+          <button type="button" class="btn btn-light" data-close-return>Bỏ qua</button>
           <button type="submit" form="vcIndependentForm" class="btn btn-primary" data-save-return>Xác nhận trả vật chứa</button>
         </div>
       </div>`;
 
-    document.body.appendChild(overlay);
+    const host = document.querySelector('.kv-supplier-page #appRoot') || document.body;
+    host.appendChild(overlay);
     form = overlay.querySelector('form');
 
     overlay.addEventListener('click', event => {
-      if (event.target === overlay || event.target.closest('[data-close-return]')) {
-        if (!state || !state.saving) overlay.classList.remove('is-visible');
+      if (event.target.closest('[data-close-return]')) {
+        if (state?.saving) return;
+        overlay.classList.remove('is-visible');
+        overlay.setAttribute('aria-hidden', 'true');
+        state = null;
       }
     });
 
@@ -299,12 +319,10 @@
     });
 
     form.addEventListener('submit', save);
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && state && !state.saving) overlay.classList.remove('is-visible');
-    });
   }
 
   async function open(options) {
+    if (options.supplierTab && window.isGlobalLoading?.()) return;
     ensureModal();
     form.reset();
     state = {
@@ -322,6 +340,7 @@
     form.querySelector('[data-return-qty-label]').textContent = options.direction === 'customer' ? 'Tổng số lượng nhận lại' : 'Tổng số lượng trả';
     overlay.querySelector('[data-save-return]').textContent = options.direction === 'customer' ? 'Xác nhận nhận vật chứa' : 'Xác nhận trả vật chứa';
     overlay.classList.add('is-visible');
+    overlay.setAttribute('aria-hidden', 'false');
     form.querySelector('[data-return-error]').textContent = '';
     form.querySelector('[data-allocation-table]').textContent = 'Đang tải nguồn vật chứa…';
     form.querySelector('[data-return-source-summary]').hidden = true;
@@ -330,8 +349,16 @@
     overlay.querySelector('[data-save-return]').disabled = true;
 
     const opening = state;
+    const showWait = options.supplierTab && typeof window.showGlobalLoading === 'function';
+    if (showWait && window.showGlobalLoading('Đang tải vật chứa cần trả...') === false) {
+      overlay.classList.remove('is-visible');
+      overlay.setAttribute('aria-hidden', 'true');
+      state = null;
+      return;
+    }
     try {
-      const context = await api(root + '/context?' + params(options));
+      const { direction, partyId, sourceType, sourceId } = options;
+      const context = await api(root + '/context?' + params({ direction, partyId, sourceType, sourceId }));
       if (state !== opening) return;
       state.context = context;
       state.options.sourceId = state.options.sourceId || context.sourceId || '';
@@ -339,7 +366,10 @@
 
       form.elements.party.innerHTML = '<option value="">Chọn đối tượng</option>' + context.parties.map(item => `<option value="${esc(item._id)}">${esc(item.ten_ncc || item.ten_khach_hang || item.ma_ncc || item.ma_khach_hang)}</option>`).join('');
       form.elements.party.value = context.partyId || options.partyId || '';
-      form.elements.party.disabled = Boolean(context.sourceId || options.sourceId);
+      form.elements.party.disabled = Boolean(context.sourceId || options.sourceId || options.supplierTab);
+      if (options.supplierTab && form.elements.party.value !== options.partyId) {
+        throw new Error('Nhà cung cấp của phiếu không còn hợp lệ. Vui lòng tải lại.');
+      }
 
       form.elements.warehouse.innerHTML = '<option value="">Chọn kho</option>' + context.warehouses.map(item => `<option value="${esc(item._id)}">${esc(item.ten_kho || item.ma_kho)}</option>`).join('');
       form.elements.warehouse.value = context.khoId || (context.warehouses.length === 1 ? context.warehouses[0]._id : '');
@@ -354,9 +384,11 @@
       const now = new Date();
       form.elements.date.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
       await refreshModal();
-      if (state === opening) form.elements.warehouse.focus();
     } catch (error) {
       if (state === opening) showError(error);
+    } finally {
+      if (showWait) window.hideGlobalLoading();
+      if (state === opening) form.elements.warehouse.focus();
     }
   }
 
@@ -376,8 +408,10 @@
     const result = await api(root + '/balances?' + params({ direction: state.options.direction, partyId }));
     if (state !== opening || form.elements.party.value !== partyId) return;
 
-    state.rows = result.rows.filter(row => matchesSource(row, state.options));
-    form.querySelector('[data-allocation-table]').innerHTML = allocationTable(state.rows, true);
+    state.rows = result.rows.filter(row => matchesSource(row, state.options)
+      && (!state.options.movementId || row.movement_id === state.options.movementId)
+      && (!state.options.containerId || row.vat_chua_id === state.options.containerId));
+    form.querySelector('[data-allocation-table]').innerHTML = allocationTable(state.rows, true, state.options.direction === 'supplier');
     overlay.querySelector('[data-save-return]').disabled = !state.rows.some(row => row.remaining && row.reconciled);
     renderSourceSummary();
     updateSummary();
@@ -400,9 +434,6 @@
       return showError(new Error('Vui lòng xác nhận đã đối chiếu tiền thực hoàn.'));
     }
 
-    state.saving = true;
-    overlay.querySelector('[data-save-return]').disabled = true;
-
     const payload = {
       direction: state.options.direction,
       partyId: form.elements.party.value,
@@ -422,13 +453,20 @@
       }
     };
 
+    const showWait = state.options.supplierTab && typeof window.showGlobalLoading === 'function';
+    if (showWait && window.showGlobalLoading('Đang lưu phiếu trả vật chứa...') === false) return;
+    state.saving = true;
+    overlay.querySelector('[data-save-return]').disabled = true;
     try {
       await api(root, payload);
+      if (state.options.supplierTab) window.KvToast?.show({ icon: 'success', text: 'Đã lưu phiếu trả vật chứa.' });
       location.reload();
     } catch (error) {
       showError(error);
       state.saving = false;
       overlay.querySelector('[data-save-return]').disabled = false;
+    } finally {
+      if (showWait && !state.saving) window.hideGlobalLoading();
     }
   }
 
@@ -559,9 +597,10 @@
           || (item.source_ids || []).includes(options.sourceId)
           || rows.some(row => (item.movement_ids || []).includes(row.movement_id)));
         panel.innerHTML = `
-          <h4 class="kv-section-title">Theo dõi trả vật chứa</h4>
+          ${options.direction === 'supplier' ? supplierTotalsTable(result.supplier_totals) : ''}
+          <h4 class="kv-section-title">${options.direction === 'supplier' ? 'Phân bổ theo chứng từ nguồn' : 'Theo dõi trả vật chứa'}</h4>
           <button type="button" class="btn btn-primary" data-vc-independent-return data-direction="${esc(options.direction)}" data-party-id="${esc(options.partyId)}" data-source-type="${esc(options.sourceType || '')}" data-source-id="${esc(options.sourceId || '')}">${title(options.direction)}</button>
-          ${allocationTable(rows, false)}
+          ${allocationTable(rows, false, options.direction === 'supplier')}
           <div class="purchase-container-history-always">
             <h4 class="kv-section-title">Lịch sử phiếu trả độc lập</h4>
             ${historyTable(historyRows, options)}
@@ -689,11 +728,15 @@
     if (openButton) {
       event.preventDefault();
       if (openButton.disabled) return;
+      const supplierTab = Boolean(openButton.closest('.supplier-containers'));
       open({
         direction: openButton.dataset.direction,
         partyId: openButton.dataset.partyId || '',
         sourceType: openButton.dataset.sourceType || '',
-        sourceId: openButton.dataset.sourceId || ''
+        sourceId: openButton.dataset.sourceId || '',
+        supplierTab,
+        movementId: supplierTab ? openButton.dataset.movementId || '' : '',
+        containerId: supplierTab ? openButton.dataset.containerId || '' : ''
       });
       return;
     }

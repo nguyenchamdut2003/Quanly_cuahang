@@ -11,7 +11,14 @@ function describeItems(doc) {
     const price = item.don_gia_giao_dich == null ? null : Number(item.don_gia_giao_dich);
     const q = Number.isSafeInteger(qty) && qty > 0 ? qty : null;
     const p = Number.isSafeInteger(price) && price >= 0 ? price : null;
-    return { vat_chua_id: ref(item.vat_chua_id), ma_vat_chua: item.ma_vat_chua || '', ten_vat_chua: item.ten_vat_chua || '', so_luong: q, don_gia_giao_dich: p, thanh_tien_giao_dich: q !== null && p !== null && Number.isSafeInteger(q*p) ? q*p : null };
+    const allocation = {};
+    if (typeof doc.tu_dong_phan_bo === 'boolean' && q !== null) {
+      allocation.da_phan_bo = (doc.return_allocations || [])
+        .filter(a => ref(a.vat_chua_id) === ref(item.vat_chua_id))
+        .reduce((sum, a) => sum + a.so_luong, 0);
+      allocation.chua_phan_bo = q - allocation.da_phan_bo;
+    }
+    return { ...allocation, vat_chua_id: ref(item.vat_chua_id), ma_vat_chua: item.ma_vat_chua || '', ten_vat_chua: item.ten_vat_chua || '', so_luong: q, don_gia_giao_dich: p, thanh_tien_giao_dich: q !== null && p !== null && Number.isSafeInteger(q*p) ? q*p : null };
   });
   const total = items.length && items.every(i => i.thanh_tien_giao_dich !== null) ? items.reduce((s,i)=>s+i.thanh_tien_giao_dich,0) : null;
   return {items,items_total:Number.isSafeInteger(total)?total:null};
@@ -35,7 +42,7 @@ async function context(id, storeId, kind, isGroup = false) {
   const sourceFilter={source_type:'phieu_tra_hang_nhap',source_id:{$in:sources.map(s=>s._id)}};
   const movementFilter=isGroup?{$or:[sourceFilter,{source_type:'phieu_nhap_tong_hop',source_id:group.phieu_nhap_tong_hop_id,phieu_tra_tong_hop_id:group._id}]}:sourceFilter;
   const docs = await XuatVatChua.find({cua_hang_id:storeId,...movementFilter})
-    .select('_id source_id source_code phieu_tra_tong_hop_id ma_xuat_vat_chua items trang_thai created_at deleted_at').sort({created_at:-1,_id:-1}).lean();
+    .select('_id source_id source_code phieu_tra_tong_hop_id ma_xuat_vat_chua tu_dong_phan_bo return_allocations items trang_thai created_at deleted_at').sort({created_at:-1,_id:-1}).lean();
   const byDoc = new Map(docs.map(d=>[ref(d._id),d]));
   if (kind==='containers') return {documents:docs.map(d=>({
     source_code: d.phieu_tra_tong_hop_id ? group?.ma_phieu_tra_tong_hop || d.source_code : byReturn.get(ref(d.source_id))?.ma_phieu_tra_nhap || d.source_code || '',

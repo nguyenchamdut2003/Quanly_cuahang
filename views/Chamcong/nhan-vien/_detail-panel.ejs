@@ -108,13 +108,16 @@
       <% if (!((advanceRows || []).length)) { %>
         <div class="empty-cell">Chưa có phiếu chi tạm ứng.</div>
       <% } else { %>
-        <table class="admin-table product-inner-table">
+        <div class="employee-payroll-table-wrap">
+        <table class="admin-table product-inner-table employee-advance-table">
           <thead>
             <tr>
               <th>Mã tạm ứng</th>
               <th>Ngày tạm ứng</th>
-              <th>Số tiền</th>
-              <th>Mã bảng lương</th>
+              <th class="text-right">Số tiền ứng</th>
+              <th class="text-right">Đã trừ vào lương</th>
+              <th class="text-right">Còn phải trừ</th>
+              <th>Bảng lương</th>
               <th>Mã phiếu chi</th>
               <th>Ngày phiếu chi</th>
               <th>Phương thức</th>
@@ -124,10 +127,8 @@
           <tbody>
             <% advanceRows.forEach(function(row) {
               var receipt = row.phieu_chi || null;
-              var payroll = row.bang_luong || null;
+              var batches = row.bang_luongs || [];
               var receiptHref = receipt && receipt._id ? '/so-quy?receipt=' + encodeURIComponent(String(receipt._id)) : '';
-              var payrollTab = payroll && payroll.trang_thai_thanh_toan === 'da_thanh_toan' ? 'payroll-paid' : 'payroll';
-              var payrollHref = payroll && payroll._id ? '/cham-cong?tab=' + payrollTab + '&bang_luong=' + encodeURIComponent(String(payroll._id)) : '';
               var methodText = 'Tiền mặt';
               if (receipt && receipt.phuong_thuc_thanh_toan === 'chuyen_khoan') methodText = 'Chuyển khoản';
               if (receipt && receipt.phuong_thuc_thanh_toan === 'vi_dien_tu') methodText = 'Ví điện tử';
@@ -136,11 +137,20 @@
               <tr>
                 <td><%= row.ma_tam_ung || '---' %></td>
                 <td><%= row.ngay_tam_ung_text || row.ngay_tam_ung || '---' %></td>
-                <td><%= Number(row.so_tien || 0).toLocaleString('vi-VN') %></td>
+                <td class="text-right"><%= Number(row.so_tien || 0).toLocaleString('vi-VN') %></td>
+                <td class="text-right"><%= Number(row.da_khau_tru || 0).toLocaleString('vi-VN') %></td>
+                <td class="text-right"><strong class="kv-table-text"><%= Number(row.con_lai || 0).toLocaleString('vi-VN') %></strong></td>
                 <td>
-                  <% if (payroll && payroll.ma_bang_luong) { %>
-                    <a class="cc-ref-link" href="<%= payrollHref %>"><%= payroll.ma_bang_luong %></a>
-                  <% } %>
+                  <% if (!batches.length) { %>---<% } %>
+                  <% batches.forEach(function(payroll) {
+                    var tab = payroll.trang_thai_thanh_toan === 'da_thanh_toan' ? 'payroll-paid' : 'payroll';
+                    var href = '/cham-cong?tab=' + tab + '&bang_luong=' + encodeURIComponent(payroll._id);
+                  %>
+                    <div>
+                      <a class="cc-ref-link" href="<%= href %>"><%= payroll.ma_bang_luong %></a>
+                      <div class="muted-line kv-text-muted kv-table-secondary"><%= Number(payroll.so_tien).toLocaleString('vi-VN') %> đ</div>
+                    </div>
+                  <% }) %>
                 </td>
                 <td>
                   <% if (receipt && receipt.ma_phieu) { %>
@@ -156,6 +166,7 @@
             <% }) %>
           </tbody>
         </table>
+        </div>
       <% } %>
     </section>
   </div>

@@ -1,3 +1,6 @@
+const {
+  eligibleAllowances, deductedAdvanceTotal, advanceBalances, allocateAdvances
+} = require('../../services/payrollAllocation.service');
 const { employeeContributionLines } = require('../../services/payrollWithholding.service');
 const {
   NhanVien,
@@ -92,7 +95,7 @@ function parseDateKey(value) {
   var raw = String(value || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
   var date = new Date(raw + 'T00:00:00.000Z');
-  return Number.isNaN(date.getTime()) ? null : date;
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw ? null : date;
 }
 
 function parseMonthKey(value) {
@@ -263,13 +266,16 @@ function buildPayrollPayloadFromGroup(group, salaryMap, allowanceMap, advanceMap
   var overtimeSalary = workDaysInMonth > 0
     ? Math.round((overtimeWork / workDaysInMonth) * contributionFactor(contributionBaseRows) * item.luong_theo_thang)
     : 0;
-  var allowanceRows = buildAllowanceRows(allowanceMap[String(group.employeeId)] || [], item.so_ngay_cong, item.so_ngay_cong);
+  var allowanceRows = item.so_ngay_cong + overtimeWork > 0
+    ? buildAllowanceRows(allowanceMap[String(group.employeeId)] || [], item.so_ngay_cong, item.so_ngay_cong)
+    : [];
   var advances = advanceMap[String(group.employeeId) + '_' + group.month] || [];
   var allowanceTotal = allowanceRows.reduce(function(sum, row) { return sum + Number(row.so_tien || 0); }, 0);
-  var advanceTotal = advances.reduce(function(sum, row) { return sum + Number(row.so_tien || 0); }, 0);
   var gross = item.tong_tien + overtimeSalary + allowanceTotal;
   var contributionRows = buildContributionRows(salary, gross);
   var contributionTotal = contributionRows.reduce(function(sum, row) { return sum + Number(row.so_tien || 0); }, 0);
+  var advanceLines = allocateAdvances(advances, gross - contributionTotal);
+  var advanceTotal = advanceLines.reduce((sum, line) => sum + line.so_tien, 0);
   var net = Math.max(0, gross - contributionTotal - advanceTotal);
   return {
     cua_hang_id: storeId,
@@ -296,7 +302,8 @@ function buildPayrollPayloadFromGroup(group, salaryMap, allowanceMap, advanceMap
     tong_luong: gross,
     khoan_trus: contributionRows,
     tong_khoan_tru: contributionTotal,
-    tam_ung_ids: advances.map(function(row) { return row._id; }),
+    tam_ung_ids: advanceLines.map(line => line.tam_ung_id),
+    chi_tiet_tam_ung: advanceLines,
     tong_tam_ung: advanceTotal,
     thuc_nhan: net,
     con_phai_tra: net,
@@ -306,122 +313,120 @@ function buildPayrollPayloadFromGroup(group, salaryMap, allowanceMap, advanceMap
   };
 }
 
-async function normalizeUnpaidPayrollAdvances(storeId, payroll, userId) {
-  if (!payroll || payroll.trang_thai_thanh_toan === 'da_thanh_toan') return payroll;
-  var advanceIds = (payroll.tam_ung_ids || []).map(function(id) { return String(id); }).filter(Boolean);
-  if (!advanceIds.length) return payroll;
+// Serialize even disjoint day batches for the same employee. A write conflict
+// makes withTransaction retry with fresh allocation and attendance snapshots.
+async function withEmployeePayrollTransaction(storeId, employeeId, work) {
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(async () => {
+      const employee = await NhanVien.findOneAndUpdate(
+        { _id: employeeId, cua_hang_id: storeId },
+        { $inc: { __v: 1 } },
+        { session, returnDocument: 'after', timestamps: false }
+      ).select('ma_nhan_vien ten_nhan_vien phong_ban_id chuc_danh_id').lean();
+      if (!employee) throw Object.assign(new Error('Không tìm thấy nhân viên.'), { statusCode: 404 });
+      return work(session, employee);
+    }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
+  } finally {
+    await session.endSession();
+  }
+}
 
-  var usedRows = await BangLuong.find({
-    _id: { $ne: payroll._id },
-    cua_hang_id: storeId,
-    nhan_vien_id: payroll.nhan_vien_id && payroll.nhan_vien_id._id ? payroll.nhan_vien_id._id : payroll.nhan_vien_id,
-    trang_thai_du_lieu: 'active',
-    tam_ung_ids: { $in: advanceIds },
-    $or: [
-      { trang_thai_thanh_toan: { $in: ['da_thanh_toan', 'thanh_toan_mot_phan'] } },
-      { da_thanh_toan: { $gt: 0 } }
-    ]
-  }).select('tam_ung_ids').lean();
-  if (!usedRows.length) return payroll;
+async function buildMonthlyPayroll(group, salaryMap, storeId, userId, session, excludeId) {
+  const [year, month] = group.month.split('-').map(Number);
+  const scope = { cua_hang_id: storeId, nhan_vien_id: group.employeeId };
+  const filter = { ...scope, nam: year, thang: month, trang_thai_du_lieu: 'active' };
+  if (excludeId) filter._id = { $ne: excludeId };
+  const previous = await BangLuong.find(filter)
+    .select('cua_hang_id nhan_vien_id phu_caps tam_ung_ids chi_tiet_tam_ung tong_tam_ung tong_luong tong_khoan_tru thuc_nhan')
+    .sort({ created_at: 1, _id: 1 }).session(session).lean();
+  const allowances = await PhuCapNhanVien.find({ ...scope, trang_thai: 'active' })
+    .populate('danh_muc_phu_cap_id', 'ma_phu_cap ten_phu_cap').session(session).lean();
+  // The advance form stores midnight in local time, unlike attendance keys.
+  const advances = await TamUngNhanVien.find({
+    ...scope, trang_thai: 'active',
+    ngay_tam_ung: { $gte: new Date(year, month - 1, 1), $lt: new Date(year, month, 1) }
+  }).sort({ ngay_tam_ung: 1, created_at: 1, _id: 1 }).session(session).lean();
+  const balances = advanceBalances(advances, previous);
+  const remaining = Array.from(balances.values()).filter(item => item.remaining > 0)
+    .map(({ advance, remaining }) => ({ ...advance, so_tien: remaining }));
+  return buildPayrollPayloadFromGroup(group, salaryMap,
+    { [group.employeeId]: eligibleAllowances(allowances, previous) },
+    { [group.employeeId + '_' + group.month]: remaining }, storeId, userId);
+}
 
-  var usedMap = {};
-  usedRows.forEach(function(row) {
-    (row.tam_ung_ids || []).forEach(function(id) {
-      usedMap[String(id)] = true;
-    });
-  });
-  var nextAdvanceIds = (payroll.tam_ung_ids || []).filter(function(id) {
-    return !usedMap[String(id)];
-  });
-  if (nextAdvanceIds.length === (payroll.tam_ung_ids || []).length) return payroll;
-
-  var advanceRows = nextAdvanceIds.length ? await TamUngNhanVien.find({
-    _id: { $in: nextAdvanceIds },
-    cua_hang_id: storeId,
-    trang_thai: 'active'
-  }).select('so_tien').lean() : [];
-  var nextAdvanceTotal = advanceRows.reduce(function(sum, row) {
-    return sum + Number(row.so_tien || 0);
-  }, 0);
-  var nextNet = Math.max(0, Number(payroll.tong_luong || 0) - Number(payroll.tong_khoan_tru || 0) - nextAdvanceTotal);
-  var paid = Number(payroll.da_thanh_toan || 0);
-  var nextDue = Math.max(0, nextNet - paid);
-  var nextStatus = nextDue <= 0 && paid > 0 ? 'da_thanh_toan' : (paid > 0 ? 'thanh_toan_mot_phan' : 'chua_thanh_toan');
-
-  await BangLuong.updateOne(
-    { _id: payroll._id, cua_hang_id: storeId },
-    {
-      $set: {
-        tam_ung_ids: nextAdvanceIds,
-        tong_tam_ung: nextAdvanceTotal,
-        thuc_nhan: nextNet,
-        con_phai_tra: nextDue,
-        trang_thai_thanh_toan: nextStatus,
-        nguoi_cap_nhat_id: userId
-      }
-    },
-    { runValidators: true }
-  );
-
-  return Object.assign({}, payroll, {
-    tam_ung_ids: nextAdvanceIds,
-    tong_tam_ung: nextAdvanceTotal,
-    thuc_nhan: nextNet,
-    con_phai_tra: nextDue,
-    trang_thai_thanh_toan: nextStatus
+// List, export and payment preview can trigger a repair outside saveTuan.
+// Re-read under the same employee lock so stale results cannot replace a payment.
+function repairCurrentPayroll(storeId, payroll, userId, repair) {
+  const employeeId = String(payroll.nhan_vien_id._id || payroll.nhan_vien_id);
+  return withEmployeePayrollTransaction(storeId, employeeId, async session => {
+    const current = await BangLuong.findOne({
+      _id: payroll._id, cua_hang_id: storeId, nhan_vien_id: employeeId, trang_thai_du_lieu: 'active'
+    }).populate('cham_cong_ids').session(session).lean();
+    if (!current) throw Object.assign(new Error('Không tìm thấy bảng lương.'), { statusCode: 404 });
+    return repair(storeId, current, userId, session);
   });
 }
 
-async function normalizeMissingPayrollSalary(storeId, payroll, userId) {
-  if (!payroll || Number(payroll.luong_thang || 0) > 0 || Number(payroll.da_thanh_toan || 0) > 0) return payroll;
-  var attendanceRows = (payroll.cham_cong_ids || []).filter(function(row) {
-    return row && row.ngay_cham_cong;
-  });
-  if (!attendanceRows.length && (payroll.cham_cong_ids || []).length) {
-    attendanceRows = await ChamCong.find({
-      _id: { $in: payroll.cham_cong_ids },
-      cua_hang_id: storeId
-    }).lean();
+async function normalizeUnpaidPayrollAdvances(storeId, payroll, userId, session) {
+  // New batches can share an ID. Only repair a legacy unpaid record that
+  // duplicated an advance on another legacy payroll that has been paid.
+  if (!payroll || Array.isArray(payroll.chi_tiet_tam_ung) || !(payroll.tam_ung_ids || []).length
+    || Number(payroll.da_thanh_toan) > 0 || payroll.trang_thai_thanh_toan === 'da_thanh_toan') return payroll;
+  const scope = { cua_hang_id: storeId, nhan_vien_id: payroll.nhan_vien_id._id || payroll.nhan_vien_id };
+  const linked = {
+    ...scope, _id: { $ne: payroll._id }, trang_thai_du_lieu: 'active', tam_ung_ids: { $in: payroll.tam_ung_ids }
+  };
+  const duplicate = await BangLuong.exists({
+    ...linked, chi_tiet_tam_ung: { $exists: false },
+    $or: [{ da_thanh_toan: { $gt: 0 } },
+      { trang_thai_thanh_toan: { $in: ['da_thanh_toan', 'thanh_toan_mot_phan'] } }]
+  }).session(session || null);
+  if (!duplicate) return payroll;
+  if (!session) return repairCurrentPayroll(storeId, payroll, userId, normalizeUnpaidPayrollAdvances);
+
+  const others = await BangLuong.find(linked)
+    .select('cua_hang_id nhan_vien_id tam_ung_ids chi_tiet_tam_ung tong_tam_ung tong_luong tong_khoan_tru thuc_nhan')
+    .sort({ created_at: 1, _id: 1 }).session(session).lean();
+  const ids = [...payroll.tam_ung_ids, ...others.flatMap(row => row.tam_ung_ids || [])];
+  const advances = await TamUngNhanVien.find({ ...scope, _id: { $in: ids }, trang_thai: 'active' })
+    .sort({ ngay_tam_ung: 1, created_at: 1, _id: 1 }).session(session).lean();
+  const original = new Set(payroll.tam_ung_ids.map(String));
+  const balances = advanceBalances(advances, others);
+  const available = Array.from(balances.values()).filter(row => original.has(String(row.advance._id)))
+    .map(({ advance, remaining }) => ({ ...advance, so_tien: remaining }));
+  const lines = allocateAdvances(available, deductedAdvanceTotal(payroll));
+  const total = lines.reduce((sum, line) => sum + line.so_tien, 0);
+  const net = Math.max(0, Number(payroll.tong_luong || 0) - Number(payroll.tong_khoan_tru || 0) - total);
+  const changes = {
+    tam_ung_ids: lines.map(line => line.tam_ung_id), chi_tiet_tam_ung: lines, tong_tam_ung: total,
+    thuc_nhan: net, con_phai_tra: net, trang_thai_thanh_toan: 'chua_thanh_toan', nguoi_cap_nhat_id: userId
+  };
+  await BangLuong.updateOne({ ...scope, _id: payroll._id, trang_thai_du_lieu: 'active' },
+    { $set: changes }, { runValidators: true, session });
+  return { ...payroll, ...changes };
+}
+
+async function normalizeMissingPayrollSalary(storeId, payroll, userId, session) {
+  if (!payroll || Number(payroll.luong_thang || 0) > 0 || Number(payroll.da_thanh_toan || 0) > 0
+    || payroll.trang_thai_thanh_toan === 'da_thanh_toan' || !(payroll.cham_cong_ids || []).length) return payroll;
+  const employeeId = String(payroll.nhan_vien_id._id || payroll.nhan_vien_id);
+  if (!session) {
+    const hasSalary = await CauHinhLuongNhanVien.exists({
+      cua_hang_id: storeId, nhan_vien_id: employeeId, trang_thai: 'active', luong_thang: { $gt: 0 }
+    });
+    if (!hasSalary) return payroll;
+    return repairCurrentPayroll(storeId, payroll, userId, normalizeMissingPayrollSalary);
   }
+  const attendanceRows = payroll.cham_cong_ids.filter(row => row && row.ngay_cham_cong);
   if (!attendanceRows.length) return payroll;
-
-  var employeeId = String(payroll.nhan_vien_id && payroll.nhan_vien_id._id ? payroll.nhan_vien_id._id : payroll.nhan_vien_id);
-  var maxDate = attendanceRows.reduce(function(max, row) {
-    var value = new Date(row.ngay_cham_cong);
-    return value > max ? value : max;
-  }, new Date(0));
-  var salaryMap = await getSalaryMap(storeId, [employeeId], maxDate);
-  var salary = salaryMap[employeeId] || {};
-  if (!(Number(salary.luong_thang || 0) > 0)) return payroll;
-
-  var allowanceRows = await PhuCapNhanVien.find({
-    cua_hang_id: storeId,
-    nhan_vien_id: employeeId,
-    trang_thai: 'active'
-  }).populate('danh_muc_phu_cap_id', 'ma_phu_cap ten_phu_cap').lean();
-  var allowanceMap = {};
-  allowanceMap[employeeId] = allowanceRows;
-
-  var advanceRows = (payroll.tam_ung_ids || []).length ? await TamUngNhanVien.find({
-    _id: { $in: payroll.tam_ung_ids },
-    cua_hang_id: storeId,
-    trang_thai: 'active'
-  }).lean() : [];
-  var month = payrollMonthKey(payroll) || formatMonthKey(maxDate);
-  var advanceMap = {};
-  advanceMap[employeeId + '_' + month] = advanceRows;
-
-  var payload = buildPayrollPayloadFromGroup({
-    employeeId: employeeId,
-    employee: {
-      ma_nhan_vien: payroll.ma_nhan_vien_snapshot || '',
-      ten_nhan_vien: payroll.ten_nhan_vien_snapshot || '',
-      phong_ban_id: payroll.phong_ban_id,
-      chuc_danh_id: payroll.chuc_danh_id
-    },
-    month: month,
-    rows: attendanceRows
-  }, salaryMap, allowanceMap, advanceMap, storeId, userId);
+  const month = payrollMonthKey(payroll);
+  const range = parseMonthKey(month);
+  if (!range) return payroll;
+  const salaryMap = await getSalaryMap(storeId, [employeeId], new Date(range.end.getTime() - 1), session);
+  if (!(Number(salaryMap[employeeId]?.luong_thang) > 0)) return payroll;
+  const payload = await buildMonthlyPayroll({ employeeId, month, rows: attendanceRows }, salaryMap,
+    storeId, userId, session, payroll._id);
 
   var paid = Number(payroll.da_thanh_toan || 0);
   var nextDue = Math.max(0, Number(payload.thuc_nhan || 0) - paid);
@@ -439,6 +444,8 @@ async function normalizeMissingPayrollSalary(storeId, payroll, userId) {
     tong_luong: payload.tong_luong,
     khoan_trus: payload.khoan_trus,
     tong_khoan_tru: payload.tong_khoan_tru,
+    tam_ung_ids: payload.tam_ung_ids,
+    chi_tiet_tam_ung: payload.chi_tiet_tam_ung,
     tong_tam_ung: payload.tong_tam_ung,
     thuc_nhan: payload.thuc_nhan,
     con_phai_tra: nextDue,
@@ -447,21 +454,21 @@ async function normalizeMissingPayrollSalary(storeId, payroll, userId) {
   };
 
   await BangLuong.updateOne(
-    { _id: payroll._id, cua_hang_id: storeId },
+    { _id: payroll._id, cua_hang_id: storeId, trang_thai_du_lieu: 'active' },
     { $set: setPayload },
-    { runValidators: true }
+    { runValidators: true, session }
   );
   return Object.assign({}, payroll, setPayload);
 }
 
-async function nextPayrollCode(storeId, baseCode) {
+async function nextPayrollCode(storeId, baseCode, session) {
   baseCode = String(baseCode || '').trim().toUpperCase();
   if (!baseCode) return '';
   var pattern = '^' + escapeRegex(baseCode) + '(?:-(\\d+))?$';
   var rows = await BangLuong.find({
     cua_hang_id: storeId,
     ma_bang_luong: { $regex: pattern }
-  }).select('ma_bang_luong').lean();
+  }).select('ma_bang_luong').session(session || null).lean();
   var maxNo = 0;
   rows.forEach(function(row) {
     var code = String(row.ma_bang_luong || '').toUpperCase();
@@ -528,7 +535,8 @@ function buildPayrollFormulaLines(row) {
       type: 'plus',
       label: item.ten_phu_cap_snapshot || item.ma_phu_cap_snapshot || 'Phụ cấp',
       amount: Number(item.so_tien || 0),
-      formula: formatFormulaNumber(item.so_luong || 0, 2) + ' x ' + formatFormulaMoney(item.muc_phu_cap_snapshot || 0) + ' = ' + formatFormulaMoney(item.so_tien)
+      formula: (item.kieu_tinh_snapshot === 'co_dinh_thang' ? 'Cố định một lần trong tháng · ' : '')
+        + formatFormulaNumber(item.so_luong || 0, 2) + ' x ' + formatFormulaMoney(item.muc_phu_cap_snapshot || 0) + ' = ' + formatFormulaMoney(item.so_tien)
     });
   });
   lines.push({
@@ -546,12 +554,14 @@ function buildPayrollFormulaLines(row) {
       formula: formatFormulaMoney(item.so_tien || 0) + ' = Tổng lương ' + formatFormulaMoney(item.muc_tinh || grossSalary) + ' x ' + formatFormulaNumber(rate, 2) + '%'
     });
   });
-  if (Number(row.tong_tam_ung || 0) > 0) {
+  if (deductedAdvanceTotal(row) > 0) {
     lines.push({
       type: 'minus',
-      label: 'Tạm ứng',
-      amount: Number(row.tong_tam_ung || 0),
-      formula: 'Tổng tạm ứng trong tháng'
+      label: 'Trừ tạm ứng đợt này',
+      amount: deductedAdvanceTotal(row),
+      formula: (row.chi_tiet_tam_ung || []).map(line =>
+        (line.ma_tam_ung_snapshot || 'Phiếu ứng') + ' (' + formatFormulaMoney(line.so_tien) + ')'
+      ).join(' + ') || 'Số tiền tạm ứng trừ vào bảng lương này'
     });
   }
   lines.push({
@@ -706,7 +716,7 @@ function buildEmployerContributionSummary(row) {
 async function enrichPayrollEmployerRates(storeId, payroll, userId, options = {}) {
   if (!payroll || !Array.isArray(payroll.khoan_trus) || !payroll.khoan_trus.length) return payroll;
   var missingIds = payroll.khoan_trus.map(function(item) {
-    if (Number(item.ti_le_nsdld_snapshot || 0) > 0) return '';
+    if (item.ti_le_nsdld_snapshot != null) return '';
     return String(item.danh_muc_khoan_nop_id || '');
   }).filter(Boolean);
   if (!missingIds.length) return payroll;
@@ -724,7 +734,7 @@ async function enrichPayrollEmployerRates(storeId, payroll, userId, options = {}
 
   var changed = false;
   var nextKhoanTrus = payroll.khoan_trus.map(function(item) {
-    if (Number(item.ti_le_nsdld_snapshot || 0) > 0) return item;
+    if (item.ti_le_nsdld_snapshot != null) return item;
     var rate = rateMap[String(item.danh_muc_khoan_nop_id || '')];
     if (!(rate > 0)) return item;
     changed = true;
@@ -733,7 +743,9 @@ async function enrichPayrollEmployerRates(storeId, payroll, userId, options = {}
   if (!changed) return payroll;
 
   payroll = Object.assign({}, payroll, { khoan_trus: nextKhoanTrus });
-  if (Number(payroll.da_thanh_toan || 0) <= 0) {
+  // A preview may race an attendance correction. Persist a legacy missing
+  // rate only under the payment transaction's payroll lock.
+  if (options.session && Number(payroll.da_thanh_toan || 0) <= 0) {
     await BangLuong.updateOne(
       { _id: payroll._id, cua_hang_id: storeId },
       {
@@ -742,7 +754,7 @@ async function enrichPayrollEmployerRates(storeId, payroll, userId, options = {}
           nguoi_cap_nhat_id: userId
         }
       },
-      { runValidators: true, ...(options.session ? { session: options.session } : {}) }
+      { runValidators: true, session: options.session }
     );
   }
   return payroll;
@@ -808,7 +820,7 @@ function serializeBangLuong(row, paymentMap) {
     luong_tang_ca: Number(row.luong_tang_ca || 0),
     tong_phu_cap: Number(row.tong_phu_cap || 0),
     tong_khoan_tru: Number(row.tong_khoan_tru || 0),
-    tong_tam_ung: Number(row.tong_tam_ung || 0),
+    tong_tam_ung: deductedAdvanceTotal(row),
     tong_nld: employeeContributionTotal,
     da_thu_nld: paidEmployeeContributions,
     con_nld: Math.max(0, employeeContributionTotal - paidEmployeeContributions),
@@ -1035,7 +1047,7 @@ function buildPayrollExportWorkbook(payroll, employee) {
     findPayrollRate(deductionRows, ['bhxh', 'bao hiem xa hoi']),
     findPayrollRate(deductionRows, ['bhyt', 'bao hiem y te']),
     findPayrollRate(deductionRows, ['cong doan']),
-    Number(payroll.tong_tam_ung || 0),
+    deductedAdvanceTotal(payroll),
     Number(payroll.thuc_nhan || 0)
   ];
   sheet.addRow(rowValues);
@@ -1111,6 +1123,8 @@ module.exports = {
   buildContributionRows,
   buildAllowanceRows,
   buildPayrollPayloadFromGroup,
+  buildMonthlyPayroll,
+  withEmployeePayrollTransaction,
   normalizeUnpaidPayrollAdvances,
   normalizeMissingPayrollSalary,
   nextPayrollCode,

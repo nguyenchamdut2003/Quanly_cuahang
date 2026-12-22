@@ -25,7 +25,9 @@
         '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><strong style="color:#0070f4">'+docLink(d)+'</strong> · '+(cancelled?'Đã hủy':'Đã xuất')+'</div><strong>'+esc(money(d.items_total))+'</strong></div>'+
         '<div style="display:flex;gap:24px;flex-wrap:wrap;margin:10px 0"><div><span style="color:#64748b">Phiếu trả hàng nhập: </span>'+esc(d.source_code||'—')+'</div><div><span style="color:#64748b">Thời gian: </span>'+esc(date(d.created_at))+'</div></div>'+
         '<div style="overflow-x:auto"><table class="return-vat-chua-table"><thead><tr><th>STT</th><th>Mã vật chứa</th><th>Tên vật chứa</th><th class="num">Số lượng</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead><tbody>'+
-        d.items.map((i,n)=>'<tr><td>'+(n+1)+'</td><td>'+esc(i.ma_vat_chua||'—')+'</td><td>'+esc(i.ten_vat_chua||i.vat_chua_id||'—')+'</td><td class="num">'+esc(number(i.so_luong))+'</td><td class="num">'+esc(money(i.don_gia_giao_dich))+'</td><td class="num">'+esc(money(i.thanh_tien_giao_dich))+'</td></tr>').join('')+
+        d.items.map((i,n)=>'<tr><td>'+(n+1)+'</td><td>'+esc(i.ma_vat_chua||'—')+'</td><td>'+esc(i.ten_vat_chua||i.vat_chua_id||'—')+
+          (!cancelled && i.da_phan_bo!=null ? '<div class="kv-table-secondary">Đã phân bổ: '+esc(number(i.da_phan_bo))+' · Chưa phân bổ: '+esc(number(i.chua_phan_bo))+'</div>' : '')+
+          '</td><td class="num">'+esc(number(i.so_luong))+'</td><td class="num">'+esc(money(i.don_gia_giao_dich))+'</td><td class="num">'+esc(money(i.thanh_tien_giao_dich))+'</td></tr>').join('')+
         '<tr><td colspan="3"><b>Tổng cộng</b></td><td class="num"><b>'+esc(number(qty))+'</b></td><td></td><td class="num"><b>'+esc(money(d.items_total))+'</b></td></tr></tbody></table></div>'+
         (d.items_total==null?'<p style="color:#b54708">Chứng từ chưa đủ dữ liệu đơn giá hoặc số lượng để đối chiếu.</p>':'')+'</section>';
     }).join(''):'<div class="return-history-empty">Chưa có lịch sử trả vật chứa.</div>');

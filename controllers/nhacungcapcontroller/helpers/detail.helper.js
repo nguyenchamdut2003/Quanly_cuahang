@@ -1,4 +1,4 @@
-const { mongoose, querystring, NhaCungCap, NhomNhaCungCap, PhieuNhap, PhieuTraHangNhap, CongNoNhaCungCap, GiaoDichCongNoNhaCungCap, DiaChiNhaCungCap, PhieuXuatNoiBo, CTXuatNoiBo, NhapVatChua, XuatVatChua, buildSupplierHangHoaExportPack, buildSupplierPurchaseInvoiceExportPack, handleSupplierDebtExport, formatDate, getUserName, SUPPLIER_DEBT_WARN_DEFAULT_DAYS, resolveStoreId, normalizeIdParam, loadAddressTypes } = require('./common.helper');
+const { mongoose, querystring, NhaCungCap, NhomNhaCungCap, PhieuNhap, PhieuTraHangNhap, CongNoNhaCungCap, GiaoDichCongNoNhaCungCap, DiaChiNhaCungCap, PhieuXuatNoiBo, CTXuatNoiBo, buildSupplierHangHoaExportPack, buildSupplierPurchaseInvoiceExportPack, handleSupplierDebtExport, formatDate, getUserName, SUPPLIER_DEBT_WARN_DEFAULT_DAYS, resolveStoreId, normalizeIdParam, loadAddressTypes } = require('./common.helper');
 const { normalizeFilterQuery, buildFilterQueryString } = require('./filter.helper');
 const { aggregateSupplierPurchaseTotals, applySupplierTotalsFromMap, normalizeDebtWarnSettings } = require('./metrics.helper');
 const { isVisibleSupplierDebtRow, isIncludedInSupplierDebtHistory, getDebtDocumentInfo, getSupplierDebtAmountInfo, getLegacySupplierDebtDelta, getDebtEventTime, getDebtDisplayDate, sortDebtLedgerAsc, enrichSupplierDebtHistory, mapSupplierDebtTransactionLabel, resolveSupplierDaThanhToan, loadSupplierPayableDocuments, sumInvoiceDebt, buildDebtReconciliation, loadActiveCashBooks, dedupeSupplierDebtSourceRows, applySupplierDebtHistoryDisplayTotals, attachManualNhapVatChuaPaidAmounts, loadManualNhapVatChuaDebtSourceRows, loadManualXuatVatChuaDebtSourceRows } = require('./debt.helper');
@@ -6,6 +6,19 @@ const { buildProfitBySupplierAddressReport } = require('../../../services/profit
 const { PhieuNhapTongHop } = require('../../../models/phieunhap.model');
 const { PhieuTraHangTongHop } = require('../../../models/kiot.model');
 const { buildReturnManagementList } = require('../../../services/purchaseReturnGroupList.service');
+
+const { loadSupplierContainerHistory } = require('../../../services/supplierContainerHistory.service');
+
+async function supplierContainers(req, storeId, supplier) {
+    const history = await loadSupplierContainerHistory(storeId, supplier._id, req.query?.container_page);
+    return {
+        supplierVatChuaHistory: history.lines,
+        supplierContainerTotals: history.totals,
+        supplierContainerPagination: history.pagination,
+        canReturnContainers: history.canReturn && !req.storeHistory && supplier.trang_thai !== 'inactive',
+        canCancelContainerReturn: !req.storeHistory
+    };
+}
 
 async function loadPurchaseGroupNavigation(purchases, storeId) {
     var navigation = Object.create(null);
@@ -142,59 +155,8 @@ async function loadSupplierDetailRenderLocals(req, supplierId) {
     });
 
     var supplierPurchaseHistory = await loadSupplierPurchaseHistory(selectedSupplier, storeId);
-    var nhapVatChuaQuery = {
-        doi_tuong_type: 'nha_cung_cap',
-        doi_tuong_id: selectedSupplier._id,
-        trang_thai: { $ne: 'cancelled' }
-    };
-    if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-        nhapVatChuaQuery.cua_hang_id = storeId;
-    }
-    var nhapVatChuaRows = await NhapVatChua.find(nhapVatChuaQuery)
-        
-        .sort({ created_at: -1 })
-        .lean();
-    var supplierVatChuaHistory = nhapVatChuaRows.map(function(row) {
-        return {
-            loai: 'nhap_vat_chua',
-            nhap_vat_chua_id: row._id,
-            ma_phieu: row.ma_nhap_vat_chua || '--',
-            thoi_gian: row.created_at,
-            nguoi_tao: '--',
-            so_luong: Number(row.tong_so_luong || row.so_luong || 0),
-            tong_cong: Number(row.tong_tien || 0),
-            trang_thai: row.trang_thai || 'active'
-        };
-    });
-
-    var traVatChuaQuery = {
-        doi_tuong_type: 'nha_cung_cap',
-        doi_tuong_id: selectedSupplier._id,
-        loai_xuat: 'tra_hang_nhap',
-        trang_thai: 'active'
-    };
-    if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-        traVatChuaQuery.cua_hang_id = storeId;
-    }
-    var traVatChuaRows = await XuatVatChua.find(traVatChuaQuery)
-        .sort({ created_at: -1 })
-        .lean();
-    supplierVatChuaHistory = supplierVatChuaHistory.concat(traVatChuaRows.map(function(row) {
-        return {
-            loai: 'tra_vat_chua',
-            xuat_vat_chua_id: row._id,
-            ma_phieu: row.ma_xuat_vat_chua || '--',
-            thoi_gian: row.created_at,
-            nguoi_tao: '--',
-            so_luong: Number(row.tong_so_luong || row.so_luong || 0),
-            tong_cong: Number(row.tong_tien || 0),
-            trang_thai: row.trang_thai || 'active'
-        };
-    }));
+    var containerView = await supplierContainers(req, storeId, selectedSupplier);
     var purchaseHistoryView = buildSupplierPurchaseHistoryView(supplierPurchaseHistory, req?.query || {});
-    supplierVatChuaHistory.sort(function(a, b) {
-        return new Date(b.thoi_gian || 0).getTime() - new Date(a.thoi_gian || 0).getTime();
-    });
 
     var debtQuery = { nha_cung_cap_id: selectedSupplier._id };
     if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
@@ -321,7 +283,7 @@ async function loadSupplierDetailRenderLocals(req, supplierId) {
         supplierPurchaseHistoryTotal: purchaseHistoryView.supplierPurchaseHistoryTotal,
         supplierPurchaseHistoryPagination: purchaseHistoryView.supplierPurchaseHistoryPagination,
         supplierPurchaseHistoryFilters: purchaseHistoryView.supplierPurchaseHistoryFilters,
-        supplierVatChuaHistory: supplierVatChuaHistory,
+        ...containerView,
         supplierDebtHistory: supplierDebtHistory,
         supplierInternalExportHistory: supplierInternalExportHistory,
         supplierUnpaidPurchases: supplierUnpaidPurchases,
@@ -387,8 +349,7 @@ async function loadSupplierDetailTabRenderLocals(req, supplierId, tab) {
     }
 
     if (tab === 'vat-chua') {
-        locals.supplierVatChuaHistory = await loadSupplierVatChuaHistory(selectedSupplier, storeId);
-        return locals;
+        return Object.assign(locals, await supplierContainers(req, storeId, selectedSupplier));
     }
 
     if (tab === 'debt') {
@@ -556,60 +517,6 @@ function buildSupplierPurchaseHistoryView(rows, query) {
             to: Math.min(page * limit, total)
         }
     };
-}
-
-async function loadSupplierVatChuaHistory(selectedSupplier, storeId) {
-    var nhapVatChuaQuery = {
-        doi_tuong_type: 'nha_cung_cap',
-        doi_tuong_id: selectedSupplier._id,
-        trang_thai: { $ne: 'cancelled' }
-    };
-    if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-        nhapVatChuaQuery.cua_hang_id = storeId;
-    }
-    var nhapVatChuaRows = await NhapVatChua.find(nhapVatChuaQuery)
-        .sort({ created_at: -1 })
-        .lean();
-    var supplierVatChuaHistory = nhapVatChuaRows.map(function(row) {
-        return {
-            loai: 'nhap_vat_chua',
-            nhap_vat_chua_id: row._id,
-            ma_phieu: row.ma_nhap_vat_chua || '--',
-            thoi_gian: row.created_at,
-            nguoi_tao: '--',
-            so_luong: Number(row.tong_so_luong || row.so_luong || 0),
-            tong_cong: Number(row.tong_tien || 0),
-            trang_thai: row.trang_thai || 'active'
-        };
-    });
-
-    var traVatChuaQuery = {
-        doi_tuong_type: 'nha_cung_cap',
-        doi_tuong_id: selectedSupplier._id,
-        loai_xuat: 'tra_hang_nhap',
-        trang_thai: 'active'
-    };
-    if (storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-        traVatChuaQuery.cua_hang_id = storeId;
-    }
-    var traVatChuaRows = await XuatVatChua.find(traVatChuaQuery)
-        .sort({ created_at: -1 })
-        .lean();
-    supplierVatChuaHistory = supplierVatChuaHistory.concat(traVatChuaRows.map(function(row) {
-        return {
-            loai: 'tra_vat_chua',
-            xuat_vat_chua_id: row._id,
-            ma_phieu: row.ma_xuat_vat_chua || '--',
-            thoi_gian: row.created_at,
-            nguoi_tao: '--',
-            so_luong: Number(row.tong_so_luong || row.so_luong || 0),
-            tong_cong: Number(row.tong_tien || 0),
-            trang_thai: row.trang_thai || 'active'
-        };
-    }));
-    return supplierVatChuaHistory.sort(function(a, b) {
-        return new Date(b.thoi_gian || 0).getTime() - new Date(a.thoi_gian || 0).getTime();
-    });
 }
 
 async function loadSupplierDebtHistory(selectedSupplier, storeId, debtWarnSettings) {

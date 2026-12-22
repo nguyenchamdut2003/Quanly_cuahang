@@ -37,8 +37,7 @@
   }
   function close() { if (!saving) { dialog.hidden = true; open.focus(); } }
   open.addEventListener('click', () => { form.reset(); filterRows(); showError(''); summary(); dialog.hidden = false; search.focus(); });
-  dialog.addEventListener('click', e => { if (e.target === dialog || e.target.closest('[data-vcm-close]')) close(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dialog.hidden) close(); });
+  dialog.querySelectorAll('[data-vcm-close]').forEach(button => button.addEventListener('click', close));
   search.addEventListener('input', filterRows);
   form.addEventListener('input', summary);
   form.addEventListener('submit', async e => {

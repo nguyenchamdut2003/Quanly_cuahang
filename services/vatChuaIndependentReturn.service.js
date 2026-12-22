@@ -60,11 +60,15 @@ function reconcile(sources, returns) {
         }
         continue;
       }
+      // Explicit THN decisions never fall back to linking the full physical
+      // quantity via phieu_nhap_id, even if this particular item has no match.
+      const explicitReturn = doc.source_type === 'phieu_tra_hang_nhap' && typeof doc.tu_dong_phan_bo === 'boolean';
+      if (explicitReturn && doc.root && !active(doc.root)) continue;
       const allocations = (doc.return_allocations || []).filter(a => ref(a.vat_chua_id) === vc);
       let matches;
-      if (allocations.length) {
+      if (explicitReturn || allocations.length) {
         for (const a of allocations) {
-          const row = rows.find(r => r.movement_id === ref(a.movement_id) && r.vat_chua_id === vc);
+          const row = grouped.get(ref(a.movement_id) + ':' + vc);
           if (row) record(row, doc, Number(a.so_luong));
         }
         continue;
@@ -96,17 +100,40 @@ function reconcile(sources, returns) {
   }
   return rows;
 }
+// Supplier balances use physical movements once, regardless of PN allocations.
+function supplierBalances(sources, returns) {
+  const totals = new Map();
+  function add(docs, field) {
+    for (const doc of docs) {
+      if (!active(doc) || (doc.root && !active(doc.root))) continue;
+      for (const item of doc.items || []) {
+        const key = ref(item.vat_chua_id);
+        if (!key) continue;
+        const row = totals.get(key) || { vat_chua_id: key, ten_vat_chua: item.ten_vat_chua || item.ma_vat_chua || key,
+          received: 0, returned: 0 };
+        row[field] += Number(item.so_luong || 0);
+        totals.set(key, row);
+      }
+    }
+  }
+  add(sources, 'received');
+  add(returns, 'returned');
+  return [...totals.values()].map(row => ({ ...row, balance: row.received - row.returned }));
+}
 function record(row, doc, qty) {
   row.returned += qty;
   row.history.push({ id: ref(doc._id), code: doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua,
     kind: doc.ma_nhap_vat_chua ? 'nhap' : 'xuat', quantity: qty, date: doc.ngay_thuc_hien || doc.created_at,
     independent: doc.source_type === 'independent_return' });
 }
-async function attachRoots(docs, store, session) {
+async function attachRoots(docs, store, session, supplierHistory = false) {
   for (const [type, name] of Object.entries(SOURCE_MODELS)) {
     const subset = docs.filter(d => d.source_type === type);
     if (!subset.length) continue;
-    const roots = await models[name].find({ _id: { $in: subset.map(d => d.source_id).filter(Boolean) }, cua_hang_id: store }).session(session || null).lean();
+    const ids = [...new Set(subset.map(d => ref(d.source_id)).filter(Boolean))];
+    const query = models[name].find({ _id: { $in: ids }, cua_hang_id: store });
+    if (supplierHistory) query.select('trang_thai trang_thai_du_lieu deleted_at kho_id ma_phieu_nhap ma_phieu_tra_nhap ma_phieu_tong_hop phieu_nhap_id phieu_nguon_ids');
+    const roots = await query.session(session || null).lean();
     const byId = new Map(roots.map(r => [ref(r._id), r]));
     for (const doc of subset) {
       doc.root = byId.get(ref(doc.source_id));
@@ -117,15 +144,26 @@ async function attachRoots(docs, store, session) {
 async function loadBalances(options, session) {
   const { Source, Return, store, party, partyId } = scope(options);
   const filter = { cua_hang_id: store, doi_tuong_type: party, doi_tuong_id: partyId, trang_thai: 'active', deleted_at: null };
-  const sources = await Source.find({ ...filter, source_type: { $in: options.direction === 'supplier'
+  // The supplier tab reconciles every page, but needs no stock cost history
+  // or full purchase / return headers for other pages.
+  const supplierHistory = options.direction === 'supplier' && options.supplierHistory === true;
+  const read = query => {
+    if (supplierHistory) query.select('cua_hang_id kho_id ma_nhap_vat_chua ma_xuat_vat_chua source_type source_id source_code '
+      + 'trang_thai trang_thai_du_lieu deleted_at created_at ngay_thuc_hien phieu_tra_tong_hop_id ghi_chu '
+      + 'che_do_ghi_so so_quy_noi_bo_id ghi_nhan_thu_chi tu_dong_phan_bo return_allocations items');
+    return query.session(session || null).lean();
+  };
+  const sources = await read(Source.find({ ...filter, trang_thai_du_lieu: { $ne: 'inactive' },
+    ...(options.direction === 'supplier' && options.purchaseId ? { source_id: options.purchaseId } : {}),
+    source_type: { $in: options.direction === 'supplier'
     ? ['phieu_nhap', 'manual'] : ['hoa_don', 'don_hang', 'manual', 'tra_hang_ban'] },
     ...(options.direction === 'supplier' ? { loai_nhap: { $in: ['mua_moi', 'kem_phieu_nhap_hang', 'khac'] } }
-      : { loai_xuat: { $in: ['hoa_don', 'ban_hang', 'doi_tra_hang'] } }) }).session(session || null).lean();
-  const returns = await Return.find({ ...filter, trang_thai: { $in: ['active', 'cancelled'] }, $or: [{ source_type: 'independent_return' },
+      : { loai_xuat: { $in: ['hoa_don', 'ban_hang', 'doi_tra_hang'] } }) }));
+  const returns = await read(Return.find({ ...filter, trang_thai: { $in: ['active', 'cancelled'] }, $or: [{ source_type: 'independent_return' },
     { source_type: { $in: options.direction === 'supplier' ? ['phieu_tra_hang_nhap', 'phieu_nhap_tong_hop'] : ['tra_hang_ban'] } },
     { source_type: 'manual', ...(options.direction === 'supplier' ? { loai_xuat: 'tra_hang_nhap' } : { loai_nhap: { $in: ['khach_tra_lai', 'doi_tra_hang'] } }) }]
-  }).session(session || null).lean();
-  await attachRoots(sources.concat(returns), store, session);
+  }));
+  await attachRoots(sources.concat(returns), store, session, supplierHistory);
   for (const source of sources.filter(s => s.source_type === 'don_hang')) {
     const possibleDuplicate = sources.some(other => other.source_type === 'hoa_don'
       && ref(other.root && other.root.don_hang_id) === ref(source.source_id)
@@ -397,4 +435,4 @@ async function assertRootUnreturned({ storeId, sourceType, sourceId }, session) 
     }
   }
 }
-module.exports = { nextSupplierReturnCode, loadBalances, createReturn, cancelReturn, assertSourceUnreturned, assertRootUnreturned, allocateGoodsReturn, reconcile, normalizeInput, sourceHref };
+module.exports = { nextSupplierReturnCode, supplierBalances, loadBalances, createReturn, cancelReturn, assertSourceUnreturned, assertRootUnreturned, allocateGoodsReturn, reconcile, normalizeInput, sourceHref };

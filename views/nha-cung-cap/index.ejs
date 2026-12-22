@@ -1904,6 +1904,9 @@
           if (!pane || (!requestedUrl && pane.getAttribute('data-lazy-loaded') === '1') || pane.getAttribute('data-lazy-loading') === '1') return;
           var url = requestedUrl || pane.getAttribute('data-lazy-tab-url') || '';
           if (!url) return;
+          var containerTab = pane.getAttribute('data-lazy-tab') === 'vat-chua';
+          var showWait = containerTab && typeof window.showGlobalLoading === 'function';
+          if (showWait && window.showGlobalLoading('Đang tải phiếu nhập/trả vật chứa...') === false) return;
           pane.removeAttribute('data-lazy-loaded');
           pane.setAttribute('data-lazy-loading', '1');
           pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder kv-body-text kv-text-muted">Đang tải dữ liệu...</div>';
@@ -1930,10 +1933,12 @@
             })
             .catch(function(err) {
               pane.innerHTML = '<div class="empty-cell supplier-lazy-tab-placeholder kv-body-text kv-text-muted">Không tải được dữ liệu. Vui lòng thử lại.</div>';
+              if (containerTab && window.KvToast) window.KvToast.show({ icon: 'error', text: 'Không tải được phiếu nhập/trả vật chứa.' });
               console.warn('[SUPPLIER_LAZY_TAB]', err && err.message ? err.message : err);
             })
             .finally(function() {
               pane.removeAttribute('data-lazy-loading');
+              if (showWait) window.hideGlobalLoading();
             });
         }
 
@@ -1959,6 +1964,22 @@
           if (form) form.requestSubmit();
         });
         detailRoot.addEventListener('click', function(event) {
+          var toggle = event.target.closest('[data-container-detail]');
+          if (toggle) {
+            var detail = document.getElementById(toggle.getAttribute('aria-controls'));
+            if (detail && detailRoot.contains(detail)) {
+              detail.hidden = !detail.hidden;
+              toggle.setAttribute('aria-expanded', String(!detail.hidden));
+              toggle.title = detail.hidden ? 'Xem chi tiết' : 'Thu gọn';
+            }
+            return;
+          }
+          var containerPage = event.target.closest('[data-container-page]');
+          if (containerPage) {
+            event.preventDefault();
+            loadPane(containerPage.closest('[data-detail-pane="vat-chua"]'), containerPage.getAttribute('href'));
+            return;
+          }
           var link = event.target.closest('[data-supplier-history-page]');
           if (!link) return;
           event.preventDefault();

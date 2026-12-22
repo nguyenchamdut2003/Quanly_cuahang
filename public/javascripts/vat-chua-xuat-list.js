@@ -48,11 +48,12 @@
     showError('');
   }
   document.querySelectorAll('[data-xvc-close]').forEach(btn => btn.addEventListener('click', closeAll));
-  [formOverlay, detailOverlay].forEach(overlay => {
-    overlay.addEventListener('click', event => { if (event.target === overlay) closeAll(); });
+  // Keep the create/edit form open until its X or Cancel button is used.
+  detailOverlay.addEventListener('click', event => {
+    if (event.target === detailOverlay && formOverlay.hidden) closeAll();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && (!formOverlay.hidden || !detailOverlay.hidden)) closeAll();
+    if (event.key === 'Escape' && formOverlay.hidden && !detailOverlay.hidden) closeAll();
   });
   function showOverlay(overlay) {
     closeAll();

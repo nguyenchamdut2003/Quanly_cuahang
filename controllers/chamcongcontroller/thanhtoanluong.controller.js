@@ -66,6 +66,7 @@ exports.getBangLuongThanhToan = async function(req, res, next) {
     const payments = await paymentsQuery(storeId, payrollId);
     const summary = serializeBangLuong(payroll, { [payrollId]: payments });
     return res.json({ success: true, bang_luong_id: payrollId, ma_bang_luong: payroll.ma_bang_luong || '',
+      phien_ban_luong: Number(payroll.__v || 0),
       tong_luong: Number(payroll.thuc_nhan || 0), da_thanh_toan: summary.da_thanh_toan,
       da_tra: summary.da_tra, con_thanh_toan: summary.con_can_tra,
       tong_nsdld: summary.tong_nsdld, da_tra_nsdld: summary.da_tra_nsdld, con_nsdld: summary.con_nsdld,
@@ -99,7 +100,7 @@ exports.createBangLuongPhieuChi = async function(req, res, next) {
     await session.withTransaction(async () => {
       // Serialize with other payments and payroll deletion before checking balances.
       let payroll = await BangLuong.findOneAndUpdate({ _id: payrollId, cua_hang_id: storeId, trang_thai_du_lieu: 'active' },
-        { $inc: { __v: 1 } }, { new: true, session }).lean();
+        { $inc: { __v: 1 } }, { returnDocument: 'after', session }).lean();
       if (!payroll) throw fail('Không tìm thấy bảng lương.', 404);
       if (requestKey) {
         const existing = await paymentsQuery(storeId, payrollId, session, { request_key: requestKey });
@@ -117,6 +118,11 @@ exports.createBangLuongPhieuChi = async function(req, res, next) {
           response = paymentResponse(payroll, existing, true);
           return;
         }
+      }
+      // A successful retry with the same request key is handled above. The write
+      // lock already incremented __v, so compare with the pre-lock revision.
+      if (body.phien_ban_luong != null && Number(body.phien_ban_luong) !== payroll.__v - 1) {
+        throw fail('Bảng lương đã thay đổi. Vui lòng mở lại thanh toán để xem số tiền mới.', 409);
       }
       payroll = await enrichPayrollEmployerRates(storeId, payroll, userId, { session });
       const due = Math.max(0, Number(payroll.thuc_nhan || 0) - Number(payroll.da_thanh_toan || 0));

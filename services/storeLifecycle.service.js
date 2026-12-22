@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { advanceBalances } = require('./payrollAllocation.service');
 const { createWarehouseLifecycleService, warehouseReferencePaths } = require('./warehouseLifecycle.service');
 const { warehouseError } = require('../utils/warehousePermission');
 
@@ -148,10 +149,12 @@ function createStoreLifecycleService(models, finance = {}) {
         const advances = (data.PhieuTamUng || []).filter(row => effective(row) && nonzero(row.con_lai));
         add('advances_pending', advances, 'Còn tạm ứng chưa cấn trừ/hoàn tất: ' + advances.map(row => `${row.ma_phieu || ref(row._id)}: ${money(row.con_lai)}`).join('; ') + '.');
         const activePayrolls = (data.BangLuong || []).filter(effective);
-        const assignedAdvances = new Set(activePayrolls.flatMap(row => (row.tam_ung_ids || []).map(ref)));
-        const employeeAdvances = (data.TamUngNhanVien || []).filter(row => effective(row) && Number(row.so_tien || 0) > 0
-            && !assignedAdvances.has(ref(row._id)) && !activePayrolls.some(payroll => ref(payroll._id) === ref(row.chi_tiet_bang_luong_id)));
-        add('employee_advances', employeeAdvances, `Còn ${employeeAdvances.length} tạm ứng nhân viên chưa gắn bảng lương để quyết toán.`);
+        const balances = advanceBalances((data.TamUngNhanVien || []).filter(effective), activePayrolls);
+        const employeeAdvances = Array.from(balances.values())
+            .filter(({ advance, remaining, payrolls }) => remaining > 0 && (payrolls.length
+                || !activePayrolls.some(payroll => ref(payroll._id) === ref(advance.chi_tiet_bang_luong_id))))
+            .map(({ advance, remaining }) => ({ ...advance, con_lai: remaining }));
+        add('employee_advances', employeeAdvances, `Còn ${employeeAdvances.length} khoản tạm ứng nhân viên chưa trừ hết vào lương.`);
         const payments = (data.ThanhToanLuong || []).filter(effective);
         const paymentMap = {};
         for (const row of payments) (paymentMap[ref(row.bang_luong_id)] ||= []).push(row);

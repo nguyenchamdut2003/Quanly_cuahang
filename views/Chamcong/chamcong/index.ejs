@@ -345,8 +345,11 @@
     }
   </style>
   <%- include('../../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/pages/cham-cong.css">
+  <link rel="stylesheet" href="/stylesheets/global-loading.css" media="screen">
 </head>
-<body class="kv-ui-standard kv-app-typography">
+<body class="kv-ui-standard kv-app-typography kv-attendance-page">
+  <div id="appRoot">
   <%- include('../../partials/header', { activeMenu: activeMenu, user: user }) %>
   <main class="cc-page">
     <section class="cc-shell">
@@ -380,7 +383,10 @@
           <button type="button" id="ccBulkAttendanceOpen" class="cc-btn">
             <i class="fa-solid fa-list-check"></i> Thao tác nhanh
           </button>
-          <div id="ccAttendanceTotal" class="cc-attendance-total">Tổng công: 0 công</div>
+          <div class="cc-attendance-summary">
+            <div id="ccAttendanceTotal" class="cc-attendance-total" aria-live="polite">Tổng công: 0 công và 0 công tăng ca</div>
+            <button type="button" id="ccAttendanceRateHelp" class="cc-attendance-rate-help" aria-label="Xem cách tính công thường và công tăng ca" aria-controls="ccAttendanceRatePopover" aria-expanded="false">!</button>
+          </div>
           <div id="ccWeekLabel" class="cc-week-label"></div>
           <div id="ccToolbarStatus" class="cc-toolbar-status" aria-live="polite"></div>
           <button type="button" id="ccSave" class="cc-btn cc-btn-primary">Lưu chấm công</button>
@@ -539,7 +545,7 @@
 
       <section id="ccDepartmentsPane" class="cc-pane">
         <div class="cc-toolbar">
-          <h2 style="margin:0;font-size:18px;font-weight:800;color:#111827;flex:1">Phòng ban</h2>
+          <h2 class="kv-section-title" style="margin:0;flex:1">Phòng ban</h2>
           <button type="button" class="cc-btn cc-btn-primary" id="pbPaneAddBtn"><i class="fa-solid fa-plus"></i> Phòng ban</button>
           <div class="hr-search">
             <i class="fa-solid fa-magnifying-glass"></i>
@@ -603,7 +609,7 @@
 
       <section id="ccPositionsPane" class="cc-pane">
         <div class="cc-toolbar">
-          <h2 style="margin:0;font-size:18px;font-weight:800;color:#111827;flex:1">Chức danh</h2>
+          <h2 class="kv-section-title" style="margin:0;flex:1">Chức danh</h2>
           <button type="button" class="cc-btn cc-btn-primary" id="cdPaneAddBtn"><i class="fa-solid fa-plus"></i> Chức danh</button>
           <div class="hr-search">
             <i class="fa-solid fa-magnifying-glass"></i>
@@ -623,7 +629,7 @@
 
       <section id="ccAllowancesPane" class="cc-pane">
         <div class="cc-toolbar">
-          <h2 style="margin:0;font-size:18px;font-weight:800;color:#111827;flex:1">Danh mục phụ cấp</h2>
+          <h2 class="kv-section-title" style="margin:0;flex:1">Danh mục phụ cấp</h2>
           <button type="button" class="cc-btn cc-btn-primary" id="pcAddBtn"><i class="fa-solid fa-plus"></i> Phụ cấp</button>
           <div class="hr-search">
             <i class="fa-solid fa-magnifying-glass"></i>
@@ -742,6 +748,11 @@
   <div class="cc-factor-popover" id="ccPayFactorPopover" role="tooltip" hidden>
     <strong id="ccPayFactorTitle"></strong>
     <ul id="ccPayFactorList"></ul>
+  </div>
+
+  <div class="cc-attendance-rate-popover" id="ccAttendanceRatePopover" role="tooltip" hidden>
+    <strong>Cách tính tiền công</strong>
+    <div id="ccAttendanceRateLines"></div>
   </div>
 
   <div id="ccBulkAttendanceModal" class="cc-modal">
@@ -1060,6 +1071,9 @@
   <%- include('../chuc-danh/_modal') %>
   <%- include('../khoan-nop/danh-muc/_modal', { noiNops: noiNops }) %>
   <%- include('../phu-cap/_modal') %>
+  </div>
+  <%- include('../../partials/global-loading') %>
+  <script src="/javascripts/global-loading.js"></script>
   <%- include('../phong-ban/_script') %>
   <%- include('../chuc-danh/_script') %>
   <%- include('../khoan-nop/danh-muc/_script') %>
@@ -1081,6 +1095,15 @@
       const statusEl = document.getElementById('ccStatus');
       const toolbarStatusEl = document.getElementById('ccToolbarStatus');
       const attendanceTotalEl = document.getElementById('ccAttendanceTotal');
+      const attendanceRateButton = document.getElementById('ccAttendanceRateHelp');
+      const attendanceRatePopover = document.getElementById('ccAttendanceRatePopover');
+      let attendanceRateInfo = null;
+      let attendanceRateState = 'empty';
+      let attendanceLoadVersion = 0;
+      let attendanceBaseline = new Map();
+      let attendanceReady = false;
+      let attendanceRatePinned = false;
+      let attendanceRateHideTimer = null;
       const modal = document.getElementById('ccEmployeeModal');
       const employeeRows = document.getElementById('ccEmployeeRows');
       const payrollRows = document.getElementById('ccPayrollRows');
@@ -1102,6 +1125,7 @@
       let employeeEditId = '';
       let employeeDetailId = '';
       let pendingPayrollPayId = '';
+      let pendingPayrollVersion;
       let pendingPayrollPayDue = 0;
       let pendingPayrollNetTotal = 0;
       let pendingPayrollSalaryPaid = 0;
@@ -1223,9 +1247,30 @@
       }
 
       function dayWorkUnits(day) {
-        const morning = day && day.ca_sang ? 0.5 : 0;
-        const afternoon = day && day.ca_chieu ? 0.5 : 0;
-        return morning + afternoon + parseWorkUnitInput(day ? day.tang_ca_cong : 0);
+        const units = dayWorkUnitBreakdown(day);
+        return units.regular + units.overtime;
+      }
+
+      function dayWorkUnitBreakdown(day) {
+        day = day || {};
+        const shifts = (day.ca_sang ? 0.5 : 0) + (day.ca_chieu ? 0.5 : 0);
+        const extra = parseWorkUnitInput(day.tang_ca_cong != null ? day.tang_ca_cong : day.cong_tang_ca);
+        return {
+          regular: day.tick_tang_ca ? 0 : shifts,
+          overtime: (day.tick_tang_ca ? shifts : 0) + extra
+        };
+      }
+
+      function dayWorkUnitSummary(day) {
+        const units = dayWorkUnitBreakdown(day);
+        const parts = [];
+        if (units.regular > 0 || (!units.overtime && !(day && day.tick_tang_ca))) {
+          parts.push(workUnitText(units.regular) + ' công');
+        }
+        if (units.overtime > 0 || (day && day.tick_tang_ca)) {
+          parts.push(workUnitText(units.overtime) + ' công tăng ca');
+        }
+        return 'Tổng: ' + parts.join(' và ');
       }
 
       function updateAttendanceTotal() {
@@ -1240,15 +1285,105 @@
             return {
               ca_sang: !!day.ca_sang,
               ca_chieu: !!day.ca_chieu,
-              tang_ca_cong: parseWorkUnitInput(day.tang_ca_cong || day.cong_tang_ca || 0)
+              tick_tang_ca: !!day.tick_tang_ca,
+              tang_ca_cong: parseWorkUnitInput(day.tang_ca_cong != null ? day.tang_ca_cong : day.cong_tang_ca)
             };
           });
         }
         const total = rows.reduce(function(sum, row) {
-          return sum + dayWorkUnits(row);
-        }, 0);
-        attendanceTotalEl.textContent = 'Tổng công: ' + workUnitText(total) + ' công';
+          const units = dayWorkUnitBreakdown(row);
+          sum.regular += units.regular;
+          sum.overtime += units.overtime;
+          return sum;
+        }, { regular: 0, overtime: 0 });
+        attendanceTotalEl.textContent = 'Tổng công: ' + workUnitText(total.regular) + ' công và '
+          + workUnitText(total.overtime) + ' công tăng ca';
       }
+
+      function attendanceRateExplanation() {
+        if (!employeeSelect.value) return ['Chọn nhân viên để xem cách tính tiền công.'];
+        if (attendanceRateState === 'loading') return ['Đang tải cấu hình lương của nhân viên...'];
+        const info = attendanceRateInfo;
+        if (!info) return ['Chưa tải được cấu hình lương. Vui lòng chọn lại nhân viên để tải lại.'];
+        const salary = Number(info.luong_thang || 0);
+        const days = Number(info.so_ngay_cong_trong_thang || 0);
+        if (!(salary > 0) || !(days > 0)) {
+          return ['Nhân viên chưa cấu hình đầy đủ lương tháng và số ngày công chuẩn.'];
+        }
+        const money = function(value) { return Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 }); };
+        const factor = Number(info.he_so_tang_ca || 1);
+        const base = money(salary) + ' ÷ ' + workUnitText(days);
+        const names = Array.isArray(info.khoan_nop) ? info.khoan_nop : [];
+        return [
+          'Theo cấu hình lương tháng ' + formatPayrollMonth(info.thang) + ' của nhân viên đang chọn.',
+          '1 công thường: ' + base + ' ≈ ' + money(info.luong_mot_cong_thuong) + ' VNĐ.',
+          '1 công tăng ca: (' + base + ') × ' + workUnitText(factor) + ' ≈ ' + money(info.luong_mot_cong_tang_ca) + ' VNĐ.',
+          'Hệ số tăng ca: ' + workUnitText(factor) + ' lần công thường.',
+          names.length ? 'Hệ số theo ' + names.length + ' khoản nộp: ' + names.join(', ') + '.' : 'Hệ số mặc định là 1 khi chưa có khoản nộp.',
+          'Làm tròn đến đồng. Tiền tăng ca tính từ lương/ngày chưa làm tròn.'
+        ];
+      }
+
+      function hideAttendanceRateHelp() {
+        clearTimeout(attendanceRateHideTimer);
+        attendanceRatePopover.hidden = true;
+        attendanceRateButton.setAttribute('aria-expanded', 'false');
+        attendanceRateButton.removeAttribute('aria-describedby');
+        attendanceRatePinned = false;
+      }
+
+      function showAttendanceRateHelp(pinned) {
+        clearTimeout(attendanceRateHideTimer);
+        attendanceRatePinned = !!pinned;
+        const lines = document.getElementById('ccAttendanceRateLines');
+        lines.textContent = '';
+        attendanceRateExplanation().forEach(function(text) {
+          const line = document.createElement('p');
+          line.textContent = text;
+          lines.appendChild(line);
+        });
+        attendanceRatePopover.hidden = false;
+        const anchor = attendanceRateButton.getBoundingClientRect();
+        const width = attendanceRatePopover.offsetWidth, height = attendanceRatePopover.offsetHeight;
+        const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12));
+        const below = anchor.bottom + 8;
+        const top = below + height <= window.innerHeight - 12 ? below : Math.max(12, anchor.top - height - 8);
+        attendanceRatePopover.style.left = left + 'px';
+        attendanceRatePopover.style.top = top + 'px';
+        attendanceRateButton.setAttribute('aria-expanded', 'true');
+        attendanceRateButton.setAttribute('aria-describedby', 'ccAttendanceRatePopover');
+      }
+
+      attendanceRateButton.addEventListener('click', function() {
+        if (attendanceRatePinned) hideAttendanceRateHelp();
+        else showAttendanceRateHelp(true);
+      });
+      document.addEventListener('pointerover', function(event) {
+        if (attendanceRateButton.contains(event.target)) showAttendanceRateHelp(attendanceRatePinned);
+        else if (attendanceRatePopover.contains(event.target)) clearTimeout(attendanceRateHideTimer);
+      });
+      document.addEventListener('pointerout', function(event) {
+        if (attendanceRatePinned || attendanceRatePopover.hidden) return;
+        if (!attendanceRateButton.contains(event.target) && !attendanceRatePopover.contains(event.target)) return;
+        const next = event.relatedTarget;
+        if (next && (attendanceRateButton.contains(next) || attendanceRatePopover.contains(next))) return;
+        attendanceRateHideTimer = setTimeout(hideAttendanceRateHelp, 150);
+      });
+      attendanceRateButton.addEventListener('focus', function() { showAttendanceRateHelp(attendanceRatePinned); });
+      attendanceRateButton.addEventListener('blur', function() { if (!attendanceRatePinned) hideAttendanceRateHelp(); });
+      document.addEventListener('click', function(event) {
+        if (!attendanceRateButton.contains(event.target) && !attendanceRatePopover.contains(event.target)) hideAttendanceRateHelp();
+      });
+      document.addEventListener('keydown', function(event) {
+        if (event.key !== 'Escape' || attendanceRatePopover.hidden) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        hideAttendanceRateHelp();
+      }, true);
+      document.addEventListener('scroll', function(event) {
+        if (!attendanceRatePopover.contains(event.target)) hideAttendanceRateHelp();
+      }, true);
+      window.addEventListener('resize', hideAttendanceRateHelp);
 
       function firstDayOfMonth(value) {
         const date = value && String(value).length === 7 ? parseMonth(value) : parseDate(value || formatDate(new Date()));
@@ -1387,13 +1522,14 @@
       }
 
       function shouldAutoTickSundayOvertime() {
-        return selectedEmployeeWorkDays() === 26;
+        const monthDays = attendanceRateInfo && attendanceRateInfo.so_ngay_cong_trong_thang;
+        return Number(monthDays || selectedEmployeeWorkDays()) === 26;
       }
 
       function applyAutoSundayOvertime(days) {
         if (!shouldAutoTickSundayOvertime()) return days || [];
         return (days || []).map(function(day) {
-          if (!isSundayAttendanceDay(day)) return day;
+          if (day.saved || !isSundayAttendanceDay(day)) return day;
           const next = Object.assign({}, day, { tick_tang_ca: true });
           next.so_cong = dayWorkUnits(next);
           return next;
@@ -1413,8 +1549,13 @@
         const workdaysOnly = action === 'full_workdays'
           || action === 'overtime_1_workdays'
           || action === 'overtime_05_workdays';
-        let touched = 0;
+        if (!attendanceReady) return;
+        let touched = 0, skipped = 0;
         currentDays = (currentDays || []).map(function(day) {
+          if (isDayLocked(day)) {
+            skipped++;
+            return day;
+          }
           if (action === 'full_workdays' && isSundayAttendanceDay(day)) {
             const nextSunday = Object.assign({}, day, {
               ca_sang: false,
@@ -1443,12 +1584,13 @@
           return next;
         });
         renderDayBoard(currentDays);
-        if (bulkAttendanceStatus) bulkAttendanceStatus.textContent = 'Đã áp dụng cho ' + touched + ' ngày. Bấm Lưu chấm công để lưu dữ liệu.';
+        if (bulkAttendanceStatus) bulkAttendanceStatus.textContent = 'Đã áp dụng cho ' + touched + ' ngày.'
+          + (skipped ? ' Bỏ qua ' + skipped + ' ngày đã khóa.' : '') + (touched ? ' Bấm Lưu chấm công để lưu.' : '');
       }
 
       function setSaveLoading(isLoading) {
         if (!saveBtn) return;
-        saveBtn.disabled = !!isLoading;
+        saveBtn.disabled = !!isLoading || !attendanceReady;
         saveBtn.textContent = isLoading ? 'Đang lưu...' : 'Lưu chấm công';
       }
 
@@ -1559,9 +1701,71 @@
         return Number(value || 0).toLocaleString('vi-VN');
       }
 
-      function saveStatusText(warnings) {
-        warnings = Array.isArray(warnings) ? warnings : [];
-        return 'Đã lưu chấm công.';
+      function isDayLocked(day) {
+        const payroll = day && day.payroll;
+        return !!payroll && (payroll.khoa_cham_cong === true
+          || ['thanh_toan_mot_phan', 'da_thanh_toan'].includes(payroll.trang_thai_thanh_toan));
+      }
+
+      function dayPayrollBadge(day) {
+        const payroll = day.payroll;
+        if (!payroll) return '<span class="cc-day-state is-new">Chưa có bảng</span>';
+        const locked = isDayLocked(day);
+        const label = !locked ? 'Chưa trả' : payroll.trang_thai_thanh_toan === 'da_thanh_toan' ? 'Đã trả đủ' : 'Trả một phần';
+        const hint = (payroll.ma_bang_luong || 'Bảng lương') + ' · ' + label
+          + (locked ? ' · Đã khóa chấm công' : ' · Có thể sửa công') + ' · Bấm để xem bảng lương';
+        return `<button type="button" class="cc-day-state cc-payroll-warning ${locked ? 'is-paid' : 'is-editable'}"
+          title="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}" data-payroll-id="${escapeHtml(payroll.id)}">
+          <i class="fa-solid ${locked ? 'fa-lock' : 'fa-pen'}" aria-hidden="true"></i>${label}</button>`;
+      }
+
+      function setAttendanceReady(ready) {
+        attendanceReady = ready;
+        boardWrap.inert = !ready;
+        saveBtn.disabled = !ready;
+        document.getElementById('ccBulkAttendanceOpen').disabled = !ready;
+      }
+
+      function changedDays(rows) {
+        const changes = [];
+        for (const row of rows) {
+          const old = attendanceBaseline.get(row.ngay_cham_cong);
+          if (!old || isDayLocked(old)) continue;
+          const changed = old.ca_sang !== row.ca_sang || old.ca_chieu !== row.ca_chieu ||
+            old.tick_tang_ca !== row.tick_tang_ca || old.tang_ca_cong !== row.tang_ca_cong ||
+            (old.ghi_chu || '').trim() !== row.ghi_chu;
+          // Unassigned days may still have hours after a payroll was cancelled.
+          if (changed || (!old.payroll && dayWorkUnits(row) > 0)) {
+            changes.push({ ...row, phien_ban: old.phien_ban || '' });
+          }
+        }
+        return changes;
+      }
+
+      function emptiedPayrolls(rows) {
+        const before = new Map(), after = new Set();
+        for (const row of rows) {
+          const old = attendanceBaseline.get(row.ngay_cham_cong);
+          if (!old?.payroll || isDayLocked(old)) continue;
+          if (dayWorkUnits(old) > 0) before.set(old.payroll.id, old.payroll.ma_bang_luong);
+          if (dayWorkUnits(row) > 0) after.add(old.payroll.id);
+        }
+        return [...before].filter(([id]) => !after.has(id)).map(([, code]) => code);
+      }
+
+      function attendanceFeedback(text, icon) {
+        setStatus(text, icon === 'error' ? 'error' : icon === 'success' ? 'ok' : '');
+        window.KvToast?.show({ icon, text });
+      }
+
+      function saveStatusText(result) {
+        const parts = [];
+        if (result.saved) parts.push('Lưu ' + result.saved + ' ngày');
+        if (result.removed) parts.push('Bỏ ' + result.removed + ' ngày');
+        if (result.updated_payrolls?.length) parts.push('Tính lại ' + result.updated_payrolls.length + ' bảng lương');
+        if (result.payrolls?.length) parts.push('Tạo ' + result.payrolls.length + ' bảng lương');
+        if (result.cancelled_payrolls?.length) parts.push('Hủy ' + result.cancelled_payrolls.length + ' bảng lương trống');
+        return parts.length ? parts.join(' · ') : 'Không có thay đổi cần lưu.';
       }
 
       function payrollPageHrefFromWarning(item) {
@@ -1859,39 +2063,40 @@
         });
         return Object.keys(groups).sort(function(a, b) { return Number(a) - Number(b); }).map(function(weekIndex) {
           return '<section class="cc-board-section"><h3 class="cc-board-title">Tuần ' + escapeHtml(weekIndex) + '</h3><div class="cc-board">' + groups[weekIndex].map(function(day) {
-            const totalCong = Number(day.so_cong != null ? day.so_cong : dayWorkUnits(day));
+            const locked = isDayLocked(day);
+            const disabled = locked ? 'disabled' : '';
             return `
-              <div class="cc-day" data-date="${escapeHtml(day.key)}">
+              <div class="cc-day${locked ? ' is-locked' : ''}" data-date="${escapeHtml(day.key)}">
                 <div class="cc-day-head">
                   <div class="cc-day-title">
                     <span>${escapeHtml(day.label)}</span>
                     <span class="cc-day-top-actions">
                       <label class="cc-overtime-day-toggle kv-toggle" title="tick ngày này làm tăng ca sẽ tính công theo công tăng ca">
-                        <input class="cc-tick-tang-ca" type="checkbox" aria-label="Tick ngày này làm tăng ca" ${day.tick_tang_ca ? 'checked' : ''}>
+                        <input class="cc-tick-tang-ca" ${disabled} type="checkbox" aria-label="Tick ngày này làm tăng ca" ${day.tick_tang_ca ? 'checked' : ''}>
                         <span class="cc-overtime-day-switch kv-toggle-track" aria-hidden="true"></span>
                       </label>
-                      ${payrollWarningButton(day.payroll)}${day.is_today ? '<span class="cc-today">Hôm nay</span>' : ''}
+                      ${day.is_today ? '<span class="cc-today">Hôm nay</span>' : ''}
                     </span>
                   </div>
-                  <div class="cc-day-date">${escapeHtml(day.day)}</div>
+                  <div class="cc-day-date"><span>${escapeHtml(day.day)}</span>${dayPayrollBadge(day)}</div>
                 </div>
                 <div class="cc-day-body">
                   <div class="cc-shift-list">
                     <label class="cc-check">
-                      <input class="cc-ca-sang" type="checkbox" ${day.ca_sang ? 'checked' : ''}>
+                      <input class="cc-ca-sang" ${disabled} type="checkbox" ${day.ca_sang ? 'checked' : ''}>
                       <span>Ca sáng (0.5 công)</span>
                     </label>
                     <label class="cc-check">
-                      <input class="cc-ca-chieu" type="checkbox" ${day.ca_chieu ? 'checked' : ''}>
+                      <input class="cc-ca-chieu" ${disabled} type="checkbox" ${day.ca_chieu ? 'checked' : ''}>
                       <span>Ca chiều (0.5 công)</span>
                     </label>
                   </div>
                   <label>Tăng ca
-                    <input class="cc-overtime-input cc-tang-ca-cong" type="text" inputmode="decimal" value="${escapeHtml(workUnitText(day.tang_ca_cong || 0))}" placeholder="0">
+                    <input class="cc-overtime-input cc-tang-ca-cong" ${disabled} type="text" inputmode="decimal" value="${escapeHtml(workUnitText(day.tang_ca_cong || 0))}" placeholder="0">
                   </label>
-                  <div class="cc-work-unit">Tổng: ${escapeHtml(workUnitText(totalCong))} công</div>
+                  <div class="cc-work-unit">${escapeHtml(dayWorkUnitSummary(day))}</div>
                   <label>Ghi chú
-                    <textarea class="cc-note">${escapeHtml(day.ghi_chu || '')}</textarea>
+                    <textarea class="cc-note" ${disabled}>${escapeHtml(day.ghi_chu || '')}</textarea>
                   </label>
                 </div>
               </div>
@@ -1935,7 +2140,7 @@
         dualBoardView = 'thang';
         hasDualSalary = false;
         currentMonths = [];
-        currentDays = applyAutoSundayOvertime(buildMonthDayRows(monthStart));
+        currentDays = buildMonthDayRows(monthStart);
         if (weekNav) weekNav.hidden = true;
         if (monthNav) monthNav.hidden = false;
         if (viewWeekBtn) viewWeekBtn.classList.remove('is-active');
@@ -1949,6 +2154,14 @@
       async function loadWeek(options) {
         options = options || {};
         const employeeId = employeeSelect.value;
+        const ownLoader = !!employeeId && !options.silent;
+        if (ownLoader && !window.showGlobalLoading('Đang tải chấm công...')) return false;
+        const loadVersion = ++attendanceLoadVersion;
+        attendanceBaseline.clear();
+        setAttendanceReady(false);
+        attendanceRateInfo = null;
+        attendanceRateState = employeeId ? 'loading' : 'empty';
+        hideAttendanceRateHelp();
         if (!options.keepStatus) setStatus('');
         if (!employeeId) {
           monthStart = monthStart || formatMonth(new Date());
@@ -1965,20 +2178,28 @@
           updateAttendanceTotal();
           return false;
         }
-        renderAttendanceMonth();
+        const requestedMonth = monthStart || formatMonth(new Date());
         try {
+          renderAttendanceMonth();
           const params = new URLSearchParams({
             nhan_vien_id: employeeId,
-            thang: monthStart || formatMonth(new Date())
+            thang: requestedMonth
           });
           const json = await fetchJson('/chamcongmoi/api/tuan?' + params.toString(), {
             headers: { 'Accept': 'application/json' },
             credentials: 'same-origin'
           });
+          if (loadVersion !== attendanceLoadVersion || employeeSelect.value !== employeeId || monthStart !== requestedMonth) return false;
           if (!json.success) {
-            if (!options.silent) setStatus(json.message || 'Không tải được chấm công', 'error');
+            attendanceRateState = 'error';
+            if (!attendanceRatePopover.hidden) showAttendanceRateHelp(attendanceRatePinned);
+            if (!options.silent) attendanceFeedback(json.message || 'Không tải được chấm công', 'error');
             return false;
           }
+          const info = json.cach_tinh_cong;
+          attendanceRateInfo = info && String(info.nhan_vien_id) === employeeId && info.thang === requestedMonth ? info : null;
+          attendanceRateState = attendanceRateInfo ? 'ready' : 'error';
+          if (!attendanceRatePopover.hidden) showAttendanceRateHelp(attendanceRatePinned);
           const savedMap = {};
           (json.days || []).forEach(function(row) {
             if (row && row.ngay_cham_cong) savedMap[row.ngay_cham_cong] = row;
@@ -1993,95 +2214,79 @@
               tang_ca_cong: parseWorkUnitInput(row.tang_ca_cong || row.cong_tang_ca || 0),
               ghi_chu: row.ghi_chu || '',
               so_cong: row.so_cong,
-              payroll: row.payroll || null
+              saved: true, phien_ban: row.phien_ban, payroll: row.payroll || null
             });
           });
           currentDays = applyAutoSundayOvertime(currentDays);
+          attendanceBaseline = new Map(currentDays.map(day => [day.key, { ...day }]));
           renderDayBoard(currentDays);
+          setAttendanceReady(true);
           return true;
         } catch (error) {
-          if (!options.silent) setStatus('Không tải được chấm công: ' + (error && error.message ? error.message : error), 'error');
+          if (loadVersion !== attendanceLoadVersion) return false;
+          attendanceRateState = 'error';
+          if (!attendanceRatePopover.hidden) showAttendanceRateHelp(attendanceRatePinned);
+          if (!options.silent) attendanceFeedback('Không tải được chấm công. Vui lòng tải lại.', 'error');
           return false;
+        } finally {
+          if (ownLoader) window.hideGlobalLoading();
         }
       }
 
       async function saveWeek() {
         const employeeId = employeeSelect.value;
-        if (!employeeId) {
-          setStatus('Chọn nhân viên trước khi lưu.', 'error');
-          return;
-        }
+        if (!attendanceReady || !employeeId || saveBtn.disabled) return;
+        const allDays = collectDayRows();
+        const days = changedDays(allDays);
+        if (!days.length) return attendanceFeedback('Không có thay đổi cần lưu.', 'info');
+        const empty = emptiedPayrolls(allDays);
+        if (empty.length && !await window.KvConfirm.ask(
+          'Bạn đã bỏ hết công của ' + empty.join(', ') + '. Khi lưu, hệ thống sẽ hủy các bảng lương trống này.',
+          { title: 'Bỏ toàn bộ ngày công', confirmLabel: 'Lưu và hủy bảng trống' }
+        )) return;
+        if (!window.showGlobalLoading('Đang lưu chấm công và tính lương...')) return;
         setSaveLoading(true);
-        setStatus('Đang lưu chấm công...', '');
+        let committed = false;
         try {
-          let payload;
-          if (currentMode === 'thang') {
-            payload = {
-              nhan_vien_id: employeeId,
-              mode: 'thang',
-              months: collectMonthRows()
-            };
-          } else if (isDualAttendanceMode()) {
-            const dualPayload = collectDualSavePayload();
-            const invalidDay = dualPayload.days.find(function(row) {
-              return false;
-            });
-            if (invalidDay) {
-              setStatus('Ngày ' + invalidDay.ngay_cham_cong + ' thiếu giờ vào/ra hợp lệ.', 'error');
-              return;
-            }
-            payload = {
-              nhan_vien_id: employeeId,
-              mode: 'ca_hai',
-              days: dualPayload.days,
-              months: dualPayload.months
-            };
-          } else {
-            const days = collectDayRows();
-            const invalidDay = days.find(function(row) {
-              return false;
-            });
-            if (invalidDay) {
-              setStatus('Ngày ' + invalidDay.ngay_cham_cong + ' thiếu giờ vào/ra hợp lệ.', 'error');
-              return;
-            }
-            payload = { nhan_vien_id: employeeId, days: days };
-          }
-
           const json = await fetchJson('/chamcongmoi/api/tuan', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             credentials: 'same-origin',
-            body: JSON.stringify(payload)
+            body: JSON.stringify({ nhan_vien_id: employeeId, days })
           });
           if (!json.success) {
-            setStatus(json.message || 'Lưu chấm công thất bại', 'error');
+            if (json.reload) {
+              // Reload the disputed days, retaining edits to other unchanged days.
+              const refreshed = await loadWeek({ keepStatus: true, silent: true });
+              if (refreshed) {
+                const pending = new Map(days.map(row => [row.ngay_cham_cong, row]));
+                currentDays = currentDays.map(day => {
+                  const row = pending.get(day.key);
+                  if (!row || isDayLocked(day) || row.phien_ban !== (day.phien_ban || '')) return day;
+                  return { ...day, ...row };
+                });
+                renderDayBoard(currentDays);
+              }
+            }
+            attendanceFeedback(json.message || 'Lưu chấm công thất bại.', 'error');
             return;
           }
-          const savedCount = Number(json.saved != null ? json.saved : 0);
-          const statusType = 'ok';
-          let countLabel = '';
-          if (isDualAttendanceMode()) {
-            const parts = [];
-            const savedDays = Number(json.saved_days != null ? json.saved_days : 0);
-            const savedMonths = Number(json.saved_months != null ? json.saved_months : 0);
-            if (savedDays) parts.push(savedDays + ' ngày');
-            if (savedMonths) parts.push(savedMonths + ' tháng');
-            countLabel = parts.length ? (' (' + parts.join(', ') + ').') : (savedCount ? (' (' + savedCount + ' mục).') : '');
-          } else {
-            const unitLabel = currentMode === 'thang' ? 'tháng' : 'ngày';
-            countLabel = savedCount ? (' (' + savedCount + ' ' + unitLabel + ').') : '';
-          }
-          const statusMessage = saveStatusText(json.warnings) + countLabel;
-          setStatus(statusMessage, statusType);
-          await Promise.all([
+          committed = true;
+          const results = await Promise.allSettled([
             loadWeek({ keepStatus: true, silent: true }),
             loadPayrollTable(null, { silent: true })
           ]);
+          if (results.some(result => result.status !== 'fulfilled' || !result.value)) {
+            attendanceFeedback('Đã lưu công. Vui lòng tải lại trang để xem dữ liệu mới nhất.', 'warning');
+          } else {
+            attendanceFeedback(saveStatusText(json), 'success');
+          }
         } catch (error) {
-          setStatus('Lưu chấm công thất bại: ' + (error && error.message ? error.message : error), 'error');
+          attendanceFeedback(committed ? 'Đã lưu công. Vui lòng tải lại trang.' :
+            'Chưa xác nhận được kết quả lưu. Vui lòng kiểm tra lại chấm công.', committed ? 'warning' : 'error');
         } finally {
           setSaveLoading(false);
+          window.hideGlobalLoading();
         }
       }
 
@@ -2858,6 +3063,7 @@
           formatPayrollMonth(payrollItem.thang_bang_luong) || payrollItem.thang_text || preview.ma_bang_luong
         ].filter(Boolean).join(' · ');
         pendingPayrollPayId = payrollId;
+        pendingPayrollVersion = preview.phien_ban_luong;
         pendingPayrollPaymentRequestKey = window.crypto && window.crypto.randomUUID
           ? window.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
         pendingPayrollNetTotal = Math.max(0, Number(preview.tong_luong || 0));
@@ -2992,6 +3198,7 @@
             credentials: 'same-origin',
             body: JSON.stringify({
               payment_request_key: pendingPayrollPaymentRequestKey,
+              phien_ban_luong: pendingPayrollVersion,
               tien_mat: payment.tien_mat,
               chuyen_khoan: payment.chuyen_khoan,
               so_quy_tien_mat_id: cashBookId,
@@ -3004,6 +3211,7 @@
           });
           if (!json.success) {
             setStatus(json.message || 'Không tạo được phiếu chi', 'error');
+            window.KvToast.show({ icon: 'error', text: json.message || 'Không tạo được phiếu chi.' });
             return;
           }
           closePayrollPayModal();
@@ -3368,22 +3576,37 @@
 
       document.querySelectorAll('.detail-tab[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
       employeeSelect.addEventListener('change', loadWeek);
-      boardWrap.addEventListener('click', function(event) {
+      boardWrap.addEventListener('click', async function(event) {
         const warningBtn = event.target.closest('.cc-payroll-warning');
         if (!warningBtn) return;
-        document.getElementById('ccPayrollEmployee').value = employeeSelect.value;
-        switchTab('payroll', true);
-        loadPayrollTable(warningBtn.dataset.payrollId || '');
+        if (!window.showGlobalLoading('Đang tải bảng lương...')) return;
+        try {
+          document.getElementById('ccPayrollEmployee').value = employeeSelect.value;
+          switchTab('payroll', true);
+          if (!await loadPayrollTable(warningBtn.dataset.payrollId || '')) {
+            window.KvToast.show({ icon: 'error', text: 'Không tải được bảng lương.' });
+          }
+        } catch (error) {
+          window.KvToast.show({ icon: 'error', text: 'Không tải được bảng lương.' });
+        } finally {
+          window.hideGlobalLoading();
+        }
       });
       function refreshDayWorkUnit(dayEl) {
         if (!dayEl) return;
         const caSang = !!(dayEl.querySelector('.cc-ca-sang') && dayEl.querySelector('.cc-ca-sang').checked);
         const caChieu = !!(dayEl.querySelector('.cc-ca-chieu') && dayEl.querySelector('.cc-ca-chieu').checked);
         const tangCaInput = dayEl.querySelector('.cc-tang-ca-cong');
-        const total = (caSang ? 0.5 : 0) + (caChieu ? 0.5 : 0) + parseWorkUnitInput(tangCaInput ? tangCaInput.value : '');
+        const tickTangCaInput = dayEl.querySelector('.cc-tick-tang-ca');
+        const day = {
+          ca_sang: caSang,
+          ca_chieu: caChieu,
+          tick_tang_ca: !!(tickTangCaInput && tickTangCaInput.checked),
+          tang_ca_cong: parseWorkUnitInput(tangCaInput ? tangCaInput.value : '')
+        };
         const totalEl = dayEl.querySelector('.cc-work-unit');
         updateAttendanceTotal();
-        if (totalEl) totalEl.textContent = 'Tổng: ' + workUnitText(total) + ' công';
+        if (totalEl) totalEl.textContent = dayWorkUnitSummary(day);
       }
       boardWrap.addEventListener('change', function(event) {
         if (!event.target.closest('.cc-ca-sang,.cc-ca-chieu,.cc-tang-ca-cong,.cc-tick-tang-ca')) return;

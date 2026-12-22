@@ -28,8 +28,7 @@ const {
 const { normalizeQuyCachItems } = require('../services/purchase.service');
 const { parseVatChuaImportInput, assertVatChuaImportInput, vatChuaConfigFromParsed, addAverageCostToVatChuaOptions } = require('../services/vatChuaImport.service');
 const { exportVatChuaWithPurchaseReturn } = require('../services/vatChuaExport.service');
-const { parsePurchaseContainers } = require('../services/purchaseContainers.service');
-const { assertReturnContainerAvailability, loadReturnContainerContext } = require('../services/purchaseReturnContainers.service');
+const { parseReturnContainers, assertReturnContainerAvailability, loadReturnContainerContext } = require('../services/purchaseReturnContainers.service');
 const { truTonKhoReturnBatch } = require('../services/kho.service');
 const { runReturnTransaction, phase } = require('../services/purchaseReturnTransaction.service');
 const { performance } = require('node:perf_hooks');
@@ -2223,15 +2222,21 @@ exports.createSubmit = async function(req, res, next) {
       key: body.stock_request_key || body.idempotency_key || req.get && req.get('Idempotency-Key'), payload: body };
     const previousRequest = await stockRequests.lookupStockRequest(stockRequest);
     if (previousRequest.replay) return res.json(previousRequest.result);
-    const vatChuaParsed = parsePurchaseContainers(body, { validate: body.submitMode === 'completed', allowInternalBook: true });
+    const vatChuaParsed = parseReturnContainers(body);
     if (vatChuaParsed.mode === 'noi_bo' && body.submitMode === 'completed') await require('../services/giaoDichSoQuyNoiBo.service').ensureReady();
+    function assertSameContainerRequest(previous) {
+      if (String(previous.phieu_nhap_id || '') !== String(body.phieu_nhap_id || '')
+        || JSON.stringify(previous.vat_chua_config) !== JSON.stringify(vatChuaParsed.config)) {
+        throw new Error('Mã yêu cầu đã được dùng cho dữ liệu vật chứa khác.');
+      }
+    }
     const replayKey = vatChuaParsed.hasItems ? String(body.vat_chua_request_key || '').trim() : '';
     if (replayKey.length > 120) throw new Error('Mã yêu cầu vật chứa không hợp lệ.');
     if (replayKey) {
       const previous = await PhieuTraHangNhap.findOne({ cua_hang_id: storeId, vat_chua_request_key: replayKey }).lean();
       if (previous) {
         if (previous.trang_thai === 'cancelled' || previous.trang_thai_du_lieu === 'inactive') throw new Error('Yêu cầu vật chứa đã được sử dụng cho phiếu đã hủy.');
-        if (JSON.stringify(previous.vat_chua_config) !== JSON.stringify(vatChuaParsed.config)) throw new Error('Mã yêu cầu đã được dùng cho dữ liệu vật chứa khác.');
+        assertSameContainerRequest(previous);
         return res.json({ success: true, redirect: '/tra-hang-nhap', id: previous._id,
           ma_phieu_tra_nhap: previous.ma_phieu_tra_nhap, print_url: '/tra-hang-nhap/' + previous._id + '/in' });
       }
@@ -2241,7 +2246,7 @@ exports.createSubmit = async function(req, res, next) {
     let supplierId = isObjectId(body.nha_cung_cap_id) ? String(body.nha_cung_cap_id) : '';
     const phieuNhapId = isObjectId(body.phieu_nhap_id) ? String(body.phieu_nhap_id) : '';
     if (phieuNhapId) {
-      const purchase = await PhieuNhap.findOne(activePurchaseDataFilter({ _id: phieuNhapId })).select('nha_cung_cap_id kho_id').lean();
+      const purchase = await PhieuNhap.findOne(activePurchaseDataFilter({ _id: phieuNhapId, cua_hang_id: storeId })).select('nha_cung_cap_id kho_id').lean();
       if (!purchase) return res.status(400).json({ success: false, message: 'Phiếu nhập gốc không hợp lệ' });
       const purchaseSupplierId = purchase.nha_cung_cap_id ? getObjectIdValue(purchase.nha_cung_cap_id) : '';
       if (supplierId && purchaseSupplierId && supplierId !== purchaseSupplierId) {
@@ -2295,7 +2300,7 @@ exports.createSubmit = async function(req, res, next) {
           const previous = await PhieuTraHangNhap.findOne({ cua_hang_id: storeId, vat_chua_request_key: containerRequestKey }).session(session);
           if (previous) {
             if (previous.trang_thai === 'cancelled' || previous.trang_thai_du_lieu === 'inactive') throw new Error('Yêu cầu vật chứa đã được sử dụng cho phiếu đã hủy.');
-            if (JSON.stringify(previous.vat_chua_config) !== JSON.stringify(vatChuaParsed.config)) throw new Error('Mã yêu cầu đã được dùng cho dữ liệu vật chứa khác.');
+            assertSameContainerRequest(previous);
             returnDoc = previous;
             await stockRequests.finishStockRequest({ ...stockRequest, session, documentId: returnDoc._id,
               result: { success: true, redirect: '/tra-hang-nhap', id: returnDoc._id, ma_phieu_tra_nhap: returnDoc.ma_phieu_tra_nhap,
@@ -2353,7 +2358,7 @@ exports.createSubmit = async function(req, res, next) {
 
         if (submitMode === 'completed') {
           await phase(session, 'inventory', () => completeInventory(returnDoc, persistedRows, req.user?._id, { session }));
-          await phase(session, 'container_write', () => exportVatChuaWithPurchaseReturn(returnDoc, Object.assign({}, body, {
+          if (vatChuaParsed.hasItems) await phase(session, 'container_write', () => exportVatChuaWithPurchaseReturn(returnDoc, Object.assign({}, vatChuaParsed.config, {
             nha_cung_cap_ten: supplierName,
             nguoi_tao_id: req.user?._id
           }), session));

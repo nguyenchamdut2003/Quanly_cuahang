@@ -7,7 +7,7 @@ function pickBetterSalary(current, next) {
   return current;
 }
 
-async function getSalaryMap(storeId, employeeIds, beforeDate) {
+async function getSalaryMap(storeId, employeeIds, beforeDate, session) {
   if (!employeeIds.length) return {};
   var query = {
     cua_hang_id: storeId,
@@ -19,7 +19,7 @@ async function getSalaryMap(storeId, employeeIds, beforeDate) {
     path: 'khoan_nop_ids',
     select: 'ma_khoan ten_khoan ti_le ti_le_nld ti_le_nsdld noi_nop_id',
     populate: { path: 'noi_nop_id', select: 'ma_noi_nop ten_noi_nop' }
-  }).sort({ tu_ngay: -1 }).lean();
+  }).session(session || null).sort({ tu_ngay: -1 }).lean();
   var map = {};
   rows.forEach(function(row) {
     var key = String(row.nhan_vien_id);
@@ -38,7 +38,7 @@ async function getSalaryMap(storeId, employeeIds, beforeDate) {
       path: 'khoan_nop_ids',
       select: 'ma_khoan ten_khoan ti_le ti_le_nld ti_le_nsdld noi_nop_id',
       populate: { path: 'noi_nop_id', select: 'ma_noi_nop ten_noi_nop' }
-    }).sort({ tu_ngay: -1 }).lean();
+    }).session(session || null).sort({ tu_ngay: -1 }).lean();
     fallbackRows.forEach(function(row) {
       var key = String(row.nhan_vien_id);
       map[key] = pickBetterSalary(map[key], row);

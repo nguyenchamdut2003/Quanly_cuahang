@@ -34,8 +34,9 @@ exports.context = endpoint(async (req, storeId) => {
   return { parties, warehouses, books, partyId, khoId, sourceId };
 });
 exports.balances = endpoint(async (req, storeId) => {
-  const { rows, returns } = await service.loadBalances({ direction: req.query.direction, partyId: req.query.partyId, storeId });
-  return { rows, history: returns.filter(r => r.source_type === 'independent_return').map(r => ({ id: r._id,
+  const { rows, sources, returns } = await service.loadBalances({ direction: req.query.direction, partyId: req.query.partyId, storeId });
+  return { rows, supplier_totals: req.query.direction === 'supplier' ? service.supplierBalances(sources, returns) : undefined,
+    history: returns.filter(r => r.source_type === 'independent_return').map(r => ({ id: r._id,
     code: r.ma_nhap_vat_chua || r.ma_xuat_vat_chua, quantity: r.tong_so_luong, date: r.ngay_thuc_hien || r.created_at,
     movement_ids: (r.return_allocations || []).map(a => ref(a.movement_id)), source_ids: (r.return_allocations || []).map(a => ref(a.source_id)),
     kind: r.ma_nhap_vat_chua ? 'nhap' : 'xuat', status: r.trang_thai })) };

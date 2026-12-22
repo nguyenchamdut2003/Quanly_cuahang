@@ -988,10 +988,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
       }
       closeImportModal();
-      closeReturnImportModal();
-      closeExportModal();
-      closeStocktakeModal();
-      closeDestroyModal();
       var vcDocOverlay = document.getElementById('vcDocumentModalOverlay');
       if (vcDocOverlay) vcDocOverlay.classList.remove('is-visible');
       closeVcImportTrashModal();
@@ -1914,7 +1910,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     closeVcDocActionMenus();
     if (vcDocumentOverlay && e.target === vcDocumentOverlay) closeVcDocumentModal();
-    if (returnImportOverlay && e.target === returnImportOverlay) closeReturnImportModal();
     if (vcImportTrashOverlay && e.target === vcImportTrashOverlay) closeVcImportTrashModal();
   });
   if (vcDocumentClose) vcDocumentClose.addEventListener('click', closeVcDocumentModal);
