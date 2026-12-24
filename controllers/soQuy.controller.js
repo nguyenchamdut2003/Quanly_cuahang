@@ -51,6 +51,67 @@ function receiptErrorMessage(error) {
     return error.message || 'Không tạo được phiếu';
 }
 
+// The label shown on screen can represent a legacy code or the current name.
+const cashCategoryLabels = Object.freeze({
+    'Chi tra nha cung cap': 'Chi trả nhà cung cấp',
+    'Chi Nhập vật chứa': 'Chi nhập vật chứa',
+    'NCC hoan tien tra hang nhap': 'NCC hoàn tiền trả hàng nhập',
+    'Hoan tien tra hang': 'Hoàn tiền trả hàng',
+    'Thu tien hoa don': 'Thu tiền hóa đơn',
+    'Thu tien don hang': 'Thu tiền đơn hàng',
+    'Thu tien khi giao hang': 'Thu tiền khi giao hàng',
+    'Thu tien doi hang': 'Thu tiền đổi hàng',
+    'Thu khac': 'Thu khác',
+    'Chi khac': 'Chi khác',
+    thanh_toan_nhap_hang: 'Thanh toán nhập hàng',
+    thanh_toan_ncc: 'Thanh toán nhà cung cấp',
+    thu_cod: 'Thu COD'
+});
+
+function cashCategory(value) {
+    return Object.hasOwn(cashCategoryLabels, value) ? cashCategoryLabels[value] : value;
+}
+
+function applyCategoryFilter(filter, query) {
+    const name = typeof query.loai_thu_chi === 'string' ? query.loai_thu_chi.trim() : '';
+    if (!name) return;
+    if (query.khop_loai !== 'exact') {
+        // Retain partial searches from existing links.
+        filter.loai_thu_chi = { $regex: name, $options: 'i' };
+        return;
+    }
+    const label = cashCategory(name);
+    const aliases = Object.keys(cashCategoryLabels).filter(key => cashCategoryLabels[key] === label);
+    const match = { $in: [label, ...aliases] };
+    const fallback = label === 'Phiếu thu' ? 'thu' : label === 'Phiếu chi' ? 'chi' : '';
+    if (fallback) {
+        // A receipt without a category is displayed using its direction.
+        filter.$and = [{ $or: [
+            { loai_thu_chi: match },
+            { loai_phieu: fallback, loai_thu_chi: { $in: [null, ''] } }
+        ] }];
+    } else {
+        filter.loai_thu_chi = match;
+    }
+}
+
+// Keep options independent of the selected category, but scoped to this store.
+async function loadCategoryOptions(storeId, status) {
+    const rows = await PhieuThuChi.aggregate([
+        { $match: buildFilter({ trang_thai: status }, storeId) },
+        { $group: { _id: { kind: '$loai_phieu', name: '$loai_thu_chi' } } }
+    ]);
+    const options = new Map();
+    for (const { _id: { kind, name } } of rows) {
+        if (kind !== 'thu' && kind !== 'chi') continue;
+        const label = cashCategory(name) || (kind === 'thu' ? 'Phiếu thu' : 'Phiếu chi');
+        if (!options.has(label)) options.set(label, new Set());
+        options.get(label).add(kind);
+    }
+    return Array.from(options, ([label, kinds]) => ({ label, kinds: [...kinds].join(' ') }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+}
+
 function buildFilter(query = {}, storeId) {
     const filter = {};
     if (storeId) filter.cua_hang_id = toObjectId(storeId);
@@ -58,7 +119,7 @@ function buildFilter(query = {}, storeId) {
     if (query.q && query.q.trim() !== '') filter.ma_phieu = { $regex: query.q.trim(), $options: 'i' };
     if (query.loai_phieu && ['thu', 'chi'].includes(query.loai_phieu)) filter.loai_phieu = query.loai_phieu;
     if (query.doi_tuong_search && query.doi_tuong_search.trim() !== '') filter.doi_tuong = { $regex: query.doi_tuong_search.trim(), $options: 'i' };
-    if (query.loai_thu_chi && query.loai_thu_chi.trim() !== '') filter.loai_thu_chi = { $regex: query.loai_thu_chi.trim(), $options: 'i' };
+    applyCategoryFilter(filter, query);
     if (query.trang_thai === 'all') {
         // No status filter.
     } else if (query.trang_thai && query.trang_thai.trim() !== '') {
@@ -429,7 +490,7 @@ exports.index = async (req, res, next) => {
                 internalList.load(req.query, storeId),
                 SoQuy.find({ trang_thai: 'active' }).select('ten_so_quy loai_so_quy thong_tin_ngan_hang').sort({ ten_so_quy: 1 }).lean()
             ]);
-            return res.render('so-quy/index', { ...view, cashBooks, relatedCode, internalSourceLabel: internalList.sourceLabel });
+            return res.render('so-quy/index', { ...view, cashBooks, relatedCode, cashCategoryLabels, internalSourceLabel: internalList.sourceLabel });
         }
         const filter = await buildFullFilter(req.query, storeId);
 
@@ -455,7 +516,7 @@ exports.index = async (req, res, next) => {
             ];
         }
 
-        const [list, cashBooks, filterCashBooks, customers, suppliers, users, partnerLists] = await Promise.all([
+        const [list, cashBooks, filterCashBooks, customers, suppliers, users, partnerLists, categoryOptions] = await Promise.all([
             PhieuThuChi.find(filter)
                 .populate('cua_hang_id')
                 .populate('nguoi_tao_id')
@@ -483,7 +544,8 @@ exports.index = async (req, res, next) => {
             KhachHang.find({ trang_thai: { $ne: 'inactive' } }).sort({ ten_khach_hang: 1 }),
             NhaCungCap.find({ trang_thai: 'active' }).sort({ ten_ncc: 1 }),
             NguoiDung.find().sort({ ho_ten: 1, username: 1 }),
-            loadPartnerLists(storeId)
+            loadPartnerLists(storeId),
+            loadCategoryOptions(storeId, req.query.trang_thai)
         ]);
         await enrichReceiptListDocRefs(list, storeId);
         const cashBookScope = resolveCashBookFilterScope(req.query);
@@ -520,6 +582,8 @@ exports.index = async (req, res, next) => {
             selectedCashBook,
             summary,
             cashBookScope,
+            cashCategoryLabels,
+            categoryOptions,
             filters: req.query || {},
             relatedCode
         });

@@ -311,6 +311,19 @@ async function resolveStoreId(req, options = {}) {
   throw Object.assign(new Error('Chưa chọn cửa hàng trong phiên đăng nhập.'), { statusCode: 403 });
 }
 
+async function purchaseBookOptions(req, creating = false) {
+  if (!permissionCore.canPrice(req.user,'purchase') ||
+      !(permissionCore.can(req.user,'phieu_nhap.create') || permissionCore.can(req.user,'phieu_nhap.update'))) return [];
+  const storeId = await resolveStoreId(req);
+  if (req.user.vai_tro === 'super_admin') {
+    const filter = creating ? {trang_thai:'active',cua_hang_id:storeId} : {trang_thai:'active'};
+    return SoQuy.find(filter).sort({ten_so_quy:1}).lean();
+  }
+  return SoQuy.find({ trang_thai: 'active', ...purchasePermissions.storeFilter(storeId) })
+    .select('ten_so_quy loai_so_quy mac_dinh trang_thai')
+    .sort({ ten_so_quy: 1 }).lean();
+}
+
 exports.index = async function(req, res, next) {
   try {
     var storeId = await resolveStoreId(req, { optional: true });
@@ -395,23 +408,17 @@ exports.index = async function(req, res, next) {
       });
     });
 
-    var suppliers = await NhaCungCap.find(
-      storeId && mongoose.Types.ObjectId.isValid(storeId) ? { cua_hang_id: storeId } : {}
-    )
-      .sort({ ten_ncc: 1 })
-      .lean();
-    if (suppliers.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)) {
-      suppliers = await NhaCungCap.find({})
-        .sort({ ten_ncc: 1 })
-        .lean();
+    const owner = req.user?.vai_tro === 'super_admin';
+    let suppliers = await NhaCungCap.find(owner ? {cua_hang_id: storeId} : purchasePermissions.storeFilter(storeId))
+      .select('ma_ncc ten_ncc').sort({ ten_ncc: 1 }).lean();
+    if (owner && !suppliers.length) {
+      suppliers = await NhaCungCap.find({}).select('ma_ncc ten_ncc').sort({ten_ncc: 1}).lean();
     }
-    // The edit modal will load warehouses and container options (including average cost).
-    // Keep cash books here for the existing payment form's fallback.
-    var cashBooks = await SoQuy.find({ trang_thai: 'active' }).sort({ ten_so_quy: 1 }).lean();
+    const cashBooks = await purchaseBookOptions(req);
     var purchaseListFocus = {
       record_id: focusedGroupId || focusedPurchaseId,
       source_id: focusedSourceGroup && String(focusedSourceGroup._id) === focusedGroupId ? focusedPurchaseId : '',
-      export_id: focusedPurchaseId && ((pendingFocus && pendingFocus.purchase_id === focusedPurchaseId && pendingFocus.export_after_complete) || String(req.query && req.query.export || '') === '1') ? focusedPurchaseId : ''
+      export_id: permissionCore.canPrice(req.user,'purchase') && focusedPurchaseId && ((pendingFocus && pendingFocus.purchase_id === focusedPurchaseId && pendingFocus.export_after_complete) || String(req.query && req.query.export || '') === '1') ? focusedPurchaseId : ''
     };
     if (req.session) delete req.session.purchaseListFocus;
     res.render('nhap-hang/index', {
@@ -834,7 +841,7 @@ exports.createPage = async function(req, res, next) {
     )
       .sort({ ten_kho: 1, ma_kho: 1 })
       .lean();
-    if (permissionCore.can(req.user,'kho.create') && warehouses.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)
+    if (warehouses.length === 0 && storeId && mongoose.Types.ObjectId.isValid(storeId)
       && !await Kho.exists({ cua_hang_id: storeId })) {
       var suffix = String(Date.now()).slice(-5);
       var createdWarehouse = await Kho.create({
@@ -859,9 +866,7 @@ exports.createPage = async function(req, res, next) {
     )
       .sort({ ten_don_vi: 1 })
       .lean();
-    var cashBooks = await SoQuy.find({ trang_thai: 'active', cua_hang_id: storeId })
-      .sort({ ten_so_quy: 1 })
-      .lean();
+    const cashBooks = await purchaseBookOptions(req,true);
 
     var productQuery = { trang_thai: 'active', ...purchasePermissions.storeFilter(storeId) };
     var products = await HangHoa.find(productQuery)
@@ -1161,7 +1166,7 @@ exports.createSubmit = async function(req, res, next) {
         nguoi_tao_id: req.user && req.user._id ? req.user._id : undefined
       }), { session: session });
     });
-    var wantExport = req.body && (req.body.exportAfterComplete === '1' || req.body.exportAfterComplete === 'true');
+    var wantExport = permissionCore.canPrice(req.user,'purchase') && req.body && (req.body.exportAfterComplete === '1' || req.body.exportAfterComplete === 'true');
     if (req.session) req.session.purchaseListFocus = { purchase_id: String(purchase._id), export_after_complete: Boolean(wantExport), store_id: storeId };
     if (wantsJson) return res.json({ success: true, redirect: '/nhap-hang', purchase_id: String(purchase._id), export_after_complete: Boolean(wantExport) });
     return res.redirect('/nhap-hang');
@@ -1248,6 +1253,7 @@ exports.detail = async function(req, res, next) {
     const classificationService = require('../services/phanLoaiHang.service');
     const detailItems = await Promise.all(loaded.items.map(async function(item) {
       const row = item.toObject ? item.toObject() : { ...item };
+      if (req.user?.vai_tro !== 'super_admin') return row;
       const source = { cua_hang_id: storeId, kho_id: ticketObj.kho_id && (ticketObj.kho_id._id || ticketObj.kho_id),
         hang_hoa_id: row.hang_hoa_id && (row.hang_hoa_id._id || row.hang_hoa_id),
         lo_hang_id: row.lo_hang_id && (row.lo_hang_id._id || row.lo_hang_id) || null,
@@ -1301,7 +1307,7 @@ exports.detail = async function(req, res, next) {
       }
     }
     let editOptions;
-    if (req.query && req.query.editOptions === '1') {
+    if (req.query && req.query.editOptions === '1' && permissionCore.can(req.user,'phieu_nhap.update')) {
       const [warehouses, containers] = await Promise.all([
         Kho.find({ cua_hang_id: storeId }).sort({ ten_kho: 1, ma_kho: 1 }).lean(),
         VatChua.find({ cua_hang_id: storeId, trang_thai: 'active' }).sort({ ten_vat_chua: 1, ma_vat_chua: 1 })

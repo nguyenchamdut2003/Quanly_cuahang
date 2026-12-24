@@ -33,10 +33,8 @@ function resolveReturnUrl(req) {
   return isSafeReturnUrl(requested) ? String(requested).trim() : '';
 }
 
-function defaultRedirectForUser(user) {
-  if (user && user.trang_thai === 'active' && permissionCore.permissions(user).length === 0) {
-    return '/cho-phan-quyen';
-  }
+function destinationForUser(user, returnUrl) {
+  if (user?.vai_tro === 'super_admin' && isSafeReturnUrl(returnUrl)) return returnUrl;
   return permissionCore.landing(user);
 }
 
@@ -138,7 +136,7 @@ exports.postLogin = async function(req, res, next) {
     loginWithFreshSession(req, user)
       .then(function() {
         if (req.session && req.session.returnUrl) delete req.session.returnUrl;
-        res.redirect(returnUrl || defaultRedirectForUser(user));
+        res.redirect(destinationForUser(user, returnUrl));
       })
       .catch(next);
   })(req, res, next);
@@ -187,7 +185,7 @@ exports.postRegister = async function(req, res, next) {
 
     await loginWithFreshSession(req, user);
     if (req.session && req.session.returnUrl) delete req.session.returnUrl;
-    res.redirect(returnUrl || defaultRedirectForUser(user));
+    res.redirect(destinationForUser(user, returnUrl));
   } catch (error) {
     if (error && error.code === 11000) {
       return renderRegister(res, {
@@ -211,7 +209,7 @@ exports.postCurrentStore = async function(req, res, next) {
     if (req.user.trang_thai !== 'active') {
       return res.status(403).send('Tài khoản đã bị khóa hoặc ngừng hoạt động.');
     }
-    if (permissionCore.permissions(req.user).length === 0) {
+    if (!permissionCore.hasAppAccess(req.user)) {
       return res.redirect('/cho-phan-quyen');
     }
 
@@ -237,7 +235,7 @@ exports.postCurrentStore = async function(req, res, next) {
 
     var back = String((req.body && req.body.returnTo) || req.get('referer') || '/');
     if (!isSafeReturnUrl(back)) back = '/';
-    res.redirect(back);
+    res.redirect(destinationForUser(req.user, back));
   } catch (error) {
     next(error);
   }
@@ -252,14 +250,14 @@ exports.getGoogleCallback = async function(req, res, next) {
     }
     var returnUrl = resolveReturnUrl(req);
     if (req.session && req.session.returnUrl) delete req.session.returnUrl;
-    return res.redirect(returnUrl || defaultRedirectForUser(user));
+    return res.redirect(destinationForUser(user, returnUrl));
   } catch (error) {
     next(error);
   }
 };
 
 exports.getPendingPermission = function(req, res) {
-  if (permissionCore.permissions(req.user).length) return res.redirect(permissionCore.landing(req.user));
+  if (permissionCore.hasAppAccess(req.user)) return res.redirect(permissionCore.landing(req.user));
   res.render('auth/pending-permission', {
     user: req.user || null
   });

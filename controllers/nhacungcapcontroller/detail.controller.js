@@ -40,7 +40,7 @@ exports.apiSupplierDetail = async function(req, res, next) {
     if (!ctx) {
       return res.status(404).type('html').send('<div class="kv-detail-panel product-detail kv-detail-error"><p>Không tìm thấy nhà cung cấp.</p></div>');
     }
-    ctx.canManageSupplierLifecycle = Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && ['create','update','delete'].some(action => permissionCore.can(req.user,'nha_cung_cap.'+action)));
+    ctx.canManageSupplierLifecycle = Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && permissionCore.hasAppAccess(req.user));
     res.set('Cache-Control', 'no-store');
     res.render('nha-cung-cap/_detail-panel', ctx);
   } catch (err) {

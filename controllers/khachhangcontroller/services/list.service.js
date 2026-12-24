@@ -130,7 +130,7 @@ async function loadCustomerListPage(options) {
         addressTypes: addressTypes,
         addressTypeManagement: addressTypeManagement,
         addressTypesAll: addressTypeManagement,
-        canManageAddressTypes: Boolean(options.user && options.user.trang_thai === 'active' && ['create','update','delete'].some(action => permissionCore.can(options.user,'khach_hang.'+action))
+        canManageAddressTypes: Boolean(options.user && options.user.trang_thai === 'active' && permissionCore.hasAppAccess(options.user)
             && !(options.req && options.req.storeHistory)),
         summaryTotals: summaryTotals,
         metricsLazyLoad: !needsFinancialFilter && totalCustomers > 0,

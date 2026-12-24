@@ -13,6 +13,8 @@ router.get('/:purchaseId/items/:lineId/phan-loai/context', function(req, res) {
 
 router.get('/', nhapHangController.index);
 router.get('/create', nhapHangController.createPage);
+router.get('/api/hang-hoa', nhapHangController.apiHangHoa);
+router.get('/api/hang-hoa/:id/lo-hang', nhapHangController.apiProductLots);
 router.get('/api/nha-cung-cap/:id/hang-hoa', nhapHangController.apiSupplierProducts);
 router.get('/api/nha-cung-cap/:id/dia-chi', nhapHangController.apiSupplierAddresses);
 router.post('/create', nhapHangController.createSubmit);

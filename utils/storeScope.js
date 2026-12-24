@@ -46,7 +46,7 @@ async function resolveCurrentStoreId(req, options = {}) {
   if (!req || !req.user || typeof req.isAuthenticated === 'function' && !req.isAuthenticated()) {
     throw storeScopeError('Vui lòng đăng nhập lại.', 401, 'STORE_UNAUTHORIZED');
   }
-  if (req.user.trang_thai !== 'active' || permissionCore.permissions(req.user).length === 0) {
+  if (req.user.trang_thai !== 'active' || !permissionCore.hasAppAccess(req.user)) {
     throw storeScopeError('Bạn không có quyền truy cập Sổ quỹ.', 403, 'STORE_FORBIDDEN');
   }
   let value;

@@ -2,7 +2,7 @@
   'use strict';
   const node=document.getElementById('kvPermissionContext');
   const context=node?JSON.parse(node.textContent):null;
-  const allowed=type=>!context||context.owner||(context.prices||[]).includes(type);
+  const allowed=()=>!!context && (context.owner||(context.prices||[]).includes('purchase'));
   function typeOf(key){
     if(['tinh_vao_cong_no','ghi_nhan_thu_chi','vat_chua_ghi_nhan_thu_chi','hach_toan'].includes(key))return null;
     if(/thuoc_tinh|_ids?$/.test(key))return null;
@@ -17,7 +17,7 @@
     const result={};
     for(const [key,item] of Object.entries(value)){
       const type=typeOf(key);if(type&&!allowed(type))continue;
-      if(key==='items_json'&&typeof item==='string'){result[key]=JSON.stringify(payload(JSON.parse(item)));continue;}
+      if((key==='items_json'||key==='vat_chua_items')&&typeof item==='string'&&item.trim()){result[key]=JSON.stringify(payload(JSON.parse(item)));continue;}
       result[key]=payload(item);
     }
     return result;

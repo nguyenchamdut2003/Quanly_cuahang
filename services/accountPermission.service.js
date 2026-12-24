@@ -14,10 +14,7 @@ async function ensureRoles(actor){
   }
 }
 // Read configured rights even for blocked/inactive accounts: editing must not erase them.
-function configuredPermissions(user){
-  if(!user.phan_quyen)return user.vai_tro==='admin'?core.defaults('quan_ly'):[];
-  try{return core.normalize(user.phan_quyen.quyen_hieu_luc||[]);}catch(_){return [];}
-}
+const configuredPermissions = core.configuredPermissions;
 function publicAccount(user){return {_id:user._id,email:user.email,ho_ten:user.ho_ten,sdt:user.sdt,trang_thai:user.trang_thai,vai_tro:user.vai_tro,
   role_code:core.role(user),quyen:configuredPermissions(user),quyen_gia:core.configuredPrices(user),default_store_id:user.cua_hang_id||null,
   cua_hang_ids:user.phan_quyen&&user.phan_quyen.cua_hang_ids||[],legacy:!user.phan_quyen,created_at:user.created_at};}
@@ -28,7 +25,12 @@ async function list(actor){
     NhomQuyen.find({}).sort({ma_nhom_quyen:1}).lean(),
     CuaHang.find({trang_thai:'active',deleted_at:null}).setOptions({strictQuery:false}).select('ma_cua_hang ten_cua_hang').sort({ma_cua_hang:1}).lean()
   ]);
-  return {users:users.map(publicAccount),roles,stores};
+  const purchaseRoles = roles.map(role => {
+    const quyen = core.storedPermissions(role.quyen);
+    const prices = role.quyen_gia === undefined ? core.defaultPricePermissions(role.ma_nhom_quyen) : core.storedPrices(role.quyen_gia);
+    return {...role, quyen, quyen_gia:quyen.length ? prices : []};
+  });
+  return {users:users.map(publicAccount),roles:purchaseRoles,stores};
 }
 function fields(body,creating){
   const ho_ten=String(body.ho_ten||'').trim(),sdt=String(body.sdt||'').trim(),role=String(body.ma_vai_tro||'user');
@@ -62,11 +64,11 @@ async function snapshot(data,actor,session,context,user){
   }
   let quyen=data.quyen;
   // Missing rights on a same-role update preserves that user's configuration.
-  if(quyen===undefined)quyen=user&&core.role(user)===data.vai_tro?configuredPermissions(user):role?core.normalize(role.quyen):[];
+  if(quyen===undefined)quyen=user&&core.role(user)===data.vai_tro?configuredPermissions(user):role?core.storedPermissions(role.quyen):[];
   if(data.vai_tro==='user')quyen=[];
   let pricePermissions=data.quyen_gia;
-  if(pricePermissions===undefined)pricePermissions=user&&core.role(user)===data.vai_tro?core.configuredPrices(user):role?.quyen_gia===undefined?core.defaultPricePermissions(data.vai_tro):core.normalizePrices(role.quyen_gia);
-  if(data.vai_tro==='user')pricePermissions=[];
+  if(pricePermissions===undefined)pricePermissions=user&&core.role(user)===data.vai_tro?core.configuredPrices(user):role?.quyen_gia===undefined?core.defaultPricePermissions(data.vai_tro):core.storedPrices(role.quyen_gia);
+  if(!quyen.length)pricePermissions=[];
   const previous=user&&user.phan_quyen;
   const globalScope=!!(previous&&previous.tat_ca_cua_hang||user&&!previous&&user.vai_tro==='admin');
   let stores=previous?(previous.cua_hang_ids||[]).map(id):user&&validId(user.cua_hang_id)?[id(user.cua_hang_id)]:[];
@@ -115,12 +117,13 @@ async function updateRole(actor,code,body){
   if(!name||name.length>120||description.length>1000)throw fail('Kiểm tra tên vai trò và mô tả.');
   if(!['active','inactive'].includes(body.trang_thai))throw fail('Trạng thái vai trò không hợp lệ.');
   let permissions,pricePermissions;try{permissions=core.normalize(body.quyen,{strict:true});if(body.quyen_gia!==undefined)pricePermissions=core.normalizePrices(body.quyen_gia);}catch(error){throw fail(error.message);}
+  if(!permissions.length)pricePermissions=[];
   const expected=Number(body.phien_ban);if(!Number.isSafeInteger(expected)||expected<1)throw fail('Thiếu phiên bản vai trò. Vui lòng tải lại.',409);
   return transaction(async session=>{
     const role=await NhomQuyen.findOneAndUpdate({ma_nhom_quyen:code,phien_ban:expected},{$set:{ten_nhom_quyen:name,mo_ta:description,quyen:permissions,...(pricePermissions===undefined?{}:{quyen_gia:pricePermissions}),trang_thai:body.trang_thai,nguoi_cap_nhat_id:actor._id},$inc:{phien_ban:1,__v:1}},{session,new:true,runValidators:true}).lean();
     if(!role)throw fail('Vai trò đã được người khác chỉnh sửa. Vui lòng tải lại.',409);
     // A role is a preset only. Existing account snapshots are independent.
-    return role;
+    return {...role,quyen:permissions,quyen_gia:role.quyen_gia===undefined?core.defaultPricePermissions(code):core.storedPrices(role.quyen_gia)};
   });
 }
 module.exports={list,create,update,updateRole,ensureRoles,fields,publicAccount};

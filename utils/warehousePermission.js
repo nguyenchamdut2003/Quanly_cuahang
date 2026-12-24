@@ -15,7 +15,7 @@ function assertWarehouseManagement(req, requestedStoreId) {
     if (!req || typeof req.isAuthenticated !== 'function' || !req.isAuthenticated() || !req.user) {
         throw warehouseError('Vui lòng đăng nhập lại.', 401, 'warehouse_unauthorized');
     }
-    if (req.user.trang_thai !== 'active' || permissionCore.permissions(req.user).length === 0) {
+    if (req.user.trang_thai !== 'active' || !permissionCore.hasAppAccess(req.user)) {
         throw warehouseError('Bạn không có quyền quản lý kho.', 403, 'warehouse_forbidden');
     }
     const storeId = currentWarehouseStoreId(req);

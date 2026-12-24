@@ -9,7 +9,7 @@ function assertSupplierManagement(req) {
     if (!req || typeof req.isAuthenticated !== 'function' || !req.isAuthenticated() || !req.user) {
         throw supplierError('Vui lòng đăng nhập lại.', 401, 'supplier_unauthorized');
     }
-    if (req.user.trang_thai !== 'active' || permissionCore.permissions(req.user).length === 0) {
+    if (req.user.trang_thai !== 'active' || !permissionCore.hasAppAccess(req.user)) {
         throw supplierError('Bạn không có quyền quản lý nhà cung cấp.', 403, 'supplier_forbidden');
     }
     const value = req.session && req.session.cua_hang_id || req.user.cua_hang_id;

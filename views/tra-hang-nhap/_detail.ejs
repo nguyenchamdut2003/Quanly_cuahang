@@ -19,7 +19,7 @@
   <div class="detail-head">
     <div>
       <div class="detail-code"><%= r.ma_phieu_tra_nhap || '--' %> <span class="detail-status <%= badgeClass(r.trang_thai) %>"><%= statusLabel(r.trang_thai) %></span></div>
-      <% if (isReturnGroup && r.phieu_nhap_tong_hop_id) { %><div class="detail-branch">Phiếu nhập gốc: <a href="/nhap-hang/tong-hop/<%= r.phieu_nhap_tong_hop_id._id || r.phieu_nhap_tong_hop_id %>"><%= r.phieu_nhap_tong_hop_id.ma_phieu_tong_hop || 'GPN gốc' %></a></div><% } %>
+      <% if (isReturnGroup && r.phieu_nhap_tong_hop_id) { %><div class="detail-branch">Phiếu nhập gốc: <%- refLink('phieu_nhap_tong_hop', r.phieu_nhap_tong_hop_id, r.phieu_nhap_tong_hop_id.ma_phieu_tong_hop || 'GPN gốc') %></div><% } %>
       <% if (r.phieu_nhap_id) { %>
         <div class="detail-branch">Phiếu nhập gốc: <%= r.phieu_nhap_id.ma_phieu_nhap || '--' %></div>
       <% } %>
@@ -66,7 +66,7 @@
           <section class="return-source-box" data-return-source="<%= sourceReturn._id %>">
             <div class="return-source-title">
               <a href="/tra-hang-nhap?view_mode=sources&openReturn=<%= sourceReturn._id %>&q=<%= encodeURIComponent(sourceReturn.ma_phieu_tra_nhap || '') %>" data-return-source-open="<%= sourceReturn._id %>"><%= sourceReturn.ma_phieu_tra_nhap %></a>
-              <% if (sourceReturn.phieu_nhap_id) { %><a href="/nhap-hang?purchase=<%= sourceReturn.phieu_nhap_id._id || sourceReturn.phieu_nhap_id %>"><%= sourceReturn.phieu_nhap_id.ma_phieu_nhap || '' %></a><% } %>
+              <% if (sourceReturn.phieu_nhap_id) { %><%- refLink('purchase', sourceReturn.phieu_nhap_id, sourceReturn.phieu_nhap_id.ma_phieu_nhap || 'Phiếu nhập') %><% } %>
               <span class="status-badge <%= badgeClass(sourceReturn.trang_thai) %>"><%= statusLabel(sourceReturn.trang_thai) %></span>
             </div>
         <% } %>

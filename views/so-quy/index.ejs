@@ -126,25 +126,15 @@
             return [paymentBookLabel(detail.so_quy_tien_mat_id),
             paymentBookLabel(detail.so_quy_chuyen_khoan_id)].filter(Boolean).join(' + ') || 'Chưa phân sổ';
             };
-            const categoryLabel = value => {
-            const map = {
-            'Chi tra nha cung cap': 'Chi trả nhà cung cấp',
-            'Chi Nhập vật chứa': 'Chi nhập vật chứa',
-            'NCC hoan tien tra hang nhap': 'NCC hoàn tiền trả hàng nhập',
-            'Hoan tien tra hang': 'Hoàn tiền trả hàng',
-            'Thu tien hoa don': 'Thu tiền hóa đơn',
-            'Thu tien don hang': 'Thu tiền đơn hàng',
-            'Thu tien khi giao hang': 'Thu tiền khi giao hàng',
-            'Thu tien doi hang': 'Thu tiền đổi hàng',
-            'Thu khac': 'Thu khác',
-            'Chi khac': 'Chi khác',
-            thanh_toan_nhap_hang: 'Thanh toán nhập hàng',
-            thanh_toan_ncc: 'Thanh toán nhà cung cấp',
-            thu_cod: 'Thu COD'
-            };
-            if (!value) return '';
-            return map[value] || value;
-            };
+            const labels = locals.cashCategoryLabels || {};
+            const categoryLabel = value => Object.hasOwn(labels, value) ? labels[value] : (value || '');
+            const filterKind = ['thu', 'chi'].includes(safeFilters.loai_phieu) ? safeFilters.loai_phieu : '';
+            const filterName = typeof safeFilters.loai_thu_chi === 'string' ? safeFilters.loai_thu_chi.trim() : '';
+            const exactCategory = safeFilters.khop_loai === 'exact';
+            const selectedCategory = exactCategory ? categoryLabel(filterName) : filterName;
+            const categoryOptions = locals.categoryOptions || [];
+            const activeCategory = !!(filterKind || selectedCategory);
+            const categoryTitle = [filterKind === 'thu' ? 'Phiếu thu' : filterKind === 'chi' ? 'Phiếu chi' : '', selectedCategory].filter(Boolean).join(' · ');
             const groupLabel = value => ({ khach_hang: 'Khách hàng', nha_cung_cap: 'Nhà cung cấp', doi_tac_giao_hang:
             'Đối tác giao hàng', nhan_vien: 'Nhân viên', khac: 'Khác' }[value] || 'Khác');
             %>
@@ -1872,6 +1862,11 @@
               <div id="appRoot">
                 <%- include('../partials/header') %>
                   <form class="page cash-page-no-sidebar" method="GET" action="/so-quy">
+                      <% if (!internalView) { %>
+                        <input type="hidden" id="appliedCashKind" name="loai_phieu" value="<%= filterKind %>" <%= filterKind ? '' : 'disabled' %>>
+                        <input type="hidden" id="appliedCashCategory" name="loai_thu_chi" value="<%= selectedCategory %>" <%= selectedCategory ? '' : 'disabled' %>>
+                        <input type="hidden" id="appliedCashMatch" name="khop_loai" value="exact" <%= selectedCategory && exactCategory ? '' : 'disabled' %>>
+                      <% } %>
                     <% if (soQuyFilterValue !=='all' ) { %>
                       <input type="hidden" name="so_quy_id" value="<%= soQuyFilterValue %>">
                       <% } %>
@@ -1900,7 +1895,7 @@
                               <% } else { %>
                               
                               <div class="summary">
-                                <div><label>Đầu kỳ</label><strong>
+                                <div><label><%= activeCategory ? 'Đầu kỳ theo bộ lọc' : 'Đầu kỳ' %></label><strong>
                                     <%= fmtMoney(safeSummary.opening) %>
                                   </strong></div>
                                 <div><label>Tổng thu</label><strong class="blue">
@@ -1909,7 +1904,7 @@
                                 <div><label>Tổng chi</label><strong class="red">
                                     <%= fmtMoney(safeSummary.totalChi) %>
                                   </strong></div>
-                                <div><label>Tồn quỹ</label><strong class="green">
+                                <div><label><%= activeCategory ? 'Số dư theo bộ lọc' : 'Tồn quỹ' %></label><strong class="green">
                                     <%= fmtMoney(safeSummary.balance) %>
                                   </strong></div>
                               </div>
@@ -1924,7 +1919,11 @@
     id="cashTimeFilterBtn" aria-controls="cashTimeFilterPanel" aria-expanded="false"
     title="Lọc theo thời gian">Thời gian <i class="fa-solid fa-filter" aria-hidden="true"></i></button>
 </th>
-                                        <th>Loại thu chi</th>
+                                        <th>
+  <button type="button" class="th-filter-toggle cash-time-filter-trigger <%= activeCategory ? 'is-active' : '' %>"
+    id="cashCategoryFilterBtn" aria-controls="cashCategoryFilterPanel" aria-expanded="false"
+    title="<%= categoryTitle || 'Lọc theo loại thu chi' %>">Loại thu chi <i class="fa-solid fa-filter" aria-hidden="true"></i></button>
+</th>
                                         <th>Người nộp/nhận</th>
                                         <th>Nhóm</th>
                                         <th>Chứng từ liên quan</th>
@@ -2012,6 +2011,30 @@
                               <% } %>
                             </main>
 <div class="cash-header-filter-portals" aria-label="Bộ lọc bảng sổ quỹ">
+<% if (!internalView) { %>
+<div class="cash-time-filter-panel" id="cashCategoryFilterPanel" role="group" aria-labelledby="cashCategoryFilterBtn">
+  <label for="cashFilterKind" class="kv-form-label">Loại phiếu</label>
+  <select id="cashFilterKind" class="kv-form-control cashbook-specific-select">
+    <option value="">Tất cả phiếu</option>
+    <option value="thu" <%= filterKind === 'thu' ? 'selected' : '' %>>Phiếu thu</option>
+    <option value="chi" <%= filterKind === 'chi' ? 'selected' : '' %>>Phiếu chi</option>
+  </select>
+  <label for="cashFilterCategory" class="kv-form-label">Loại thu chi</label>
+  <select id="cashFilterCategory" class="kv-form-control cashbook-specific-select">
+    <option value="">Tất cả loại thu chi</option>
+    <% if (selectedCategory && !categoryOptions.some(item => item.label === selectedCategory)) { %>
+      <option value="<%= selectedCategory %>" selected><%= selectedCategory %></option>
+    <% } %>
+    <% categoryOptions.forEach(item => { %>
+      <option value="<%= item.label %>" data-kinds="<%= item.kinds %>" <%= selectedCategory === item.label ? 'selected' : '' %>><%= item.label %></option>
+    <% }) %>
+  </select>
+  <div class="cash-time-filter-actions">
+    <button type="button" class="btn" id="cashCategoryFilterClear">Xóa lọc</button>
+    <button type="button" class="btn primary" id="cashCategoryFilterApply">Áp dụng</button>
+  </div>
+</div>
+<% } %>
 <div class="cash-time-filter-panel" id="cashTimeFilterPanel"><label><input
                                                   type="radio" name="time_mode" value="all" <%=safeFilters.time_type
                                                   !=='this_month' && !safeFilters.date_from && !safeFilters.date_to
@@ -2926,14 +2949,17 @@
                   // TODO: cleanup dead showReceipt (alert + modal) — active handler is assigned below (inline panel).
                   async function showReceipt(id) { const item = receipts.find(x => x._id === id); if (!item) return; try { const res = await fetch('/so-quy/' + id + '/detail'); const json = await res.json(); if (!json.success) throw new Error(json.message || 'Không tải được phiếu'); const receipt = json.data.receipt || {}; const rows = (json.data.items || []).map(row => `- ${(row.hang_hoa_id && row.hang_hoa_id.ma_hang) || ''} ${(row.hang_hoa_id && row.hang_hoa_id.ten_hang) || ''}: ${fmt(row.so_luong || 0)} x ${fmt(row.don_gia_nhap || 0)}`).join('\n'); alert(`${item.ma_phieu}\n${categoryText(item.loai_thu_chi) || (item.loai_phieu === 'thu' ? 'Phiếu thu' : 'Phiếu chi')}\nSổ quỹ: ${item.so_quy}\nNhà cung cấp: ${(receipt.nha_cung_cap_id && receipt.nha_cung_cap_id.ten_ncc) || item.doi_tuong || ''}\nPhiếu nhập: ${(receipt.phieu_nhap_id && receipt.phieu_nhap_id.ma_phieu_nhap) || item.chung_tu || ''}\nGiá trị: ${fmt(item.gia_tri)}\nGhi chú: ${item.ghi_chu || ''}${rows ? '\n\nHàng trong phiếu nhập:\n' + rows : ''}`) } catch (error) { alert(error.message || 'Không tải được phiếu') } }
                   function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])) }
-                  function categoryText(value) { const map = { 'Chi tra nha cung cap': 'Chi trả nhà cung cấp', 'Chi Nhập vật chứa': 'Chi nhập vật chứa', 'NCC hoan tien tra hang nhap': 'NCC hoàn tiền trả hàng nhập', 'Hoan tien tra hang': 'Hoàn tiền trả hàng', 'Thu tien hoa don': 'Thu tiền hóa đơn', 'Thu tien don hang': 'Thu tiền đơn hàng', 'Thu tien khi giao hang': 'Thu tiền khi giao hàng', 'Thu tien doi hang': 'Thu tiền đổi hàng', 'Thu khac': 'Thu khác', 'Chi khac': 'Chi khác', thanh_toan_nhap_hang: 'Thanh toán nhập hàng', thanh_toan_ncc: 'Thanh toán nhà cung cấp', thu_cod: 'Thu COD' }; return map[value] || value || '' }
+                  const cashCategoryLabels = <%- JSON.stringify(labels) %>;
+                  function categoryText(value) {
+                    return Object.hasOwn(cashCategoryLabels, value) ? cashCategoryLabels[value] : value || '';
+                  }
                   function closeReceiptDetailModal() { document.getElementById('receiptDetailModal').classList.remove('open') }
                   showReceipt = async function (id) {
                     const item = receipts.find(x => x._id === id); if (!item) return; try {
                       const res = await fetch('/so-quy/' + id + '/detail');
                       const json = await res.json(); if (!json.success) throw new Error(json.message || 'Không tải được phiếu'); const receipt = json.data.receipt || {};
                       const allocations = Array.isArray(receipt.allocations) ? receipt.allocations : [];
-                      const rows = (json.data.items || []).map(row => `<div>- ${escapeHtml((row.hang_hoa_id && row.hang_hoa_id.ma_hang) || '')} ${escapeHtml((row.hang_hoa_id && row.hang_hoa_id.ten_hang) || '')}: ${fmt(row.so_luong || 0)} x ${fmt(row.don_gia_nhap || 0)}</div>`).join(''); const allocationHtml = allocations.length ? `<div class="receipt-allocation-note">Phiếu chi tự động được gắn với ${allocations.length} phiếu nhập hàng</div><table class="receipt-allocation-table"><thead><tr><th>Mã phiếu</th><th class="num">Giá trị chi</th><th class="num">Nợ trước</th><th class="num">Nợ sau</th></tr></thead><tbody>${allocations.map(row => { const pn = row.phieu_nhap_id || {}; const pnId = pn._id || row.phieu_nhap_id || ''; const code = row.ma_phieu_nhap || (pn && pn.ma_phieu_nhap) || '--'; const link = pnId ? `<a class="ref-link" href="/nhap-hang/${encodeURIComponent(String(pnId))}">${escapeHtml(code)}</a>` : escapeHtml(code); return `<tr><td>${link}</td><td class="num">${fmt(row.so_tien || 0)}</td><td class="num">${fmt(row.con_no_truoc || 0)}</td><td class="num">${fmt(row.con_no_sau || 0)}</td></tr>` }).join('')}</tbody></table>` : ''; document.getElementById('receiptDetailTitle').textContent = item.ma_phieu || 'Chi tiết phiếu'; document.getElementById('receiptDetailBody').innerHTML = `<div class="receipt-detail-grid"><span>Loại phiếu</span><b>${escapeHtml(categoryText(item.loai_thu_chi) || (item.loai_phieu === 'thu' ? 'Phiếu thu' : 'Phiếu chi'))}</b><span>Sổ quỹ</span><b>${escapeHtml(item.so_quy || '')}</b><span>Nhà cung cấp</span><b>${escapeHtml((receipt.nha_cung_cap_id && receipt.nha_cung_cap_id.ten_ncc) || item.doi_tuong || '')}</b><span>Phiếu nhập</span><b>${escapeHtml((receipt.phieu_nhap_id && receipt.phieu_nhap_id.ma_phieu_nhap) || item.chung_tu || '')}</b><span>Giá trị</span><b>${fmt(item.gia_tri)}</b><span>Ghi chú</span><b>${escapeHtml(item.ghi_chu || '')}</b></div>${allocationHtml}${!allocationHtml && rows ? '<div class="receipt-allocation-note">Hàng trong phiếu nhập</div>' + rows : ''}`; document.getElementById('receiptDetailModal').classList.add('open')
+                      const rows = (json.data.items || []).map(row => `<div>- ${escapeHtml((row.hang_hoa_id && row.hang_hoa_id.ma_hang) || '')} ${escapeHtml((row.hang_hoa_id && row.hang_hoa_id.ten_hang) || '')}: ${fmt(row.so_luong || 0)} x ${fmt(row.don_gia_nhap || 0)}</div>`).join(''); const allocationHtml = allocations.length ? `<div class="receipt-allocation-note">Phiếu chi tự động được gắn với ${allocations.length} phiếu nhập hàng</div><table class="receipt-allocation-table"><thead><tr><th>Mã phiếu</th><th class="num">Giá trị chi</th><th class="num">Nợ trước</th><th class="num">Nợ sau</th></tr></thead><tbody>${allocations.map(row => { const pn = row.phieu_nhap_id || {}; const pnId = pn._id || row.phieu_nhap_id || ''; const code = row.ma_phieu_nhap || (pn && pn.ma_phieu_nhap) || '--'; const link = pnId && <%= locals.can && can('phieu_nhap.view') ? 'true' : 'false' %> ? `<a class="ref-link" href="/nhap-hang/${encodeURIComponent(String(pnId))}">${escapeHtml(code)}</a>` : escapeHtml(code); return `<tr><td>${link}</td><td class="num">${fmt(row.so_tien || 0)}</td><td class="num">${fmt(row.con_no_truoc || 0)}</td><td class="num">${fmt(row.con_no_sau || 0)}</td></tr>` }).join('')}</tbody></table>` : ''; document.getElementById('receiptDetailTitle').textContent = item.ma_phieu || 'Chi tiết phiếu'; document.getElementById('receiptDetailBody').innerHTML = `<div class="receipt-detail-grid"><span>Loại phiếu</span><b>${escapeHtml(categoryText(item.loai_thu_chi) || (item.loai_phieu === 'thu' ? 'Phiếu thu' : 'Phiếu chi'))}</b><span>Sổ quỹ</span><b>${escapeHtml(item.so_quy || '')}</b><span>Nhà cung cấp</span><b>${escapeHtml((receipt.nha_cung_cap_id && receipt.nha_cung_cap_id.ten_ncc) || item.doi_tuong || '')}</b><span>Phiếu nhập</span><b>${escapeHtml((receipt.phieu_nhap_id && receipt.phieu_nhap_id.ma_phieu_nhap) || item.chung_tu || '')}</b><span>Giá trị</span><b>${fmt(item.gia_tri)}</b><span>Ghi chú</span><b>${escapeHtml(item.ghi_chu || '')}</b></div>${allocationHtml}${!allocationHtml && rows ? '<div class="receipt-allocation-note">Hàng trong phiếu nhập</div>' + rows : ''}`; document.getElementById('receiptDetailModal').classList.add('open')
                     } catch (error) { alert(error.message || 'Không tải được phiếu') }
                   }
                   function formatReceiptDate(value) { if (!value) return ''; const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('vi-VN') }
@@ -2986,31 +3012,68 @@
                     }
                     form.submit();
                   }
-                  (function initCashTimeFilter() {
-                    const btn = document.getElementById('cashTimeFilterBtn');
-                    const panel = document.getElementById('cashTimeFilterPanel');
-                    const applyBtn = document.getElementById('cashTimeFilterApply');
-                    const clearBtn = document.getElementById('cashTimeFilterClear');
+                  function bindCashFilter(name, onApply, onOpen) {
+                    const btn = document.getElementById(name + 'Btn');
+                    const panel = document.getElementById(name + 'Panel');
                     if (!btn || !panel) return;
-                    btn.addEventListener('click', function (event) {
-                      event.stopPropagation();
-                      const opened = panel.classList.toggle('is-open');
-                      btn.setAttribute('aria-expanded', opened ? 'true' : 'false');
-                      if (opened) positionCashHeaderFilter(btn, panel);
-                      const bookPanel = document.getElementById('cashBookFilterPanel');
-                      if (bookPanel) bookPanel.classList.remove('is-open');
-                      const bookBtn = document.getElementById('cashBookFilterBtn');
-                      if (bookBtn) bookBtn.setAttribute('aria-expanded', 'false');
-                    });
-                    bindCashHeaderFilterReposition(btn, panel);
-                    if (applyBtn) applyBtn.addEventListener('click', function () { applyCashTimeFilter(false) });
-                    if (clearBtn) clearBtn.addEventListener('click', function () { applyCashTimeFilter(true) });
-                    document.addEventListener('click', function (event) {
-                      if (panel.contains(event.target) || btn.contains(event.target)) return;
+                    function close() {
                       panel.classList.remove('is-open');
                       btn.setAttribute('aria-expanded', 'false');
+                    }
+                    btn.addEventListener('click', function () {
+                      if (panel.classList.contains('is-open')) return close();
+                      if (onOpen) onOpen();
+                      panel.classList.add('is-open');
+                      btn.setAttribute('aria-expanded', 'true');
+                      positionCashHeaderFilter(btn, panel);
                     });
+                    bindCashHeaderFilterReposition(btn, panel);
+                    document.getElementById(name + 'Apply')?.addEventListener('click', () => onApply(false));
+                    document.getElementById(name + 'Clear')?.addEventListener('click', () => onApply(true));
+                    document.addEventListener('click', function (event) {
+                      if (!panel.contains(event.target) && !btn.contains(event.target)) close();
+                    });
+                    document.addEventListener('keydown', function (event) {
+                      if (event.key === 'Escape' && panel.classList.contains('is-open')) {
+                        close();
+                        btn.focus();
+                      }
+                    });
+                  }
+                  bindCashFilter('cashTimeFilter', applyCashTimeFilter);
+
+                  (function initCashCategoryFilter() {
+                    const kind = document.getElementById('cashFilterKind');
+                    const category = document.getElementById('cashFilterCategory');
+                    if (!kind || !category) return;
+                    const savedKind = document.getElementById('appliedCashKind');
+                    const savedName = document.getElementById('appliedCashCategory');
+                    const savedMatch = document.getElementById('appliedCashMatch');
+                    const choices = Array.from(category.options);
+                    function updateOptions() {
+                      const previous = category.value;
+                      const visible = choices.filter(option => !kind.value || !option.dataset.kinds ||
+                        option.dataset.kinds.split(' ').includes(kind.value));
+                      category.replaceChildren(...visible);
+                      category.value = visible.some(option => option.value === previous) ? previous : '';
+                    }
+                    function restore() {
+                      kind.value = savedKind.value;
+                      updateOptions();
+                      category.value = savedName.value;
+                    }
+                    function apply(clear) {
+                      savedKind.value = clear ? '' : kind.value;
+                      savedName.value = clear ? '' : category.value;
+                      savedKind.disabled = !savedKind.value;
+                      savedName.disabled = !savedName.value;
+                      savedMatch.disabled = !savedName.value || !category.selectedOptions[0]?.dataset.kinds;
+                      savedKind.form.submit();
+                    }
+                    kind.addEventListener('change', updateOptions);
+                    bindCashFilter('cashCategoryFilter', apply, restore);
                   })();
+
                   let internalFilterLoaded = <%= internalView ? 'true' : 'false' %>;
                   let internalFilterPending = null;
                   async function loadInternalFilterOptions() {
@@ -3069,43 +3132,24 @@
                     } else {
                       soQuyInput.value = mode;
                     }
+                    if (mode === 'noi_bo' || mode === 'internal_specific') {
+                      // The internal ledger has its own transaction types.
+                      form.querySelectorAll('#appliedCashKind, #appliedCashCategory, #appliedCashMatch')
+                        .forEach(input => { input.disabled = true; });
+                    }
                     form.submit();
                   }
-                  (function initCashBookFilter() {
-                    const btn = document.getElementById('cashBookFilterBtn');
-                    const panel = document.getElementById('cashBookFilterPanel');
-                    const applyBtn = document.getElementById('cashBookFilterApply');
-                    const clearBtn = document.getElementById('cashBookFilterClear');
-                    if (!btn || !panel) return;
-                    document.querySelectorAll('input[name="cashbook_mode"]').forEach(function (input) {
-                      input.addEventListener('change', syncCashBookFilterMode);
-                    });
-                    syncCashBookFilterMode();
-                    btn.addEventListener('click', function (event) {
-                      event.stopPropagation();
-                      const opened = panel.classList.toggle('is-open');
-                      btn.setAttribute('aria-expanded', opened ? 'true' : 'false');
-                      if (opened) { syncCashBookFilterMode(); positionCashHeaderFilter(btn, panel); }
-                      const timePanel = document.getElementById('cashTimeFilterPanel');
-                      if (timePanel) timePanel.classList.remove('is-open');
-                      const timeBtn = document.getElementById('cashTimeFilterBtn');
-                      if (timeBtn) timeBtn.setAttribute('aria-expanded', 'false');
-                    });
-                    bindCashHeaderFilterReposition(btn, panel);
-                    if (applyBtn) applyBtn.addEventListener('click', function () { applyCashBookFilter(false) });
-                    if (clearBtn) clearBtn.addEventListener('click', function () { applyCashBookFilter(true) });
-                    document.addEventListener('click', function (event) {
-                      if (panel.contains(event.target) || btn.contains(event.target)) return;
-                      panel.classList.remove('is-open');
-                      btn.setAttribute('aria-expanded', 'false');
-                    });
-                  })();
+                  document.querySelectorAll('input[name="cashbook_mode"]').forEach(function (input) {
+                    input.addEventListener('change', syncCashBookFilterMode);
+                  });
+                  syncCashBookFilterMode();
+                  bindCashFilter('cashBookFilter', applyCashBookFilter, syncCashBookFilterMode);
                   function cashGroupLabel(value) { return ({ khach_hang: 'Khách hàng', nha_cung_cap: 'Nhà cung cấp', doi_tac_giao_hang: 'Đối tác giao hàng', nhan_vien: 'Nhân viên', khac: 'Khác' }[value] || 'Khác') }
                   function cashPayLabel(value) { return ({ tien_mat: 'Tiền mặt', chuyen_khoan: 'Chuyển khoản', vi_dien_tu: 'Ví điện tử', khac: 'Khác' }[value] || 'Tiền mặt') }
                   function closeInlineReceiptDetail() { document.querySelectorAll('.receipt-inline-row').forEach(row => row.remove()); document.querySelectorAll('.receipt-inline-main-row').forEach(row => row.classList.remove('is-open')) }
                   function openReceiptPrint(id) { if (!id) return; window.open('/so-quy/' + encodeURIComponent(String(id)) + '/in-tong-hop', '_blank') }
                   function receiptDocId(doc) { if (!doc) return ''; if (typeof doc === 'string') return String(doc); return doc._id ? String(doc._id) : '' }
-                  function receiptDocHref(type, id) { const safeId = String(id || '').trim(); if (!safeId) return ''; const map = { order: '/don-hang?order=', invoice: '/don-hang/hoa-don?invoice=', purchase: '/nhap-hang?purchase=', nhap_vat_chua: '/vat-chua?nhap_vat_chua=', xuat_vat_chua: '/vat-chua?xuat_vat_chua=', supplier_return: '/tra-hang-nhap?openReturn=', phieu_tra_hang_nhap: '/tra-hang-nhap?openReturn=', customer_return: '/don-hang/tra-hang?return=', phieu_tra_hang: '/don-hang/tra-hang?return=', payroll: '/cham-cong?tab=payroll&bang_luong=', bang_luong: '/cham-cong?tab=payroll&bang_luong=', advance: '/cham-cong?tab=employees&tam_ung=', tam_ung: '/cham-cong?tab=employees&tam_ung=' }; const base = map[type]; return base ? base + encodeURIComponent(safeId) : '' }
+                  function receiptDocHref(type, id) { const safeId = String(id || '').trim(); if (!safeId) return ''; const map = { order: '/don-hang?order=', invoice: '/don-hang/hoa-don?invoice=', purchase: <%- JSON.stringify(locals.can && can('phieu_nhap.view') ? '/nhap-hang?purchase=' : '') %>, nhap_vat_chua: '/vat-chua?nhap_vat_chua=', xuat_vat_chua: '/vat-chua?xuat_vat_chua=', supplier_return: '/tra-hang-nhap?openReturn=', phieu_tra_hang_nhap: '/tra-hang-nhap?openReturn=', customer_return: '/don-hang/tra-hang?return=', phieu_tra_hang: '/don-hang/tra-hang?return=', payroll: '/cham-cong?tab=payroll&bang_luong=', bang_luong: '/cham-cong?tab=payroll&bang_luong=', advance: '/cham-cong?tab=employees&tam_ung=', tam_ung: '/cham-cong?tab=employees&tam_ung=' }; const base = map[type]; return base ? base + encodeURIComponent(safeId) : '' }
                   function receiptDocLink(type, id, code) { const label = escapeHtml(code || '—'); const href = getRelatedDocumentLink(type, id, code); return href ? `<a class="receipt-inline-link ref-link" href="${escapeHtml(href)}">${label}</a>` : label }
                   function relDocObject(doc) { return doc && typeof doc === 'object' ? doc : null }
                   function relMoneyCell(value) { if (value == null || value === '' || Number.isNaN(Number(value))) return '—'; return fmtMoney(Math.abs(Number(value) || 0)) }

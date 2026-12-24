@@ -3,7 +3,7 @@
   const bootstrap=document.getElementById('permissionBootstrap');if(!bootstrap)return;
   const state=JSON.parse(bootstrap.textContent),byId=id=>document.getElementById(id);
   let busy=false,editingUser=null,editingRole=null,activeModal=null,previousFocus=null,previousOverflow='';
-  const priceEntries=[['gia_ban.view','sale','Giá bán'],['gia_nhap.view','purchase','Giá nhập'],['gia_von.view','cost','Giá vốn']];
+  const priceEntries=[['gia_nhap.view','purchase','Giá nhập trên phiếu nhập']];
   function presetPrices(code){const role=state.roles.find(role=>role.ma_nhom_quyen===code);return role?.quyen_gia===undefined?priceEntries.filter(([,type])=>(state.pricePolicy[code]||[]).includes(type)).map(([key])=>key):role.quyen_gia;}
   function renderPrices(host,permissions,locked=false){
     host.replaceChildren();for(const [code,,name] of priceEntries){
@@ -11,13 +11,21 @@
       label.className='permission-price-option';text.textContent=name;toggle.className='kv-toggle';input.type='checkbox';input.value=code;input.checked=permissions.includes(code);input.disabled=locked;input.setAttribute('aria-label','Xem '+name.toLocaleLowerCase('vi'));track.className='kv-toggle-track';track.setAttribute('aria-hidden','true');toggle.append(input,track);label.append(text,toggle);host.appendChild(label);
     }
   }
-  function filterMatrix(matrix){const select=document.querySelector('[data-permission-filter="'+matrix.id+'"]');for(const row of matrix.children)row.hidden=!!select&&select.value!=='all'&&row.dataset.module!==select.value;}
+  function syncPrice(matrix) {
+    const isRole=matrix.id==='permissionRoleMatrix';
+    const box=byId(isRole?'permissionRolePrices':'permissionAccountPrices').querySelector('input');
+    if(!box)return;
+    const enabled=!!matrix.querySelector('[data-view-scope]:checked');
+    box.disabled=!enabled || (isRole && !editingRole);
+    if(!enabled)box.checked=false;
+  }
   function updateSummary(){
-    const matrix=byId('permissionMatrix'),views=[...matrix.querySelectorAll('[data-view-scope]:checked')],purchase=matrix.querySelector('[data-module="phieu_nhap"]');
+    const matrix=byId('permissionMatrix'),purchase=matrix.querySelector('[data-module="phieu_nhap"]');
     const names={view_own:'Xem của mình',view:'Xem tất cả',create:'Thêm',update:'Sửa',delete:'Xóa'};
     const pn=purchase?[...purchase.querySelectorAll('input:checked')].map(input=>names[input.dataset.action]).join(', '):'';
-    const prices=[...byId('permissionAccountPrices').querySelectorAll('input:checked')].map(input=>priceEntries.find(([code])=>code===input.value)?.[2]).join(', ');
-    byId('permissionAccountSummary').textContent='Đang cấp '+views.length+' chức năng · Phiếu nhập: '+(pn||'Không cấp quyền')+' · Xem giá: '+(prices||'Không cấp quyền')+'.';
+    syncPrice(matrix);
+    const hasPrice=!!byId('permissionAccountPrices').querySelector('input:checked');
+    byId('permissionAccountSummary').textContent=pn ? 'Phiếu nhập · '+pn+(hasPrice?' · Xem giá nhập':' · Ẩn giá nhập') : 'Chưa cấp quyền xem phiếu nhập.';
   }
   function notify(icon,text){window.KvToast.show({icon,text});}
   function cell(row,value){const td=document.createElement('td');td.textContent=value==null?'—':String(value);row.appendChild(td);return td;}
@@ -33,12 +41,15 @@
     if(!host.children.length){const tr=document.createElement('tr'),td=cell(tr,'Chưa có tài khoản phù hợp.');td.colSpan=7;td.className='empty-cell';host.appendChild(tr);}
   }
   function rolePermissions(preset){return preset.locked?state.modules.flatMap(module=>(module.actions||['view','create','update','delete']).map(action=>module.code+'.'+action)):state.roles.find(role=>role.ma_nhom_quyen===preset.code)?.quyen||[];}
-  function priceSummary(code){const prices=state.pricePolicy[code]||[];return [['sale','Giá bán'],['purchase','Giá nhập'],['cost','Giá vốn']].map(([key,label])=>label+': '+(prices.includes(key)?'Được xem':'Không được xem')).join(' · ')+'. Áp dụng tại các chức năng được phép xem.';}
+  function viewLabel(permissions) {
+    if(permissions.has('phieu_nhap.view_own'))return 'Xem của mình';
+    return permissions.has('phieu_nhap.view')?'Xem tất cả':'Không được xem';
+  }
   function renderRoles(){
     const host=byId('permissionRoleRows');host.replaceChildren();
     for(const preset of state.rolesCatalog){
       const role=state.roles.find(role=>role.ma_nhom_quyen===preset.code),row=document.createElement('tr'),permissions=new Set(rolePermissions(preset));
-      cell(row,role?.ten_nhom_quyen||preset.name);cell(row,state.modules.filter(module=>permissions.has(module.code+'.view')||permissions.has(module.code+'.view_own')).length+' / '+state.modules.length);
+      cell(row,role?.ten_nhom_quyen||preset.name);cell(row,viewLabel(permissions));
       for(const [code] of priceEntries)cell(row,presetPrices(preset.code).includes(code)?'Được xem':'Không được xem');
       cell(row,preset.locked?'Luôn toàn quyền':role?.trang_thai==='active'?'Đang hoạt động':'Ngừng hoạt động');
       editButton(cell(row,''),preset.locked?'Xem quyền':'Chỉnh quyền',()=>openRole(preset));host.appendChild(row);
@@ -51,7 +62,7 @@
     byId('permissionRoleDescription').textContent=preset.locked?'Chủ hệ thống luôn toàn quyền và được bảo vệ, không thể chỉnh sửa. Để sửa quyền mặc định, chọn Chỉnh quyền tại chức vụ Quản lý, Nhân viên bán hàng, Nhân viên kho hoặc Kế toán.':role?.mo_ta||'Bật hoặc tắt quyền, sau đó bấm Lưu quyền mặc định. Các tài khoản đã có giữ nguyên quyền riêng.';
     byId('permissionRoleEditHelp').hidden=!editingRole;
     buildMatrix(byId('permissionRoleMatrix'),rolePermissions(preset));
-    renderPrices(byId('permissionRolePrices'),presetPrices(preset.code),!editingRole);openModal('permissionRoleModal');
+    renderPrices(byId('permissionRolePrices'),presetPrices(preset.code),!editingRole);syncPrice(byId('permissionRoleMatrix'));openModal('permissionRoleModal');
   }
   function selectTab(button){
     for(const tab of document.querySelectorAll('[data-permission-tab]')){
@@ -87,7 +98,6 @@
       }
       matrix.appendChild(row);syncRow(row);
     }
-    filterMatrix(matrix);
   }
   function renderMatrix(permissions){
     buildMatrix(byId('permissionMatrix'),permissions);
@@ -133,10 +143,9 @@
     const input=byId(button.dataset.permissionPasswordToggle),visible=input.type==='password';input.type=visible?'text':'password';
     button.setAttribute('aria-pressed',String(visible));button.setAttribute('aria-label',(visible?'Ẩn ':'Hiện ')+button.dataset.passwordLabel);
   });
-  document.querySelectorAll('[data-permission-filter]').forEach(select=>select.onchange=()=>filterMatrix(byId(select.dataset.permissionFilter)));
   byId('permissionAccountPrices').addEventListener('change',updateSummary);
   byId('permissionMatrix').addEventListener('change',e=>{if(e.target.matches('input')){syncRow(e.target.closest('tr'),e.target);updateSummary();}});
-  byId('permissionRoleMatrix').addEventListener('change',e=>{if(e.target.matches('input'))syncRow(e.target.closest('tr'),e.target);});
+  byId('permissionRoleMatrix').addEventListener('change',e=>{if(e.target.matches('input')){syncRow(e.target.closest('tr'),e.target);syncPrice(e.currentTarget);}});
   document.querySelectorAll('[data-permission-close]').forEach(b=>b.onclick=close);
   document.querySelectorAll('#permissionAccountModal,#permissionRoleModal').forEach(modal=>modal.addEventListener('click',e=>{if(e.target===modal)close();}));
   document.addEventListener('keydown',e=>{if(!activeModal)return;if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const nodes=[...activeModal.querySelectorAll('button,input,select,textarea')].filter(n=>!n.disabled&&n.getClientRects().length);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});

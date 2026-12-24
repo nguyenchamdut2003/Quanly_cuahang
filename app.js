@@ -91,7 +91,10 @@ app.set('view engine', 'ejs');
 app.use(function(req, res, next) {
   var render = res.render;
   res.render = function() {
-    res.set('Content-Type', 'text/html; charset=utf-8');
+    // A render callback can embed an HTML fragment in a JSON response.
+    if (typeof arguments[arguments.length - 1] !== 'function') {
+      res.set('Content-Type', 'text/html; charset=utf-8');
+    }
     return render.apply(res, arguments);
   };
   next();
@@ -165,6 +168,8 @@ app.use(function(req, res, next) {
   res.locals.refUrl = function(type, id) {
     var safeId = String(id || '').trim();
     if (!safeId) return '';
+    const purchaseLink = ['purchase','phieu_nhap','phieu_nhap_tong_hop'].includes(type);
+    if (purchaseLink ? !res.locals.can('phieu_nhap.view') : req.user?.vai_tro !== 'super_admin') return '';
     var map = {
       product: '/hang-hoa/' + safeId,
       hang_hoa: '/hang-hoa/' + safeId,
@@ -249,8 +254,7 @@ app.use(async (req, res, next) => {
     }
     // Missing or inactive selection follows the original fallback and guard.
     const scopeFilter = {};
-    const access = require('./public/javascripts/permission-core');
-    if (req.user.vai_tro !== 'super_admin' && req.user.phan_quyen && !req.user.phan_quyen.tat_ca_cua_hang) scopeFilter._id = { $in: req.user.phan_quyen.cua_hang_ids || [] };
+    if (req.user.vai_tro !== 'super_admin' && !req.user.phan_quyen?.tat_ca_cua_hang) scopeFilter._id = { $in: req.user.phan_quyen?.cua_hang_ids || [] };
     const stores = (await CuaHang.find({
       ...scopeFilter,
       trang_thai: 'active',
@@ -301,6 +305,9 @@ app.use(async (req, res, next) => {
       ? stores.find(function(s) { return String(s._id) === selectedId; }) || null
       : null;
     req.currentStore = res.locals.currentStore;
+    if (!selectedId && req.permissionPolicy && req.user.vai_tro !== 'super_admin') {
+      return require('./middlewares/permission.middleware').deny(req,res,403,'Bạn chưa được cấp cửa hàng đang hoạt động.');
+    }
     next();
   } catch (error) {
     next(error);
@@ -373,6 +380,17 @@ app.use(function(req, res, next) {
 
 // error handler
 app.use(function(err, req, res, next) {
+  if (res.headersSent) return next(err);
+  if (/^\/nhap-hang\/api\/[^/]+\/list-detail\/?$/i.test(req.path)) {
+    const status = Number(err.status || err.statusCode);
+    const code = Number.isInteger(status) && status >= 400 && status < 600 ? status : 500;
+    if (code >= 500) console.error('[NHAP_HANG][LIST_DETAIL]', err);
+    res.set('Cache-Control', 'no-store');
+    return res.status(code).type('application/json').json({
+      success: false,
+      message: 'Không tải được chi tiết phiếu nhập. Vui lòng thử lại.'
+    });
+  }
   // set locals, only providing error in development
   res.locals.message = err.message;
   res.locals.error = req.app.get('env') === 'development' ? err : {};

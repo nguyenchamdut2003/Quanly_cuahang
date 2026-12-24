@@ -131,7 +131,7 @@ exports.index = async function(req, res, next) {
               addressTypes: addressTypes,
               addressTypeManagement: addressTypeManagement,
               addressTypesAll: addressTypeManagement,
-              canManageAddressTypes: Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && ['create','update','delete'].some(action => permissionCore.can(req.user,'nha_cung_cap.'+action))),
+              canManageAddressTypes: Boolean(!req.storeHistory && req.user && req.user.trang_thai === 'active' && permissionCore.hasAppAccess(req.user)),
   
               formMode: formMode,
               metricsLazyLoad: true,

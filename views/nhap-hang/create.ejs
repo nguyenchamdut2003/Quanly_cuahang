@@ -124,6 +124,8 @@
     .lot-qty-summary .ok{color:#027a48}
     .lot-qc-list{display:flex;flex-direction:column;gap:6px}
     .lot-qc-head,.lot-qc-row{display:grid;grid-template-columns:minmax(140px,1.2fr) 96px 120px 130px 34px;gap:8px;align-items:center}
+    [data-purchase-hide-price] .lot-qc-head,[data-purchase-hide-price] .lot-qc-row{grid-template-columns:minmax(140px,1fr) 96px 34px}
+    [data-purchase-hide-price] .supplier-product-row{grid-template-columns:minmax(0,1fr) 58px}
     .lot-qc-head{font-size:12px;color:#667085}
     .lot-qc-row .lot-input{height:32px}
     .lot-qc-delete{width:32px;height:32px;border:1px solid #fda29b;background:#fff;color:#d92d20;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -244,14 +246,14 @@
         <section class="supplier-picker">
           <div class="supplier-search">
             <input id="supplierSearch" placeholder="Tìm nhà cung cấp" autocomplete="off">
-            <i class="fa-solid fa-plus js-quick-add-product" title="Thêm hàng hóa nhanh"></i>
+            <% if (locals.permissionContext?.owner) { %><i class="fa-solid fa-plus js-quick-add-product" title="Thêm hàng hóa nhanh"></i><% } %>
             <div id="supplierResults" class="supplier-results"></div>
           </div>
           <select id="supplierAddressId" name="dia_chi_ncc_id" class="supplier-address-select" disabled>
             <option value="">Chọn NCC trước để chọn địa chỉ</option>
           </select>
           <div class="supplier-products-actions">
-            <button type="button" class="btn-add-mini js-quick-add-product" title="Thêm hàng hóa">+ Thêm hàng hóa</button>
+            <% if (locals.permissionContext?.owner) { %><button type="button" class="btn-add-mini js-quick-add-product" data-price-permission="purchase" title="Thêm hàng hóa">+ Thêm hàng hóa</button><% } %>
           </div>
           <div id="supplierProductsList" class="supplier-products-list">
             <div class="supplier-products-empty">Chọn nhà cung cấp để hiển thị hàng hóa.</div>
@@ -270,7 +272,7 @@
           </div>
         </div>
         <div class="summary-line"><strong>Tổng tiền</strong><span class="num payable" id="grandTotal">0</span></div>
-        <div class="summary-line"><span>Sổ quỹ <span id="cashBookRequiredMark" style="display:none;color:#d92d20">*</span></span>
+        <div class="summary-line" data-price-permission="purchase"><span>Sổ quỹ <span id="cashBookRequiredMark" style="display:none;color:#d92d20">*</span></span>
           <select id="cashBookId" class="side-input" name="chi_tiet_thanh_toan[so_quy_tien_mat_id]" disabled>
             <option value="">— Chọn sổ quỹ —</option>
             <% (cashBooks || []).forEach(function(book) { %>
@@ -294,12 +296,12 @@
         </div>
         <div class="summary-line"><strong>Nợ nhà cung cấp</strong><span class="num payable" id="debtToSupplier">0</span></div>
         <textarea id="note" class="note" name="ghi_chu" placeholder="Ghi chú"></textarea>
-        <div class="summary-line"><span>Tài khoản ngân hàng <span id="bankBookRequiredMark" style="display:none;color:#d92d20">*</span></span>
+        <div class="summary-line" data-price-permission="purchase"><span>Tài khoản ngân hàng <span id="bankBookRequiredMark" style="display:none;color:#d92d20">*</span></span>
           <select id="bankBookId" class="side-input" name="chi_tiet_thanh_toan[so_quy_chuyen_khoan_id]" disabled>
             <option value="">Đang tải tài khoản...</option>
           </select>
         </div>
-        <div class="payment-note" id="bankBookNote"></div>
+        <div class="payment-note" id="bankBookNote" data-price-permission="purchase"></div>
         <div id="purchaseFormError" class="form-error"></div>
         <div class="summary-line"><span>Cần trả NCC</span><span class="num payable" id="supplierPayable">0</span></div>
         <div class="summary-line"><span>Đã trả NCC</span><span class="num payable" id="supplierPaid">0</span></div>
@@ -315,8 +317,8 @@
         <div class="right-spacer"></div>
         </div>
         <div class="bottom-actions">
-          <button class="btn-draft" type="button" id="saveDraftBtn">Lưu tạm</button>
-          <button class="btn-complete" type="button" id="completeBtn">Hoàn thành</button>
+          <button class="btn-draft" type="button" id="saveDraftBtn" data-permission="phieu_nhap.create">Lưu tạm</button>
+          <button class="btn-complete" type="button" id="completeBtn" data-permission="phieu_nhap.create">Hoàn thành</button>
         </div>
       </aside>
     </main>
@@ -328,6 +330,7 @@
   <script id="nhapHangSuppliersSeed" type="application/json"><%- JSON.stringify(suppliers || []) %></script>
   <script id="nhapHangGroupsSeed" type="application/json"><%- JSON.stringify(groups || []) %></script>
   <script id="nhapHangUnitsSeed" type="application/json"><%- JSON.stringify(units || []) %></script>
+<% if (locals.permissionContext?.owner) { %>
   <div class="quick-modal" id="quickProductModal">
     <div class="quick-modal-card">
       <div class="quick-modal-title" id="quickModalTitle">Thêm hàng hóa nhanh</div>
@@ -336,13 +339,13 @@
         <input id="qpTenHang" class="quick-input" placeholder="Tên hàng *">
         <select id="qpDonViTinh" class="quick-input"></select>
         <select id="qpNhomHang" class="quick-input"></select>
-        <input id="qpGiaVon" class="quick-input vn-number-input" inputmode="numeric" placeholder="Giá vốn" value="0">
-        <input id="qpGiaNhapCuoi" class="quick-input vn-number-input" inputmode="numeric" placeholder="Giá nhập cuối" value="0">
+        <input id="qpGiaVon" data-price-permission="purchase" class="quick-input vn-number-input" inputmode="numeric" placeholder="Giá vốn" value="0">
+        <input id="qpGiaNhapCuoi" data-price-permission="purchase" class="quick-input vn-number-input" inputmode="numeric" placeholder="Giá nhập cuối" value="0">
         <select id="qpLoaiGia" class="quick-input">
           <option value="thi_truong">Giá thị trường</option>
           <option value="co_dinh">Giá cố định</option>
         </select>
-        <input id="qpGiaCoDinh" class="quick-input vn-number-input" inputmode="numeric" placeholder="Giá cố định" value="0">
+        <input id="qpGiaCoDinh" data-price-permission="purchase" class="quick-input vn-number-input" inputmode="numeric" placeholder="Giá cố định" value="0">
         <label class="quick-check"><input type="checkbox" id="qpQuanLyLo"> Quản lý theo lô</label>
         <select id="qpTrangThai" class="quick-input">
           <option value="active">Đang kinh doanh</option>
@@ -355,6 +358,7 @@
       </div>
     </div>
   </div>
+<% } %>
   <div class="lot-modal" id="exportConfirmModal">
     <div class="lot-modal-card export-confirm-card">
       <div class="export-confirm-head">
@@ -388,7 +392,7 @@
         </label>
         <label>
           <div style="font-size:12px;margin-bottom:4px;color:#475467">Đơn giá lô</div>
-          <input id="lotUnitCostInput" class="lot-input vn-number-input" inputmode="numeric" placeholder="Nhập nếu không chia thuộc tính">
+          <input id="lotUnitCostInput" data-price-permission="purchase" class="lot-input vn-number-input" inputmode="numeric" placeholder="Nhập nếu không chia thuộc tính">
         </label>
         <select id="lotExistingId" class="lot-input full" style="display:none"></select>
         <label>
@@ -421,8 +425,8 @@
         <div class="lot-qc-head">
           <span>Tên thuộc tính</span>
           <span>Số lượng</span>
-          <span>Đơn giá nhập</span>
-          <span>Thành tiền</span>
+          <span data-price-permission="purchase">Đơn giá nhập</span>
+          <span data-price-permission="purchase">Thành tiền</span>
           <span></span>
         </div>
         <div id="lotQcRows" class="lot-qc-list"></div>
@@ -889,8 +893,8 @@
         <div class="lot-qc-row" data-index="${index}">
           <input class="lot-input" data-field="ten_quy_cach" value="${escapeHtml(row.ten_quy_cach)}" placeholder="VD: Nhỏ, To, Loại 1">
           <input class="lot-input vn-number-input" data-field="so_luong" value="${quantityText(row.so_luong)}" inputmode="decimal" placeholder="0">
-          <input class="lot-input vn-number-input" data-field="don_gia_nhap" value="${formatNumInput(row.don_gia_nhap)}" inputmode="numeric" placeholder="0">
-          <input class="lot-input lot-readonly" data-field="thanh_tien" value="${fmt(quantityValue(row.so_luong) * numeric(row.don_gia_nhap))}" readonly>
+          <input class="lot-input vn-number-input" data-field="don_gia_nhap" data-price-permission="purchase" value="${formatNumInput(row.don_gia_nhap)}" inputmode="numeric" placeholder="0">
+          <input class="lot-input lot-readonly" data-field="thanh_tien" data-price-permission="purchase" value="${fmt(quantityValue(row.so_luong) * numeric(row.don_gia_nhap))}" readonly>
           <button type="button" class="lot-qc-delete" data-action="delete-qc" title="Xóa dòng"><i class="fa-solid fa-xmark"></i></button>
         </div>
       `).join('');
@@ -908,9 +912,12 @@
       if (lotTotalQtyText) {
         const plainQty = quantityValue(lotTotalQtyInput ? lotTotalQtyInput.value : item && item.so_luong || 0);
         const plainCost = numeric(lotUnitCostInput ? lotUnitCostInput.value : item && item.don_gia_nhap || 0);
-        lotTotalQtyText.textContent = rows.length
-          ? `Tổng thuộc tính: ${fmt(allocated)} ${unit} / ${fmt(amount)}`
-          : `Tổng số lượng lô: ${fmt(plainQty)} ${unit} / ${fmt(plainQty * plainCost)}`;
+        const summary = rows.length
+          ? `Tổng thuộc tính: ${fmt(allocated)} ${unit}`
+          : `Tổng số lượng lô: ${fmt(plainQty)} ${unit}`;
+        lotTotalQtyText.textContent = window.KVPurchaseAccess.canPrice('purchase')
+          ? summary + ' / ' + fmt(rows.length ? amount : plainQty * plainCost)
+          : summary;
       }
       Array.from(lotQcRows ? lotQcRows.querySelectorAll('.lot-qc-row') : []).forEach(row => {
         const qty = quantityValue(row.querySelector('[data-field="so_luong"]')?.value || 0);
@@ -936,7 +943,11 @@
       const rows = cleanQuyCachItems(item && item.lot_info ? item.lot_info.quy_cach_items : []);
       if (!rows.length) return '';
       const unit = getItemUnit(item);
-      return rows.map(row => `${escapeHtml(row.ten_quy_cach || '---')} ${fmt(row.so_luong)}${escapeHtml(unit)} x ${fmt(row.don_gia_nhap)}`).join(', ');
+      const showPrice = window.KVPurchaseAccess.canPrice('purchase');
+      return rows.map(row => {
+        const quantity = `${escapeHtml(row.ten_quy_cach || '---')} ${quantityText(row.so_luong)} ${escapeHtml(unit)}`;
+        return showPrice ? quantity + ' x ' + fmt(row.don_gia_nhap) : quantity;
+      }).join(', ');
     }
 
     function makeRowId() {
@@ -965,12 +976,14 @@
             <b>${escapeHtml(p.ma_hang || '')} - ${escapeHtml(p.ten_hang || '')}</b>
             <span>${escapeHtml(p?.don_vi_tinh_id?.ten_don_vi || p?.don_vi_tinh || '---')}</span>
           </div>
-          <div class="supplier-product-price">${fmt(price)}</div>
+          <div class="supplier-product-price" data-price-permission="purchase">${fmt(price)}</div>
           <button type="button" class="btn-row primary" onclick="pickSupplierProduct('${p._id}')">Chọn</button>
+<% if (locals.permissionContext?.owner) { %>
           <div class="supplier-product-actions">
-            <button type="button" class="btn-row icon-btn" data-permission="hang_hoa.update" data-price-permission="all" onclick="openQuickEditModal('${p._id}')" title="Sửa hàng hóa" aria-label="Sửa hàng hóa"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="btn-row icon-btn" data-price-permission="purchase" onclick="openQuickEditModal('${p._id}')" title="Sửa hàng hóa" aria-label="Sửa hàng hóa"><i class="fa-solid fa-pen"></i></button>
             ${statusBtn}
           </div>
+<% } %>
         </div>`;
       }).join('');
     }
@@ -1043,7 +1056,7 @@
       const params = new URLSearchParams();
       if (q) params.set('keyword', q);
       if (supplierId) params.set('nha_cung_cap_id', supplierId);
-      const url = '/api/hang-hoa' + (params.toString() ? `?${params.toString()}` : '');
+      const url = '/nhap-hang/api/hang-hoa' + (params.toString() ? `?${params.toString()}` : '');
 
       try {
         const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
@@ -1281,7 +1294,7 @@
           <td class="num" data-price-permission="purchase" data-line-total>${item.don_gia_nhap==null?'—':fmt(lineTotal)}</td>
         </tr>` + (item.quan_ly_theo_lo ? `<tr class="lot-row">
           <td></td>
-          <td colspan="7">
+          <td colspan="${window.KVPurchaseAccess.canPrice('purchase') ? 7 : 4}">
             <div class="lot-line">
               <span>Nhập lô, hạn sử dụng</span>
               <a class="lot-link" onclick="openLotModal('${item.row_id}')">Chọn lô</a>
@@ -1447,7 +1460,7 @@
       const khoId = document.getElementById('khoId') ? document.getElementById('khoId').value : '';
       if (khoId) params.set('kho_id', khoId);
       try {
-        const res = await fetch(`/api/hang-hoa/${itemId}/lo-hang` + (params.toString() ? `?${params.toString()}` : ''));
+        const res = await fetch(`/nhap-hang/api/hang-hoa/${itemId}/lo-hang` + (params.toString() ? `?${params.toString()}` : ''));
         const json = await res.json();
         const lots = json && json.success && Array.isArray(json.items) ? json.items : [];
         lotExistingId.innerHTML += lots.map(lot => {
@@ -1701,6 +1714,7 @@
     });
     document.getElementById('completeBtn').addEventListener('click', function() {
       if (!validateBeforeComplete()) return;
+      if (!window.KVPurchaseAccess.canPrice('purchase')) return submitPurchaseForm('completed', false);
       if (exportConfirmModal) exportConfirmModal.classList.add('open');
     });
     document.getElementById('exportConfirmNo').addEventListener('click', function() {
@@ -1808,6 +1822,7 @@
       });
     }
 
+<% if (locals.permissionContext?.owner) { %>
     document.querySelectorAll('.js-quick-add-product').forEach(function(btn) {
       btn.addEventListener('click', function(e) {
         e.preventDefault();
@@ -1819,16 +1834,19 @@
       quickProductModal.classList.remove('open');
     });
     document.getElementById('quickModalSave').addEventListener('click', saveQuickProduct);
+<% } %>
     document.getElementById('lotCancelBtn').addEventListener('click', function() {
       lotModal.classList.remove('open');
     });
     document.getElementById('lotSaveBtn').addEventListener('click', saveLotInfo);
 
+<% if (locals.permissionContext?.owner) { %>
     const unitSelect = document.getElementById('qpDonViTinh');
     const groupSelect = document.getElementById('qpNhomHang');
     unitSelect.innerHTML = `<option value="">Đơn vị tính</option>` + units.map(u => `<option value="${u._id}">${escapeHtml(u.ten_don_vi)}</option>`).join('');
     groupSelect.innerHTML = `<option value="">Nhóm hàng</option>` + groups.map(g => `<option value="${g._id}">${escapeHtml(g.ten_nhom)}</option>`).join('');
 
+<% } %>
     const itemsBodyEl = document.getElementById('itemsBody');
     if (itemsBodyEl) {
       itemsBodyEl.addEventListener('blur', function(e) {
@@ -1864,7 +1882,7 @@
     document.addEventListener('click', e => {
       if (!productSearch.parentElement.contains(e.target)) searchResults.style.display = 'none';
       if (!supplierSearch.parentElement.contains(e.target)) supplierResults.style.display = 'none';
-      if (quickProductModal.classList.contains('open') && e.target === quickProductModal) quickProductModal.classList.remove('open');
+      if (quickProductModal?.classList.contains('open') && e.target === quickProductModal) quickProductModal.classList.remove('open');
       if (exportConfirmModal && exportConfirmModal.classList.contains('open') && e.target === exportConfirmModal) {
         exportConfirmModal.classList.remove('open');
       }
@@ -1874,11 +1892,11 @@
       discountTypeInput.addEventListener('change', renderItems);
     }
 
-    normalizePaymentLayout();
+    if (window.KVPurchaseAccess.canPrice('purchase')) normalizePaymentLayout();
     initKhoSelect();
     renderSupplierAddresses('');
     renderItems();
-    loadPaymentCashBooks();
+    if (window.KVPurchaseAccess.canPrice('purchase')) loadPaymentCashBooks();
     (function showInitialErrorFromUrl() {
       const params = new URLSearchParams(window.location.search);
       const err = params.get('error');

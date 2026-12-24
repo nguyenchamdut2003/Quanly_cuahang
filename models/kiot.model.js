@@ -51,7 +51,11 @@ const NguoiDungSchema = new Schema({
       ma_vai_tro: {type:String,enum:['quan_ly','ban_hang','kho','ke_toan','user'],default:'user'},
       nhom_quyen_id: {type:ObjectId,ref:'NhomQuyen'},
       quyen_hieu_luc: {type:[String],default:[]},
-      quyen_gia: {type:[String],default:undefined,validate:{validator:value=>value===undefined||JSON.stringify(require('../public/javascripts/permission-core').normalizePrices(value))===JSON.stringify(value),message:'Quyền xem giá không hợp lệ.'}},
+      quyen_gia: {type:[String],default:undefined,validate:{validator:function(value) {
+        // A profile edit may still carry an unchanged price array from an older account.
+        if (value === undefined || (this.isNew === false && !this.isModified('quyen_gia'))) return true;
+        return JSON.stringify(require('../public/javascripts/permission-core').normalizePrices(value)) === JSON.stringify(value);
+      },message:'Quyền xem giá không hợp lệ.'}},
       cua_hang_ids: [{type:ObjectId,ref:'CuaHang'}],
       tat_ca_cua_hang: {type:Boolean,default:false},
       nhom_hoat_dong: {type:Boolean,default:true},

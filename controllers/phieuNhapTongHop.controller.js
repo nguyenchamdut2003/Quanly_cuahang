@@ -118,7 +118,13 @@ exports.returnToSource = async function(req, res, next) {
   } catch (error) { return fail(res, error); }
 };
 
-exports.containerHistory = async function(req,res){ try { return res.json({success:true,data:await require('../services/purchaseGroupContainers.service').history(groupId(req),await storeScope(req))}); } catch(error){return fail(res,error);} };
+exports.containerHistory = async function(req,res) {
+  try {
+    const data = await require('../services/purchaseGroupContainers.service').history(groupId(req),await storeScope(req));
+    if (req.user?.vai_tro !== 'super_admin') data.allowed = false;
+    return res.json({success:true,data});
+  } catch(error) { return fail(res,error); }
+};
 exports.containerLedger = async function(req,res){ try { return res.json({success:true,data:await require('../services/purchaseGroupContainers.service').ledgerHistory(groupId(req),await storeScope(req))}); } catch(error){return fail(res,error);} };
 exports.containerReturn = async function(req,res){ try { return res.json({success:true,data:await require('../services/purchaseGroupContainers.service').create({groupId:groupId(req),storeId:await storeScope(req),userId:req.user?._id,data:req.body||{}})}); } catch(error){return fail(res,error);} };
 

@@ -13,10 +13,34 @@ function access(model){
  const valid=store&&core.storeAllowed(user,store);
  return {filter:valid?(shared.has(model.modelName)?{$or:[{cua_hang_id:store},{cua_hang_id:null}]}:{cua_hang_id:store}):{_id:{$in:[]}},user,store:valid?store:null};
 }
+// MongoDB derives insert fields from equality predicates on an upsert.
+// Validate an existing store constraint and emit it only once, even inside $and.
+function scopedFilter(filter, scope, upsert) {
+  if (!upsert || scope.storeModel) return { $and: [filter, scope.filter] };
+  if (!scope.store) throw fail();
+  // Shared catalog queries use a store-or-global condition, not a fixed store.
+  if (!scope.filter.cua_hang_id) return { $and: [filter, scope.filter] };
+
+  function withoutStore(condition) {
+    const remaining = { ...condition };
+    if (Object.hasOwn(remaining, 'cua_hang_id')) {
+      const field = remaining.cua_hang_id;
+      const value = field && Object.hasOwn(field, '$eq') && Object.keys(field).length === 1
+        ? field.$eq : field;
+      if (typeof value !== 'string' && value?._bsontype !== 'ObjectId') throw fail();
+      if (String(value).toLowerCase() !== scope.store.toLowerCase()) throw fail();
+      delete remaining.cua_hang_id;
+    }
+    if (Array.isArray(remaining.$and)) remaining.$and = remaining.$and.map(withoutStore);
+    return remaining;
+  }
+
+  return { ...withoutStore(filter), cua_hang_id: scope.store };
+}
 function plugin(schema){
  schema.pre(/^(find|count|distinct|update|delete|replace)/,function(){
   const a=access(this.model);if(!a)return;
-  const original=this.getFilter();this.setQuery({$and:[original,a.filter]});
+  this.setQuery(scopedFilter(this.getFilter(), a, this.getOptions().upsert));
   const update=this.getUpdate?.();
   if(update){
    if(['replaceOne','findOneAndReplace'].includes(this.op)&&!a.storeModel){if(!a.store)throw fail();update.cua_hang_id=a.store;}
@@ -34,7 +58,7 @@ function plugin(schema){
     if(!a.storeModel){if(!a.store)throw fail();if(!entry.document.cua_hang_id)entry.document.cua_hang_id=a.store;if(String(entry.document.cua_hang_id)!==a.store)throw fail();}
     continue;
    }
-   entry.filter={$and:[entry.filter||{},a.filter]};
+   entry.filter = scopedFilter(entry.filter || {}, a, entry.upsert);
    const update=entry.update||entry.replacement;
    if(Array.isArray(update))throw fail();
    for(const item of [update,update&&update.$set,update&&update.$setOnInsert])if(item&&Object.prototype.hasOwnProperty.call(item,'cua_hang_id')&&String(item.cua_hang_id||'')!==a.store)throw fail();

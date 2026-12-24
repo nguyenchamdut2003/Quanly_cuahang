@@ -1,4 +1,5 @@
 <%
+  var canOpenPurchase = !!(locals.can && can('phieu_nhap.view'));
   var historyRows = supplierPurchaseHistory || [];
   var historyTotal = typeof supplierPurchaseHistoryTotal === 'number' ? supplierPurchaseHistoryTotal : historyRows.reduce(function(sum, row) {
     return sum + (row.loai === 'tra' || row.loai === 'tra_tong_hop' ? -1 : 1) * Number(row.tong_cong || 0);
@@ -61,7 +62,7 @@
         var isGroup = row.loai === 'tong_hop' || isReturnGroup;
         var groupKey = isReturnGroup ? 'return-' + String(row.phieu_tra_tong_hop_id) : String(row.phieu_tong_hop_id || '');
         var isReturn = row.loai === 'tra' || isReturnGroup;
-        var isPurchase = row.loai === 'nhap' && row.phieu_nhap_id;
+        var isPurchase = canOpenPurchase && row.loai === 'nhap' && row.phieu_nhap_id;
         var historyHref = '#';
         if (isReturnGroup) historyHref = row.phieu_tra_tong_hop_href;
         else if (isGroup) historyHref = row.phieu_tong_hop_href;
@@ -82,10 +83,14 @@
               <% } else if (entry.isChild) { %>
                 <span class="supplier-history-source-number" title="Phiếu nguồn số <%= entry.sourceNumber %>"><%= entry.sourceNumber %></span>
               <% } %>
+              <% if (!isReturn && !canOpenPurchase) { %>
+                <span class="kv-table-text"><%= row.ma_phieu || '--' %></span>
+              <% } else { %>
               <a href="<%= historyHref %>" class="table-code-link <%= isGroup ? '' : 'ref-link' %> kv-table-text" <% if (isPurchase) { %>data-supplier-purchase-toggle aria-expanded="false"<% } %>>
                 <i class="fa-solid <%= isReturn ? 'fa-arrow-rotate-left history-type-icon history-type-icon--return' : 'fa-file-import history-type-icon' %>" title="<%= historyTypeLabel %>"></i>
                 <%= row.ma_phieu || '--' %>
               </a>
+              <% } %>
             </span>
           </td>
           <td class="supplier-muted-cell text-center"><%= formatDate(row.thoi_gian) %></td>

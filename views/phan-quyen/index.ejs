@@ -20,8 +20,8 @@
     <div class="permission-panel"><div class="permission-table-scroll"><table class="admin-table kv-table-text"><thead><tr><th>Tài khoản</th><th>Họ tên</th><th>Điện thoại</th><th>Vai trò</th><th>Cửa hàng mặc định</th><th>Trạng thái</th><th></th></tr></thead><tbody id="permissionAccountRows"></tbody></table></div></div>
   </section>
   <section id="permissionRoles" role="tabpanel" aria-labelledby="permissionRolesTab" hidden>
-    <p class="kv-form-help">Quyền mặc định được dùng khi chọn chức vụ hoặc lấy lại quyền mặc định cho tài khoản. Mỗi tài khoản có thể được chỉnh quyền riêng.</p>
-    <div class="permission-panel"><div class="permission-table-scroll"><table class="admin-table kv-table-text"><thead><tr><th>Chức vụ</th><th>Chức năng được xem</th><th>Giá bán</th><th>Giá nhập</th><th>Giá vốn</th><th>Trạng thái</th><th></th></tr></thead><tbody id="permissionRoleRows"></tbody></table></div></div>
+    <p class="kv-form-help">Các quyền dưới đây chỉ áp dụng cho phiếu nhập. Chọn chức vụ để lấy quyền mặc định, sau đó có thể chỉnh riêng từng tài khoản.</p>
+    <div class="permission-panel"><div class="permission-table-scroll"><table class="admin-table kv-table-text"><thead><tr><th>Chức vụ</th><th>Phiếu nhập</th><th>Giá nhập</th><th>Trạng thái</th><th></th></tr></thead><tbody id="permissionRoleRows"></tbody></table></div></div>
   </section>
 </main>
 <div class="modal-overlay" id="permissionAccountModal" aria-hidden="true">
@@ -53,7 +53,7 @@
         </div>
       </div>
       <label class="kv-form-group permission-span"><span class="kv-form-label">Vai trò</span><select class="kv-form-control kv-form-control--normal" name="ma_vai_tro" id="permissionAccountRole"></select></label>
-      <label class="kv-form-group permission-span permission-filter"><span class="kv-form-label">Lọc nhanh nhóm quyền</span><select class="kv-form-control kv-form-control--normal" data-permission-filter="permissionMatrix"><option value="all">Tất cả chức năng</option><option value="phieu_nhap">Phiếu nhập hàng</option></select></label>
+      <p class="permission-span kv-form-help">Tài khoản chỉ được dùng Phiếu nhập hàng tại cửa hàng được cấp. Chọn “Xem của mình” hoặc “Xem tất cả” để cho phép truy cập.</p>
       <div class="permission-span permission-table-scroll permission-matrix"><table class="admin-table kv-table-text"><thead><tr><th>Chức năng</th><th>Xem của mình</th><th>Xem tất cả</th><th>Thêm</th><th>Sửa</th><th>Xóa</th></tr></thead><tbody id="permissionMatrix"></tbody></table></div>
       <fieldset class="permission-span permission-price-group"><legend class="kv-form-label">Quyền xem giá</legend><div id="permissionAccountPrices" class="permission-price-options"></div></fieldset>
       <p class="permission-span permission-grant-summary kv-form-help" id="permissionAccountSummary" role="status" aria-live="polite"></p>
@@ -67,10 +67,9 @@
     <header class="modal-header"><h2 class="kv-modal-title" id="permissionRoleTitle">Quyền mặc định của chức vụ</h2><button type="button" class="modal-close" data-permission-close aria-label="Đóng">×</button></header>
     <form id="permissionRoleForm" class="modal-body">
       <p class="kv-form-help" id="permissionRoleDescription"></p>
-      <label class="kv-form-group permission-filter"><span class="kv-form-label">Lọc nhanh nhóm quyền</span><select class="kv-form-control kv-form-control--normal" data-permission-filter="permissionRoleMatrix"><option value="all">Tất cả chức năng</option><option value="phieu_nhap">Phiếu nhập hàng</option></select></label>
       <div class="permission-table-scroll permission-matrix"><table class="admin-table kv-table-text"><thead><tr><th>Chức năng</th><th>Xem của mình</th><th>Xem tất cả</th><th>Thêm</th><th>Sửa</th><th>Xóa</th></tr></thead><tbody id="permissionRoleMatrix"></tbody></table></div>
       <fieldset class="permission-price-group"><legend class="kv-form-label">Quyền xem giá mặc định</legend><div id="permissionRolePrices" class="permission-price-options"></div></fieldset>
-      <p class="kv-form-help" id="permissionRoleEditHelp">Lưu chỉ cập nhật quyền mặc định của chức vụ. Tài khoản đã có giữ quyền riêng; khi tạo tài khoản mới vẫn có thể chỉnh quyền trước khi lưu.</p>
+      <p class="kv-form-help" id="permissionRoleEditHelp">Lưu chỉ cập nhật quyền mặc định của chức vụ. Các tài khoản đã tạo vẫn giữ quyền riêng.</p>
       <p class="kv-form-error" id="permissionRoleError" role="alert" hidden></p>
     </form>
     <footer class="page-actions modal-footer"><button class="btn btn-light" type="button" data-permission-close>Bỏ qua</button><button class="btn btn-primary" type="submit" form="permissionRoleForm" id="permissionRoleSave">Lưu quyền mặc định</button></footer>

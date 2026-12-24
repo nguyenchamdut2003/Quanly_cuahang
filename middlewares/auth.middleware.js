@@ -29,8 +29,8 @@ function redirectToLogin(req, res, error) {
     return res.redirect(loginUrl);
 }
 
-function isAppAdmin(user) {
-    return user && permissionCore.permissions(user).length > 0;
+function hasAppAccess(user) {
+    return user && permissionCore.hasAppAccess(user);
 }
 
 function redirectToPending(req, res) {
@@ -69,7 +69,7 @@ exports.isLoggedInActive = (req, res, next) => {
 exports.isAuthenticated = (req, res, next) => {
     const loggedIn = typeof req.isAuthenticated === 'function' && req.isAuthenticated() && req.user;
 
-    if (loggedIn && req.user.trang_thai === 'active' && isAppAdmin(req.user)) {
+    if (loggedIn && req.user.trang_thai === 'active' && hasAppAccess(req.user)) {
         return next();
     }
 
@@ -95,10 +95,9 @@ exports.isAuthenticated = (req, res, next) => {
 
 exports.isGuest = (req, res, next) => {
     const loggedIn = typeof req.isAuthenticated === 'function' && req.isAuthenticated() && req.user;
-    if (!loggedIn) return next();
-    if (req.user.trang_thai === 'active' && !isAppAdmin(req.user)) return res.redirect('/cho-phan-quyen');
-    if (req.user.cua_hang_id) return res.redirect('/');
-    return res.redirect('/cua-hang?mode=create');
+    if (!loggedIn || req.user.trang_thai !== 'active') return next();
+    if (req.user.vai_tro === 'super_admin' && !req.user.cua_hang_id) return res.redirect('/cua-hang?mode=create');
+    return res.redirect(permissionCore.landing(req.user));
 };
 
 exports.checkRole = (roles) => {
@@ -112,7 +111,7 @@ exports.checkRole = (roles) => {
             return redirectToLogin(req, res, 'unauthorized');
         }
 
-        if (allowedRoles.includes(req.user.vai_tro) || allowedRoles.includes('admin') && req.permissionPolicy && require('../services/permissionPolicy.service').allowed(req.user, req.permissionPolicy)) {
+        if (allowedRoles.includes(req.user.vai_tro)) {
             return next();
         }
 

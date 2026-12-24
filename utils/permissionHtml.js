@@ -26,9 +26,8 @@ function serialize(node){if(node.raw!==undefined)return node.raw;let open=node.o
     open=open.replace(/>$/, ' hidden data-permission-hidden="1">');
   }return open+(node.children||[]).map(serialize).join('')+(node.close||'');}
 function filter(html,user,p={}){
-  if(!user||user.vai_tro==='super_admin')return html;
-  const root=parse(html),context=p.price||'mixed',prices=core.effectivePrices(user),keys=new Set(core.permissions(user));
-  const allowedAction=a=>a==='save'?keys.has(p.module+'.create')||keys.has(p.module+'.update'):a==='import'?keys.has(p.module+'.create')&&policies.priceAllowed(user,context):a==='export'?keys.has(p.module+'.view')&&policies.priceAllowed(user,context):keys.has(p.module+'.view')&&keys.has(p.module+'.'+a);
+  if(p.module!=='phieu_nhap'||!user||user.vai_tro==='super_admin')return html;
+  const root=parse(html),context=p.price||'mixed',prices=core.effectivePrices(user);
   walk(root,node=>{
     const fieldType=['input','select','textarea'].includes(node.tag)?typeForKey(attr(node,'name'),context):null;if(fieldType&&!view.priceAllowed(prices,fieldType)){node.hidden=true;node.disabled=true;}
     const priceRequired=attr(node,'data-price-permission');if(priceRequired&&!view.priceAllowed(prices,priceRequired)){node.hidden=true;disablePrices(node);}
@@ -41,13 +40,6 @@ function filter(html,user,p={}){
     if(node.tag==='form'){
       const method=(attr(node,'method')||'GET').toUpperCase(),path=attr(node,'action').split('?')[0],target=path?policies.policy(method,path):null;
       if(target&&!policies.allowed(user,target))node.hidden=true;
-    }
-    if(['button','a','input'].includes(node.tag)){
-      const price=view.priceType(content(node),context);if(price&&!view.priceAllowed(prices,price))node.hidden=true;
-      const dataAction=attr(node,'data-permission-action');let action=dataAction||(required?null:view.action(content(node)||attr(node,'value')||attr(node,'title')||attr(node,'aria-label')));
-      const form=ancestor(node,'form'),target=form&&policies.policy((attr(form,'method')||'GET').toUpperCase(),attr(form,'action').split('?')[0]);
-      if(action==='save'&&target)action=null;
-      if(action&&!allowedAction(action))node.hidden=true;
     }
     if(['label','span','div','section'].includes(node.tag)){
       const cls=attr(node,'class'),isField=node.tag==='label'||/(?:^|\s)(?:summary-line|summary-card|classification-stats|classification-summary|kv-form-group|item|stat-card|metric-card|pc-field|total-line)(?:\s|$)/.test(cls);

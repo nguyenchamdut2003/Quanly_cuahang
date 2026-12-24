@@ -1,5 +1,6 @@
 <%
   const ticket = group || {};
+  const showGroupPrices = locals.user?.vai_tro === 'super_admin' || !!locals.canPrice?.('purchase');
   const totals = ticket.totals || ticket;
   const sources = Array.isArray(ticket.sources) ? ticket.sources : [];
   const lines = Array.isArray(ticket.lines) ? ticket.lines : [];
@@ -98,10 +99,12 @@
 <div class="po-detail" data-purchase-group-detail="<%= ticket._id %>" data-debt="<%= Number(totals.con_no_ncc || 0) %>">
   <div class="po-detail-tabs">
     <button class="po-detail-tab is-active" type="button" data-tab-target="info">Thông tin</button>
-    <button class="po-detail-tab" type="button" data-tab-target="payment">Lịch sử thanh toán</button>
+    <% if (showGroupPrices) { %>
+    <button class="po-detail-tab" type="button" data-tab-target="payment" data-price-permission="purchase">Lịch sử thanh toán</button>
+    <% } %>
     <button class="po-detail-tab" type="button" data-tab-target="sources">Phiếu nguồn (<%= Number(ticket.source_count || sources.length) %>)</button>
     <button class="po-detail-tab" type="button" data-tab-target="returns">Lịch sử trả hàng (<%= returnHistory.length %>)</button>
-    <% if (containerRows.length) { %><button class="po-detail-tab" type="button" data-tab-target="group-container-returns">Lịch sử trả vật chứa</button><button class="po-detail-tab" type="button" data-tab-target="group-container-ledger">Lịch sử thu chi nội bộ</button><% } %>
+    <% if (containerRows.length) { %><button class="po-detail-tab" type="button" data-tab-target="group-container-returns">Lịch sử trả vật chứa</button><button class="po-detail-tab" type="button" data-tab-target="group-container-ledger" data-price-permission="purchase">Lịch sử thu chi nội bộ</button><% } %>
   </div>
   <div class="po-detail-pane is-active" data-tab-pane="info">
     <div class="detail-head">
@@ -122,7 +125,7 @@
       <div class="purchase-vat-chua-imported">
         <div class="purchase-vat-chua-title">Vật chứa đã nhập (tổng hợp)</div>
         <table class="mini-table purchase-vat-chua-table" data-group-container-summary>
-          <thead><tr><th>Mã chứng từ</th><th>Phiếu nguồn</th><th>Tên vật chứa</th><th class="num">Đơn giá</th><th class="num">Số lượng</th><th class="num">Đã nhận</th><th class="num">Đã trả</th><th class="num">Còn lại</th><th class="num">Giá trị nhập</th><th>Thời gian</th></tr></thead>
+          <thead><tr><th>Mã chứng từ</th><th>Phiếu nguồn</th><th>Tên vật chứa</th><% if (showGroupPrices) { %><th class="num">Đơn giá</th><% } %><th class="num">Số lượng</th><th class="num">Đã nhận</th><th class="num">Đã trả</th><th class="num">Còn lại</th><% if (showGroupPrices) { %><th class="num">Giá trị nhập</th><% } %><th>Thời gian</th></tr></thead>
           <tbody>
           <% containerSources.forEach(source => { %>
             <% source.receipts.forEach((doc, docIndex) => { %>
@@ -131,16 +134,18 @@
                   <% if (rowIndex === 0) { %><td rowspan="<%= doc.rows.length %>" style="text-align:center;vertical-align:middle;white-space:normal"><%- refLink('nhap_vat_chua', { _id: doc.id }, doc.code || '--') %></td><% } %>
                   <% if (docIndex === 0 && rowIndex === 0) { %><td rowspan="<%= source.rowCount %>" style="text-align:center;vertical-align:middle;white-space:normal"><a class="ref-link" data-purchase-source-open="<%= source.id %>" href="/nhap-hang?purchase=<%= encodeURIComponent(source.id) %>"><%= source.code || '--' %></a></td><% } %>
                   <td><%= row.name %></td>
+                  <% if (showGroupPrices) { %>
                   <td class="num"><%= row.price == null ? "—" : fmtMoney(row.price) %></td>
+                  <% } %>
                   <td class="num"><%= fmt(row.quantity) %></td><td class="num"><%= fmt(row.quantity) %></td>
-                  <td class="num" data-group-container-returned>—</td><td class="num" data-group-container-remaining>—</td><td class="num"><%= fmtMoney(row.amount) %></td>
+                  <td class="num" data-group-container-returned>—</td><td class="num" data-group-container-remaining>—</td><% if (showGroupPrices) { %><td class="num"><%= fmtMoney(row.amount) %></td><% } %>
                   <% if (rowIndex === 0) { %><td rowspan="<%= doc.rows.length %>" style="vertical-align:middle"><%= formatDate(doc.date) %></td><% } %>
                 </tr>
               <% }) %>
             <% }) %>
           <% }) %>
           </tbody>
-          <tfoot><tr><td colspan="4"><strong>Tổng cộng</strong></td><td class="num"><strong><%= fmt(containerRows.reduce((sum, row) => sum + row.quantity, 0)) %></strong></td><td class="num"><strong><%= fmt(containerRows.reduce((sum, row) => sum + row.quantity, 0)) %></strong></td><td class="num" data-group-container-total-returned>—</td><td class="num" data-group-container-total-remaining>—</td><td class="num"><strong><%= fmtMoney(containerRows.reduce((sum, row) => sum + row.amount, 0)) %></strong></td><td></td></tr></tfoot>
+          <tfoot><tr><td colspan="<%= showGroupPrices ? 4 : 3 %>"><strong>Tổng cộng</strong></td><td class="num"><strong><%= fmt(containerRows.reduce((sum, row) => sum + row.quantity, 0)) %></strong></td><td class="num"><strong><%= fmt(containerRows.reduce((sum, row) => sum + row.quantity, 0)) %></strong></td><td class="num" data-group-container-total-returned>—</td><td class="num" data-group-container-total-remaining>—</td><% if (showGroupPrices) { %><td class="num"><strong><%= fmtMoney(containerRows.reduce((sum, row) => sum + row.amount, 0)) %></strong></td><% } %><td></td></tr></tfoot>
         </table>
       </div>
       <div data-group-container-hint style="font-size:12px;color:#64748b">Mở tab Lịch sử trả vật chứa để đối chiếu số đã trả và còn lại theo nhóm phiếu.</div>
@@ -155,11 +160,11 @@
             <div class="purchase-source-title"><a class="ref-link" data-purchase-source-open="<%= sourceGroup.sourceId %>" href="/nhap-hang?purchase=<%= encodeURIComponent(sourceGroup.sourceId) %>"><%= sourceGroup.sourceCode %></a></div>
             <div class="purchase-source-table-wrap">
               <table class="mini-table grouped-lot-table purchase-source-table">
-                <thead><tr><th>Ngày / Lô</th><th>Thuộc tính</th><th class="num">Số lượng</th><th class="num">Đơn giá</th><th class="num">Chiết khấu</th><th class="num">Thành tiền</th><th class="num">Tổng theo lô</th></tr></thead>
-                <% if (!sourceGroup.goods.length) { %><tbody><tr><td colspan="7">Không có chi tiết hàng.</td></tr></tbody><% } %>
+                <thead><tr><th>Ngày / Lô</th><th>Thuộc tính</th><th class="num">Số lượng</th><% if (showGroupPrices) { %><th class="num">Đơn giá</th><th class="num">Chiết khấu</th><th class="num">Thành tiền</th><th class="num">Tổng theo lô</th><% } %></tr></thead>
+                <% if (!sourceGroup.goods.length) { %><tbody><tr><td colspan="<%= showGroupPrices ? 7 : 3 %>">Không có chi tiết hàng.</td></tr></tbody><% } %>
                 <% sourceGroup.goods.forEach(function(bucket) { const rows = bucket.rows.flatMap(displayRows); %>
                   <tbody>
-                    <tr class="purchase-product-title"><td colspan="7"><% if (bucket.product && bucket.product._id) { %><%- refLink('product', bucket.product, bucket.product.ma_hang || '--') %><% } else { %><%= bucket.product.ma_hang || '--' %><% } %> - <%= bucket.product.ten_hang || '--' %></td></tr>
+                    <tr class="purchase-product-title"><td colspan="<%= showGroupPrices ? 7 : 3 %>"><% if (bucket.product && bucket.product._id) { %><%- refLink('product', bucket.product, bucket.product.ma_hang || '--') %><% } else { %><%= bucket.product.ma_hang || '--' %><% } %> - <%= bucket.product.ten_hang || '--' %></td></tr>
                     <% bucket.rows.forEach(function(line, lineIndex) { const attributes = displayRows(line); %>
                       <% attributes.forEach(function(row, index) { %>
                         <tr class="purchase-attribute-row">
@@ -170,7 +175,7 @@
                                const source = sources.find(item => idOf(item._id) === sourceGroup.sourceId);
                                const allowed = classification.allowed !== false && source && source.trang_thai === 'completed' && source.trang_thai_du_lieu !== 'inactive' && !source.deleted_at;
                                const reason = classification.reason || (!source || source.deleted_at || source.trang_thai_du_lieu === 'inactive' ? 'Phiếu nhập không còn hiệu lực.' : source.trang_thai !== 'completed' ? 'Chỉ phân loại phiếu nhập đã hoàn thành.' : ''); %>
-                            <% if (line._id) { %>
+                            <% if (locals.user?.vai_tro === 'super_admin' && line._id) { %>
                             <div class="classification-line-action">
                               <button type="button" class="kv-btn stock-classify-trigger" data-permission="phieu_nhap.update" data-classify-open data-nguon-thao-tac="phieu_nhap"
                                 data-phieu-nhap-id="<%= sourceGroup.sourceId %>" data-ct-phieu-nhap-id="<%= line._id %>"
@@ -183,16 +188,20 @@
                             <% } %>
                           </td>
                           <td class="num"><%= fmt(row.quantity) %><% if (line.don_vi_tinh_id && line.don_vi_tinh_id.ten_don_vi) { %> <%= line.don_vi_tinh_id.ten_don_vi %><% } %></td>
+                          <% if (showGroupPrices) { %>
                           <td class="num"><%= fmtMoney(row.price) %></td>
                           <% if (!index) { %><td class="num" rowspan="<%= attributes.length %>"><%= line.kieu_giam_gia_dong === 'percent' ? fmt(line.giam_gia_dong || 0) + '%' : fmtMoney(line.giam_gia_dong || 0) %></td><% } %>
                           <td class="num"><%= fmtMoney(row.amount) %></td>
                           <% if (!lineIndex && !index) { %><td class="lot-total-cell" rowspan="<%= rows.length %>"><%= fmtMoney(bucket.total) %></td><% } %>
+                          <% } %>
                         </tr>
                       <% }) %>
                     <% }) %>
                   </tbody>
                 <% }) %>
+                <% if (showGroupPrices) { %>
                 <tfoot><tr class="group-total-row"><td colspan="5" class="num">TỔNG CỘNG</td><td class="num"><%= fmtMoney(sourceGroup.total) %></td><td class="num"><%= fmtMoney(sourceGroup.total) %></td></tr></tfoot>
+                <% } %>
               </table>
             </div>
           </section>
@@ -201,21 +210,24 @@
       <div class="summary-card">
         <div class="summary-line"><span>Số dòng hàng</span><b><%= fmt(lines.length) %></b></div>
         <div class="summary-line"><span>Tổng số lượng</span><b><%= fmt(totalQuantity) %></b></div>
+        <% if (showGroupPrices) { %>
         <div class="summary-line"><span>Tổng tiền hàng</span><b><%= fmtMoney(totals.tong_tien_hang || 0) %></b></div>
         <div class="summary-line"><span>Giảm giá phiếu nguồn</span><b><%= fmtMoney(sourceDiscount) %></b></div>
         <div class="summary-line"><span>Tổng cộng</span><b><%= fmtMoney(totals.tong_tien || 0) %></b></div>
         <% if (Number(totals.tong_du_kien || 0) > 0) { %><div class="summary-line"><span>Phiếu tạm</span><b><%= fmtMoney(totals.tong_du_kien) %></b></div><div class="summary-line"><span>Đã nhập hàng</span><b><%= fmtMoney(totals.tong_da_nhap || 0) %></b></div><% } %>
         <div class="summary-line"><span>Tiền đã trả NCC</span><b><%= fmtMoney(totals.da_tra_ncc || 0) %></b></div>
         <div class="summary-line"><span>Nợ NCC</span><b><%= fmtMoney(totals.con_no_ncc || 0) %></b></div>
-        <% if (active && Number(totals.con_no_ncc || 0) > 0) { %><button type="button" class="kv-btn primary" style="width:100%;justify-content:center;margin-top:10px" data-permission="so_quy.create" data-permission-action="update" data-purchase-group-pay="<%= ticket._id %>">Trả NCC</button><% } %>
+        <% if (active && Number(totals.con_no_ncc || 0) > 0) { %><button type="button" class="kv-btn primary" style="width:100%;justify-content:center;margin-top:10px" data-permission="phieu_nhap.update" data-price-permission="purchase" data-purchase-group-pay="<%= ticket._id %>">Trả NCC</button><% } %>
+        <% } %>
       </div>
     </div>
     <div class="page-actions page-actions--bordered detail-actions">
-      <% if (active) { %><button type="button" class="kv-btn primary" data-permission="so_quy.create" data-permission-action="update" data-purchase-group-pay="<%= ticket._id %>" <%= Number(totals.con_no_ncc || 0) <= 0 ? 'disabled' : '' %>>Thanh toán</button><% } %>
-      <% if (active) { %><button type="button" class="kv-btn" data-purchase-group-cancel="<%= ticket._id %>">Tách phiếu tổng hợp</button><% } %>
-      <% if (active) { %><a class="kv-btn" href="/nhap-hang/tong-hop/<%= ticket._id %>/return">Trả hàng</a><% } %>
+      <% if (showGroupPrices && active) { %><button type="button" class="kv-btn primary" data-permission="phieu_nhap.update" data-price-permission="purchase" data-purchase-group-pay="<%= ticket._id %>" <%= Number(totals.con_no_ncc || 0) <= 0 ? 'disabled' : '' %>>Thanh toán</button><% } %>
+      <% if (active) { %><button type="button" class="kv-btn" data-permission="phieu_nhap.update" data-purchase-group-cancel="<%= ticket._id %>">Tách phiếu tổng hợp</button><% } %>
+      <% if (locals.user?.vai_tro === 'super_admin' && active) { %><a class="kv-btn" href="/nhap-hang/tong-hop/<%= ticket._id %>/return">Trả hàng</a><% } %>
     </div>
   </div>
+  <% if (showGroupPrices) { %>
   <div class="po-detail-pane" data-tab-pane="payment">
     <% if (legacyPaid > 0) { %><p>Thanh toán ghi nhận trước đây: <strong><%= fmtMoney(legacyPaid) %></strong>. Danh sách bên dưới hiển thị các phiếu chi liên kết.</p><% } %>
     <table class="mini-table">
@@ -233,11 +245,12 @@
       </tbody>
     </table>
   </div>
+  <% } %>
   <div class="po-detail-pane" data-tab-pane="sources">
     <table class="mini-table purchase-group-sources-table">
-      <thead><tr><th>Mã phiếu nguồn</th><th>Ngày nhập</th><th>Trạng thái</th><th class="num">Giá trị</th><th class="num">Đã trả NCC</th><th class="num">Nợ NCC</th></tr></thead>
+      <thead><tr><th>Mã phiếu nguồn</th><th>Ngày nhập</th><th>Trạng thái</th><% if (showGroupPrices) { %><th class="num">Giá trị</th><th class="num">Đã trả NCC</th><th class="num">Nợ NCC</th><% } %></tr></thead>
       <tbody>
-        <% if (!sources.length) { %><tr><td colspan="6">Không tìm thấy phiếu nguồn.</td></tr><% } %>
+        <% if (!sources.length) { %><tr><td colspan="<%= showGroupPrices ? 6 : 3 %>">Không tìm thấy phiếu nguồn.</td></tr><% } %>
         <% sources.forEach(function(source) {
           const current = source.payment_current || {};
           const effective = source.trang_thai === 'completed' && source.trang_thai_du_lieu !== 'inactive' && !source.deleted_at;
@@ -251,12 +264,14 @@
             <td><a class="ref-link purchase-source-code" data-purchase-source-toggle href="<%= sourceHref(source) %>" aria-expanded="false" aria-controls="<%= detailId %>"><%= source.ma_phieu_nhap || '--' %></a></td>
             <td><%= formatDate(source.ngay_nhap || source.created_at) %></td>
             <td><%= status(source.trang_thai) %><%= source.trang_thai_du_lieu === 'inactive' ? ' (không còn hiệu lực)' : '' %></td>
+            <% if (showGroupPrices) { %>
             <td class="num"><%= fmtMoney(source.can_tra_ncc ?? source.tong_tien ?? 0) %></td>
             <td class="num"><%= fmtMoney(current.paid ?? source.da_tra_ncc ?? 0) %></td>
             <td class="num"><%= fmtMoney(effective ? current.debt ?? source.con_no_ncc ?? 0 : 0) %></td>
+            <% } %>
           </tr>
           <tr class="purchase-source-detail-row" id="<%= detailId %>" data-purchase-source-detail="<%= sourceId %>" hidden>
-            <td colspan="6"><%- include('_purchase-detail', { t: sourceDetail, showPurchaseActions: false, showPurchaseClassification: true, purchaseContainerTabs: true }) %></td>
+            <td colspan="<%= showGroupPrices ? 6 : 3 %>"><%- include('_purchase-detail', { t: sourceDetail, showPurchaseActions: false, showPurchaseClassification: true, purchaseContainerTabs: true }) %></td>
           </tr>
         <% }) %>
       </tbody>
@@ -271,14 +286,14 @@
   <% } %>
   <% if (containerRows.length) { %><div class="po-detail-pane" data-tab-pane="group-container-ledger"><section class="purchase-container-card" data-group-container-ledger>Chọn tab để tải lịch sử thu chi nội bộ.</section></div><% } %>
   <div class="po-detail-pane" data-tab-pane="returns">
-    <table class="mini-table"><thead><tr><th>Mã trả hàng</th><th>Ngày trả</th><th>Phiếu nhập nguồn</th><th class="num">Giá trị trả</th><th class="num">Cấn trừ nợ</th><th class="num">NCC đã hoàn</th><th>Trạng thái</th></tr></thead><tbody>
-      <% if (!returnHistory.length) { %><tr><td colspan="7">Chưa có phiếu trả hàng.</td></tr><% } %>
+    <table class="mini-table"><thead><tr><th>Mã trả hàng</th><th>Ngày trả</th><th>Phiếu nhập nguồn</th><% if (showGroupPrices) { %><th class="num">Giá trị trả</th><th class="num">Cấn trừ nợ</th><th class="num">NCC đã hoàn</th><% } %><th>Trạng thái</th></tr></thead><tbody>
+      <% if (!returnHistory.length) { %><tr><td colspan="<%= showGroupPrices ? 7 : 4 %>">Chưa có phiếu trả hàng.</td></tr><% } %>
       <% returnHistory.forEach(function(returnRow) { const isReturnGroup = returnRow.record_type === 'group'; const historyRows = [returnRow].concat(returnRow.children || []); %>
         <% historyRows.forEach(function(row, index) { const child = index > 0; %>
           <tr <% if (child) { %>class="lot-detail-row" data-lot-detail="return-<%= ticket._id %>-<%= returnRow._id %>" hidden<% } %>>
             <td><% if (isReturnGroup && !child) { %><button type="button" class="lot-expand-btn" data-lot-expand="return-<%= ticket._id %>-<%= row._id %>" aria-expanded="false" aria-label="Xem phiếu trả nguồn">+</button> <a href="/tra-hang-nhap?q=<%= encodeURIComponent(row.ma_phieu_tra_nhap) %>"><%= row.ma_phieu_tra_nhap %></a><% } else { %><a href="/tra-hang-nhap?view_mode=sources&q=<%= encodeURIComponent(row.ma_phieu_tra_nhap) %>&openReturn=<%= row._id %>"><%= child ? '└─ ' : '' %><%= row.ma_phieu_tra_nhap %></a><% } %></td>
             <td><%= formatDate(row.ngay_tra || row.created_at) %></td><td><% if (row.phieu_nhap_id) { %><a href="<%= sourceHref(row.phieu_nhap_id) %>"><%= row.phieu_nhap_id.ma_phieu_nhap || '--' %></a><% } else { %>--<% } %></td>
-            <td class="num"><%= fmtMoney(row.tong_tien_tra) %></td><td class="num"><%= fmtMoney(row.gia_tri_can_tru_cong_no || 0) %></td><td class="num"><%= fmtMoney(row.ncc_da_tra) %></td><td><%= row.trang_thai === 'draft' ? 'Phiếu tạm' : (row.trang_thai === 'cancelled' ? 'Đã hủy' : (isReturnGroup && !child ? 'Trả hàng tổng hợp' : 'Đã trả hàng')) %></td>
+            <% if (showGroupPrices) { %><td class="num"><%= fmtMoney(row.tong_tien_tra) %></td><td class="num"><%= fmtMoney(row.gia_tri_can_tru_cong_no || 0) %></td><td class="num"><%= fmtMoney(row.ncc_da_tra) %></td><% } %><td><%= row.trang_thai === 'draft' ? 'Phiếu tạm' : (row.trang_thai === 'cancelled' ? 'Đã hủy' : (isReturnGroup && !child ? 'Trả hàng tổng hợp' : 'Đã trả hàng')) %></td>
           </tr>
         <% }); %>
       <% }); %>

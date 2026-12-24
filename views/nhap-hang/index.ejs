@@ -1,5 +1,7 @@
 <%
   const safeTickets = Array.isArray(locals.importSlips) ? locals.importSlips : [];
+  const showPurchasePrices = !!locals.canPrice?.('purchase');
+  const purchaseColumnCount = showPurchasePrices ? 9 : 6;
   const safeFilters = locals.filter || {};
   const safeSuppliers = Array.isArray(locals.suppliers) ? locals.suppliers : [];
   const safePagination = locals.pagination || { page: 1, totalPages: 1, total: 0, from: 0, to: 0, limit: 10 };
@@ -164,6 +166,9 @@
     .supplier-code-link:hover{text-decoration:underline}
     .po-table-wrap{flex:1;min-height:0;background:#fff;border-radius:6px;overflow-x:auto;overflow-y:auto;container-type:inline-size}
     .po-table{width:100%;min-width:1240px;table-layout:fixed;border-collapse:collapse}
+    .po-table--no-price{min-width:800px}
+    .po-table--no-price .col-status{width:148px}
+    .po-table--no-price .status-badge{white-space:nowrap}
     .po-table th{height:37px;background:#e8f3ff;color:#111827;font-size:12px;font-weight:800;text-align:left;border-bottom:1px solid #bcd9ff;padding:0 10px;white-space:nowrap;overflow:visible}
     .po-table td{height:43px;border-bottom:1px solid #e5e9ee;padding:0 10px;font-size:13px;color:#111827;overflow:visible}
     .po-table tbody tr:hover{background:#f7fbff}
@@ -453,10 +458,10 @@
             </div>
           </div>
           <div class="toolbar-actions">
-            <button type="button" class="kv-btn" id="openPurchaseMergeModal">Gộp phiếu</button>
-            <button class="kv-btn" type="button">Xuất file ▾</button>
-            <button type="button" class="kv-btn danger purchase-delete-btn" id="openPurchaseTrashModal"><i class="fa-solid fa-trash-can"></i> Xóa</button>
-            <a class="kv-btn primary" href="/nhap-hang/create">+ Nhập hàng</a>
+            <button type="button" class="kv-btn" id="openPurchaseMergeModal" data-permission="phieu_nhap.update">Gộp phiếu</button>
+            <button class="kv-btn" type="button" data-price-permission="purchase">Xuất file ▾</button>
+            <button type="button" class="kv-btn danger purchase-delete-btn" id="openPurchaseTrashModal" data-permission="phieu_nhap.delete"><i class="fa-solid fa-trash-can"></i> Xóa</button>
+            <a class="kv-btn primary" href="/nhap-hang/create" data-permission="phieu_nhap.create">+ Nhập hàng</a>
           </div>
         </div>
 
@@ -496,11 +501,14 @@
           <select class="filter-control po-sort-select" id="poDebtSortSelect" name="sort" aria-label="Sắp xếp công nợ" onchange="submitPoFilters()">
             <option value="newest" <%= safeFilters.sort === 'newest' ? 'selected' : '' %>>Mới nhất</option>
             <option value="oldest" <%= safeFilters.sort === 'oldest' ? 'selected' : '' %>>Cũ nhất</option>
+            <% if (showPurchasePrices) { %>
             <option value="debt_high" <%= safeFilters.sort === 'debt_high' ? 'selected' : '' %>>Nợ NCC cao nhất</option>
             <option value="debt_low" <%= safeFilters.sort === 'debt_low' ? 'selected' : '' %>>Nợ NCC thấp nhất</option>
             <option value="oldest_debt" <%= safeFilters.sort === 'oldest_debt' ? 'selected' : '' %>>Nợ xa nhất</option>
+            <% } %>
           </select>
         </div>
+        <% if (showPurchasePrices) { %>
         <div class="filter-block">
           <div class="filter-title">Lọc cảnh báo nợ</div>
           <label class="filter-check-row">
@@ -518,6 +526,7 @@
             </label>
           </div>
         </div>
+        <% } %>
       </aside>
 
       <main class="po-main kv-list-content">
@@ -529,7 +538,7 @@
           </section>
         <% } %>
         <div class="po-table-wrap kv-list-table-scroll">
-          <table class="po-table">
+          <table class="po-table<%= showPurchasePrices ? '' : ' po-table--no-price' %>">
             <thead>
               <tr>
                 <th class="check-col"><input class="row-check" type="checkbox"></th>
@@ -537,13 +546,16 @@
                 <th class="col-time">Thời gian</th>
                 <th class="col-ncc-code">Mã NCC</th>
                 <th>Nhà cung cấp</th>
+                <% if (showPurchasePrices) { %>
                 <th class="num col-order-total">Tổng giá trị đơn hàng</th>
-                <th class="num col-paid">Đã thanh toán</th>
+                <th class="num col-paid" data-price-permission="purchase">Đã thanh toán</th>
                 <th class="num col-payable">Cần trả NCC</th>
+                <% } %>
                 <th class="col-status">Trạng thái</th>
               </tr>
             </thead>
             <tbody>
+              <% if (showPurchasePrices) { %>
               <tr class="customer-summary-row">
                 <td colspan="4"></td>
                 <td style="font-weight: bold; color: #1e293b;">Tổng cộng:</td>
@@ -552,6 +564,7 @@
                 <td class="num"><strong><%= fmtMoney(summaryTotals.debt) %></strong></td>
                 <td></td>
               </tr>
+              <% } %>
               <% if (safeTickets.length) { %>
                 <% safeTickets.forEach(function(t) { %>
                   <% if (t.record_type === 'group') { %>
@@ -567,13 +580,15 @@
                         <% } %>
                       </td>
                       <td class="cell-ellipsis"><%= t.nha_cung_cap_id && t.nha_cung_cap_id.ten_ncc || '--' %></td>
+                      <% if (showPurchasePrices) { %>
                       <td class="num"><%= fmtMoney(t.tong_tien || 0) %></td>
                       <td class="num"><%= fmtMoney(t.da_tra_ncc || 0) %></td>
                       <td class="num"><%= fmtMoney(purchaseRemainDue(t)) %><% if (t.debt_warning) { %> <span title="Có phiếu nguồn quá hạn trả NCC">⚠️</span><% } %></td>
+                      <% } %>
                       <td><span class="status-badge"><%= t.trang_thai_label || 'Phiếu tổng hợp' %></span></td>
                     </tr>
                     <tr class="po-detail-row" id="detail-<%= t._id %>" style="display:none">
-                      <td colspan="9" data-purchase-lazy-detail="<%= t._id %>" data-kind="group"><div class="purchase-lazy-status">Chọn phiếu để tải chi tiết.</div></td>
+                      <td colspan="<%= purchaseColumnCount %>" data-purchase-lazy-detail="<%= t._id %>" data-kind="group"><div class="purchase-lazy-status">Chọn phiếu để tải chi tiết.</div></td>
                     </tr>
                   <% } else { %>
                   <tr class="expand-row purchase-row"
@@ -602,6 +617,7 @@
                       <% } %>
                     </td>
                     <td class="cell-ellipsis"><%= t.nha_cung_cap_id ? (t.nha_cung_cap_id.ten_ncc || '--') : '--' %></td>
+                    <% if (showPurchasePrices) { %>
                     <td class="num"><%= fmtMoney((t.tong_tien ?? t.can_tra_ncc ?? 0)) %></td>
                     <td class="num"><%= fmtMoney((t.da_tra_ncc ?? 0)) %></td>
                     <td class="num">
@@ -623,15 +639,16 @@
                         <% } %>
                       </div>
                     </td>
+                    <% } %>
                     <td><span class="status-badge <%= statusBadge(t.trang_thai) %>"><%= statusLabel(t.trang_thai) %></span></td>
                   </tr>
                   <tr class="po-detail-row" id="detail-<%= t._id %>" style="display:none">
-                    <td colspan="9" data-purchase-lazy-detail="<%= t._id %>" data-kind="source"><div class="purchase-lazy-status">Chọn phiếu để tải chi tiết.</div></td>
+                    <td colspan="<%= purchaseColumnCount %>" data-purchase-lazy-detail="<%= t._id %>" data-kind="source"><div class="purchase-lazy-status">Chọn phiếu để tải chi tiết.</div></td>
                   </tr>
                   <% } %>
                 <% }) %>
               <% } else { %>
-                <tr><td colspan="9" class="po-empty">Chưa có phiếu nhập hàng</td></tr>
+                <tr><td colspan="<%= purchaseColumnCount %>" class="po-empty">Chưa có phiếu nhập hàng</td></tr>
               <% } %>
             </tbody>
           </table>
@@ -686,7 +703,7 @@
       </div>
       <div class="purchase-trash-foot kv-delete-preview-foot">
         <button type="button" class="kv-btn" id="purchaseTrashCancel">Không</button>
-        <button type="button" class="kv-btn danger" id="purchaseTrashConfirm">Có</button>
+        <button type="button" class="kv-btn danger" id="purchaseTrashConfirm" data-permission="phieu_nhap.delete">Có</button>
       </div>
     </div>
   </div>
@@ -730,7 +747,7 @@
       <div id="purchaseMergeFoot" class="purchase-merge-foot">
         <button type="button" class="kv-btn" id="purchaseMergeCancel">Bỏ qua</button>
         <button type="button" class="kv-btn" id="purchaseMergePreviewButton">Xem trước</button>
-        <button type="button" class="kv-btn primary" id="purchaseMergeSubmit" disabled>Tạo phiếu tổng hợp</button>
+        <button type="button" class="kv-btn primary" id="purchaseMergeSubmit" data-permission="phieu_nhap.update" disabled>Tạo phiếu tổng hợp</button>
       </div>
     </div>
   </div>
@@ -742,8 +759,8 @@
       </div>
       <div id="purchaseModalBody"></div>
       <div class="page-actions page-actions--bordered detail-actions">
-        <button class="kv-btn" type="button" id="purchaseCompleteBtn" onclick="savePurchaseNote(true)" hidden>Hoàn thành</button>
-        <button class="kv-btn primary" type="button" id="purchaseEditSaveBtn" onclick="savePurchaseNote()">Lưu</button>
+        <button class="kv-btn" type="button" id="purchaseCompleteBtn" data-permission="phieu_nhap.update" onclick="savePurchaseNote(true)" hidden>Hoàn thành</button>
+        <button class="kv-btn primary" type="button" id="purchaseEditSaveBtn" data-permission="phieu_nhap.update" onclick="savePurchaseNote()">Lưu</button>
         <button class="kv-btn" type="button" onclick="closePurchaseModal()">Đóng</button>
       </div>
     </div>
@@ -777,7 +794,7 @@
       </div>
       <div id="paySupplierBody"></div>
       <div class="page-actions page-actions--bordered detail-actions">
-        <button class="kv-btn primary" type="button" onclick="submitPaySupplier()">Lưu phiếu chi</button>
+        <button class="kv-btn primary" type="button" onclick="submitPaySupplier()" data-permission="phieu_nhap.update" data-price-permission="purchase">Lưu phiếu chi</button>
         <button class="kv-btn" type="button" onclick="closePaySupplierModal()">Đóng</button>
       </div>
     </div>
@@ -793,7 +810,7 @@
   <script src="/js/kv-inline-detail.js"></script>
   <script>document.addEventListener('DOMContentLoaded', function() { if (window.kvInlineBindExpandRows) window.kvInlineBindExpandRows(document); });</script>
   <script src="/javascripts/purchase-group.js"></script>
-  <script src="/javascripts/phan-loai-hang.js"></script>
+  <% if (locals.permissionContext?.owner) { %><script src="/javascripts/phan-loai-hang.js"></script><% } %>
   <script src="/javascripts/purchase-internal-ledger.js"></script>
   <script id="cashBookData" type="application/json"><%- JSON.stringify(locals.cashBooks || []).replace(/</g, '\\u003c') %></script>
   <script id="vatChuaData" type="application/json"><%- JSON.stringify(locals.vatChuaList || []).replace(/</g, '\\u003c') %></script>
@@ -1096,7 +1113,7 @@
         }).join('');
         const vcEdit = data.data.vat_chua_edit || {};
         const vcLines = data.data.vat_chua_lines || [];
-        const canEditVatChua = !readonly && ['draft', 'completed'].includes(ticket.trang_thai) && (vatChuaList.length > 0 || vcLines.length > 0 || (vcEdit.vat_chua_items || []).length > 0 || vcEdit.vat_chua_id);
+        const canEditVatChua = window.KVPurchaseAccess.canPrice('purchase') && !readonly && ['draft', 'completed'].includes(ticket.trang_thai) && (vatChuaList.length > 0 || vcLines.length > 0 || (vcEdit.vat_chua_items || []).length > 0 || vcEdit.vat_chua_id);
         let vatChuaSection = '';
         if (canEditVatChua) {
           const vatChuaOptions = vatChuaList.map(vc => {
@@ -1116,7 +1133,7 @@
                 <div class="edit-qc-box" data-edit-qc-box="${escapeHtml(row._id)}">
                   <div class="edit-qc-title"><span>Phân loại trong lô</span><button type="button" class="kv-btn primary" style="height:26px;padding:0 8px" onclick="addEditQuyCachRow('${escapeHtml(row._id)}')" ${readonly ? 'disabled' : ''}>Thêm</button></div>
                   <table class="edit-qc-table">
-                    <thead><tr><th>Thuộc tính</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Ghi chú</th><th></th></tr></thead>
+                    <thead><tr><th>Thuộc tính</th><th>Số lượng</th><th data-price-permission="purchase">Đơn giá</th><th>Thành tiền</th><th>Ghi chú</th><th></th></tr></thead>
                     <tbody>
                       ${qcItems.map(qc => editQuyCachRowHtml(row._id, qc, readonly)).join('')}
                     </tbody>
@@ -1129,8 +1146,13 @@
               <td>${index + 1}</td>
               <td>${escapeHtml(product.ma_hang || '')}</td>
               <td>${escapeHtml(product.ten_hang || '')}</td>
-              <td><input data-edit-field="so_luong" class="js-purchase-edit-number" inputmode="decimal" value="${quantityText(row.so_luong || 1)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
-              <td data-price-permission="purchase"><input data-edit-field="don_gia_nhap" class="js-purchase-edit-price" inputmode="decimal" value="${purchaseEditPriceText(row.don_gia_nhap || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
+              ${qcItems.length ? `
+                <td data-edit-summary="so_luong"></td>
+                <td data-price-permission="purchase" data-edit-summary="don_gia_nhap"></td>
+              ` : `
+                <td><input data-edit-field="so_luong" class="js-purchase-edit-number" inputmode="decimal" value="${quantityText(row.so_luong || 1)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
+                <td data-price-permission="purchase"><input data-edit-field="don_gia_nhap" class="js-purchase-edit-price" inputmode="decimal" value="${purchaseEditPriceText(row.don_gia_nhap || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
+              `}
               <td data-price-permission="purchase"><input data-edit-field="giam_gia_dong" class="js-purchase-edit-number" inputmode="numeric" value="${money(row.giam_gia_dong || 0)}" oninput="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}></td>
               <td data-price-permission="purchase"><select data-edit-field="kieu_giam_gia_dong" onchange="calculatePurchaseEditTotals()" ${readonly ? 'disabled' : ''}><option value="vnd" ${discountType === 'vnd' ? 'selected' : ''}>VND</option><option value="percent" ${discountType === 'percent' ? 'selected' : ''}>%</option></select></td>
               <td class="num" data-price-permission="purchase" data-edit-total>${moneyText(row.thanh_tien || 0)}</td>
@@ -1157,7 +1179,7 @@
           ${vatChuaSection}
           <div class="edit-table-wrap">
             <table class="edit-table">
-              <thead><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><th>Đơn giá</th><th data-price-permission="purchase">Giảm dòng</th><th data-price-permission="purchase">Kiểu</th><th class="num">Thành tiền</th><th>Ghi chú</th></tr></thead>
+              <thead><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><th data-price-permission="purchase">Đơn giá</th><th data-price-permission="purchase">Giảm dòng</th><th data-price-permission="purchase">Kiểu</th><th class="num">Thành tiền</th><th>Ghi chú</th></tr></thead>
               <tbody>${itemRows}</tbody>
             </table>
           </div>
@@ -1176,16 +1198,26 @@
       }
     }
     function closePurchaseModal(){ document.getElementById('purchaseModal').classList.remove('open'); }
+    function readPurchaseEditLine(rowEl) {
+      if (!rowEl.querySelector('[data-edit-summary="so_luong"]')) {
+        return {
+          qcItems: [],
+          qty: quantityValue(rowEl.querySelector('[data-edit-field="so_luong"]')?.value || 0),
+          price: purchaseEditPriceValue(rowEl.querySelector('[data-edit-field="don_gia_nhap"]')?.value || 0)
+        };
+      }
+      const qcItems = collectEditQuyCachItems(rowEl.dataset.editRow);
+      const qty = qcItems.reduce((sum, item) => sum + item.so_luong, 0);
+      const qcTotal = qcItems.reduce((sum, item) => sum + item.thanh_tien, 0);
+      return { qcItems, qty, price: qty > 0 ? qcTotal / qty : 0, qcTotal };
+    }
     function calcEditLineTotal(rowEl){
-      const rowId = rowEl.dataset.editRow;
-      const qcItems = collectEditQuyCachItems(rowId);
-      const qcTotal = qcItems.reduce((sum, item) => sum + Number(item.thanh_tien || 0), 0);
-      const qcQty = qcItems.reduce((sum, item) => sum + Number(item.so_luong || 0), 0);
-      if (qcItems.length) {
-        const qtyInput = rowEl.querySelector('[data-edit-field="so_luong"]');
-        const priceInput = rowEl.querySelector('[data-edit-field="don_gia_nhap"]');
-        if (qtyInput) qtyInput.value = quantityText(qcQty);
-        if (priceInput) priceInput.value = qcQty > 0 ? purchaseEditPriceText(qcTotal / qcQty) : '0';
+      const { qty, price, qcTotal } = readPurchaseEditLine(rowEl);
+      if (qcTotal != null) {
+        const rowId = rowEl.dataset.editRow;
+        rowEl.querySelector('[data-edit-summary="so_luong"]').textContent = quantityText(qty);
+        const priceCell = rowEl.querySelector('[data-edit-summary="don_gia_nhap"]');
+        if (priceCell) priceCell.textContent = purchaseEditPriceText(price);
         document.querySelectorAll(editQcParentSelector(rowId)).forEach(qcRow => {
           const qty = quantityValue(qcRow.querySelector('[data-edit-qc-field="so_luong"]')?.value || 0);
           const price = purchaseEditPriceValue(qcRow.querySelector('[data-edit-qc-field="don_gia_nhap"]')?.value || 0);
@@ -1194,8 +1226,6 @@
         });
         return Math.max(0, Math.floor(qcTotal));
       }
-      const qty = quantityValue(rowEl.querySelector('[data-edit-field="so_luong"]')?.value || 0);
-      const price = purchaseEditPriceValue(rowEl.querySelector('[data-edit-field="don_gia_nhap"]')?.value || 0);
       const discount = numberValue(rowEl.querySelector('[data-edit-field="giam_gia_dong"]')?.value || 0);
       const type = rowEl.querySelector('[data-edit-field="kieu_giam_gia_dong"]')?.value || 'vnd';
       const base = qty * price;
@@ -1251,11 +1281,11 @@
           const source = (currentPurchaseEdit && Array.isArray(currentPurchaseEdit.items)
             ? currentPurchaseEdit.items.find(row => String(row._id) === String(rowId))
             : null) || {};
-          const qcItems = collectEditQuyCachItems(rowId);
+          const { qcItems, qty, price } = readPurchaseEditLine(rowEl);
           const item = {
             _id: rowId,
-            so_luong: quantityValue(rowEl.querySelector('[data-edit-field="so_luong"]')?.value || 0),
-            don_gia_nhap: purchaseEditPriceValue(rowEl.querySelector('[data-edit-field="don_gia_nhap"]')?.value || 0),
+            so_luong: qty,
+            don_gia_nhap: price,
             giam_gia_dong: rowEl.querySelector('[data-edit-field="giam_gia_dong"]')?.value || 0,
             kieu_giam_gia_dong: rowEl.querySelector('[data-edit-field="kieu_giam_gia_dong"]')?.value || 'vnd',
             ghi_chu: rowEl.querySelector('[data-edit-field="ghi_chu"]')?.value || ''
@@ -1523,8 +1553,17 @@
       host._purchaseRequest = (async function() {
         try {
           const response = await fetch('/nhap-hang/api/' + encodeURIComponent(host.dataset.purchaseLazyDetail) + '/list-detail?kind=' + encodeURIComponent(host.dataset.kind), { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
-          const data = await response.json();
-          if (!response.ok || !data.success || typeof data.html !== 'string') throw new Error(data.message || 'Không tải được chi tiết phiếu nhập.');
+          const fallback = 'Không tải được chi tiết phiếu nhập. Vui lòng thử lại.';
+          if (response.redirected || response.status === 401) {
+            throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+          }
+          const contentType = response.headers.get('content-type') || '';
+          if (!contentType.toLowerCase().includes('application/json')) throw new Error(fallback);
+          const data = await response.json().catch(() => null);
+          if (!response.ok || !data?.success || typeof data.html !== 'string') {
+            const message = response.status < 500 && typeof data?.message === 'string' && data.message;
+            throw new Error(message || fallback);
+          }
           if (!host.isConnected) return;
           (data.records || []).forEach(function(record) { purchaseDetailCache.set(String(record._id), record); });
           host.innerHTML = data.html;

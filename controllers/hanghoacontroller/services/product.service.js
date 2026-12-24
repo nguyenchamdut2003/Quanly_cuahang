@@ -68,10 +68,9 @@ function editablePayload(req, preserveStatus) {
     const payload = normalizeProductPayload(req.body, { preserveStatus });
     // Missing hidden fields must never reset prices through normalizer defaults.
     const {typeForKey}=require('../../../utils/permissionData');
-    const {priceAllowed}=require('../../../services/permissionPolicy.service');
     for(const field of Object.keys(payload)){
         const type=typeForKey(field,'mixed');
-        if(type&&(!priceAllowed(req.user,type)||preserveStatus&&!Object.hasOwn(req.body||{},field)))delete payload[field];
+        if(type && preserveStatus && !Object.hasOwn(req.body || {},field))delete payload[field];
     }
     if (!payload.ten_hang) throw productError('Vui lòng nhập tên hàng hóa.', 400, 'product_missing_name');
     for (const field of ['ma_hang', 'nhom_hang_id', 'don_vi_tinh_id', 'nha_cung_cap_id']) if (!payload[field]) delete payload[field];

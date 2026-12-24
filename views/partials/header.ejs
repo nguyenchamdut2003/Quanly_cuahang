@@ -1,3 +1,4 @@
+<% const headerOwner = locals.user?.vai_tro === 'super_admin'; %>
 <% if (locals.permissionContext) { %>
 <script type="application/json" id="kvPermissionContext"><%- JSON.stringify(permissionContext).replace(/</g, '\\u003c') %></script>
 <script src="/javascripts/permission-view-core.js" defer></script>
@@ -9,7 +10,7 @@
 <link rel="stylesheet" href="/stylesheets/kv-delete-confirm.css">
 <link rel="stylesheet" href="/stylesheets/vat-chua-independent-return.css">
 <script src="/javascripts/kv-delete-confirm.js" defer></script>
-<header class="kv-header">
+<header class="kv-header" data-purchase-view="<%= locals.can && can('phieu_nhap.view') ? '1' : '0' %>">
   <% if (!locals.skipResponsiveStylesheet) { %>
   <link rel="stylesheet" href="/stylesheets/responsive.css">
   <% } %>
@@ -86,12 +87,14 @@
                 <small>Trạng thái: <%= store.trang_thai === 'active' ? 'Đang hoạt động' : 'Ngừng hoạt động' %></small>
               <% } %>
               <% if (!store) { %>
-                <small>Chưa có cửa hàng. Bấm bên dưới để thêm thông tin.</small>
+                <small><%= headerOwner ? 'Chưa có cửa hàng. Bấm bên dưới để thêm thông tin.' : 'Chưa chọn cửa hàng.' %></small>
               <% } %>
             </div>
+            <% if (headerOwner) { %>
             <a href="<%= storeEditUrl %>" class="dropdown-item">
               <i class="fa-solid fa-store"></i> Xem và sửa cửa hàng
             </a>
+            <% } %>
             <a href="/profile" class="dropdown-item" id="personalInfoLink">
               <i class="fa-solid fa-user"></i> Thông tin cá nhân
             </a>
@@ -190,6 +193,7 @@
       <i class="fa-solid fa-bars" aria-hidden="true"></i>
     </button>
     <nav class="kv-nav-links" id="kvMainNav">
+      <% if (headerOwner) { %>
       <a href="/" class="nav-item">Tổng quan</a>
       <a href="/cua-hang" class="nav-item">Cửa hàng</a>
       <div class="nav-dropdown" id="hangHoaNav">
@@ -224,7 +228,9 @@
           </div>
           <div class="nav-mega-col">
             <div class="nav-mega-heading">Mua hàng</div>
-            <a href="/nhap-hang" class="nav-mega-item">Nhập hàng</a>
+            <% if (locals.can && can('phieu_nhap.view')) { %>
+              <a href="/nhap-hang" class="nav-mega-item">Nhập hàng</a>
+            <% } %>
             <a href="/tra-hang-nhap" class="nav-mega-item">Trả hàng nhập</a>
           </div>
         </div>
@@ -262,6 +268,9 @@
         </div>
       </div>
       <a href="/bao-cao/58" class="nav-item">Báo cáo 58</a>
+      <% } else if (locals.can && can('phieu_nhap.view')) { %>
+        <a href="/nhap-hang" class="nav-item">Phiếu nhập hàng</a>
+      <% } %>
     </nav>
 
   </div>

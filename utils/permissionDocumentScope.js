@@ -6,47 +6,42 @@ const context = require('./permissionRequestContext');
 const documents = {
   PhieuNhap: ['phieu_nhap', 'nguoi_tao_id', 'phieu_nhap'],
   PhieuNhapTongHop: ['phieu_nhap', 'nguoi_tao_id', 'phieu_nhap_tong_hop'],
-  GopPhieuNhap: ['phieu_nhap', 'nguoi_tao_id', 'gop_phieu_nhap'],
-  PhieuTraHangNhap: ['tra_hang_nhap', 'nguoi_tao_id', 'phieu_tra_hang_nhap'],
-  PhieuTraHangTongHop: ['tra_hang_nhap', 'nguoi_tao_id', 'phieu_tra_hang_tong_hop'],
-  DonHang: ['don_hang', 'nguoi_tao_id', 'don_hang'],
-  DonHangTongHop: ['don_hang', 'nguoi_tao_id', 'don_hang_tong_hop'],
-  GopDonHang: ['don_hang', 'nguoi_tao_id', 'gop_don_hang'],
-  HoaDonBanHang: ['hoa_don', 'nguoi_ban_id', 'hoa_don_ban_hang'],
-  HoaDonTongHop: ['hoa_don', 'nguoi_tao_id', 'hoa_don_tong_hop'],
-  GopHoaDon: ['hoa_don', 'nguoi_tao_id', 'gop_hoa_don'],
-  PhieuTraHang: ['tra_hang', 'nguoi_tao_id', 'phieu_tra_hang'],
-  PhieuKiemKho: ['kiem_kho', 'nguoi_tao_id', 'phieu_kiem_kho'],
-  PhieuXuatNoiBo: ['xuat_noi_bo', 'nguoi_tao_id', 'phieu_xuat_noi_bo'],
-  PhieuXuatHuy: ['xuat_huy', 'nguoi_tao_id', 'phieu_xuat_huy'],
-  NhapVatChua: ['vat_chua', 'nguoi_tao_id', 'nhap_vat_chua'],
-  XuatVatChua: ['vat_chua', 'nguoi_tao_id', 'xuat_vat_chua'],
-  PhieuThuChi: ['so_quy', 'nguoi_tao_id', 'phieu_thu_chi'],
-  GiaoDichSoQuyNoiBo: ['so_quy', 'nguoi_tao_id', 'giao_dich_so_quy_noi_bo'],
-  VanDon: ['giao_hang', 'nguoi_tao_id', 'van_don'],
-  ChuyenXe: ['giao_hang', 'nguoi_tao_id', 'chuyen_xe'],
-  ChamCong: ['cham_cong', 'nguoi_tao_id', 'cham_cong'],
-  TamUngNhanVien: ['cham_cong', 'nguoi_tao_id', 'tam_ung_nhan_vien'],
-  BangLuong: ['cham_cong', 'nguoi_tao_id', 'bang_luong'],
-  ThanhToanLuong: ['cham_cong', 'nguoi_thanh_toan_id', 'thanh_toan_luong']
+  GopPhieuNhap: ['phieu_nhap', 'nguoi_tao_id', 'gop_phieu_nhap']
+};
+// Preserve creator metadata on other documents without applying any per-user visibility filter to them.
+const authors = {
+  ...Object.fromEntries(Object.entries(documents).map(([model, row]) => [model, row.slice(1)])),
+  PhieuTraHangNhap: ['nguoi_tao_id', 'phieu_tra_hang_nhap'],
+  PhieuTraHangTongHop: ['nguoi_tao_id', 'phieu_tra_hang_tong_hop'],
+  DonHang: ['nguoi_tao_id', 'don_hang'],
+  DonHangTongHop: ['nguoi_tao_id', 'don_hang_tong_hop'],
+  GopDonHang: ['nguoi_tao_id', 'gop_don_hang'],
+  HoaDonBanHang: ['nguoi_ban_id', 'hoa_don_ban_hang'],
+  HoaDonTongHop: ['nguoi_tao_id', 'hoa_don_tong_hop'],
+  GopHoaDon: ['nguoi_tao_id', 'gop_hoa_don'],
+  PhieuTraHang: ['nguoi_tao_id', 'phieu_tra_hang'],
+  PhieuKiemKho: ['nguoi_tao_id', 'phieu_kiem_kho'],
+  PhieuXuatNoiBo: ['nguoi_tao_id', 'phieu_xuat_noi_bo'],
+  PhieuXuatHuy: ['nguoi_tao_id', 'phieu_xuat_huy'],
+  NhapVatChua: ['nguoi_tao_id', 'nhap_vat_chua'],
+  XuatVatChua: ['nguoi_tao_id', 'xuat_vat_chua'],
+  PhieuThuChi: ['nguoi_tao_id', 'phieu_thu_chi'],
+  GiaoDichSoQuyNoiBo: ['nguoi_tao_id', 'giao_dich_so_quy_noi_bo'],
+  VanDon: ['nguoi_tao_id', 'van_don'],
+  ChuyenXe: ['nguoi_tao_id', 'chuyen_xe'],
+  ChamCong: ['nguoi_tao_id', 'cham_cong'],
+  TamUngNhanVien: ['nguoi_tao_id', 'tam_ung_nhan_vien'],
+  BangLuong: ['nguoi_tao_id', 'bang_luong'],
+  ThanhToanLuong: ['nguoi_thanh_toan_id', 'thanh_toan_luong']
 };
 const details = {
   CTPhieuNhap: ['PhieuNhap', 'phieu_nhap_id'],
-  CTPhieuTraHangNhap: ['PhieuTraHangNhap', 'phieu_tra_nhap_id'],
-  CTDonHang: ['DonHang', 'don_hang_id'],
-  CTHoaDonBanHang: ['HoaDonBanHang', 'hoa_don_id'],
-  CTPhieuTraHang: ['PhieuTraHang', 'phieu_tra_hang_id'],
-  CTPhieuKiemKho: ['PhieuKiemKho', 'phieu_kiem_kho_id'],
-  CTXuatNoiBo: ['PhieuXuatNoiBo', 'phieu_xuat_id'],
-  CTXuatHuy: ['PhieuXuatHuy', 'phieu_xuat_huy_id']
 };
-const reports = new Set(['tong_quan', 'bao_cao', 'bao_cao_58']);
 const textId = value => String(value?._id || value || '');
 function denied() { return Object.assign(new Error('Bạn chỉ được xem và thao tác với phiếu do chính tài khoản mình tạo.'), {status:403,statusCode:403,code:'DOCUMENT_SCOPE_FORBIDDEN'}); }
 function own(req, moduleCode) {
   if (!req?.user || req.user.vai_tro === 'super_admin') return false;
-  const current = req.permissionPolicy?.module;
-  return core.viewScope(req.user, reports.has(current) ? current : moduleCode) === 'own';
+  return moduleCode === 'phieu_nhap' && req.permissionPolicy?.module === 'phieu_nhap' && core.viewScope(req.user, moduleCode) === 'own';
 }
 function isRead(req) { return ['GET','HEAD'].includes(req?.method) || req?.permissionPolicy?.action === 'view'; }
 function author(model, req) {
@@ -94,9 +89,9 @@ async function scopePipeline(pipeline, model, req, session, matchRoot = true) {
   }
 }
 function plugin(schema) {
-  const descriptor = Object.values(documents).find(row => row[2] === schema.options.collection);
-  if (descriptor && !schema.path(descriptor[1])) schema.add({[descriptor[1]]:{type:schema.base.Schema.Types.ObjectId,ref:'NguoiDung'}});
-  if (descriptor) schema.path(descriptor[1]).immutable(true);
+  const descriptor = Object.values(authors).find(row => row[1] === schema.options.collection);
+  if (descriptor && !schema.path(descriptor[0])) schema.add({[descriptor[0]]:{type:schema.base.Schema.Types.ObjectId,ref:'NguoiDung'}});
+  if (descriptor) schema.path(descriptor[0]).immutable(true);
   schema.pre(/^(find|count|distinct|update|delete|replace)/, async function() {
     if (trustedSkip(this)) return;
     const req = context.current();
@@ -106,9 +101,8 @@ function plugin(schema) {
     if (!isRead(req) && !mutation) return;
     const boundary = await filter(this.model, req, this.getOptions().session);
     if (boundary) this.setQuery({$and:[this.getFilter(), boundary]});
-    const root = documents[this.model.modelName], update = this.getUpdate?.();
-    if (!root || !req?.user || !update) return;
-    const field = root[1];
+    const field = authors[this.model.modelName]?.[0], update = this.getUpdate?.();
+    if (!field || !req?.user || !update) return;
     if (Array.isArray(update)) throw denied();
     if ([update,update.$set,update.$setOnInsert].some(part => part && field in part && textId(part[field]) !== textId(req.user))) throw denied();
     if (update.$unset && field in update.$unset || update.$rename && (field in update.$rename || Object.values(update.$rename).includes(field))) throw denied();
@@ -116,15 +110,15 @@ function plugin(schema) {
   schema.pre('aggregate', async function() {
     if (trustedSkip(this)) return;
     const req = context.current();
-    if (isRead(req)) await scopePipeline(this.pipeline(), this._model, req, this.options.session);
+    if (isRead(req) && own(req, 'phieu_nhap')) await scopePipeline(this.pipeline(), this._model, req, this.options.session);
   });
   schema.pre('estimatedDocumentCount', function() {
     const req = context.current(), root = documents[this.model.modelName];
     if (isRead(req) && root && own(req, root[0])) throw denied();
   });
   function stamp(model, doc) {
-    const req = context.current(), root = documents[model.modelName];
-    if (root && req?.user) doc[root[1]] = author(model, req);
+    const req = context.current(), field = authors[model.modelName]?.[0];
+    if (field && req?.user) doc[field] = author(model, req);
   }
   schema.pre('validate', function() { if (this.isNew) stamp(this.constructor, this); });
   schema.pre('insertMany', function(rows) { for (const row of rows) stamp(this, row); });
@@ -138,9 +132,8 @@ function plugin(schema) {
       if (operation.insertOne) { stamp(this, operation.insertOne.document); continue; }
       const entry = Object.values(operation)[0], boundary = await filter(this, req);
       if (boundary) entry.filter = {$and:[entry.filter || {}, boundary]};
-      const root = documents[this.modelName], update = entry.update || entry.replacement;
-      if (root && req?.user && update) {
-        const field = root[1];
+      const field = authors[this.modelName]?.[0], update = entry.update || entry.replacement;
+      if (field && req?.user && update) {
         if (Array.isArray(update) || [update,update.$set,update.$setOnInsert].some(part => part && field in part && textId(part[field]) !== textId(req.user)) || update.$unset && field in update.$unset || update.$rename && (field in update.$rename || Object.values(update.$rename).includes(field))) throw denied();
       }
     }

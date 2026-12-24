@@ -184,7 +184,9 @@
         var result = await json('/nhap-hang/tong-hop/preview', { phieu_nhap_ids: Array.from(selected.keys()) });
         if (requested !== signature()) return;
         var totals = result.data.totals || {};
-        el('purchaseMergePreview').textContent = 'Tổng giá trị: ' + money(totals.tong_tien) + ' · Đã nhập thực tế: ' + money(totals.tong_da_nhap) + ' · Dự kiến (phiếu tạm): ' + money(totals.tong_du_kien) + ' · Đã trả NCC: ' + money(totals.da_tra_ncc) + ' · Cần trả NCC: ' + money(totals.con_no_ncc);
+        el('purchaseMergePreview').textContent = !global.KVPurchaseAccess?.canPrice('purchase')
+          ? 'Đã chọn ' + selected.size + ' phiếu nhập'
+          : 'Tổng giá trị: ' + money(totals.tong_tien) + ' · Đã nhập thực tế: ' + money(totals.tong_da_nhap) + ' · Dự kiến (phiếu tạm): ' + money(totals.tong_du_kien) + ' · Đã trả NCC: ' + money(totals.da_tra_ncc) + ' · Cần trả NCC: ' + money(totals.con_no_ncc);
         el('purchaseMergePreview').style.display = 'block';
         previewed = requested;
         el('purchaseMergePreview').textContent += ' · Kiểm tra thông tin rồi bấm Xác nhận tạo phiếu tổng hợp.';
@@ -198,7 +200,7 @@
       if (!previewed || previewed !== signature()) {
         if (await runPreview()) {
           if (global.KvToast && typeof global.KvToast.show === 'function') {
-            global.KvToast.show({ icon: 'info', text: 'Đã xem trước. Kiểm tra tổng giá trị rồi bấm Xác nhận tạo phiếu tổng hợp.' });
+            global.KvToast.show({ icon: 'info', text: 'Kiểm tra các phiếu đã chọn rồi bấm Xác nhận tạo phiếu tổng hợp.' });
           }
         }
         return;
