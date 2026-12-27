@@ -788,3 +788,359 @@ main table,
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Modal tạo mới trên màn hình nhỏ. Giữ nguyên cách mở và đóng của từng trang.
+   Chỉ lớp phủ tạo lề. Không trừ tiếp chiều rộng khi tính kích thước hộp. */
+@media screen and (max-width: 900px) {
+  :root body :is(
+    #addStoreModalOverlay, #addCustomerModalOverlay, #addSupplierModalOverlay,
+    #partnerModal, #vehicleModal, #customerCarrierModal, #addressTypeModalOverlay,
+    #groupModalOverlay, #supplierGroupModalOverlay, #productGroupModalOverlay,
+    #addProductModalOverlay, #unitTypeModalOverlay, #priceSetupGroupModalOverlay,
+    #bangGiaModalOverlay, #loaiXuatModalOverlay, #quickProductModal, #lotModal,
+    #addVatChuaModalOverlay, #importVatChuaModalOverlay, #vcExportModalOverlay,
+    #vcStocktakeModalOverlay, #vcDestroyModalOverlay, #vcImportPaymentModalOverlay,
+    #vcImportReturnModalOverlay, .vc-return-overlay, #xvcFormOverlay, #vcmCreateDialog,
+    #permissionAccountModal, #permissionRoleModal, #ccEmployeeModal, #ccAdvanceModal,
+    #ccBulkAttendanceModal, #pbModal, #cdModal, #pcModal, #knModal, #knPlaceModal,
+    #nvModal, #nvPbModalOverlay, #nvCdModalOverlay, #nvShiftWorkModalOverlay,
+    #nvCommissionTableModalOverlay, #nvDeductionTypeModalOverlay, #nvAllowanceTypeModalOverlay,
+    #receiptModal, #cashBookManageModal, #customerAdvanceCreateOverlay, #supplierAdvanceCreateOverlay,
+    #customerAdvanceRefundOverlay, #supplierAdvanceRefundOverlay,
+    .customer-pay-modal-overlay, .supplier-pay-modal-overlay,
+    #receiptPayModal, #invoiceReceiptPayModal, #returnReceiptPayModal,
+    #paySupplierModal, #purchaseGroupPayOverlay, #invoiceTripCreateOverlay,
+    #invoiceTripModalOverlay, #returnModal, #docModal
+  ) {
+    --kv-dialog-gap: 12px;
+    --kv-dialog-pad: clamp(12px, 4vw, 16px);
+    --kv-dialog-limit: 760px;
+    box-sizing: border-box;
+    inset: 0;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100vh;
+    height: 100dvh;
+    padding: var(--kv-dialog-gap) !important;
+    align-items: center;
+    justify-content: center;
+
+    /* Mỗi lớp phủ có một hộp thoại trực tiếp. Không đổi display của lớp phủ. */
+    & > :first-child:not([hidden]) {
+      --kv-modal-width: auto;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      width: 100% !important;
+      max-width: var(--kv-dialog-limit) !important;
+      height: auto;
+      max-height: 100% !important;
+      margin: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    & > :is(.store-create-modal, .partner-create-modal, .group-modal, .modal-card,
+            .quick-modal-card, .loai-xuat-modal, .customer-carrier-modal) {
+      --kv-dialog-limit: 492px;
+    }
+
+    & > :is(.bang-gia-modal, .customer-advance-create-modal, .supplier-advance-create-modal) {
+      --kv-dialog-limit: 640px;
+    }
+
+    /* Các danh mục Chấm công vốn tự căn giữa bằng position:fixed. */
+    & > .modal-card {
+      position: relative;
+      inset: auto;
+      transform: none;
+    }
+
+    & :is(.modal-header, .modal-head, .group-modal-header, .cc-dialog-head,
+          .nv-modal-head, .bang-gia-modal-header, .xvc-dialog-header, .invoice-merge-head,
+          .supplier-advance-create-modal__header, .customer-advance-create-modal__header,
+          .supplier-pay-header, .customer-pay-header, .head) {
+      flex: none;
+      min-width: 0;
+      gap: 8px;
+      padding: 12px var(--kv-dialog-pad);
+      overflow-wrap: anywhere;
+    }
+
+    & :is(.po-modal-head, .receipt-pay-head, .lot-modal-title, .quick-modal-title) {
+      flex: none;
+    }
+
+    & :is(.modal-close, .group-modal-close, .bang-gia-modal-close, .close-btn) {
+      flex-shrink: 0;
+    }
+
+    & :is(.modal-body, .group-modal-body, .cc-dialog-body, .cc-pay-grid,
+          .nv-modal-body, .bang-gia-tab-panel, .invoice-merge-body, .xvc-form,
+          .supplier-advance-create-modal__body, .customer-advance-create-modal__body,
+          .supplier-pay-body, .customer-pay-body, .body) {
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+      max-height: none;
+      padding: var(--kv-dialog-pad);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    & :is(.modal-footer, .group-modal-footer, .modal-foot, .cc-dialog-actions,
+          .nv-modal-foot, .bang-gia-modal-footer, .receipt-modal-foot, .invoice-merge-foot,
+          .supplier-advance-create-modal__footer, .customer-advance-create-modal__footer,
+          .supplier-pay-footer, .customer-pay-footer, .foot) {
+      padding: 12px var(--kv-dialog-pad);
+    }
+
+    & :is(.page-actions, .modal-footer, .group-modal-footer, .modal-foot, .modal-foot-actions, .receipt-modal-foot,
+          .cc-dialog-actions, .nv-modal-foot, .invoice-merge-foot, .xvc-form-footer,
+          .supplier-advance-create-modal__footer, .customer-advance-create-modal__footer,
+          .supplier-pay-footer, .customer-pay-footer, .quick-actions, .lot-actions,
+          .receipt-pay-foot, .invoice-receipt-pay-foot, .foot, .cashbook-form-actions) {
+      flex: none;
+      flex-wrap: wrap;
+      min-width: 0;
+      gap: 8px;
+
+      & > button {
+        min-width: 0;
+        max-width: 100%;
+        height: auto;
+        min-height: 40px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    /* Cho phép ô ngày, danh sách dài và nhóm nhập liệu co theo cột. */
+    & :is(fieldset, label, .kv-form-group, .field, .cc-field, .form-row-full,
+          .customer-form-field, .product-form-section, .group-manage-wrapper,
+          .address-type-wrapper, .address-combobox, .permission-span, .partner-field,
+          .accounting-wrap, .cashbook-form, .vc-return-section, .nv-salary-card,
+          .nv-section, .bang-gia-field, .xvc-field, .quick-pay-grid > *, .lot-grid > *) {
+      min-width: 0;
+    }
+
+    & :is(input:not([type="radio"], [type="checkbox"], [type="hidden"], [type="button"], [type="submit"]),
+          select, textarea) {
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    & :is(.radio-inline, .cc-section-head, .cc-field-head, .cc-contribution-item,
+          .kn-place-field-head, .nv-avatar-row, .nv-salary-line-actions, .shift-time-line,
+          .product-toggle-row, .lot-section-head, .xvc-money-row, .pay-info-line, .invoice-trip-actions, .item-selector,
+          .receipt-payment-summary-row, .vc-summary-line, .vc-return-section-title-wrap) {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+
+    & :is(.modal-header, .group-modal-header, .cc-dialog-head, .nv-modal-head,
+          .po-modal-head, .receipt-pay-head, .lot-modal-title, .quick-modal-title) > :first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    /* Không tạo thêm cột ngầm khi chuyển các ô rộng hai cột về một cột. */
+    & :is(.store-form-grid, .partner-form-grid, .customer-form-grid, .product-form-grid,
+          .form-grid, .invoice-trip-form-grid, .cc-form-grid, .receipt-form-grid,
+          .cashbook-form-grid, .xvc-form-grid, .vc-return-form-grid, .group-modal-body) {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    & :is(.span-2, .customer-form-main, .cc-form-section, .cc-allowance-preview) {
+      grid-column: 1 / -1 !important;
+    }
+
+    & :is(.nv-tabs, .bang-gia-modal-tabs, .invoice-trip-tabs) {
+      flex: none;
+      flex-wrap: nowrap;
+      min-width: 0;
+      padding-inline: var(--kv-dialog-pad);
+      overflow-x: auto;
+
+      & > * {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+    }
+
+    /* Bảng nhiều cột giữ nguyên tiêu đề và cuộn ngang trong form. */
+    & :is(.permission-table-scroll, .cashbook-table-wrap, .vc-doc-modal-table-wrap,
+          .vcm-create-scroll, .vc-return-allocation-wrap, .vc-return-history-wrap,
+          .customer-pay-table-wrap, .supplier-pay-table-wrap, .nv-shift-advanced-table-wrap,
+          .nv-salary-config, .invoice-trip-list, .lot-section) {
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 760px) {
+      & :is(.customer-form-main, .customer-carrier-fields, .product-fields,
+            .permission-form, .permission-price-options, .nv-grid, .nv-salary-config-grid,
+            .cc-dialog-body, .cc-pay-grid, .cc-allowance-config, .cc-contribution-list,
+            .receipt-payment-grid, .cashbook-bank-fields, .partner-row, .quick-grid, .lot-grid, .quick-pay-grid,
+            .customer-pay-grid, .supplier-pay-grid, .supplier-pay-mismatch-grid,
+            .customer-advance-create-grid, .supplier-advance-create-grid,
+            .xvc-money-grid, .vc-return-info-grid, .vc-return-total-box,
+            .shift-work-row, .commission-table-row, .commission-option-line,
+            .allowance-reward-grid, .deduction-fixed-grid, .hr-status-row,
+            .hr-manage-modal .group-modal-body > label) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        row-gap: 10px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      & :is(.collapsible-content, .product-form-section, .vc-return-section) {
+        padding: 12px;
+      }
+
+      & :is(.radio-inline, .allowance-reward-row, .deduction-radio-row) {
+        height: auto;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+      }
+    }
+
+    /* Khi xoay ngang và thiếu chiều cao, cho cuộn cả hộp để vẫn tới được nút lưu. */
+    @media (max-height: 420px) {
+      --kv-dialog-gap: 6px;
+      --kv-dialog-pad: 10px;
+
+      & > :first-child > :not([hidden]) {
+        flex-shrink: 0;
+        max-height: none;
+      }
+
+      & .bang-gia-modal-form {
+        flex: none;
+      }
+    }
+  }
+
+  /* Form không có .modal-body: chỉ cuộn vùng nhập, để các nút ở ngoài. */
+  :is(#quickProductModal .quick-grid, #lotModal .lot-section,
+      #paySupplierBody, #purchaseGroupPayForm .quick-pay-grid,
+      #receiptPayModal .quick-pay-grid, #invoiceReceiptPayModal .quick-pay-grid,
+      #returnReceiptPayModal .quick-pay-grid) {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 3px;
+  }
+
+  #purchaseGroupPayForm {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  #lotModal .lot-grid {
+    flex: none;
+  }
+
+  #lotModal .lot-mode {
+    flex-wrap: wrap;
+  }
+
+  #lotModal :is(.lot-qc-head, .lot-qc-list) {
+    min-width: 552px;
+  }
+
+  [data-purchase-hide-price] #lotModal :is(.lot-qc-head, .lot-qc-list) {
+    min-width: 286px;
+  }
+
+  /* Không thu nhỏ các cột có ô nhập trong bảng chi tiết. */
+  #nvModal :is(.nv-salary-table, .nv-overtime-table, .nv-shift-table),
+  #purchaseGroupPayForm .mini-table {
+    min-width: 620px;
+  }
+
+  #invoiceTripModalOverlay .invoice-trip-list > :is(.invoice-trip-list-head, .invoice-trip-card) {
+    min-width: 880px;
+  }
+
+  #invoiceTripModalOverlay .invoice-trip-without-scroll {
+    max-height: 45vh;
+    max-height: 45dvh;
+  }
+
+  #nvModal .nv-salary-pane {
+    grid-template-columns: minmax(0, 1fr);
+    margin: calc(-1 * var(--kv-dialog-pad));
+    padding: var(--kv-dialog-pad);
+  }
+
+  #nvModal :is(.nv-salary-row, .nv-salary-line, .nv-shift-advanced-head) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+
+  #nvModal :is(.nv-salary-option, .nv-salary-config, .nv-salary-card-head) {
+    padding-inline: 12px;
+  }
+
+  #nvModal .nv-salary-line-actions {
+    justify-content: flex-start;
+  }
+
+  #bangGiaModalOverlay :is(.bang-gia-datetime, .bang-gia-select) {
+    min-width: 0;
+    max-width: 100%;
+    flex-basis: 180px;
+  }
+
+  #receiptModal .modal-foot-actions {
+    margin-left: auto;
+  }
+
+  /* Chỉ phần dữ liệu trả hàng trượt ngang, giữ nguyên vị trí ô lọc. */
+  #returnModal .body > :is(.items-table, .mini-table) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  #returnModal .body > :is(.items-table, .mini-table) input {
+    min-width: 90px;
+  }
+
+  #returnModal .item-selector > div {
+    min-width: 0;
+    flex-basis: 220px !important;
+  }
+
+  :is(#vcmCreateDialog, #xvcFormOverlay) .xvc-form-footer {
+    position: sticky;
+    bottom: calc(-1 * var(--kv-dialog-pad));
+    background: #fff;
+    z-index: 2;
+    margin-inline: calc(-1 * var(--kv-dialog-pad));
+    padding: 12px var(--kv-dialog-pad);
+  }
+
+  @media (max-height: 600px), (max-width: 760px) {
+    /* Form lô có hai phần nội dung nối tiếp, cho cuộn chung khi thiếu chỗ. */
+    #lotModal .lot-section {
+      flex: none;
+    }
+
+    #lotModal .lot-footer-actions {
+      position: sticky;
+      bottom: -14px;
+      background: #fff;
+      padding-block: 10px;
+    }
+  }
+}

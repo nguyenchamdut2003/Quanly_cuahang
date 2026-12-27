@@ -369,13 +369,16 @@
         });
       }
 
+      function addressLabel(value) {
+        return String(value || '').trim().replace(/\s+/g, ' ');
+      }
+
       function normalizeText(value) {
-        return String(value || '')
+        return addressLabel(value)
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .replace(/đ/g, 'd')
           .replace(/Đ/g, 'd')
-          .trim()
           .toLowerCase();
       }
 
@@ -435,7 +438,7 @@
 
         function syncInput() {
           var option = selectedOption();
-          input.value = option && option.value ? option.textContent : '';
+          input.value = option && option.value ? addressLabel(option.textContent) : '';
         }
 
         function renderMenu() {
@@ -445,7 +448,7 @@
           }).slice(0, 80);
           menu.innerHTML = rows.length
             ? rows.map(function(option) {
-              return '<button type="button" class="address-combobox-option kv-button-text" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.textContent) + '</button>';
+              return '<button type="button" class="address-combobox-option kv-button-text" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(addressLabel(option.textContent)) + '</button>';
             }).join('')
             : '<div class="address-combobox-empty kv-form-help kv-text-muted">Không có dữ liệu phù hợp</div>';
         }
@@ -479,6 +482,8 @@
           });
           if (matched && select.value !== matched.value) {
             choose(matched.value);
+          } else if (matched && normalizeText(matched.textContent) === term) {
+            syncInput();
           }
         }
 

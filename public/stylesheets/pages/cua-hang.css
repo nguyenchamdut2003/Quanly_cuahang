@@ -40,21 +40,38 @@
   color: var(--kv-text-primary);
 }
 
-/* Preserve the original modal's measured width as the control font changes.
-   The existing viewport cap, breakpoints and open/close animation still apply. */
+/* The shared overlay already provides a 12px gutter on each side. */
 .kv-store-page .store-create-modal {
   --kv-modal-width: 948px;
 }
 
-@media (max-width: 1100px) {
+@media screen and (max-width: 1100px) {
   .kv-store-page .store-create-modal {
-    --kv-modal-width: 492px;
+    --kv-modal-width: min(100%, 492px);
   }
 }
 
-@media (max-width: 760px) {
+@media screen and (max-width: 900px) {
+  /* Match the single column in responsive.css without creating an extra track. */
+  .kv-store-page .store-create-modal .store-form-grid label.span-2 {
+    grid-column: 1 / -1;
+  }
+}
+
+@media screen and (max-width: 760px) {
   .kv-store-page .store-create-modal {
-    --kv-modal-width: 269px;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .kv-store-page .store-create-modal > .modal-body {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .kv-store-page .store-create-modal > :is(.modal-header, .modal-footer) {
+    flex-shrink: 0;
+    padding: 12px 16px;
   }
 }
 
