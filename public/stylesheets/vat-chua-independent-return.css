@@ -501,3 +501,153 @@ body .order-container-card .order-container-table .num { text-align: right; whit
   .vc-return-overlay[data-direction="supplier"] .vc-return-modal-body { padding: 10px; }
   .vc-return-overlay[data-direction="supplier"] .vc-return-section { padding: 12px; }
 }
+
+/* Lịch sử vật chứa dùng chung cho tab Khách hàng và Nhà cung cấp. */
+@media screen {
+  .kv-customer-page .customer-detail-pane[data-tab-pane="vat-chua"] {
+    padding: clamp(10px, 1.1vw, 16px);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .kv-customer-page .customer-containers .customer-pagination { flex-wrap: wrap; }
+  .kv-customer-page .customer-containers { --container-actions-width: 112px; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-container-wrap {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: auto;
+    background: #fff;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .admin-table .empty-cell {
+    padding: 32px 16px;
+    text-align: center;
+    color: var(--kv-text-muted);
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers {
+    min-width: 0;
+    max-width: 100%;
+    container-type: inline-size;
+  }
+
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-head,
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .container-actions,
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .container-matches {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-head {
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-head .kv-section-title { margin-right: 4px; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-scroll { max-height: min(62vh, 650px); }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .admin-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+    margin: 0;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .party-containers-table {
+    table-layout: auto;
+    min-width: 1080px;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .admin-table :is(th, td) {
+    padding: 9px 10px;
+    height: auto;
+    vertical-align: middle;
+    line-height: 1.45;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 0;
+    border-bottom: 1px solid #dbe4f0;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .admin-table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    text-transform: none;
+    background: #eef6ff;
+    text-wrap: balance;
+    overflow-wrap: normal;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .admin-table :is(th, td).num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .admin-table td.num { white-space: nowrap; }
+  /* Widths belong to the header. Some columns span several detail rows. */
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .party-containers-table :is(th, td) {
+    padding-inline: clamp(6px, .6cqi, 10px);
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .party-containers-table th {
+    letter-spacing: normal;
+    right: auto;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:first-child { width: 11.5%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(2) { width: 9.5%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(3) { width: 9%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(4) { width: 8%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(5) { min-width: 92px; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(6) { width: 7%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:is(:nth-child(7), :nth-child(8)) { width: 5.5%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(9) { width: 9%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(10) { width: 8.5%; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table th:nth-child(11) { width: 9%; min-width: 92px; }
+
+  /* Total and actions stay in the same horizontal scroll flow. */
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .party-containers-table .text-center {
+    width: var(--container-actions-width, 100px);
+    min-width: var(--container-actions-width, 100px);
+    text-align: center;
+    white-space: nowrap;
+    border-left: 1px solid #dbe4f0;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .party-container-group .movement-cell:nth-child(3) { border-right: 1px solid #dbe4f0; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-container-group:has(.party-container-detail:not([hidden])) .movement-cell {
+    vertical-align: top;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table :is(.kv-table-secondary, .party-container-line .table-code-link) {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table time { white-space: nowrap; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .kv-table-secondary { margin-top: 2px; font-weight: 400; white-space: normal; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .movement-kind.is-in { color: #047857; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .movement-kind.is-out { color: #b42318; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .needs-review { color: #965300; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .is-cancelled :is(.movement-kind, .num) { color: var(--kv-text-muted); }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .is-cancelled .num { text-decoration: line-through; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .container-book { color: var(--kv-text-secondary); }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .container-book.is-noi_bo { color: #5b44a8; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .container-book.is-thuc_te { color: #047857; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .container-actions { flex-wrap: nowrap; justify-content: center; gap: 5px; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .container-actions .btn-sm { min-height: 32px; padding: 0 10px; color: #0068d6; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .container-actions .btn-icon { width: 32px; height: 32px; min-height: 32px; padding: 0; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .container-actions .btn[aria-expanded="true"] {
+    color: #0068d6;
+    background: #e9f4ff;
+    border-color: #8dc4fa;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .party-container-line:hover > td { background: #f7fbff; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .party-container-detail[hidden] { display: none; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers-table .party-container-detail > td { background: #f6faff; width: auto; padding: 14px; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers .container-detail-body {
+    display: grid;
+    gap: 6px;
+    position: sticky;
+    left: 14px;
+    max-width: calc(100cqi - 44px);
+    white-space: normal;
+  }
+  :is(.kv-supplier-page, .kv-customer-page) .party-containers > p { margin: 10px 0; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-container-totals summary { cursor: pointer; color: #0068d6; padding: 4px 0; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-container-totals[open] summary { margin-bottom: 8px; }
+  :is(.kv-supplier-page, .kv-customer-page) .party-container-totals .admin-table { min-width: 510px; }
+}

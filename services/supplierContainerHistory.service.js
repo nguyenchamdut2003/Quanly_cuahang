@@ -1,7 +1,7 @@
 'use strict';
 
 const { VatChua, PhieuThuChi, PhieuTraHangTongHop } = require('../models/kiot.model');
-const { loadBalances, supplierBalances, containerUnitPrice } = require('./vatChuaIndependentReturn.service');
+const { loadBalances, supplierBalances: physicalBalances, containerUnitPrice } = require('./vatChuaIndependentReturn.service');
 const { loadNhapVatChuaPaymentTotals } = require('./vatChuaPaymentTotals.service');
 
 const ref = value => String(value?._id || value || '');
@@ -10,8 +10,12 @@ const codeOf = doc => doc.ma_nhap_vat_chua || doc.ma_xuat_vat_chua || '';
 const dateOf = doc => doc.ngay_thuc_hien || doc.created_at;
 const pageSize = 20;
 
-function movementHref(doc) {
+function movementHref(doc, customer) {
   const code = encodeURIComponent(codeOf(doc));
+  if (customer) {
+    if (doc.ma_nhap_vat_chua) return '/vat-chua/khach-tra?keyword=' + code;
+    return (doc.source_type === 'manual' ? '/vat-chua/xuat' : '/vat-chua/xuat-tu-khach-hang') + '?keyword=' + code;
+  }
   if (doc.ma_xuat_vat_chua) return '/vat-chua/tra-ncc?keyword=' + code;
   if (doc.source_type === 'manual') return '/vat-chua/nhap?nhap_vat_chua=' + encodeURIComponent(ref(doc));
   return '/vat-chua/nhap-tu-ncc?keyword=' + code;
@@ -20,6 +24,20 @@ function movementHref(doc) {
 function sourceLink(doc, groups) {
   const root = doc.root || {};
   const id = ref(doc.source_id);
+  if (doc.source_type === 'hoa_don_tong_hop') {
+    const code = root.ma_phieu_tong_hop || doc.source_code;
+    return { code, href: code && '/don-hang/hoa-don?q=' + encodeURIComponent(code) };
+  }
+  const sales = {
+    hoa_don: [root.ma_hoa_don, '/don-hang/hoa-don', 'invoice'],
+    don_hang: [root.ma_don_hang, '/don-hang', 'order'],
+    tra_hang_ban: [root.ma_phieu_tra, '/don-hang/tra-hang', 'return']
+  };
+  if (Object.hasOwn(sales, doc.source_type)) {
+    const [rootCode, path, param] = sales[doc.source_type];
+    const code = rootCode || doc.source_code;
+    return { code, href: id && path + '?q=' + encodeURIComponent(code || '') + '&' + param + '=' + encodeURIComponent(id) };
+  }
   const groupId = ref(doc.phieu_tra_tong_hop_id);
   if (groupId && groups.has(groupId)) {
     const code = groups.get(groupId);
@@ -71,9 +89,11 @@ async function pageLookups(docs, storeId) {
   };
 }
 
-async function loadSupplierContainerHistory(storeId, partyId, requestedPage) {
+async function loadContainerHistory(storeId, partyId, requestedPage, direction) {
   // Reconcile before paging. A return on another page still reduces its source.
-  const { sources, returns, rows } = await loadBalances({ storeId, partyId, direction: 'supplier', supplierHistory: true });
+  const customer = direction === 'customer';
+  const { sources, returns, rows } = await loadBalances({ storeId, partyId, direction,
+    supplierHistory: !customer, customerHistory: customer });
   const actualReturns = returns.filter(doc => doc.trang_thai_du_lieu !== 'inactive' && !doc.deleted_at);
   const docs = [...sources, ...actualReturns].sort((a, b) =>
     new Date(dateOf(b) || 0) - new Date(dateOf(a) || 0) || ref(b).localeCompare(ref(a)));
@@ -95,28 +115,34 @@ async function loadSupplierContainerHistory(storeId, partyId, requestedPage) {
 
   const lines = [];
   for (const doc of visible) {
-    const incoming = !!doc.ma_nhap_vat_chua;
+    // A customer receives an issue and returns an intake. Supplier documents run the other way.
+    const isSource = customer ? !!doc.ma_xuat_vat_chua : !!doc.ma_nhap_vat_chua;
     const cancelled = doc.trang_thai === 'cancelled' || doc.root?.trang_thai === 'cancelled'
       || doc.root?.trang_thai_du_lieu === 'inactive' || !!doc.root?.deleted_at;
     const mainSource = sourceLink(doc, lookups.groups);
     const independent = doc.source_type === 'independent_return';
     const book = lookups.book(doc);
+    // A delivery can contain the same type at several prices. Allocations
+    // refer to (movement, type), not to the individual price lines.
+    const seenBalances = new Set();
     for (const item of doc.items || []) {
       const containerId = ref(item.vat_chua_id);
       const catalog = lookups.catalog.get(containerId);
       const k = key(doc, containerId);
       const balance = balances.get(k);
+      const repeat = customer && isSource && seenBalances.has(k);
+      if (customer && isSource) seenBalances.add(k);
       const qty = Number(item.so_luong || 0);
       const price = containerUnitPrice(doc, item);
-      const related = incoming ? balance?.history || [] : (applied.get(k) || [])
+      const related = isSource ? (repeat ? [] : balance?.history || []) : (applied.get(k) || [])
         .filter(event => event.price == null || event.price === price);
       const links = mainSource?.code ? [mainSource] : [];
       const matches = [];
       for (const event of related) {
         const other = byId.get(event.id);
         if (!other) continue;
-        matches.push({ code: codeOf(other), href: movementHref(other), quantity: event.quantity, excess: event.excess || 0 });
-        if (!incoming && !mainSource) {
+        matches.push({ code: codeOf(other), href: movementHref(other, customer), quantity: event.quantity, excess: event.excess || 0 });
+        if (!isSource && !mainSource) {
           const source = sourceLink(other, lookups.groups);
           if (source?.code && !links.some(link => link.href === source.href)) links.push(source);
         }
@@ -124,25 +150,36 @@ async function loadSupplierContainerHistory(storeId, partyId, requestedPage) {
       const allocated = matches.reduce((sum, event) => sum + event.quantity, 0);
       const explicit = doc.source_type === 'phieu_tra_hang_nhap' && typeof doc.tu_dong_phan_bo === 'boolean';
       lines.push({
-        id: ref(doc), code: codeOf(doc), href: movementHref(doc), incoming, cancelled, independent,
+        id: ref(doc), code: codeOf(doc), href: movementHref(doc, customer), incoming: !!doc.ma_nhap_vat_chua, isSource, cancelled, independent,
         links, date: dateOf(doc), containerId, containerCode: item.ma_vat_chua || catalog?.ma_vat_chua,
         name: item.ten_vat_chua || catalog?.ten_vat_chua, qty, price, book, matches,
         total: price == null ? null : Math.round(price * qty),
-        received: incoming ? qty : null,
-        remaining: incoming && balance?.reconciled ? balance.remaining : null,
-        returned: incoming ? (balance?.reconciled ? balance.returned : null) : qty,
-        excess: !incoming && independent && !cancelled
+        received: isSource ? qty : null,
+        remaining: isSource && !repeat && balance?.reconciled ? balance.remaining : null,
+        returned: isSource ? (!repeat && balance?.reconciled ? balance.returned : null) : qty,
+        excess: !isSource && independent && !cancelled
           ? related.reduce((sum, event) => sum + (event.excess || 0), 0) : 0,
         unallocated: explicit && !cancelled ? Math.max(0, qty - allocated) : null,
-        warning: incoming && !balance?.reconciled ? balance?.warning || 'Chưa đối chiếu được phiếu nhập.' : '',
-        purchaseId: incoming && doc.source_type === 'phieu_nhap' ? ref(doc.source_id) : '',
+        warning: isSource && !repeat && !balance?.reconciled && !doc.historyOnly
+          ? balance?.warning || (customer ? 'Chưa đối chiếu được phiếu giao.' : 'Chưa đối chiếu được phiếu nhập.') : '',
+        typeQuantity: customer && isSource && !repeat && balance && balance.original !== qty ? balance.original : null,
+        warehouseId: customer && isSource ? ref(doc.kho_id || doc.root?.kho_id) : '',
+        purchaseId: isSource && doc.source_type === 'phieu_nhap' ? ref(doc.source_id) : '',
         note: doc.ghi_chu || ''
       });
     }
   }
-  return { lines, totals: supplierBalances(sources, actualReturns),
+  return { lines, totals: physicalBalances(sources, actualReturns),
     pagination: { page, totalPages, total: docs.length, from: docs.length ? start + 1 : 0, to: start + visible.length },
-    canReturn: rows.some(row => row.reconciled) };
+    canReturn: rows.some(row => row.reconciled && (!customer || row.remaining > 0)) };
 }
 
-module.exports = { loadSupplierContainerHistory };
+function loadSupplierContainerHistory(storeId, partyId, page) {
+  return loadContainerHistory(storeId, partyId, page, 'supplier');
+}
+
+function loadCustomerContainerHistory(storeId, partyId, page) {
+  return loadContainerHistory(storeId, partyId, page, 'customer');
+}
+
+module.exports = { loadSupplierContainerHistory, loadCustomerContainerHistory };

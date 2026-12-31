@@ -849,7 +849,10 @@
         if (!force && pane.getAttribute('data-lazy-loaded') === '1') return Promise.resolve();
         pane.removeAttribute('data-lazy-loaded');
         pane.setAttribute('data-lazy-loading', '1');
-        pane.innerHTML = '<div class="empty-cell">Đang tải dữ liệu...</div>';
+        var containers = pane.getAttribute('data-customer-lazy-tab') === 'vat-chua';
+        pane.innerHTML = containers
+          ? '<div class="kv-detail-panel product-detail kv-detail-loading" role="status"><p class="kv-detail-loading-text">Đang tải thông tin...</p></div>'
+          : '<div class="empty-cell">Đang tải dữ liệu...</div>';
         return fetchCustomerHtml(url)
           .then(function(html) {
             if (!pane.isConnected) return;
@@ -865,6 +868,16 @@
             var errorBox = document.createElement('div');
             errorBox.className = 'empty-cell';
             errorBox.textContent = 'Không tải được dữ liệu tab. Vui lòng mở lại tab để thử lại.';
+            if (containers) {
+              errorBox.textContent = 'Không tải được phiếu nhập/trả vật chứa. ';
+              var retry = document.createElement('button');
+              retry.type = 'button';
+              retry.className = 'btn btn-light btn-sm kv-button-text';
+              retry.textContent = 'Thử lại';
+              retry.addEventListener('click', function() { loadCustomerLazyPane(pane, url, true); });
+              errorBox.appendChild(retry);
+              if (window.KvToast) window.KvToast.show({ icon: 'error', text: 'Không tải được phiếu nhập/trả vật chứa.' });
+            }
             pane.replaceChildren(errorBox);
           });
       }
@@ -900,7 +913,17 @@
         if (detailBlock.getAttribute('data-customer-tab-page-bound') !== '1') {
           detailBlock.setAttribute('data-customer-tab-page-bound', '1');
           detailBlock.addEventListener('click', function(event) {
-            var pageLink = event.target.closest('[data-customer-tab-page-url]');
+            var toggle = event.target.closest('[data-container-detail]');
+            if (toggle) {
+              var detail = document.getElementById(toggle.getAttribute('aria-controls'));
+              if (detail && detailBlock.contains(detail)) {
+                detail.hidden = !detail.hidden;
+                toggle.setAttribute('aria-expanded', String(!detail.hidden));
+                toggle.title = detail.hidden ? 'Xem chi tiết' : 'Thu gọn';
+              }
+              return;
+            }
+            var pageLink = event.target.closest('[data-customer-tab-page-url], [data-container-page]');
             if (!pageLink) return;
             event.preventDefault();
             if (pageLink.classList.contains('is-disabled') || pageLink.classList.contains('is-active')) return;

@@ -153,13 +153,14 @@ function record(row, doc, qty, price, excess = 0) {
     kind: doc.ma_nhap_vat_chua ? 'nhap' : 'xuat', quantity: qty, date: doc.ngay_thuc_hien || doc.created_at,
     independent: doc.source_type === 'independent_return' });
 }
-async function attachRoots(docs, store, session, supplierHistory = false) {
+async function attachRoots(docs, store, session, history = false) {
   for (const [type, name] of Object.entries(SOURCE_MODELS)) {
     const subset = docs.filter(d => d.source_type === type);
     if (!subset.length) continue;
     const ids = [...new Set(subset.map(d => ref(d.source_id)).filter(Boolean))];
     const query = models[name].find({ _id: { $in: ids }, cua_hang_id: store });
-    if (supplierHistory) query.select('trang_thai trang_thai_du_lieu deleted_at kho_id ma_phieu_nhap ma_phieu_tra_nhap ma_phieu_tong_hop phieu_nhap_id phieu_nguon_ids');
+    if (history) query.select('trang_thai trang_thai_du_lieu deleted_at kho_id ma_phieu_nhap ma_phieu_tra_nhap '
+      + 'ma_phieu_tong_hop phieu_nhap_id phieu_nguon_ids don_hang_id hoa_don_id ma_don_hang ma_hoa_don ma_phieu_tra');
     const roots = await query.session(session || null).lean();
     const byId = new Map(roots.map(r => [ref(r._id), r]));
     for (const doc of subset) {
@@ -168,29 +169,45 @@ async function attachRoots(docs, store, session, supplierHistory = false) {
     }
   }
 }
+function sourceCriteria(direction, customerHistory) {
+  if (direction === 'supplier') return {
+    source_type: { $in: ['phieu_nhap', 'manual'] },
+    loai_nhap: { $in: ['mua_moi', 'kem_phieu_nhap_hang', 'khac'] }
+  };
+  const deliveries = {
+    source_type: { $in: ['hoa_don', 'don_hang', 'manual', 'tra_hang_ban'] },
+    loai_xuat: { $in: ['hoa_don', 'ban_hang', 'doi_tra_hang'] }
+  };
+  // Also list physical issues that the independent return API does not allocate against.
+  return customerHistory ? { $or: [deliveries, { source_type: 'hoa_don_tong_hop' },
+    { source_type: 'manual', loai_xuat: 'khac' }] } : deliveries;
+}
+
 async function loadBalances(options, session) {
   const { Source, Return, store, party, partyId } = scope(options);
   const filter = { cua_hang_id: store, doi_tuong_type: party, doi_tuong_id: partyId, trang_thai: 'active', deleted_at: null };
-  // The supplier tab reconciles every page, but needs no stock cost history
-  // or full purchase / return headers for other pages.
-  const supplierHistory = options.direction === 'supplier' && options.supplierHistory === true;
+  // Both history tabs need all quantities, but only a few header fields.
+  const customerHistory = options.direction === 'customer' && options.customerHistory === true;
+  const history = customerHistory || (options.direction === 'supplier' && options.supplierHistory === true);
   const read = query => {
-    if (supplierHistory) query.select('cua_hang_id kho_id ma_nhap_vat_chua ma_xuat_vat_chua source_type source_id source_code '
+    if (history) query.select('cua_hang_id doi_tuong_type kho_id loai_xuat don_hang_id hoa_don_id ma_nhap_vat_chua ma_xuat_vat_chua source_type source_id source_code '
       + 'trang_thai trang_thai_du_lieu deleted_at created_at ngay_thuc_hien phieu_tra_tong_hop_id ghi_chu '
       + 'che_do_ghi_so so_quy_noi_bo_id ghi_nhan_thu_chi tu_dong_phan_bo return_allocations items');
     return query.session(session || null).lean();
   };
   const sources = await read(Source.find({ ...filter, trang_thai_du_lieu: { $ne: 'inactive' },
     ...(options.direction === 'supplier' && options.purchaseId ? { source_id: options.purchaseId } : {}),
-    source_type: { $in: options.direction === 'supplier'
-    ? ['phieu_nhap', 'manual'] : ['hoa_don', 'don_hang', 'manual', 'tra_hang_ban'] },
-    ...(options.direction === 'supplier' ? { loai_nhap: { $in: ['mua_moi', 'kem_phieu_nhap_hang', 'khac'] } }
-      : { loai_xuat: { $in: ['hoa_don', 'ban_hang', 'doi_tra_hang'] } }) }));
+    ...sourceCriteria(options.direction, customerHistory) }));
   const returns = await read(Return.find({ ...filter, trang_thai: { $in: ['active', 'cancelled'] }, $or: [{ source_type: 'independent_return' },
     { source_type: { $in: options.direction === 'supplier' ? ['phieu_tra_hang_nhap', 'phieu_nhap_tong_hop'] : ['tra_hang_ban'] } },
     { source_type: 'manual', ...(options.direction === 'supplier' ? { loai_xuat: 'tra_hang_nhap' } : { loai_nhap: { $in: ['khach_tra_lai', 'doi_tra_hang'] } }) }]
   }));
-  await attachRoots(sources.concat(returns), store, session, supplierHistory);
+  await attachRoots(sources.concat(returns), store, session, history);
+  if (customerHistory) {
+    for (const doc of sources) {
+      if (doc.source_type === 'hoa_don_tong_hop' || doc.loai_xuat === 'khac') doc.historyOnly = true;
+    }
+  }
   for (const source of sources.filter(s => s.source_type === 'don_hang')) {
     const possibleDuplicate = sources.some(other => other.source_type === 'hoa_don'
       && ref(other.root && other.root.don_hang_id) === ref(source.source_id)
@@ -202,7 +219,7 @@ async function loadBalances(options, session) {
       for (const other of sources.filter(s => s.source_type === 'hoa_don' && ref(s.root && s.root.don_hang_id) === ref(source.source_id))) other.unresolved = warning;
     }
   }
-  const rows = reconcile(sources, returns);
+  const rows = reconcile(customerHistory ? sources.filter(doc => !doc.historyOnly) : sources, returns);
   return { rows, sources, returns };
 }
 function returnPrice(value) {

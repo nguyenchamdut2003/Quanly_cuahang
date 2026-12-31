@@ -294,7 +294,7 @@
 
   function showError(error) {
     form.querySelector('[data-return-error]').textContent = error.message;
-    if (state?.options.direction === 'supplier') window.KvToast?.show({ icon: 'error', text: error.message });
+    if (state?.options.direction === 'supplier' || state?.options.partyTab) window.KvToast?.show({ icon: 'error', text: error.message });
   }
 
   function ensureModal() {
@@ -424,7 +424,8 @@
         </div>
       </div>`;
 
-    const host = document.querySelector('.kv-supplier-page #appRoot') || document.body;
+    const host = document.querySelector('.kv-supplier-page #appRoot')
+      || document.querySelector('.kv-customer-page #appRoot') || document.body;
     host.appendChild(overlay);
     form = overlay.querySelector('form');
 
@@ -504,7 +505,7 @@
   }
 
   async function open(options) {
-    if (state?.saving || (options.direction === 'supplier' && window.isGlobalLoading?.())) return;
+    if (state?.saving || ((options.direction === 'supplier' || options.partyTab) && window.isGlobalLoading?.())) return;
     ensureModal();
     form.reset();
     state = {
@@ -520,7 +521,7 @@
     form.querySelector('[data-return-party-label]').textContent = options.direction === 'customer' ? 'Khách hàng' : 'Nhà cung cấp';
     form.querySelector('[data-return-list-title]').textContent = options.direction === 'customer' ? 'Danh sách vật chứa khách trả' : 'Danh sách vật chứa cần trả';
     form.querySelector('[data-return-qty-label]').textContent = options.direction === 'customer' ? 'Tổng số lượng nhận lại' : 'Tổng số lượng trả';
-    overlay.querySelector('[data-save-return]').textContent = options.direction === 'customer' ? 'Xác nhận nhận vật chứa' : 'Xác nhận trả vật chứa';
+    overlay.querySelector('[data-save-return]').textContent = options.direction === 'customer' ? 'Xác nhận đã nhận' : 'Xác nhận trả vật chứa';
     overlay.classList.add('is-visible');
     overlay.setAttribute('aria-hidden', 'false');
     form.querySelector('[data-return-error]').textContent = '';
@@ -568,13 +569,14 @@
 
       form.elements.party.innerHTML = '<option value="">Chọn đối tượng</option>' + context.parties.map(item => `<option value="${esc(item._id)}">${esc(item.ten_ncc || item.ten_khach_hang || item.ma_ncc || item.ma_khach_hang)}</option>`).join('');
       form.elements.party.value = context.partyId || options.partyId || '';
-      form.elements.party.disabled = Boolean(context.sourceId || options.sourceId || options.supplierTab);
-      if (options.supplierTab && form.elements.party.value !== options.partyId) {
-        throw new Error('Nhà cung cấp của phiếu không còn hợp lệ. Vui lòng tải lại.');
+      form.elements.party.disabled = Boolean(context.sourceId || options.sourceId || options.partyTab);
+      if (options.partyTab && form.elements.party.value !== options.partyId) {
+        throw new Error(supplier ? 'Nhà cung cấp của phiếu không còn hợp lệ. Vui lòng tải lại.'
+          : 'Khách hàng của phiếu không còn hợp lệ. Vui lòng tải lại.');
       }
 
       form.elements.warehouse.innerHTML = '<option value="">Chọn kho</option>' + context.warehouses.map(item => `<option value="${esc(item._id)}">${esc(item.ten_kho || item.ma_kho)}</option>`).join('');
-      form.elements.warehouse.value = context.khoId || (context.warehouses.length === 1 ? context.warehouses[0]._id : '');
+      form.elements.warehouse.value = context.khoId || options.warehouseId || (context.warehouses.length === 1 ? context.warehouses[0]._id : '');
 
       for (const [field, kind] of [['cashBook', 'tien_mat'], ['transferBook', 'chuyen_khoan']]) {
         form.elements[field].innerHTML = '<option value="">Chọn sổ quỹ</option>' + context.books
@@ -614,7 +616,7 @@
     const result = await api(root + '/balances?' + params({ direction: state.options.direction, partyId }));
     if (state !== opening || revision !== state.revision || form.elements.party.value !== partyId) return;
 
-    // A supplier row action covers the entire receipt, including its settled lines.
+    // Filter by the exact movement, keeping every container type in that delivery.
     state.rows = result.rows.filter(row => matchesSource(row, state.options)
       && (!state.options.movementId || row.movement_id === state.options.movementId));
     form.querySelector('[data-allocation-table]').innerHTML = allocationTable(state.rows, true, state.options.direction === 'supplier');
@@ -677,7 +679,7 @@
       so_quy_chuyen_khoan_id: transfer ? form.elements.transferBook.value : ''
     };
 
-    const showWait = supplier && typeof window.showGlobalLoading === 'function';
+    const showWait = (supplier || state.options.partyTab) && typeof window.showGlobalLoading === 'function';
     if (showWait && window.showGlobalLoading('Đang lưu phiếu trả vật chứa...') === false) return;
     state.saving = true;
     overlay.querySelector('[data-save-return]').disabled = true;
@@ -686,6 +688,7 @@
       if (supplier) window.KvToast?.show({ icon: 'success', text: mode === 'noi_bo'
         ? 'Đã lưu phiếu trả và lập phiếu chi nội bộ.' : real
           ? 'Đã lưu phiếu trả và lập phiếu thu tiền NCC hoàn lại.' : 'Đã lưu phiếu trả vật chứa.' });
+      else if (state.options.partyTab) window.KvToast?.show({ icon: 'success', text: 'Đã nhận vật chứa khách trả.' });
       location.reload();
     } catch (error) {
       showError(error);
@@ -956,14 +959,15 @@
     if (openButton) {
       event.preventDefault();
       if (openButton.disabled) return;
-      const supplierTab = Boolean(openButton.closest('.supplier-containers'));
+      const partyTab = Boolean(openButton.closest('.supplier-containers') || openButton.closest('.customer-containers'));
       open({
         direction: openButton.dataset.direction,
         partyId: openButton.dataset.partyId || '',
         sourceType: openButton.dataset.sourceType || '',
         sourceId: openButton.dataset.sourceId || '',
-        supplierTab,
-        movementId: supplierTab ? openButton.dataset.movementId || '' : ''
+        partyTab,
+        warehouseId: partyTab ? openButton.dataset.warehouseId || '' : '',
+        movementId: partyTab ? openButton.dataset.movementId || '' : ''
       });
       return;
     }

@@ -1,4 +1,4 @@
-var { KhachHang, DiaChiKhachHang, DonHang, HoaDonBanHang, PhieuTraHang, CongNoKhachHang, NhapVatChua, XuatVatChua } = require('../../../models/kiot.model');
+var { KhachHang, DiaChiKhachHang, DonHang, HoaDonBanHang, PhieuTraHang, CongNoKhachHang } = require('../../../models/kiot.model');
 var {
     normalizeIdParam,
     formatDate,
@@ -16,6 +16,9 @@ var {
 } = require('../helpers/filter.helper');
 var { loadCustomerGroups } = require('./group.service');
 var { loadAddressTypes } = require('./addressType.service');
+
+var { resolveCurrentStoreId } = require('../../../utils/storeScope');
+var { loadCustomerContainerHistory } = require('../../../services/supplierContainerHistory.service');
 
 var TAB_PAGE_SIZE = 10;
 
@@ -191,100 +194,25 @@ async function loadCustomerReturnsTab(options) {
     });
 }
 
-function mapNhapVatChua(row) {
+async function loadCustomerVatChuaTab({ customerId, req, query = {} }) {
+    const cid = normalizeIdParam(customerId);
+    if (!cid || !/^[a-f0-9]{24}$/i.test(cid)) return null;
+    const storeId = await resolveCurrentStoreId(req);
+    const customer = await KhachHang.findOne({
+        _id: cid, deleted_at: null,
+        $or: [{ cua_hang_id: storeId }, { cua_hang_id: null }]
+    }).select('_id trang_thai').lean();
+    if (!customer) return null;
+
+    const history = await loadCustomerContainerHistory(storeId, customer._id, query.page);
     return {
-        loai: 'nhap_vat_chua',
-        nhap_vat_chua_id: row._id,
-        ma_phieu: row.ma_nhap_vat_chua || '--',
-        thoi_gian: row.created_at,
-        nguoi_tao: '--',
-        so_luong: Number(row.tong_so_luong || row.so_luong || 0),
-        tong_cong: Number(row.tong_tien || 0),
-        trang_thai: row.trang_thai || 'active'
+        selectedCustomer: customer,
+        customerVatChuaHistory: history.lines,
+        customerContainerTotals: history.totals,
+        customerContainerPagination: history.pagination,
+        canReturnContainers: !req.storeHistory && customer.trang_thai === 'active' && history.canReturn,
+        canCancelContainerReturn: !req.storeHistory
     };
-}
-
-function mapXuatVatChua(row) {
-    return {
-        loai: 'tra_vat_chua',
-        xuat_vat_chua_id: row._id,
-        ma_phieu: row.ma_xuat_vat_chua || '--',
-        thoi_gian: row.created_at,
-        nguoi_tao: '--',
-        so_luong: Number(row.tong_so_luong || row.so_luong || 0),
-        tong_cong: Number(row.tong_tien || 0),
-        trang_thai: row.trang_thai || 'active'
-    };
-}
-
-async function loadCustomerVatChuaTab(options) {
-    options = options || {};
-    var selectedCustomer = await findCustomer(options.customerId);
-    if (!selectedCustomer) return null;
-    var page = parsePage((options.query || {}).page);
-    var nhapQuery = {
-        doi_tuong_type: 'khach_hang',
-        doi_tuong_id: selectedCustomer._id,
-        trang_thai: 'active'
-    };
-    var xuatQuery = {
-        doi_tuong_type: 'khach_hang',
-        doi_tuong_id: selectedCustomer._id,
-        trang_thai: 'active'
-    };
-    var [nhapCount, xuatCount, nhapTotals, xuatTotals] = await Promise.all([
-        NhapVatChua.countDocuments(nhapQuery),
-        XuatVatChua.countDocuments(xuatQuery),
-        NhapVatChua.aggregate([
-        { $match: nhapQuery },
-        {
-            $group: {
-                _id: null,
-                so_luong: { $sum: { $ifNull: ['$tong_so_luong', { $ifNull: ['$so_luong', 0] }] } },
-                tong_tien: { $sum: { $ifNull: ['$tong_tien', 0] } }
-            }
-        }
-    ]),
-        XuatVatChua.aggregate([
-        { $match: xuatQuery },
-        {
-            $group: {
-                _id: null,
-                so_luong: { $sum: { $ifNull: ['$tong_so_luong', { $ifNull: ['$so_luong', 0] }] } },
-                tong_tien: { $sum: { $ifNull: ['$tong_tien', 0] } }
-            }
-        }
-    ])
-    ]);
-    var total = nhapCount + xuatCount;
-    var pagination = buildPagination(page, total, TAB_PAGE_SIZE);
-    var fetchLimit = pagination.page * TAB_PAGE_SIZE;
-    var [nhapVatChuaRows, xuatVatChuaRows] = await Promise.all([
-        NhapVatChua.find(nhapQuery).sort({ created_at: -1 }).limit(fetchLimit).lean(),
-        XuatVatChua.find(xuatQuery).sort({ created_at: -1 }).limit(fetchLimit).lean()
-    ]);
-    var allRows = nhapVatChuaRows.map(mapNhapVatChua).concat(xuatVatChuaRows.map(mapXuatVatChua));
-    allRows.sort(function(a, b) {
-        return new Date(b.thoi_gian || 0).getTime() - new Date(a.thoi_gian || 0).getTime();
-    });
-    var start = (pagination.page - 1) * TAB_PAGE_SIZE;
-    var customerVatChuaHistory = allRows.slice(start, start + TAB_PAGE_SIZE);
-    var nhapTotal = nhapTotals[0] || {};
-    var xuatTotal = xuatTotals[0] || {};
-    var totals = {
-        so_luong: Number(nhapTotal.so_luong || 0) - Number(xuatTotal.so_luong || 0),
-        tong_tien: Number(nhapTotal.tong_tien || 0) - Number(xuatTotal.tong_tien || 0)
-    };
-
-    return Object.assign(makeTabContext({
-        selectedCustomer: selectedCustomer,
-        customerId: selectedCustomer._id,
-        tab: 'vat-chua'
-    }), {
-        customerVatChuaHistory: customerVatChuaHistory,
-        customerVatChuaTotals: totals,
-        pagination: pagination
-    });
 }
 
 async function loadCustomerDebtsTab(options) {
