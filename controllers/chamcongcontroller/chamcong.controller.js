@@ -195,9 +195,9 @@ exports.getTuan = async function(req, res, next) {
         thang: formatMonthKey(monthRange.start),
         luong_thang: salaryMonth,
         so_ngay_cong_trong_thang: standardDays,
-        luong_mot_cong_thuong: hasSalary ? Math.round(salaryMonth / standardDays) : null,
+        luong_mot_cong_thuong: hasSalary ? salaryMonth / standardDays : null,
         he_so_tang_ca: overtimeFactor,
-        luong_mot_cong_tang_ca: hasSalary ? Math.round((1 / standardDays) * overtimeFactor * salaryMonth) : null,
+        luong_mot_cong_tang_ca: hasSalary ? salaryMonth * overtimeFactor / standardDays : null,
         khoan_nop: contributionRows.map(function(row) {
           return row.ten_khoan_snapshot || row.ma_khoan_snapshot || 'Khoản nộp';
         })

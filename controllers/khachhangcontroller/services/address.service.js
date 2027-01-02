@@ -15,17 +15,18 @@ async function addAddress(options) {
         error.code = 'missing_address_data';
         throw error;
     }
-    if (!payload.ma_dia_chi) payload.ma_dia_chi = await makeAddressCode();
+    if (!payload.ma_dia_chi) payload.ma_dia_chi = await makeAddressCode(options.session);
     if (!payload.loai_dia_chi) payload.loai_dia_chi = 'khac';
     payload.khach_hang_id = options.customerId;
 
-    return DiaChiKhachHang.db.transaction(async function(session) {
+    async function insert(session) {
         await validateAddressTypeAssignment({ code: payload.loai_dia_chi, isNew: true, session, models: { LoaiDiaChiKhachHang } });
         if (payload.mac_dinh) {
             await DiaChiKhachHang.updateMany({ khach_hang_id: options.customerId }, { $set: { mac_dinh: false } }, { session });
         }
         return (await DiaChiKhachHang.create([payload], { session }))[0];
-    });
+    }
+    return options.session ? insert(options.session) : DiaChiKhachHang.db.transaction(insert);
 }
 
 async function updateAddress(options) {

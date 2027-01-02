@@ -245,6 +245,7 @@
   <script src="/javascripts/sales-group-inline.js" defer></script>
 </head>
 <body class="kv-store-list-ui kv-order-list-page kv-ui-standard kv-app-typography">
+  <div id="appRoot">
   <%- include('../partials/header') %>
   <form id="filterForm" class="order-page" method="GET" action="/don-hang">
     <input type="hidden" name="page" id="orderPageInput" value="<%= safePagination.page %>">
@@ -481,6 +482,7 @@
         <section class="delivery-payment-top" aria-label="Thanh toán tiền hàng">
           <div class="delivery-payment-overview">
             <div id="deliveryPaymentDue" class="delivery-payment-due delivery-payment-due-lines"></div>
+            <div class="ap-inline" id="deliveryAdvance"><button type="button" class="ap-link" onclick="chooseDeliveryAdvance()">Dùng tạm ứng</button><output id="apSelection"></output></div>
             <div id="deliveryPaymentSummary" class="delivery-payment-due" aria-live="polite"></div>
           </div>
           <div class="delivery-confirm-payment">
@@ -723,7 +725,7 @@
         const signedText = receipt.loai_phieu === 'chi' ? '-' + moneyText(amount) : moneyText(amount);
         return `<tr><td>${refAnchor(receipt._id ? '/so-quy/phieu-thu-chi/' + receipt._id : '', receipt.ma_phieu || '')}</td><td>${escapeHtml(receipt.ngay_lap ? new Date(receipt.ngay_lap).toLocaleString('vi-VN') : '')}</td><td>${escapeHtml(receipt.nguoi_tao_id?.ho_ten || '')}</td><td>${receipt.loai_phieu === 'thu' ? moneyText(amount) : ''}</td><td>${receipt.loai_phieu === 'thu' && (parts.cash || parts.transfer) ? moneyText(parts.cash) : ''}</td><td>${receipt.loai_phieu === 'thu' && (parts.cash || parts.transfer) ? moneyText(parts.transfer) : ''}</td><td>${isChange ? moneyText(amount) : ''}</td><td>${receipt.loai_phieu === 'chi' ? 'Chi' : 'Thu'}</td><td class="num">${signedText}</td></tr>`;
       }).join('');
-      return `<div class="delivery-box"><div class="delivery-title"><span><i class="fa-solid fa-money-bill-wave"></i> Thanh toán</span></div><div class="delivery-grid" style="margin-bottom:10px"><div class="mini-field"><label>Tổng khách đưa</label><span>${moneyText(summary.gross)}</span></div><div class="mini-field"><label>Tiền mặt</label><span>${moneyText(summary.cash)}</span></div><div class="mini-field"><label>Chuyển khoản</label><span>${moneyText(summary.transfer)}</span></div><div class="mini-field"><label>Tiền thừa trả khách</label><span>${moneyText(summary.change)}</span></div><div class="mini-field"><label>Thực thu</label><span>${moneyText(Number(paidAmount ?? summary.net))}</span></div></div><table class="items-table"><thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Người tạo</th><th>Tổng khách đưa</th><th>Tiền mặt</th><th>Chuyển khoản</th><th>Tiền thừa</th><th>Loại</th><th class="num">Tiền thu/chi</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      return `<div class="delivery-box"><div class="delivery-title"><span><i class="fa-solid fa-money-bill-wave"></i> Thanh toán</span></div><div class="delivery-grid" style="margin-bottom:10px"><div class="mini-field"><label>Tổng khách đưa</label><span>${moneyText(summary.gross)}</span></div><div class="mini-field"><label>Tiền mặt</label><span>${moneyText(summary.cash)}</span></div><div class="mini-field"><label>Chuyển khoản</label><span>${moneyText(summary.transfer)}</span></div><div class="mini-field"><label>Tiền thừa trả khách</label><span>${moneyText(summary.change)}</span></div><div class="mini-field"><label>Thực thu</label><span>${moneyText(summary.net)}</span></div></div><table class="items-table"><thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Người tạo</th><th>Tổng khách đưa</th><th>Tiền mặt</th><th>Chuyển khoản</th><th>Tiền thừa</th><th>Loại</th><th class="num">Tiền thu/chi</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     function refreshReceiptPaySummary() {
@@ -1102,8 +1104,11 @@
             <div class="total-line"><span>Giảm giá phiếu đặt</span><span>${moneyText(discount)}</span></div>
             <div class="total-line"><span>Tổng cộng</span><strong>${moneyText(order.tong_thanh_toan || order.tong_tien)}</strong></div>
             <div class="total-line"><span>Khách đã trả</span><span>${moneyText(paidAmount)}</span></div>
+            ${paymentBalance?.da_can_tam_ung ? `<div class="total-line"><span>Trong đó từ tạm ứng</span><strong>${moneyText(paymentBalance.da_can_tam_ung)}</strong></div>` : ''}
             <div class="total-line"><span>Còn cần thanh toán</span><strong>${moneyText(remainingAmount)}</strong></div>
             ${receiptAction}
+              ${remainingAmount > 0 && customer._id && !['cancelled','merged'].includes(order.trang_thai) ?
+                `<div class="totals-receipt-action"><button type="button" class="btn solid" data-advance-doc="${order._id}" data-advance-type="orders" data-customer="${escapeHtml(customer._id)}">Cấn tạm ứng</button></div>` : ''}
           </div>
         </div>
         <div class="page-actions page-actions--split page-actions--bordered detail-actions">
@@ -1210,6 +1215,13 @@
       if (cell) cell.textContent = money(total);
       return total;
     }
+    function deliveryCustomer() {
+      const customer = orderDetailCache[pendingDeliveryOrderId]?.order?.khach_hang_id;
+      return customer?._id || customer || '';
+    }
+    function chooseDeliveryAdvance() {
+      CustomerAdvance.pick(deliveryCustomer(),pendingDeliveryBatchPayable-pendingDeliveryPrepaidCredit,refreshDeliveryModalTotals);
+    }
     function computeDeliveryDueFromDetail(detail, batchPayable) {
       const batchTotal = Math.max(0, Number(batchPayable || 0));
       const balance = detail?.payment_balance || {};
@@ -1219,7 +1231,7 @@
         Number(balance.tong_da_thu ?? 0),
         Number(detail?.order?.khach_thanh_toan || 0)
       );
-      const prepaymentCredit = Math.max(tongDaThu - invoicedPayable, 0);
+      const prepaymentCredit = Math.min(batchTotal, balance.tra_truoc_con_lai ?? Math.max(tongDaThu - invoicedPayable, 0));
       const amountDue = Math.max(batchTotal - prepaymentCredit, 0);
       return { batchTotal, prepaymentCredit, amountDue, tongDaThu, invoicedPayable };
     }
@@ -1238,13 +1250,13 @@
       }
       pendingDeliveryBatchPayable = dueInfo.batchTotal;
       pendingDeliveryPrepaidCredit = dueInfo.prepaymentCredit;
-      pendingDeliveryPaymentDue = dueInfo.amountDue;
+      pendingDeliveryPaymentDue = Math.max(0, dueInfo.amountDue - CustomerAdvance.amount(deliveryCustomer()));
       const dueEl = document.getElementById('deliveryPaymentDue');
       if (dueEl) {
         dueEl.innerHTML =
           '<div>Giá trị lần giao: ' + moneyText(dueInfo.batchTotal) + '</div>' +
           '<div>Đã trả trước áp dụng: ' + moneyText(dueInfo.prepaymentCredit) + '</div>' +
-          '<div>Khách trả thêm (tối đa): ' + moneyText(dueInfo.amountDue) + '</div>';
+          '<div>Khách trả thêm (tối đa): ' + moneyText(pendingDeliveryPaymentDue) + '</div>';
       }
       refreshDeliveryPaymentSummary();
     }
@@ -1312,6 +1324,8 @@
       } catch (error) { if (request === deliveryOpenRequest) alert(error.message || 'Không tải được danh mục giao hàng'); return; }
       document.getElementById('deliveryConfirmTitle').textContent=detail.groupSources?'Xác nhận giao hàng tổng hợp — GDH':'Xác nhận giao hàng';
       pendingDeliveryOrderId = id;
+      CustomerAdvance.reset();
+      document.getElementById('deliveryAdvance').style.display = detail.groupSources ? 'none' : '';
       pendingDeliveryContainerRequestKey = window.crypto && window.crypto.randomUUID
         ? window.crypto.randomUUID() : 'container-delivery-' + Date.now() + '-' + Math.random().toString(36).slice(2);
       document.getElementById('deliveryConfirmBody').innerHTML = rows;
@@ -1429,8 +1443,10 @@
       if (vatChuaFields.error) return notifyDelivery(vatChuaFields.error);
       const body = Object.assign({}, payload.body, {
         ...vatChuaFields,
+        tam_ung: CustomerAdvance.selected(deliveryCustomer()),
         vat_chua_request_key: pendingDeliveryContainerRequestKey
       });
+      if (window.showGlobalLoading('Đang giao hàng…') === false) return;
       setDeliveryConfirmSubmitting(true);
       try {
         const grouped=!!orderDetailCache[payload.id]?.groupSources;
@@ -1448,7 +1464,7 @@
       } catch (error) {
         setDeliveryConfirmSubmitting(false);
         notifyDelivery('Không xác nhận giao được.', 'error');
-      }
+      } finally { window.hideGlobalLoading(); }
     }
 
     async function deleteOrder(id) {
@@ -1894,5 +1910,10 @@
       updateDeleteButtonState();
     })();
   </script>
+  <%- include('../partials/advance-picker') %>
+  </div>
+  <link rel="stylesheet" href="/stylesheets/global-loading.css">
+  <%- include('../partials/global-loading') %>
+  <script src="/javascripts/global-loading.js"></script>
 </body>
 </html>

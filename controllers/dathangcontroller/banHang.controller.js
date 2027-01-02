@@ -86,7 +86,16 @@ exports.postDraft = async (req, res, next) => {
         trang_thai: 'draft', trang_thai_giao_hang: 'chua_giao' };
       const order = existing || (await DonHang.create([{ ...values, ma_don_hang: await generateOrderCode({ session }),
         nguoi_tao_id: req.user && req.user._id }], { session }))[0];
-      if (existing) { order.set(values); await order.save({ session }); }
+      const advances = require('../../services/customerAdvance.service');
+      if (existing) {
+        const before = await advances.orderState(order,session);
+        if (before.invoices.length) throw error('Đơn đã giao không còn là đơn nháp.');
+        if (before.paid && ref(order.khach_hang_id) !== ref(values.khach_hang_id)) {
+          throw error('Không đổi khách trên đơn đã có thanh toán hoặc tạm ứng.');
+        }
+        order.set(values);
+        await order.save({ session });
+      }
       const retained = [];
       for (const item of items) {
         const prior = previous.find(line => lineKey(line) === lineKey(item) && !retained.some(id => ref(id) === ref(line._id)));
@@ -100,6 +109,8 @@ exports.postDraft = async (req, res, next) => {
         else retained.push((await CTDonHang.create([values], { session }))[0]._id);
       }
       await CTDonHang.deleteMany({ don_hang_id: order._id, _id: { $nin: retained } }, { session });
+      await advances.reconcile(order, req.user._id, session);
+      await advances.embedded(body,order,true,req.user._id,session);
       await syncOrderReservations(order, { session });
       const shippingFields = ['doi_tac_giao_hang_id', 'dia_chi_khach_hang_id', 'ten_nguoi_nhan',
         'sdt_nguoi_nhan', 'dia_chi_nhan', 'ghi_chu_giao_hang'];

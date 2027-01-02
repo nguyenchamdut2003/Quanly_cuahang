@@ -1,3 +1,4 @@
+const { invoiceGoodsTotal } = require('../utils/invoiceGoods');
 const mongoose = require('mongoose');
 const {
     HoaDonBanHang,
@@ -131,14 +132,14 @@ async function fetchPeriodAggregates(range, store) {
     };
 
     const [invoices, returns, purchases, chiReceipts] = await Promise.all([
-        HoaDonBanHang.find(invoiceFilter).select('tong_tien thanh_toan').lean(),
+        HoaDonBanHang.find(invoiceFilter).select('tong_tien giam_gia thanh_toan').lean(),
         PhieuTraHang.find(returnFilter).select('tong_tien_tra').lean(),
         PhieuNhap.find(purchaseFilter).setOptions({ strictQuery: false }).select('tong_tien').lean(),
         PhieuThuChi.find(chiFilter).select('gia_tri phieu_nhap_id nha_cung_cap_id loai_thu_chi').lean()
     ]);
 
-    const doanhThu = invoices.reduce((sum, row) => sum + roundMoney(row.tong_tien ?? row.thanh_toan), 0);
-    const giamTru = returns.reduce((sum, row) => sum + roundMoney(row.tong_tien_tra), 0);
+    const doanhThu = invoices.reduce((sum, row) => sum + invoiceGoodsTotal(row), 0);
+    const giamTru = returns.reduce((sum, row) => sum + Number(row.tong_tien_tra || 0), 0);
     const doanhThuThuan = Math.max(doanhThu - giamTru, 0);
     const giaVon = purchases.reduce((sum, row) => sum + roundMoney(row.tong_tien), 0);
 
@@ -250,7 +251,7 @@ async function fetchRevenueExpenseRows(range, store) {
 
     const [invoices, purchases, chiReceipts] = await Promise.all([
         HoaDonBanHang.find({ trang_thai: { $ne: 'cancelled' }, ...sf, ...rf })
-            .select('ma_hoa_don ngay_ban tong_tien thanh_toan ghi_chu')
+            .select('ma_hoa_don ngay_ban tong_tien giam_gia thanh_toan ghi_chu')
             .sort({ ngay_ban: 1 })
             .lean(),
         PhieuNhap.find({ trang_thai: 'completed', trang_thai_du_lieu: { $ne: 'inactive' }, deleted_at: null, ...sf, ...rangeFilter(range, 'ngay_nhap') })
@@ -274,7 +275,7 @@ async function fetchRevenueExpenseRows(range, store) {
             ngay: row.ngay_ban,
             chung_tu: row.ma_hoa_don || '',
             dien_giai: 'Doanh thu bán hàng',
-            doanh_thu: roundMoney(row.tong_tien ?? row.thanh_toan),
+            doanh_thu: roundMoney(invoiceGoodsTotal(row)),
             chi_mua: 0,
             chi_ban_hang: 0,
             chi_khac: 0,
@@ -331,51 +332,56 @@ async function fetchRevenueExpenseRows(range, store) {
     });
 }
 
-async function fetchCashLedgerRows(range, store, query = {}) {
-    const sf = storeFilter(store);
-    const periodStart = range?.start ? new Date(range.start) : new Date();
-    const periodEnd = range?.end ? new Date(range.end) : new Date();
-    const cashBookId = String(query.so_quy_id || '').trim();
-
-    const baseFilter = {
-        trang_thai: { $ne: 'cancelled' },
-        ...sf
-    };
-    if (cashBookId && mongoose.Types.ObjectId.isValid(cashBookId)) {
-        baseFilter.so_quy_id = cashBookId;
+async function fetchCashLedgerRows(range, store, query = {}, withOpening = false) {
+    const start = range?.start ? new Date(range.start) : new Date();
+    const end = range?.end ? new Date(range.end) : new Date();
+    const book = String(query.so_quy_id || '').trim();
+    const filter = { ...storeFilter(store), trang_thai: { $ne: 'cancelled' },
+        trang_thai_du_lieu: { $ne: 'inactive' }, deleted_at: null };
+    if (book) {
+        if (!mongoose.Types.ObjectId.isValid(book)) throw new Error('Mã sổ quỹ không hợp lệ.');
+        filter.$or = [{ so_quy_id: book }, { 'chi_tiet_thanh_toan.so_quy_tien_mat_id': book },
+            { 'chi_tiet_thanh_toan.so_quy_chuyen_khoan_id': book }];
     }
-
-    const [beforeRows, periodRows] = await Promise.all([
-        PhieuThuChi.find({ ...baseFilter, ngay_lap: { $lt: periodStart } })
-            .select('loai_phieu gia_tri')
-            .lean(),
-        PhieuThuChi.find({ ...baseFilter, ngay_lap: { $gte: periodStart, $lt: periodEnd } })
-            .populate('so_quy_id', 'ten_so_quy')
-            .sort({ ngay_lap: 1, ma_phieu: 1 })
-            .lean()
+    const [before, period, selected] = await Promise.all([
+        PhieuThuChi.find({ ...filter, ngay_lap: { $lt: start } })
+            .select('loai_phieu gia_tri chi_tiet_thanh_toan so_quy_id').lean(),
+        PhieuThuChi.find({ ...filter, ngay_lap: { $gte: start, $lt: end } })
+            .populate('so_quy_id', 'ten_so_quy').sort({ ngay_lap: 1, ma_phieu: 1 }).lean(),
+        book ? SoQuy.findOne({ _id: book, ...storeFilter(store) }).select('ten_so_quy').lean() : null
     ]);
-
-    let balance = beforeRows.reduce((sum, row) => {
-        const amount = roundMoney(row.gia_tri);
-        return sum + (row.loai_phieu === 'thu' ? amount : -amount);
+    // Cùng cách tách tiền mặt, chuyển khoản và tiền thừa như bảng số dư từng sổ.
+    function parts(row) {
+        const d = row.chi_tiet_thanh_toan || {};
+        const cash = d.so_quy_tien_mat_id;
+        const bank = d.so_quy_chuyen_khoan_id;
+        const income = row.loai_phieu === 'thu';
+        let amount = Number(row.gia_tri || 0), change = 0;
+        if ((cash && (d.tien_mat || d.tien_tra_khach)) || (bank && d.chuyen_khoan)) {
+            const cashMatch = cash && (!book || String(cash) === book);
+            const bankMatch = bank && (!book || String(bank) === book);
+            amount = (cashMatch ? Number(d.tien_mat || 0) : 0) + (bankMatch ? Number(d.chuyen_khoan || 0) : 0);
+            change = cashMatch ? Number(d.tien_tra_khach || 0) : 0;
+        }
+        return { thu: income ? amount : 0, chi: income ? change : amount };
+    }
+    let balance = before.reduce((sum, row) => {
+        const { thu, chi } = parts(row);
+        return sum + thu - chi;
     }, 0);
-
-    return periodRows.map((row, index) => {
-        const thu = row.loai_phieu === 'thu' ? roundMoney(row.gia_tri) : 0;
-        const chi = row.loai_phieu === 'chi' ? roundMoney(row.gia_tri) : 0;
+    const opening = balance;
+    const rows = period.map((row, index) => {
+        const { thu, chi } = parts(row);
         balance += thu - chi;
-        return {
-            stt: index + 1,
-            ngay: formatDate(row.ngay_lap),
-            chung_tu: row.ma_phieu || '',
+        return { stt: index + 1, ngay: formatDate(row.ngay_lap), chung_tu: row.ma_phieu || '',
             dien_giai: row.loai_thu_chi || row.doi_tuong || row.ghi_chu || '',
-            thu,
-            chi,
-            ton_quy: balance,
-            so_quy: row.so_quy_id?.ten_so_quy || paymentMethodLabel(row.phuong_thuc_thanh_toan),
-            ghi_chu: row.ghi_chu || ''
-        };
+            thu, chi, ton_quy: balance,
+            so_quy: selected?.ten_so_quy || row.so_quy_id?.ten_so_quy || paymentMethodLabel(row.phuong_thuc_thanh_toan),
+            ghi_chu: row.ghi_chu || '' };
     });
+    if (withOpening) rows.unshift({ stt: '', dien_giai: 'Số dư đầu kỳ', ton_quy: opening,
+        so_quy: selected?.ten_so_quy || '' });
+    return rows;
 }
 
 async function fetchVatTrackingRows(range, store, invoiceRows) {

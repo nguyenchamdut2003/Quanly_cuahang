@@ -1,6 +1,8 @@
 const CHANGE_RECEIPT_LOAI_THU_CHI = 'tra_tien_thua_khach';
 
 function parsePaymentNumber(value) {
+  // JSON số đã có giá trị thật. Chỉ bỏ phân cách hàng nghìn với chuỗi nhập tay.
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   return Number(String(value ?? '').replace(/\./g, '').replace(/,/g, '')) || 0;
 }
 

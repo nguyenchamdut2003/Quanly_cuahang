@@ -40,15 +40,15 @@ function isValidAddressImportCode(value) {
     return /^DCKH\d+$/.test(String(value || '').trim());
 }
 
-async function makeAddressCode() {
+async function makeAddressCode(session = null) {
     for (var i = 0; i < 20; i += 1) {
         var counter = await Counter.findOneAndUpdate(
             { _id: 'dia_chi_khach_hang' },
             { $inc: { seq: 1 } },
-            { upsert: true, returnDocument: 'after' }
+            { upsert: true, returnDocument: 'after', session }
         ).lean();
         var code = 'DCKH' + String(counter.seq || 1).padStart(4, '0');
-        var existed = await DiaChiKhachHang.exists({ ma_dia_chi: code });
+        var existed = await DiaChiKhachHang.exists({ ma_dia_chi: code }).session(session);
         if (!existed) return code;
     }
 

@@ -977,6 +977,7 @@
             </section>
             <div class="middle-payment">
               <div class="payment-title">Chi tiết thanh toán</div>
+              <div class="ap-inline"><button type="button" class="ap-link" onclick="chooseAdvance()">Dùng tạm ứng</button><output id="apSelection"></output></div>
               <div class="middle-payment-row"><span>Tiền mặt</span><span class="money-input-wrap"><input id="cashCustomerGiven" class="payment-input" value="0" inputmode="numeric" oninput="handleCustomerPaymentInput(this, 'cash')"><span class="money-unit">VNĐ</span><button type="button" class="btn-pay-all" onclick="fillOrderPaymentAll('cash')">Tất cả</button></span></div>
               <div class="middle-payment-row"><span>Sổ tiền mặt <span id="cashBookRequiredMark" class="required-mark" style="display:none">*</span></span>
                 <select id="cashBookId" class="payment-select" disabled>
@@ -1000,10 +1001,12 @@
         <div class="place-order"><button id="payButton" onclick="saveOrder()" type="button">THANH TOÁN</button></div>
       </section>
     </main>
+    <%- include('../partials/advance-picker') %>
     <div id="qtyWarningTooltip" class="qty-warning-tooltip" aria-hidden="true"></div>
   </div>
     <%- include('../partials/global-loading') %>
     <script src="/javascripts/global-loading.js"></script>
+    <script src="/javascripts/product-search-shortcut.js"></script>
     <script>
       function revealOrderShippingIfConfigured() {
         const button = document.querySelector('.order-shipping-toggle');
@@ -1668,7 +1671,7 @@
         renderPaymentSummary();
       }
       function fillOrderPaymentAll(mode) {
-        const due = Math.max(0, num(grandTotal.textContent));
+        const due = Math.max(0, num(grandTotal.textContent) - CustomerAdvance.amount(customerId.value));
         isPayAllMode = due > 0;
         payAllTarget = mode === 'transfer' ? 'transfer' : 'cash';
         paymentPriority = payAllTarget;
@@ -1682,11 +1685,14 @@
         changeReturnedToCustomer.value = '0';
         renderPaymentSummary();
       }
+      function chooseAdvance() {
+        CustomerAdvance.pick(customerId.value, num(grandTotal.textContent), renderPaymentSummary);
+      }
       function renderPaymentSummary() {
-        const khachCanTra = num(grandTotal.textContent);
+        const khachCanTra = Math.max(0, num(grandTotal.textContent) - CustomerAdvance.amount(customerId.value));
         let tienMat = Math.max(0, num(cashCustomerGiven.value));
         let chuyenKhoan = Math.max(0, num(transferCustomerGiven.value));
-        if (isPayAllMode && khachCanTra > 0) {
+        if (isPayAllMode) {
           if (payAllTarget === 'transfer') {
             tienMat = 0;
             chuyenKhoan = khachCanTra;
@@ -1852,6 +1858,7 @@
           recipientWard: document.getElementById('recipientWard')
         };
         els.customerId.value = data.id || '';
+        CustomerAdvance.selected(els.customerId.value);
         els.recipientCustomerId.value = data.id || '';
         if (els.customerSearch) els.customerSearch.value = data.name || '';
         els.recipientPhone.value = data.phone || '';
@@ -2089,6 +2096,9 @@
         const vatChuaError = validateInvoiceVatChuaExport();
         if (vatChuaError) return alert(vatChuaError);
         const paymentFields = buildPaymentSubmitFields();
+        if (CustomerAdvance.amount(customerId.value) + lastTotals.khachThanhToan > num(grandTotal.textContent) && CustomerAdvance.amount(customerId.value)) {
+          return KvToast.show({icon:'error',text:'Tổng tiền thực thu và tạm ứng vượt giá trị chứng từ.'});
+        }
         const recipientCustomer = customers.find(x => x._id === recipientCustomerId.value);
         const noteInput = document.getElementById('deliveryNote');
         const data = {
@@ -2148,6 +2158,7 @@
           cod_enabled: false,
           cod_amount: 0,
           ...orderContainerEditor.payload(),
+          tam_ung: CustomerAdvance.selected(customerId.value),
           ...paymentFields
         };
         let didNavigate = false;

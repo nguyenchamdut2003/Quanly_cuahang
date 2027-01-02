@@ -1,3 +1,4 @@
+const { invoiceGoodsTotal } = require('../utils/invoiceGoods');
 const path = require('path');
 const ExcelJS = require('exceljs');
 const mongoose = require('mongoose');
@@ -168,7 +169,9 @@ function copyWorksheet(sourceSheet, targetSheet) {
 
 async function loadTemplateWorkbook() {
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(TEMPLATE_PATH);
+    const template = require('node:fs').existsSync(TEMPLATE_PATH) ? TEMPLATE_PATH
+        : path.join(path.dirname(TEMPLATE_PATH), 'tt58-du-phong.xlsx');
+    await workbook.xlsx.readFile(template);
     return workbook;
 }
 
@@ -521,9 +524,19 @@ function fillRevenueExpenseRows(worksheet, rows = []) {
 
 function fillCashLedgerRows(worksheet, rows = []) {
     const totalRowBefore = findDataTotalRow(worksheet);
-    if (!totalRowBefore) return;
-    spliceTemplateDataRows(worksheet, GENERIC_DATA_START_ROW, totalRowBefore);
-    insertDataRows(worksheet, GENERIC_DATA_START_ROW, rows.length);
+    if (!totalRowBefore) throw new Error('Mẫu sổ tiền thiếu dòng Tổng cộng.');
+    // Gỡ công thức dùng chung trước khi thay các dòng mẫu bằng giao dịch thực.
+    const start = GENERIC_DATA_START_ROW;
+    const styles = n => Array.from({length: 9}, (_, i) => worksheet.getCell(n, i + 1).style);
+    const normal = styles(start), footer = styles(totalRowBefore);
+    worksheet.unMergeCells('A' + totalRowBefore + ':C' + totalRowBefore);
+    for (let n = start; n <= totalRowBefore; n++) worksheet.getRow(n).values = [];
+    const last = start + rows.length;
+    for (let n = start; n <= last; n++) {
+        const source = n === last ? footer : normal;
+        source.forEach((style, i) => { worksheet.getCell(n, i + 1).style = { ...style }; });
+    }
+    worksheet.mergeCells('A' + last + ':C' + last);
     rows.forEach((row, index) => {
         const excelRow = worksheet.getRow(GENERIC_DATA_START_ROW + index);
         excelRow.getCell(1).value = row.stt;
@@ -536,9 +549,7 @@ function fillCashLedgerRows(worksheet, rows = []) {
         excelRow.getCell(8).value = row.so_quy || '';
         excelRow.getCell(9).value = row.ghi_chu || '';
     });
-    const totalRowNumber = findDataTotalRow(worksheet);
-    if (!totalRowNumber) return;
-    const totalRow = worksheet.getRow(totalRowNumber);
+    const totalRow = worksheet.getRow(last);
     totalRow.getCell(1).value = 'Tổng cộng';
     fillNumericTotals(totalRow, {
         5: rows.reduce((sum, row) => sum + Number(row.thu || 0), 0),
@@ -687,7 +698,7 @@ async function fillMauWorksheetData(worksheet, mau, context) {
         return;
     }
     if (CASH_LEDGER_MAU.has(mau)) {
-        const { rows } = await report58Data.buildMauDataset(mau, query, store, range, { invoiceRows, fetchInvoiceLedgerRows });
+        const rows = await report58Data.fetchCashLedgerRows(range, store, query, true);
         fillCashLedgerRows(worksheet, rows);
         return;
     }
@@ -840,13 +851,13 @@ async function fetchInvoiceLedgerRows(query = {}, store = null) {
     if (store?._id) filter.cua_hang_id = store._id;
 
     const invoices = await HoaDonBanHang.find(filter)
-        .select('ma_hoa_don ngay_ban thanh_toan tong_tien ghi_chu')
+        .select('ma_hoa_don ngay_ban thanh_toan tong_tien giam_gia ghi_chu')
         .populate('khach_hang_id', 'ten_khach_hang')
         .sort({ ngay_ban: 1, ma_hoa_don: 1 })
         .lean();
 
     return invoices.map((invoice, index) => {
-        const amounts = computeLedgerLineAmounts(invoice.tong_tien ?? invoice.thanh_toan ?? 0);
+        const amounts = computeLedgerLineAmounts(invoiceGoodsTotal(invoice));
         return {
             stt: index + 1,
             ngay: invoice.ngay_ban ? new Date(invoice.ngay_ban) : '',

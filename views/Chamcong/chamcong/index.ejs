@@ -1310,7 +1310,7 @@
         if (!(salary > 0) || !(days > 0)) {
           return ['Nhân viên chưa cấu hình đầy đủ lương tháng và số ngày công chuẩn.'];
         }
-        const money = function(value) { return Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 }); };
+        const money = function(value) { return Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 6 }); };
         const factor = Number(info.he_so_tang_ca || 1);
         const base = money(salary) + ' ÷ ' + workUnitText(days);
         const names = Array.isArray(info.khoan_nop) ? info.khoan_nop : [];
@@ -1320,7 +1320,7 @@
           '1 công tăng ca: (' + base + ') × ' + workUnitText(factor) + ' ≈ ' + money(info.luong_mot_cong_tang_ca) + ' VNĐ.',
           'Hệ số tăng ca: ' + workUnitText(factor) + ' lần công thường.',
           names.length ? 'Hệ số theo ' + names.length + ' khoản nộp: ' + names.join(', ') + '.' : 'Hệ số mặc định là 1 khi chưa có khoản nộp.',
-          'Làm tròn đến đồng. Tiền tăng ca tính từ lương/ngày chưa làm tròn.'
+          'Lương thường và tăng ca tính theo tổng công trong kỳ, giữ nguyên đơn giá khi tính.'
         ];
       }
 

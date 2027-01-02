@@ -7,7 +7,7 @@ var PasswordResetRequestSchema = new Schema({
   user_id: { type: ObjectId, ref: 'NguoiDung', default: null, index: true },
   email_normalized: { type: String, required: true, trim: true, lowercase: true, index: true },
   code_hash: { type: String, required: true, select: false },
-  expires_at: { type: Date, required: true, index: true },
+  expires_at: { type: Date, required: true },
   resend_after: { type: Date, required: true },
   attempts: { type: Number, default: 0 },
   max_attempts: { type: Number, default: 5 },

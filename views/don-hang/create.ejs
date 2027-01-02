@@ -903,25 +903,21 @@
             <div class="two"><select id="recipientCustomerId" class="line-input" onchange="selectRecipientCustomer(this.value)">
                 <option value="">Chọn khách hàng nhận</option>
                 <% customers.forEach(c=> {
-                  const defaultAddress = (c.dia_chi_list || []).find(a => a.mac_dinh) || (c.dia_chi_list || [])[0] || {};
-                  const optionPhone = c.sdt || c.sdt2 || '';
-                  const optionAddress = defaultAddress.dia_chi_day_du || defaultAddress.dia_chi_chi_tiet || c.dia_chi_day_du || c.dia_chi_nhan || '';
-                  const optionAddressId = defaultAddress._id || '';
-                  const optionArea = defaultAddress.tinh_thanh || c.tinh_thanh || '';
-                  const optionWard = defaultAddress.phuong_xa || c.phuong_xa || '';
-                %><option value="<%= c._id %>" data-name="<%= c.ten_khach_hang || '' %>" data-phone="<%= optionPhone %>" data-address="<%= optionAddress %>" data-address-id="<%= optionAddressId %>" data-area="<%= optionArea %>" data-ward="<%= optionWard %>">
+                %><option value="<%= c._id %>">
                     <%= c.ten_khach_hang %>
                   </option>
                   <% }) %>
               </select><input id="recipientPhone" class="line-input" placeholder="Số điện thoại"></div>
             <input type="hidden" id="recipientAddressId">
             <div class="order-recipient-address">
-              <input id="recipientAddress" class="line-input" placeholder="Địa chỉ nhận hàng">
+              <input id="recipientAddress" class="line-input" placeholder="Địa chỉ nhận hàng" aria-label="Địa chỉ nhận hàng" aria-required="true" aria-describedby="recipientError">
               <button type="button" class="order-shipping-toggle" title="Tự giao hàng" aria-label="Tự giao hàng" aria-haspopup="dialog" aria-expanded="false" aria-controls="orderShippingFields" onclick="toggleOrderShipping(this)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h12v12H3zM15 9h4l3 4v4h-7z"/><circle cx="7.5" cy="18" r="2" fill="white"/><circle cx="18.5" cy="18" r="2" fill="white"/></svg></button>
             </div>
-            <input id="recipientArea" class="line-input"
-              style="width:100%;margin-top:12px" placeholder="Khu vực"><input id="recipientWard" class="line-input"
-              style="width:100%;margin-top:12px" placeholder="Phường/Xã">
+            <div class="two" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+              <select id="recipientArea" class="line-input" aria-label="Tỉnh/thành phố" aria-describedby="recipientError" disabled><option value="">Chọn tỉnh/thành phố</option></select>
+              <select id="recipientWard" class="line-input" aria-label="Phường/xã" aria-describedby="recipientError" disabled><option value="">Chọn phường/xã</option></select>
+            </div>
+            <div id="recipientError" role="alert" style="color:#b91c1c;margin-top:6px" hidden></div>
             <dialog class="order-shipping-card order-shipping-modal" id="orderShippingFields" aria-labelledby="orderShippingTitle" aria-modal="true" onclose="handleOrderShippingClose()" onclick="dismissOrderShippingBackdrop(event)">
         <div class="order-shipping-modal-header">
           <h2 id="orderShippingTitle">Tự giao hàng</h2>
@@ -929,7 +925,7 @@
         </div>
         <div class="right-body">
           <div class="delivery-row">
-            <label>Đối tác giao hàng</label>
+            <label>Đối tác giao hàng (không bắt buộc)</label>
             <input type="hidden" id="partnerId">
             <div class="partner-picker" id="partnerPicker">
               <button class="partner-trigger empty" type="button" onclick="togglePartnerMenu()">
@@ -942,6 +938,7 @@
                     <%= p.ten_doi_tac %>
                   </div>
                 <% }) %>
+                <div class="partner-option" data-partner-id="" onclick="selectPartner('', 'Chọn đối tác')">Không chọn đối tác</div>
               </div>
             </div>
           </div>
@@ -967,6 +964,7 @@
             </section>
             <div class="middle-payment">
               <div class="payment-title">Chi tiết thanh toán</div>
+              <div class="ap-inline"><button type="button" class="ap-link" onclick="chooseAdvance()">Dùng tạm ứng</button><output id="apSelection"></output></div>
               <div class="middle-payment-row"><span>Tiền mặt</span><span class="money-input-wrap"><input id="cashCustomerGiven" class="payment-input" value="0" inputmode="numeric" data-order-field="money" data-order-scope="cash" data-order-input-key="cash" oninput="handleOrderNumericInput(this, event)"><span class="money-unit">VNĐ</span><button type="button" class="btn-pay-all" onclick="fillOrderPaymentAll('cash')">Tất cả</button></span></div>
               <div class="middle-payment-row"><span>Sổ tiền mặt <span id="cashBookRequiredMark" class="required-mark" style="display:none">*</span></span>
                 <select id="cashBookId" class="payment-select" disabled>
@@ -990,10 +988,13 @@
         <div class="place-order"><button onclick="saveOrder()" type="button">ĐẶT HÀNG</button></div>
       </section>
     </main>
+    <%- include('../partials/advance-picker') %>
     <div id="qtyWarningTooltip" class="qty-warning-tooltip" aria-hidden="true"></div>
   </div>
     <%- include('../partials/global-loading') %>
     <script src="/javascripts/global-loading.js"></script>
+    <script src="/javascripts/product-search-shortcut.js"></script>
+    <script src="/javascripts/order-address.js"></script>
     <script>
       function toggleOrderShipping(button) {
         const dialog = document.getElementById('orderShippingFields');
@@ -1045,7 +1046,7 @@
       let bankBookOptions = [];
       const products = <%- JSON.stringify(products.map(p => ({ _id: String(p._id), ma_hang: p.ma_hang || '', ten_hang: p.ten_hang || '', gia_co_dinh: p.gia_co_dinh || 0, nha_cung_cap_id: p.nha_cung_cap_id ? String(p.nha_cung_cap_id._id || p.nha_cung_cap_id) : '', ten_ncc: p.nha_cung_cap_id ? (p.nha_cung_cap_id.ten_ncc || p.nha_cung_cap_id.ten_cong_ty || '') : '', ma_ncc: p.nha_cung_cap_id ? (p.nha_cung_cap_id.ma_ncc || '') : '' }))) %>;
       const priceRows = <%- JSON.stringify((priceRows || []).map(r => ({ bang_gia_id: String(r.bang_gia_id || ''), hang_hoa_id: String(r.hang_hoa_id || ''), gia_ban: Number(r.gia_ban || 0) }))) %>;
-      const customers = <%- JSON.stringify(customers.map(c => ({ _id: String(c._id), ma_khach_hang: c.ma_khach_hang || '', ten_khach_hang: c.ten_khach_hang || '', sdt: c.sdt || c.sdt2 || '', sdt2: c.sdt2 || '', email: c.email || '', dia_chi_nhan: c.dia_chi_day_du || c.dia_chi_nhan || '', tinh_thanh: c.tinh_thanh || '', phuong_xa: c.phuong_xa || '', dia_chi_list: (c.dia_chi_list || []).map(a => ({ _id: String(a._id || ''), dia_chi_day_du: a.dia_chi_day_du || a.dia_chi_chi_tiet || '', tinh_thanh: a.tinh_thanh || '', phuong_xa: a.phuong_xa || '', mac_dinh: !!a.mac_dinh })) }))) %>;
+      const customers = <%- JSON.stringify(customers.map(c => ({ _id: String(c._id), ma_khach_hang: c.ma_khach_hang || '', ten_khach_hang: c.ten_khach_hang || '', sdt: c.sdt || c.sdt2 || '', sdt2: c.sdt2 || '', email: c.email || '', dia_chi_nhan: c.dia_chi_day_du || c.dia_chi_nhan || '', tinh_thanh: c.tinh_thanh || '', phuong_xa: c.phuong_xa || '', dia_chi_list: (c.dia_chi_list || []).map(a => ({ _id: String(a._id || ''), dia_chi_chi_tiet: a.dia_chi_chi_tiet || a.so_nha || '', dia_chi_day_du: a.dia_chi_day_du || '', tinh_thanh_id: a.tinh_thanh_id, phuong_xa_code: a.phuong_xa_code, tinh_thanh: a.tinh_thanh || '', phuong_xa: a.phuong_xa || '', mac_dinh: !!a.mac_dinh })) }))) %>;
       const stores = <%- JSON.stringify(stores.map(s => ({ _id: String(s._id), ten_cua_hang: s.ten_cua_hang || '', sdt: s.sdt || '', dia_chi_day_du: s.dia_chi_day_du || s.dia_chi || s.dia_chi_chi_tiet || '', tinh_thanh: s.tinh_thanh || '', phuong_xa: s.phuong_xa || '' }))) %>;
       const initialWarehouses = <%- JSON.stringify((warehouses || []).map(w => ({ _id: String(w._id), ten_kho: w.ten_kho || '', dia_chi_day_du: w.dia_chi_day_du || w.dia_chi || '' }))) %>;
       const getStoreId = () => String(document.getElementById('storeId')?.value || '').trim();
@@ -1731,7 +1732,7 @@
         renderPaymentSummary();
       }
       function fillOrderPaymentAll(mode) {
-        const due = Math.max(0, cartPayable);
+        const due = Math.max(0, cartPayable - CustomerAdvance.amount(customerId.value));
         isPayAllMode = due > 0;
         payAllTarget = mode === 'transfer' ? 'transfer' : 'cash';
         paymentPriority = payAllTarget;
@@ -1745,11 +1746,14 @@
         changeReturnedToCustomer.value = '0';
         renderPaymentSummary();
       }
+      function chooseAdvance() {
+        CustomerAdvance.pick(customerId.value, cartPayable, renderPaymentSummary);
+      }
       function renderPaymentSummary() {
-        const khachCanTra = cartPayable;
+        const khachCanTra = Math.max(0, cartPayable - CustomerAdvance.amount(customerId.value));
         let tienMat = Math.max(0, num(cashCustomerGiven.value));
         let chuyenKhoan = Math.max(0, num(transferCustomerGiven.value));
-        if (isPayAllMode && khachCanTra > 0) {
+        if (isPayAllMode) {
           if (payAllTarget === 'transfer') {
             tienMat = 0;
             chuyenKhoan = khachCanTra;
@@ -1908,50 +1912,26 @@
           customerId: document.getElementById('customerId'),
           recipientCustomerId: document.getElementById('recipientCustomerId'),
           customerSearch: document.getElementById('customerSearch'),
-          recipientPhone: document.getElementById('recipientPhone'),
-          recipientAddressId: document.getElementById('recipientAddressId'),
-          recipientAddress: document.getElementById('recipientAddress'),
-          recipientArea: document.getElementById('recipientArea'),
-          recipientWard: document.getElementById('recipientWard')
+          recipientPhone: document.getElementById('recipientPhone')
         };
         els.customerId.value = data.id || '';
+        CustomerAdvance.selected(els.customerId.value);
         els.recipientCustomerId.value = data.id || '';
         if (els.customerSearch) els.customerSearch.value = data.name || '';
         els.recipientPhone.value = data.phone || '';
-        els.recipientAddressId.value = data.addressId || '';
-        els.recipientAddress.value = data.address || '';
-        els.recipientArea.value = data.area || '';
-        els.recipientWard.value = data.ward || '';
+        orderRecipient.set(data.address);
         scheduleShippingFee();
       }
-      function fillRecipientFromCustomer(customer) {
+      function fillRecipientFromCustomer(customer, address) {
         if (!customer) return applyRecipientData();
-        const a = getCustomerAddress(customer);
         applyRecipientData({
-          id: customer._id,
-          name: customer.ten_khach_hang || '',
-          phone: customer.sdt || customer.sdt2 || '',
-          address: a.dia_chi_day_du || customer.dia_chi_nhan || '',
-          addressId: a._id || '',
-          area: a.tinh_thanh || customer.tinh_thanh || '',
-          ward: a.phuong_xa || customer.phuong_xa || ''
+          id: customer._id, name: customer.ten_khach_hang || '',
+          phone: customer.sdt || customer.sdt2 || '', address: address || getCustomerAddress(customer)
         });
       }
       function selectCustomer(id) { const c = customers.find(x => x._id === id); if (!c) return; fillRecipientFromCustomer(c); if (customerResults) customerResults.style.display = 'none'; }
       function selectRecipientCustomer(id) {
-        const select = document.getElementById('recipientCustomerId');
-        const opt = select.options[select.selectedIndex];
-        const c = customers.find(x => x._id === id);
-        const a = getCustomerAddress(c);
-        applyRecipientData({
-          id: id || '',
-          name: opt?.dataset?.name || c?.ten_khach_hang || '',
-          phone: opt?.dataset?.phone || c?.sdt || c?.sdt2 || '',
-          address: opt?.dataset?.address || a.dia_chi_day_du || c?.dia_chi_nhan || '',
-          addressId: opt?.dataset?.addressId || a._id || '',
-          area: opt?.dataset?.area || a.tinh_thanh || c?.tinh_thanh || '',
-          ward: opt?.dataset?.ward || a.phuong_xa || c?.phuong_xa || ''
-        });
+        fillRecipientFromCustomer(customers.find(x => x._id === id));
       }
       ['recipientAddress', 'recipientArea', 'recipientWard'].forEach(id => {
         const el = document.getElementById(id);
@@ -1980,7 +1960,7 @@
         return warehouseAddress || (store ? (addressText(store) || store.ten_cua_hang || '') : '');
       }
       function getShippingEndPoint() {
-        return [recipientAddress.value, recipientWard.value, recipientArea.value].filter(Boolean).join(', ');
+        return orderRecipient.full();
       }
       function getRecipientAddressId() {
         return document.getElementById('recipientAddressId')?.value || '';
@@ -2121,14 +2101,13 @@
         scheduleShippingFee();
       }
       function togglePartnerMenu() { partnerPicker.classList.toggle('open'); }
-      function selectPartner(id, name) { partnerId.value = id; partnerLabel.textContent = name; document.querySelector('.partner-trigger').classList.remove('empty'); document.querySelectorAll('.partner-option').forEach(item => item.classList.toggle('active', item.dataset.partnerId === id)); partnerPicker.classList.remove('open'); scheduleShippingFee(); }
+      function selectPartner(id, name) { partnerId.value = id; partnerLabel.textContent = name; document.querySelector('.partner-trigger').classList.toggle('empty', !id); document.querySelectorAll('.partner-option').forEach(item => item.classList.toggle('active', item.dataset.partnerId === id)); partnerPicker.classList.remove('open'); scheduleShippingFee(); }
       async function saveOrder() {
         if (!cart.length) return alert('Đơn hàng chưa có sản phẩm');
-        if (!partnerId.value) return alert('Vui lòng chọn đối tác giao hàng');
         if (!getStoreId()) return alert('Chưa chọn cửa hàng. Vui lòng chọn cửa hàng ở menu góc trên phải.');
         if (!document.getElementById('khoId').value) return alert('Vui lòng chọn kho.');
         if (!customerId.value) return alert('Vui lòng chọn khách hàng.');
-        if (!getRecipientAddressId()) return alert('Vui lòng chọn địa chỉ nhận hàng của khách.');
+        if (!orderRecipient.validate()) return;
         if (num(shippingFee.value) < 0) return alert('Phí giao hàng không được âm.');
         if (cart.some(item => lineQty(item) <= 0)) return alert('Vui lòng nhập số lượng đặt cho từng hàng.');
         if (cart.some(item => lineQty(item) > lineStock(item))) alert('Đơn này đang đặt vượt tồn hiện có.');
@@ -2138,6 +2117,9 @@
         const paymentError = validateCustomerPayment();
         if (paymentError) return alert(paymentError);
         const paymentFields = buildPaymentSubmitFields();
+        if (CustomerAdvance.amount(customerId.value) + lastTotals.khachThanhToan > cartPayable && CustomerAdvance.amount(customerId.value)) {
+          return KvToast.show({icon:'error',text:'Tổng tiền thực thu và tạm ứng vượt giá trị chứng từ.'});
+        }
         const recipientCustomer = customers.find(x => x._id === recipientCustomerId.value);
         const noteInput = document.getElementById('deliveryNote');
         const payable = lastTotals.khachCanTra;
@@ -2179,8 +2161,11 @@
           khoang_cach_km: 0,
           ghi_chu: '',
           trang_thai: 'draft',
-          doi_tac_giao_hang_id: partnerId.value,
+          doi_tac_giao_hang_id: partnerId.value || null,
           dia_chi_khach_hang_id: getRecipientAddressId(),
+          dia_chi_chi_tiet: recipientAddress.value.trim(),
+          tinh_thanh_id: recipientArea.value,
+          phuong_xa_code: recipientWard.value,
           nguoi_tra_phi_giao_hang: shippingFeePayer.value,
           ten_nguoi_nhan: recipientCustomer ? recipientCustomer.ten_khach_hang : '',
           sdt_nguoi_nhan: recipientPhone.value,
@@ -2190,6 +2175,7 @@
           thu_ho_cod: false,
           cod_enabled: false,
           cod_amount: 0,
+          tam_ung: CustomerAdvance.selected(customerId.value),
           ...paymentFields,
           vat_chua_items: orderContainerEditor.payload().vat_chua_items
         };
@@ -2220,10 +2206,14 @@
           await handleWarehouseChange();
         }
         const customerIdValue = String(sourceOrder.khach_hang_id?._id || sourceOrder.khach_hang_id || '');
-        if (customerIdValue) fillRecipientFromCustomer(customers.find(x => x._id === customerIdValue));
+        if (customerIdValue) {
+          const customer = customers.find(x => x._id === customerIdValue);
+          const sourceId = sourceDelivery?.dia_chi_khach_hang_id;
+          const address = customer?.dia_chi_list.find(a => a._id === String(sourceId?._id || sourceId));
+          fillRecipientFromCustomer(customer, address || (sourceDelivery?.dia_chi_nhan ? { dia_chi: sourceDelivery.dia_chi_nhan } : null));
+        }
         if (sourceDelivery) {
           recipientPhone.value = sourceDelivery.sdt_nguoi_nhan || recipientPhone.value;
-          if (sourceDelivery.dia_chi_nhan) recipientAddress.value = sourceDelivery.dia_chi_nhan;
           shippingFee.value = fmt(sourceDelivery.phi_giao_hang || 0);
           if (sourceDelivery.nguoi_tra_phi_giao_hang) shippingFeePayer.value = sourceDelivery.nguoi_tra_phi_giao_hang;
           selectPartnerIfExists(String(sourceDelivery.doi_tac_giao_hang_id || ''));

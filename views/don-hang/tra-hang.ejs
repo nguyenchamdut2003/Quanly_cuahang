@@ -27,6 +27,15 @@
   const exchangeGoodsTotal = item => Number(item?.tong_tien_hang_doi || 0);
   const customerPayMore = item => Math.max(Number(item?.khach_can_tra_them || 0), Number(item?.chenh_lech || 0), 0);
   const customerRefund = item => Math.max(Number(item?.can_tra_khach || 0), -Number(item?.chenh_lech || 0), 0);
+  const signedDue = item => customerPayMore(item) - customerRefund(item);
+  const pageTotals = safeReturns.reduce((sum, item) => {
+    if (item.trang_thai !== 'cancelled') {
+      sum.returns += returnGoodsTotal(item);
+      sum.exchange += exchangeGoodsTotal(item);
+      sum.due += signedDue(item);
+    }
+    return sum;
+  }, { returns: 0, exchange: 0, due: 0 });
 %>
 <!DOCTYPE html>
 <html>
@@ -121,12 +130,18 @@
               <th>Khách hàng</th>
               <th class="num">Hàng trả</th>
               <th class="num">Hàng đổi</th>
-              <th class="num">Cần trả</th>
+              <th class="num" title="Giá trị trước khi tách tiền thực hoàn và phần cấn nợ. Số âm là phần cửa hàng trả khách.">Cần trả</th>
               <th>Trạng thái</th>
             </tr>
           </thead>
             <tbody>
-              <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="num"><strong>0</strong></td><td class="num"><strong>0</strong></td><td class="num"><strong>0</strong></td><td></td></tr>
+              <tr>
+                <td colspan="7"><strong>Tổng trang này (không tính phiếu hủy)</strong></td>
+                <td class="num"><strong><%= fmtMoney(pageTotals.returns) %></strong></td>
+                <td class="num"><strong><%= fmtMoney(pageTotals.exchange) %></strong></td>
+                <td class="num"><strong><%= fmtMoney(pageTotals.due) %></strong></td>
+                <td></td>
+              </tr>
               <% if (safeReturns.length) { %>
                 <% safeReturns.forEach(item => { %>
                   <tr class="return-row" data-return-row="<%= item._id %>" onclick="toggleReturnDetail('<%= item._id %>')">
@@ -396,7 +411,7 @@
       const exchangeRows = rowHtml(exchangeItems, 'Không có hàng khách đổi/lấy mới');
       const vatChuaLines = Array.isArray(data.vat_chua_lines) ? data.vat_chua_lines : [];
       const vatChuaHtml = renderReturnVatChuaBox(vatChuaLines);
-      const settlementLabel = needCollect > 0 ? 'Khách cần trả thêm' : (needRefund > 0 ? 'Cần trả khách' : 'Không cần thu/chi thêm');
+      const settlementLabel = needCollect > 0 ? 'Khách cần trả thêm' : (needRefund > 0 ? (slip.thuc_hoan != null ? 'Giá trị trước cấn nợ' : 'Cần trả khách') : 'Không cần thu/chi thêm');
       const settlementValue = needCollect > 0 ? needCollect : needRefund;
       const settlementClass = needCollect > 0 ? 'settlement-collect' : (needRefund > 0 ? 'settlement-refund' : 'settlement-none');
       const itemRows = '';
@@ -446,6 +461,15 @@
             <div class="total-line"><span>Phí trả hàng</span><span>${moneyText(fee)}</span></div>
             <div class="total-line"><span>Phí lấy hàng khách trả</span><span>${moneyText(pickupFeeAffectsCustomer)}</span></div>
             <div class="total-line settlement-line ${settlementClass}"><span>${settlementLabel}</span><strong>${settlementValue ? moneyText(settlementValue) : '0 VNĐ'}</strong></div>
+            ${slip.thuc_hoan != null ? `
+              <div class="total-line"><span>Nợ hóa đơn trước khi trả</span><strong>${moneyText(slip.no_hoa_don_truoc)}</strong></div>
+              <div class="total-line"><span>Hoàn tiền mặt</span><span>${moneyText(slip.tien_mat_hoan)}</span></div>
+              <div class="total-line"><span>Hoàn chuyển khoản</span><span>${moneyText(slip.chuyen_khoan_hoan)}</span></div>
+              <div class="total-line"><span>Hoàn về tạm ứng</span><span>${moneyText(slip.hoan_tam_ung || 0)}</span></div>
+              <div class="total-line"><span>Tổng thực hoàn</span><strong>${moneyText(slip.thuc_hoan)}</strong></div>
+              <div class="total-line"><span>Cấn nợ hóa đơn</span><strong>${moneyText(slip.gia_tri_can_tru_cong_no)}</strong></div>
+              <div class="total-line"><span>Nợ sau trả khi lập phiếu</span><strong>${moneyText(slip.no_hoa_don_sau)}</strong></div>
+              ${slip.trang_thai === 'cancelled' ? '<div>Phiếu đã hủy. Các số tiền trên là số liệu lúc lập phiếu.</div>' : ''}` : ''}
           </div>
         </div>
         <div class="page-actions page-actions--split page-actions--bordered detail-actions">
@@ -586,11 +610,23 @@
     });
 
     async function cancelReturnSlip(id) {
-      if (!(await window.KvDeleteConfirm.ask('Hủy phiếu trả hàng này? Hệ thống sẽ hoàn tồn kho và đảo các phiếu thu/chi liên quan.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
-      const res = await fetch('/don-hang/tra-hang/' + id + '/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-      const data = await res.json();
-      if (!data.success) return alert(data.message || 'Không hủy được phiếu trả hàng');
-      location.reload();
+      if (!(await window.KvDeleteConfirm.ask('Hủy phiếu trả hàng này? Hệ thống sẽ điều chỉnh lại tồn kho, phục hồi phần nợ đã cấn và đảo các phiếu thu/chi liên quan.', { title: 'Xác nhận hủy phiếu', confirmLabel: 'Hủy phiếu' }))) return;
+      if (window.showGlobalLoading?.('Đang hủy phiếu trả hàng...') === false) return;
+      try {
+        const res = await fetch('/don-hang/tra-hang/' + encodeURIComponent(id) + '/cancel', {
+          method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ly_do: 'Hủy trên danh sách trả hàng' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          window.KvToast.show({icon:'error',text:data.message || 'Không hủy được phiếu trả hàng.'});
+          return;
+        }
+        window.KvToast.show({icon:'success',text:data.message || 'Đã hủy phiếu trả hàng.'});
+        location.reload();
+      } catch (_) {
+        window.KvToast.show({icon:'error',text:'Chưa nhận được kết quả hủy. Hãy tải lại danh sách để kiểm tra.'});
+      } finally { window.hideGlobalLoading?.(); }
     }
 
     async function saveReturnSlip(id) {

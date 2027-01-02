@@ -49,7 +49,7 @@ exports.payDebt = async function(req, res) {
         throw new Error('Số tiền thu không được vượt quá nợ hiện tại. Bật thu dư / ứng trước nếu muốn thu vượt.');
       }
 
-      var invoices = await loadCustomerUnpaidInvoices(customer._id, storeId);
+      var invoices = await loadCustomerUnpaidInvoices(customer._id, storeId, session);
       var invoiceDebt = sumInvoiceDebt(invoices);
       var allocationLimit = Math.min(payment.amount, Math.max(0, payableDebt));
       var allocations = [];

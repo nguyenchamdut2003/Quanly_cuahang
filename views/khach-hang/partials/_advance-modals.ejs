@@ -8,6 +8,8 @@
       <div class="customer-advance-modal__toolbar">
         <p class="customer-advance-modal__desc kv-form-help kv-text-muted" id="customerAdvanceModalDesc">Danh sách phiếu tạm ứng của khách hàng.</p>
         <div class="customer-advance-modal__actions">
+          <button type="button" class="btn btn-secondary kv-button-text" id="customerAdvanceHistory">Lịch sử</button>
+          <button type="button" class="btn btn-secondary kv-button-text" id="customerAdvanceAllocate">Cấn trừ</button>
           <button type="button" class="btn btn-primary kv-button-text" id="customerAdvanceCreateBtn">+ Tạm ứng</button>
         </div>
       </div>
@@ -86,107 +88,6 @@
     <div class="customer-advance-create-modal__footer">
       <button type="button" class="btn kv-button-text" id="customerAdvanceCreateCancel">Bỏ qua</button>
       <button type="button" class="btn btn-primary kv-button-text" id="customerAdvanceCreateSubmit">Lưu tạm ứng</button>
-    </div>
-  </div>
-</div>
-
-<div id="customerAdvanceOffsetOverlay" class="customer-advance-action-overlay" aria-hidden="true">
-  <div class="customer-advance-offset-modal" role="dialog" aria-modal="true" aria-labelledby="customerAdvanceOffsetTitle">
-    <div class="customer-advance-create-modal__header">
-      <div>
-        <h3 class="kv-modal-title" id="customerAdvanceOffsetTitle">Cấn trừ tạm ứng</h3>
-        <p class="customer-advance-modal__desc kv-form-help kv-text-muted" id="customerAdvanceOffsetDesc" style="margin-top:4px">Cấn trừ vào hóa đơn.</p>
-      </div>
-      <button type="button" class="customer-advance-create-modal__close" id="customerAdvanceOffsetClose" aria-label="Đóng">×</button>
-    </div>
-    <form id="customerAdvanceOffsetForm" class="customer-advance-offset-form" data-advance-remain="0">
-      <input type="hidden" id="customerAdvanceOffsetAllocationsJson" value="[]">
-      <div class="customer-advance-offset-body">
-        <div class="customer-advance-create-grid">
-          <label class="kv-form-group">
-            <span class="kv-form-label">Phiếu tạm ứng</span>
-            <input class="kv-form-control kv-form-control--normal" type="text" id="customerAdvanceOffsetCode" readonly>
-          </label>
-          <label class="kv-form-group">
-            <span class="kv-form-label">Còn lại tạm ứng</span>
-            <input class="kv-form-control kv-form-control--normal" type="text" id="customerAdvanceOffsetRemain" readonly>
-          </label>
-          <label class="kv-form-group">
-            <span class="kv-form-label">Ngày lập</span>
-            <input class="kv-form-control kv-form-control--normal" type="datetime-local" id="customerAdvanceOffsetDate">
-          </label>
-          <label class="kv-form-group">
-            <span class="kv-form-label">Số tiền cấn trừ</span>
-            <input class="kv-form-control kv-form-control--normal" type="text" inputmode="numeric" id="customerAdvanceOffsetAmount" placeholder="0" autocomplete="off" readonly>
-          </label>
-          <label class="kv-form-group">
-            <span class="kv-form-label">Tiền mặt</span>
-            <input type="text" inputmode="numeric" id="customerAdvanceOffsetCash" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
-          </label>
-          <label class="kv-form-group">
-            <span class="kv-form-label">Sổ tiền mặt</span>
-            <select class="kv-form-control kv-form-control--normal" id="customerAdvanceOffsetCashBook">
-              <option value="">Chọn sổ tiền mặt</option>
-            </select>
-          </label>
-          <label class="kv-form-group">
-            <span class="kv-form-label">Chuyển khoản</span>
-            <input type="text" inputmode="numeric" id="customerAdvanceOffsetTransfer" class="js-customer-advance-money-input kv-form-control kv-form-control--normal" placeholder="0" autocomplete="off">
-          </label>
-          <label class="kv-form-group">
-            <span class="kv-form-label">Sổ chuyển khoản</span>
-            <select class="kv-form-control kv-form-control--normal" id="customerAdvanceOffsetBankBook">
-              <option value="">Chọn sổ chuyển khoản</option>
-            </select>
-          </label>
-          <label class="full kv-form-group">
-            <span class="kv-form-label">Ghi chú</span>
-            <textarea class="kv-form-control kv-form-control--textarea" id="customerAdvanceOffsetNote" placeholder="Ghi chú cấn trừ"></textarea>
-          </label>
-        </div>
-        <p class="customer-advance-offset-hint kv-form-help kv-text-muted">Số tiền sẽ tự phân bổ vào các hóa đơn gần nhất. Có thể sửa số tiền từng hóa đơn.</p>
-        <div class="customer-pay-table-wrap table-wrap customer-advance-offset-table-wrap">
-          <table class="admin-table warehouse-table customer-advance-offset-table kv-table-text">
-            <thead>
-              <tr>
-                <th>Mã hóa đơn</th>
-                <th>Thời gian</th>
-                <th class="text-right">Giá trị</th>
-                <th class="text-right">Đã trả</th>
-                <th class="text-right">Còn cần trả</th>
-                <th class="text-right">Tiền cấn trừ</th>
-                <th class="text-right">Còn nợ</th>
-              </tr>
-            </thead>
-            <tbody id="customerAdvanceOffsetRows">
-              <tr>
-                <td colspan="7">
-                  <div class="customer-pay-empty">
-                    <span>Đang tải hóa đơn...</span>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-            <tfoot id="customerAdvanceOffsetFoot" style="display:none">
-              <tr class="customer-pay-total-row">
-                <td colspan="4"></td>
-                <td class="text-right" id="customerAdvanceOffsetTotalDebt">0</td>
-                <td class="text-right" id="customerAdvanceOffsetTotalPaid">0</td>
-                <td class="text-right" id="customerAdvanceOffsetTotalLeft">0</td>
-              </tr>
-              <tr class="customer-pay-unallocated-row">
-                <td colspan="5"></td>
-                <td>Tiền chưa gắn hóa đơn:</td>
-                <td class="text-right" id="customerAdvanceOffsetUnallocated">0</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
-    </form>
-    <div class="customer-advance-create-modal__footer">
-      <button type="button" class="btn kv-button-text" id="customerAdvanceOffsetCancel">Bỏ qua</button>
-      <button type="button" class="btn btn-primary kv-button-text" id="customerAdvanceOffsetSubmit">Lưu cấn trừ</button>
     </div>
   </div>
 </div>
@@ -272,28 +173,6 @@
     var createClose = document.getElementById('customerAdvanceCreateClose');
     var createCancel = document.getElementById('customerAdvanceCreateCancel');
     var createSubmit = document.getElementById('customerAdvanceCreateSubmit');
-    var offsetOverlay = document.getElementById('customerAdvanceOffsetOverlay');
-    var offsetForm = document.getElementById('customerAdvanceOffsetForm');
-    var offsetDesc = document.getElementById('customerAdvanceOffsetDesc');
-    var offsetCode = document.getElementById('customerAdvanceOffsetCode');
-    var offsetRemain = document.getElementById('customerAdvanceOffsetRemain');
-    var offsetAmount = document.getElementById('customerAdvanceOffsetAmount');
-    var offsetCash = document.getElementById('customerAdvanceOffsetCash');
-    var offsetTransfer = document.getElementById('customerAdvanceOffsetTransfer');
-    var offsetCashBook = document.getElementById('customerAdvanceOffsetCashBook');
-    var offsetBankBook = document.getElementById('customerAdvanceOffsetBankBook');
-    var offsetDate = document.getElementById('customerAdvanceOffsetDate');
-    var offsetNote = document.getElementById('customerAdvanceOffsetNote');
-    var offsetRowsEl = document.getElementById('customerAdvanceOffsetRows');
-    var offsetFootEl = document.getElementById('customerAdvanceOffsetFoot');
-    var offsetTotalDebt = document.getElementById('customerAdvanceOffsetTotalDebt');
-    var offsetTotalPaid = document.getElementById('customerAdvanceOffsetTotalPaid');
-    var offsetTotalLeft = document.getElementById('customerAdvanceOffsetTotalLeft');
-    var offsetUnallocated = document.getElementById('customerAdvanceOffsetUnallocated');
-    var offsetAllocationsJson = document.getElementById('customerAdvanceOffsetAllocationsJson');
-    var offsetClose = document.getElementById('customerAdvanceOffsetClose');
-    var offsetCancel = document.getElementById('customerAdvanceOffsetCancel');
-    var offsetSubmit = document.getElementById('customerAdvanceOffsetSubmit');
     var refundOverlay = document.getElementById('customerAdvanceRefundOverlay');
     var refundDesc = document.getElementById('customerAdvanceRefundDesc');
     var refundCode = document.getElementById('customerAdvanceRefundCode');
@@ -313,7 +192,14 @@
     var currentCustomer = { id: '', code: '', name: '' };
     var cashBooksCache = [];
     var currentAdvance = null;
-    var offsetInvoices = [];
+    var requestKey;
+    function notify(text,icon) { window.KvToast.show({icon:icon || 'error',text:text}); }
+    function chooseAdvances(source) {
+      CustomerAdvance.open({customer:currentCustomer.id, source:source,
+        refresh:function() { refreshCustomerAdvanceCell(); return loadAdvanceList(); }});
+    }
+    document.getElementById('customerAdvanceAllocate').onclick=function(){ chooseAdvances(); };
+    document.getElementById('customerAdvanceHistory').onclick=function(){ CustomerAdvance.open({customer:currentCustomer.id,history:true}); };
 
     function localParseCustomerMoney(value) {
       var raw = String(value == null ? '' : value).replace(/[^\d]/g, '');
@@ -454,18 +340,8 @@
       });
       fillCashBookSelect(createCashBook, cashOptions, 'Chọn sổ tiền mặt');
       fillCashBookSelect(createBankBook, bankOptions, 'Chọn sổ chuyển khoản');
-      fillCashBookSelect(offsetCashBook, cashOptions, 'Chọn sổ tiền mặt');
-      fillCashBookSelect(offsetBankBook, bankOptions, 'Chọn sổ chuyển khoản');
       fillCashBookSelect(refundCashBook, cashOptions, 'Chọn sổ tiền mặt');
       fillCashBookSelect(refundBankBook, bankOptions, 'Chọn sổ chuyển khoản');
-    }
-
-    function closeOffsetModal() {
-      if (!offsetOverlay) return;
-      offsetOverlay.classList.remove('is-open');
-      offsetOverlay.setAttribute('aria-hidden', 'true');
-      currentAdvance = null;
-      offsetInvoices = [];
     }
 
     function closeRefundModal() {
@@ -483,7 +359,6 @@
 
     function closeAdvanceModal() {
       closeCreateAdvanceModal();
-      closeOffsetModal();
       closeRefundModal();
       closeAdvanceActionMenus();
       overlay.classList.remove('is-open');
@@ -528,11 +403,12 @@
       if (descEl) descEl.textContent = 'Danh sách phiếu tạm ứng của ' + label + '.';
       overlay.classList.add('is-open');
       overlay.setAttribute('aria-hidden', 'false');
-      loadAdvanceList();
+      if (window.showGlobalLoading('Đang tải phiếu…') !== false) loadAdvanceList().finally(window.hideGlobalLoading);
     }
 
     function openCreateAdvanceModal() {
-      if (!currentCustomer.id) return alert('Vui lòng chọn khách hàng.');
+      requestKey=CustomerAdvance.key();
+      if (!currentCustomer.id) return notify('Vui lòng chọn khách hàng.');
       var label = [currentCustomer.code, currentCustomer.name].filter(Boolean).join(' - ') || 'khách hàng';
       if (createDesc) createDesc.textContent = 'Tạm ứng từ ' + label + '.';
       if (createForm) createForm.reset();
@@ -549,209 +425,8 @@
       if (createCash) createCash.focus();
     }
 
-    function setOffsetRowInputValue(input, value) {
-      if (!input) return;
-      var amount = Math.max(0, Number(value || 0));
-      input.value = amount ? formatMoney(amount) : '0';
-    }
-
-    function getOffsetRowAllocations() {
-      var rows = [];
-      if (!offsetRowsEl) return rows;
-      Array.prototype.slice.call(offsetRowsEl.querySelectorAll('.js-customer-advance-offset-row-paid')).forEach(function(input) {
-        var paid = Number(parseMoney(input.value) || 0);
-        if (paid <= 0) return;
-        rows.push({
-          hoa_don_id: input.getAttribute('data-invoice-id') || '',
-          ma_hoa_don: input.getAttribute('data-invoice-code') || '',
-          so_tien: paid
-        });
-      });
-      return rows;
-    }
-
-    function syncOffsetAllocationJson() {
-      if (offsetAllocationsJson) {
-        offsetAllocationsJson.value = JSON.stringify(getOffsetRowAllocations());
-      }
-    }
-
-    function updateOffsetAllocation(source) {
-      if (!offsetForm) return;
-      var remainLimit = Math.max(0, Number((currentAdvance && currentAdvance.remain) || offsetForm.getAttribute('data-advance-remain') || 0));
-      var totalDebt = 0;
-      Array.prototype.slice.call(offsetRowsEl ? offsetRowsEl.querySelectorAll('.js-customer-advance-offset-row') : []).forEach(function(row) {
-        totalDebt += Math.max(0, Number(row.getAttribute('data-debt') || 0));
-      });
-      var cap = Math.min(remainLimit, totalDebt);
-      var amount = Number(parseMoney(offsetAmount && offsetAmount.value) || 0);
-      amount = Math.min(Math.max(0, amount), cap);
-
-      if (source === 'amount') {
-        if (offsetAmount) offsetAmount.value = amount ? formatMoney(amount) : '';
-        var rest = amount;
-        Array.prototype.slice.call(offsetRowsEl ? offsetRowsEl.querySelectorAll('.js-customer-advance-offset-row') : []).forEach(function(row) {
-          var rowDebt = Math.max(0, Number(row.getAttribute('data-debt') || 0));
-          var paid = Math.min(rest, rowDebt);
-          rest -= paid;
-          setOffsetRowInputValue(row.querySelector('.js-customer-advance-offset-row-paid'), paid);
-        });
-      } else {
-        var used = 0;
-        Array.prototype.slice.call(offsetRowsEl ? offsetRowsEl.querySelectorAll('.js-customer-advance-offset-row-paid') : []).forEach(function(input) {
-          var rowDebt = Math.max(0, Number(input.getAttribute('data-debt') || 0));
-          var paid = Math.min(Number(parseMoney(input.value) || 0), rowDebt, Math.max(0, amount - used));
-          used += paid;
-          setOffsetRowInputValue(input, paid);
-        });
-      }
-
-      var totalPaid = 0;
-      var totalLeft = 0;
-      Array.prototype.slice.call(offsetRowsEl ? offsetRowsEl.querySelectorAll('.js-customer-advance-offset-row') : []).forEach(function(row) {
-        var rowDebt = Math.max(0, Number(row.getAttribute('data-debt') || 0));
-        var input = row.querySelector('.js-customer-advance-offset-row-paid');
-        var paid = Math.min(Number(parseMoney(input && input.value) || 0), rowDebt);
-        totalPaid += paid;
-        totalLeft += Math.max(0, rowDebt - paid);
-        var leftCell = row.querySelector('.js-customer-advance-offset-row-left');
-        if (leftCell) leftCell.textContent = formatMoney(rowDebt - paid);
-      });
-      if (offsetTotalDebt) offsetTotalDebt.textContent = formatMoney(totalDebt);
-      if (offsetTotalPaid) offsetTotalPaid.textContent = formatMoney(totalPaid);
-      if (offsetTotalLeft) offsetTotalLeft.textContent = formatMoney(totalLeft);
-      if (offsetUnallocated) offsetUnallocated.textContent = formatMoney(Math.max(0, amount - totalPaid));
-      syncOffsetAllocationJson();
-    }
-
-    function syncOffsetAmountFromParts() {
-      var cash = Number(parseMoney(offsetCash && offsetCash.value) || 0);
-      var transfer = Number(parseMoney(offsetTransfer && offsetTransfer.value) || 0);
-      var total = cash + transfer;
-      if (offsetAmount) offsetAmount.value = total ? formatMoney(total) : '';
-      if (offsetCashBook) offsetCashBook.disabled = cash <= 0;
-      if (offsetBankBook) offsetBankBook.disabled = transfer <= 0;
-      updateOffsetAllocation('amount');
-    }
-
-    function formatOffsetDateTime(value) {
-      if (!value) return '---';
-      var date = new Date(value);
-      if (isNaN(date.getTime())) return '---';
-      var dd = String(date.getDate());
-      var mm = String(date.getMonth() + 1);
-      if (dd.length < 2) dd = '0' + dd;
-      if (mm.length < 2) mm = '0' + mm;
-      var yyyy = date.getFullYear();
-      var hh = String(date.getHours());
-      var mi = String(date.getMinutes());
-      if (hh.length < 2) hh = '0' + hh;
-      if (mi.length < 2) mi = '0' + mi;
-      return dd + '/' + mm + '/' + yyyy + ' ' + hh + ':' + mi;
-    }
-
-    function renderOffsetInvoiceRows(rows) {
-      if (!offsetRowsEl) return;
-      if (!rows || !rows.length) {
-        offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="customer-pay-empty"><span>Không có hóa đơn còn nợ</span></div></td></tr>';
-        if (offsetFootEl) offsetFootEl.style.display = 'none';
-        return;
-      }
-      offsetRowsEl.innerHTML = rows.map(function(item) {
-        var debt = Math.max(0, Number(item.con_no || 0));
-        return '<tr class="js-customer-advance-offset-row" data-debt="' + escapeAdvanceHtml(debt) + '">' +
-          '<td class="customer-advance-offset-code-cell">' +
-            '<span class="customer-advance-offset-code kv-table-text">' + escapeAdvanceHtml(item.ma_hoa_don || '---') + '</span>' +
-            '<span class="customer-advance-offset-type kv-table-secondary kv-text-secondary">Hóa đơn</span>' +
-          '</td>' +
-          '<td>' + escapeAdvanceHtml(formatOffsetDateTime(item.ngay_ban)) + '</td>' +
-          '<td class="text-right">' + formatMoney(item.can_tra) + '</td>' +
-          '<td class="text-right">' + formatMoney(item.da_tra) + '</td>' +
-          '<td class="text-right">' + formatMoney(debt) + '</td>' +
-          '<td class="text-right">' +
-            '<input class="customer-pay-row-input js-customer-advance-offset-row-paid kv-form-control kv-form-control--compact" inputmode="numeric" autocomplete="off" value="0"' +
-              ' data-invoice-id="' + escapeAdvanceHtml(item.id) + '"' +
-              ' data-invoice-code="' + escapeAdvanceHtml(item.ma_hoa_don || '') + '"' +
-              ' data-debt="' + escapeAdvanceHtml(debt) + '">' +
-          '</td>' +
-          '<td class="text-right js-customer-advance-offset-row-left">' + formatMoney(debt) + '</td>' +
-        '</tr>';
-      }).join('');
-      if (offsetFootEl) offsetFootEl.style.display = '';
-    }
-
-    function openOffsetModal(advanceId, advanceCode, remain) {
-      if (!currentCustomer.id || !advanceId) return;
-      currentAdvance = {
-        id: advanceId,
-        code: advanceCode || '',
-        remain: Number(remain || 0)
-      };
-      if (offsetForm) offsetForm.setAttribute('data-advance-remain', String(currentAdvance.remain));
-      if (offsetDesc) {
-        offsetDesc.textContent = 'Cấn trừ ' + (currentAdvance.code || 'phiếu tạm ứng') +
-          ' vào hóa đơn của ' + ([currentCustomer.code, currentCustomer.name].filter(Boolean).join(' - ') || 'KH') + '.';
-      }
-      if (offsetCode) offsetCode.value = currentAdvance.code || '';
-      if (offsetRemain) offsetRemain.value = formatMoney(currentAdvance.remain);
-      if (offsetAmount) offsetAmount.value = '';
-      if (offsetCash) offsetCash.value = '';
-      if (offsetTransfer) offsetTransfer.value = '';
-      if (offsetDate) offsetDate.value = toAdvanceDateTimeLocal(new Date());
-      if (offsetNote) offsetNote.value = '';
-      fillCashBookSelects(cashBooksCache);
-      if (offsetCashBook) offsetCashBook.disabled = true;
-      if (offsetBankBook) offsetBankBook.disabled = true;
-      if (offsetRowsEl) {
-        offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="customer-pay-empty"><span>Đang tải hóa đơn...</span></div></td></tr>';
-      }
-      if (offsetFootEl) offsetFootEl.style.display = 'none';
-      if (offsetOverlay) {
-        offsetOverlay.classList.add('is-open');
-        offsetOverlay.setAttribute('aria-hidden', 'false');
-      }
-
-      fetch('/khach-hang/api/' + encodeURIComponent(currentCustomer.id) +
-        '/tam-ung/' + encodeURIComponent(advanceId) + '/hoa-don', {
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin'
-      })
-        .then(parseAdvanceJson)
-        .then(function(result) {
-          if (!result.response.ok || !result.json || result.json.success === false) {
-            throw new Error((result.json && result.json.message) || 'Không tải được hóa đơn.');
-          }
-          return result.json;
-        })
-        .then(function(payload) {
-          if (payload.advance) {
-            currentAdvance.remain = Number(payload.advance.con_lai || currentAdvance.remain || 0);
-            currentAdvance.code = payload.advance.ma_phieu || currentAdvance.code || '';
-            if (offsetForm) offsetForm.setAttribute('data-advance-remain', String(currentAdvance.remain));
-            if (offsetRemain) offsetRemain.value = formatMoney(currentAdvance.remain);
-            if (offsetCode) offsetCode.value = currentAdvance.code || '';
-          }
-          offsetInvoices = payload.rows || [];
-          renderOffsetInvoiceRows(offsetInvoices);
-          var totalDebt = offsetInvoices.reduce(function(sum, item) {
-            return sum + Math.max(0, Number(item.con_no || 0));
-          }, 0);
-          var defaultAmount = Math.min(currentAdvance.remain, totalDebt);
-          if (offsetCash) offsetCash.value = defaultAmount ? formatMoney(defaultAmount) : '';
-          if (offsetTransfer) offsetTransfer.value = '';
-          syncOffsetAmountFromParts();
-          if (offsetCash) offsetCash.focus();
-        })
-        .catch(function(error) {
-          if (offsetRowsEl) {
-            offsetRowsEl.innerHTML = '<tr><td colspan="7"><div class="customer-pay-empty"><span>' +
-              escapeAdvanceHtml(error.message || 'Không tải được hóa đơn') +
-              '</span></div></td></tr>';
-          }
-        });
-    }
-
     function openRefundModal(advanceId, advanceCode, remain) {
+      requestKey=CustomerAdvance.key();
       if (!currentCustomer.id || !advanceId) return;
       currentAdvance = {
         id: advanceId,
@@ -802,17 +477,18 @@
       var cash = Number(parseMoney(createCash && createCash.value) || 0);
       var transfer = Number(parseMoney(createTransfer && createTransfer.value) || 0);
       var amount = cash + transfer;
-      if (amount <= 0) return alert('Vui lòng nhập tiền mặt hoặc chuyển khoản.');
-      if (cash > 0 && !(createCashBook && createCashBook.value)) return alert('Vui lòng chọn sổ tiền mặt.');
-      if (transfer > 0 && !(createBankBook && createBankBook.value)) return alert('Vui lòng chọn sổ chuyển khoản.');
+      if (amount <= 0) return notify('Vui lòng nhập tiền mặt hoặc chuyển khoản.');
+      if (cash > 0 && !(createCashBook && createCashBook.value)) return notify('Vui lòng chọn sổ tiền mặt.');
+      if (transfer > 0 && !(createBankBook && createBankBook.value)) return notify('Vui lòng chọn sổ chuyển khoản.');
 
+      if (window.showGlobalLoading('Đang lưu…') === false) return;
       if (createSubmit) createSubmit.disabled = true;
       fetch('/khach-hang/' + encodeURIComponent(currentCustomer.id) + '/tam-ung', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({
-          payment_v2: true,
+          request_key: requestKey, payment_v2: true,
           ngay_lap: createDate ? createDate.value : '',
           gia_tri: amount,
           ghi_chu: createNote ? createNote.value : '',
@@ -835,73 +511,15 @@
           closeCreateAdvanceModal();
           refreshCustomerAdvanceCell(currentCustomer.id, amount, 0);
           return loadAdvanceList().then(function() {
-            alert(json.message || 'Đã tạo phiếu tạm ứng.');
+            notify(json.message || 'Đã tạo phiếu tạm ứng.', 'success');
           });
         })
         .catch(function(error) {
-          alert(error.message || 'Không tạo được phiếu tạm ứng.');
+          notify(error.message || 'Không tạo được phiếu tạm ứng.');
         })
         .finally(function() {
+          window.hideGlobalLoading();
           if (createSubmit) createSubmit.disabled = false;
-        });
-    }
-
-    function submitOffsetAdvance() {
-      if (!currentCustomer.id || !currentAdvance || !currentAdvance.id) return;
-      var cash = Number(parseMoney(offsetCash && offsetCash.value) || 0);
-      var transfer = Number(parseMoney(offsetTransfer && offsetTransfer.value) || 0);
-      var paymentAmount = cash + transfer;
-      if (paymentAmount <= 0) return alert('Vui lòng nhập tiền mặt hoặc chuyển khoản.');
-      if (cash > 0 && !(offsetCashBook && offsetCashBook.value)) return alert('Vui lòng chọn sổ tiền mặt.');
-      if (transfer > 0 && !(offsetBankBook && offsetBankBook.value)) return alert('Vui lòng chọn sổ chuyển khoản.');
-      if (paymentAmount > Number(currentAdvance.remain || 0)) return alert('Số tiền vượt quá còn lại của phiếu tạm ứng.');
-
-      syncOffsetAmountFromParts();
-      var allocations = getOffsetRowAllocations();
-      var amount = allocations.reduce(function(sum, row) { return sum + Number(row.so_tien || 0); }, 0);
-      if (amount <= 0) return alert('Vui lòng phân bổ số tiền cấn trừ vào hóa đơn.');
-      if (Math.abs(amount - paymentAmount) > 0.0001) return alert('Tổng tiền mặt/chuyển khoản phải bằng số tiền đã phân bổ.');
-
-      if (offsetSubmit) offsetSubmit.disabled = true;
-      fetch('/khach-hang/' + encodeURIComponent(currentCustomer.id) +
-        '/tam-ung/' + encodeURIComponent(currentAdvance.id) + '/can-tru', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          payment_v2: true,
-          so_tien: amount,
-          gia_tri: amount,
-          ngay_lap: offsetDate ? offsetDate.value : '',
-          ghi_chu: offsetNote ? offsetNote.value : '',
-          allocations_json: JSON.stringify(allocations),
-          chi_tiet_thanh_toan: {
-            tien_mat: cash,
-            chuyen_khoan: transfer,
-            so_quy_tien_mat_id: offsetCashBook ? offsetCashBook.value : '',
-            so_quy_chuyen_khoan_id: offsetBankBook ? offsetBankBook.value : ''
-          }
-        })
-      })
-        .then(parseAdvanceJson)
-        .then(function(result) {
-          if (!result.response.ok || !result.json || result.json.success === false) {
-            throw new Error((result.json && result.json.message) || 'Không cấn trừ được tạm ứng.');
-          }
-          return result.json;
-        })
-        .then(function(json) {
-          closeOffsetModal();
-          refreshCustomerAdvanceCell(currentCustomer.id, -amount, -amount);
-          return loadAdvanceList().then(function() {
-            alert(json.message || 'Đã cấn trừ tạm ứng.');
-          });
-        })
-        .catch(function(error) {
-          alert(error.message || 'Không cấn trừ được tạm ứng.');
-        })
-        .finally(function() {
-          if (offsetSubmit) offsetSubmit.disabled = false;
         });
     }
 
@@ -910,11 +528,12 @@
       var cash = Number(parseMoney(refundCash && refundCash.value) || 0);
       var transfer = Number(parseMoney(refundTransfer && refundTransfer.value) || 0);
       var amount = cash + transfer;
-      if (amount <= 0) return alert('Vui lòng nhập tiền mặt hoặc chuyển khoản.');
-      if (amount > Number(currentAdvance.remain || 0)) return alert('Số tiền hoàn vượt quá còn lại của phiếu tạm ứng.');
-      if (cash > 0 && !(refundCashBook && refundCashBook.value)) return alert('Vui lòng chọn sổ tiền mặt.');
-      if (transfer > 0 && !(refundBankBook && refundBankBook.value)) return alert('Vui lòng chọn sổ chuyển khoản.');
+      if (amount <= 0) return notify('Vui lòng nhập tiền mặt hoặc chuyển khoản.');
+      if (amount > Number(currentAdvance.remain || 0)) return notify('Số tiền hoàn vượt quá còn lại của phiếu tạm ứng.');
+      if (cash > 0 && !(refundCashBook && refundCashBook.value)) return notify('Vui lòng chọn sổ tiền mặt.');
+      if (transfer > 0 && !(refundBankBook && refundBankBook.value)) return notify('Vui lòng chọn sổ chuyển khoản.');
 
+      if (window.showGlobalLoading('Đang lưu…') === false) return;
       if (refundSubmit) refundSubmit.disabled = true;
       fetch('/khach-hang/' + encodeURIComponent(currentCustomer.id) +
         '/tam-ung/' + encodeURIComponent(currentAdvance.id) + '/hoan-tien', {
@@ -922,7 +541,7 @@
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({
-          payment_v2: true,
+          request_key: requestKey, payment_v2: true,
           ngay_lap: refundDate ? refundDate.value : '',
           gia_tri: amount,
           ghi_chu: refundNote ? refundNote.value : '',
@@ -945,13 +564,14 @@
           closeRefundModal();
           refreshCustomerAdvanceCell(currentCustomer.id, -amount, 0);
           return loadAdvanceList().then(function() {
-            alert(json.message || 'Đã hoàn tiền tạm ứng.');
+            notify(json.message || 'Đã hoàn tiền tạm ứng.', 'success');
           });
         })
         .catch(function(error) {
-          alert(error.message || 'Không hoàn được tạm ứng.');
+          notify(error.message || 'Không hoàn được tạm ứng.');
         })
         .finally(function() {
+          window.hideGlobalLoading();
           if (refundSubmit) refundSubmit.disabled = false;
         });
     }
@@ -989,11 +609,7 @@
         event.preventDefault();
         event.stopPropagation();
         closeAdvanceActionMenus();
-        openOffsetModal(
-          offsetBtn.getAttribute('data-advance-id') || '',
-          offsetBtn.getAttribute('data-advance-code') || '',
-          offsetBtn.getAttribute('data-advance-remain') || 0
-        );
+        chooseAdvances(offsetBtn.getAttribute('data-advance-id'));
         return;
       }
 
@@ -1042,37 +658,9 @@
         syncRefundAmountFromParts();
       });
     });
-    [offsetCash, offsetTransfer].forEach(function(input) {
-      if (!input) return;
-      input.addEventListener('input', function() {
-        formatAdvanceMoneyInput(input);
-        syncOffsetAmountFromParts();
-      });
-      input.addEventListener('blur', function() {
-        formatAdvanceMoneyInput(input);
-        syncOffsetAmountFromParts();
-      });
-    });
-    if (offsetRowsEl) {
-      offsetRowsEl.addEventListener('input', function(event) {
-        var input = event.target.closest('.js-customer-advance-offset-row-paid');
-        if (!input) return;
-        formatAdvanceMoneyInput(input);
-        updateOffsetAllocation('row');
-      });
-      offsetRowsEl.addEventListener('blur', function(event) {
-        var input = event.target.closest('.js-customer-advance-offset-row-paid');
-        if (!input) return;
-        formatAdvanceMoneyInput(input);
-        updateOffsetAllocation('row');
-      }, true);
-    }
     if (createSubmit) createSubmit.addEventListener('click', submitCreateAdvance);
     if (createClose) createClose.addEventListener('click', closeCreateAdvanceModal);
     if (createCancel) createCancel.addEventListener('click', closeCreateAdvanceModal);
-    if (offsetSubmit) offsetSubmit.addEventListener('click', submitOffsetAdvance);
-    if (offsetClose) offsetClose.addEventListener('click', closeOffsetModal);
-    if (offsetCancel) offsetCancel.addEventListener('click', closeOffsetModal);
     if (refundSubmit) refundSubmit.addEventListener('click', submitRefundAdvance);
     if (refundClose) refundClose.addEventListener('click', closeRefundModal);
     if (refundCancel) refundCancel.addEventListener('click', closeRefundModal);
@@ -1083,10 +671,6 @@
     });
     document.addEventListener('keydown', function(event) {
       if (event.key !== 'Escape') return;
-      if (offsetOverlay && offsetOverlay.classList.contains('is-open')) {
-        closeOffsetModal();
-        return;
-      }
       if (refundOverlay && refundOverlay.classList.contains('is-open')) {
         closeRefundModal();
         return;

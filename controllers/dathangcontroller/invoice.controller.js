@@ -1,3 +1,5 @@
+const advances = require('../../services/customerAdvance.service');
+const { invoiceBalance, syncOrderDebt } = require('../../services/salesReturnSettlement.service');
 const DeliveryInfo = require('../../services/deliveryInfo.service');
 const { loadGroupedSalesPage } = require('../../services/salesGroupListPage.service');
 const orderContainers = require('../../services/orderContainers.service');
@@ -810,7 +812,10 @@ exports.createInvoice = async function(req, res, next) {
             }), paymentAtCreate, { session });
         }
 
-        committedData = { success: true, message: 'mã tạo hóa đơn', ma_hoa_don, id: invoice._id, data: { invoice, delivery } };
+        if (await advances.embedded(req.body, invoice, false, req.user._id, session)) {
+            invoice.trang_thai = (await HoaDonBanHang.findById(invoice._id).session(session)).trang_thai;
+        }
+        committedData = { success: true, message: 'Đã tạo hóa đơn', ma_hoa_don, id: invoice._id, data: { invoice, delivery } };
         await finishStockRequest({ ...stockRequest, session, documentId: invoice._id, result: committedData });
         });
         res.json(committedData);
@@ -894,8 +899,7 @@ exports.getHoaDonIdDetail = async (req, res, next) => {
                 .sort({ ngay_lap: -1, created_at: -1 })
                 .limit(20)
         ]);
-        const paid = computeNetPaidFromReceiptRows(receipts);
-        const payable = Number(invoice.thanh_toan || 0);
+        const { paid, remaining, offset, advance } = await invoiceBalance(invoice);
         const storeId = String(invoice.cua_hang_id?._id || invoice.cua_hang_id || '').trim();
         const orderId = invoice.don_hang_id?._id || invoice.don_hang_id || null;
         const [vatChuaLines, vatChuaEdit] = await Promise.all([
@@ -912,7 +916,9 @@ exports.getHoaDonIdDetail = async (req, res, next) => {
                 debtHistory,
                 receipts,
                 paid,
-                debt: Math.max(0, payable - paid),
+                da_can_tam_ung: advance,
+                debt: remaining,
+                gia_tri_can_tru_cong_no: offset,
                 vat_chua_lines: vatChuaLines,
                 vat_chua_edit: vatChuaEdit
             }
@@ -1050,14 +1056,9 @@ exports.postHoaDonIdSave = async (req, res, next) => {
             const tongTienHang = normalizedRows.reduce((sum, pair) => sum + Number(pair.next.thanh_tien || 0), 0);
             const invoiceDiscount = Number(invoice.giam_gia || 0);
             const thanhToan = Math.max(0, tongTienHang - invoiceDiscount);
-            const receipts = await PhieuThuChi.find({
-                trang_thai: { $ne: 'cancelled' },
-                $or: [
-                    { hoa_don_id: invoice._id },
-                    ...(invoice.don_hang_id ? [{ don_hang_id: invoice.don_hang_id }] : [])
-                ]
-            }).session(session).lean();
-            const paid = computeNetPaidFromReceiptRows(receipts);
+            const prior = await invoiceBalance(invoice, session);
+            const released = await advances.release(invoice, false, req.user._id, session, Math.max(0, prior.paid - thanhToan));
+            const paid = prior.paid - released;
             const status = resolveInvoiceStatus(thanhToan, paid);
 
             const oldCustomerId = invoice.khach_hang_id ? String(invoice.khach_hang_id) : '';
@@ -1078,10 +1079,18 @@ exports.postHoaDonIdSave = async (req, res, next) => {
                 nextInvoiceDate = parsedInvoiceDate;
             }
 
-            const oldPayable = Number(invoice.thanh_toan || 0);
-            const oldDebt = Math.max(0, oldPayable - paid);
+            if (newCustomerId !== oldCustomerId && (prior.advance || (invoice.don_hang_id &&
+                await require('../../models/advanceEntry.model').exists({don_hang_id:invoice.don_hang_id}).session(session)))) throw Object.assign(new Error('Không thể đổi khách trên hóa đơn đã cấn tạm ứng.'), { statusCode: 400 });
+            const oldDebt = prior.remaining;
             const newDebt = Math.max(0, thanhToan - paid);
 
+            if (oldCustomerId && newCustomerId === oldCustomerId && newDebt !== oldDebt) {
+                const delta = newDebt - oldDebt;
+                await KhachHang.updateOne({ _id: oldCustomerId }, { $inc:{ tong_no: delta } }, { session });
+                await CongNoKhachHang.create([{ khach_hang_id:oldCustomerId, cua_hang_id:invoice.cua_hang_id,
+                    hoa_don_id:invoice._id, don_hang_id:invoice.don_hang_id, loai:delta > 0 ? 'tang_no' : 'giam_no',
+                    so_tien: Math.abs(delta), ghi_chu:'Điều chỉnh ' + invoice.ma_hoa_don }], { session });
+            }
             if (newCustomerId !== oldCustomerId) {
                 let newCustomer = null;
                 if (newCustomerId) {
@@ -1177,6 +1186,7 @@ exports.postHoaDonIdSave = async (req, res, next) => {
             if (!parsedVatChua.vatChuaId && Object.prototype.hasOwnProperty.call(body, 'vat_chua_id')) {
                 await cancelXuatVatChuaBySource(storeId, 'hoa_don', invoice._id, session);
             }
+            await advances.syncById(invoice.don_hang_id, session);
             return { success: true, message: 'Đã lưu thông tin hóa đơn' };
         });
         return res.json(result);
@@ -1305,9 +1315,9 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
                 await receipt.save({ session });
             }
 
-            const debtIncrease = debts
-                .filter(row => row.loai === 'tang_no')
-                .reduce((sum, row) => sum + Math.abs(Number(row.so_tien || 0)), 0);
+            const debtIncrease = Math.max(0, debts.filter(row => !row.phieu_tra_hang_id).reduce((sum,row) =>
+                sum + (row.loai === 'tang_no' ? 1 : -1) * Number(row.so_tien || 0), 0));
+            await advances.release(invoice, false, req.user._id, session);
             if (invoice.khach_hang_id && debtIncrease > 0) {
                 const customer = await KhachHang.findById(invoice.khach_hang_id).select('tong_no').session(session).lean();
                 if (customer && typeof customer.tong_no === 'number') {
@@ -1348,6 +1358,7 @@ exports.postHoaDonIdCancel = async (req, res, next) => {
             await cancelXuatVatChuaBySource(storeId, 'hoa_don', invoice._id, session);
             invoice.trang_thai = 'cancelled';
             await invoice.save({ session });
+            await advances.syncById(invoice.don_hang_id, session);
             await syncInvoiceReservations(invoice, { session });
             return { success: true, message: 'Đã hủy hóa đơn' };
         });
@@ -1407,6 +1418,7 @@ exports.postHoaDonDeactivateSelected = async (req, res, next) => {
                 await adjustOrderDelivery(invoice, invoiceLines.map(line => ({ line, delta: -Number(line.so_luong || 0) })), { session });
                 invoice.da_tru_ton_kho = false;
             }
+            advances.check(!(await invoiceBalance(invoice, session)).advance, 'Cần hủy hóa đơn đã cấn tạm ứng trước khi ngừng sử dụng.');
             invoice.trang_thai_du_lieu = 'inactive';
             await invoice.save({ session });
             await syncInvoiceReservations(invoice, { session });
@@ -1432,6 +1444,7 @@ exports.postHoaDonDeactivateSelected = async (req, res, next) => {
 
 
 exports.postHoaDonIdPhieuThu = async (req, res, next) => {
+    let session;
     try {
         const authorizedStore = await resolveStoreId(req);
         const invoice = await HoaDonBanHang.findOne({ _id: req.params.id, cua_hang_id: authorizedStore, trang_thai_du_lieu: 'active' });
@@ -1440,22 +1453,14 @@ exports.postHoaDonIdPhieuThu = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Hóa đơn đã hủy, không thể thu tiền' });
         }
 
-        const receipts = await PhieuThuChi.find(
-            receiptRowsForNetPaidFilter({
-                $or: [
-                    { hoa_don_id: invoice._id },
-                    ...(invoice.don_hang_id ? [{ don_hang_id: invoice.don_hang_id }] : [])
-                ]
-            })
-        ).lean();
-        const payable = Number(invoice.thanh_toan || 0);
-        const paidBefore = computeNetPaidFromReceiptRows(receipts);
-        const remaining = Math.max(payable - paidBefore, 0);
+        const { remaining } = await invoiceBalance(invoice);
+        if (remaining <= 0) return res.status(400).json({ success: false, message: 'Hóa đơn đã hết nợ.' });
         const payment = parseCustomerPaymentFromRequest(req.body, remaining, true);
         if (!payment.valid) {
             return res.status(400).json({ success: false, message: payment.errors.join('. ') });
         }
 
+        if (payment.thuc_thu > remaining) return res.status(400).json({ success: false, message: 'Tiền thực thu vượt số còn nợ sau cấn trừ.' });
         const cashBookId = resolveCashBookIdFromBody(req.body || {});
         const paymentBooks = resolvePaymentBooksFromBody(req.body || {});
         if ((payment.tien_mat > 0 || payment.tien_thua > 0) && !paymentBooks.so_quy_tien_mat_id) {
@@ -1481,52 +1486,62 @@ exports.postHoaDonIdPhieuThu = async (req, res, next) => {
             ? await KhachHang.findById(invoice.khach_hang_id).select('ten_khach_hang').lean()
             : null;
 
-        const { thu: receipt } = await recordCustomerPaymentReceipts(buildCustomerPaymentReceiptPayload(req.body, payment, {
-            loai_thu_chi: 'Thu tien hoa don',
-            ngay_lap: new Date(),
-            cua_hang_id: invoice.cua_hang_id,
-            nguoi_tao_id: req.user?._id,
-            khach_hang_id: invoice.khach_hang_id,
-            doi_tuong: customer?.ten_khach_hang || 'Khách lẻ',
-            don_hang_id: invoice.don_hang_id || undefined,
-            hoa_don_id: invoice._id,
-            ma_chung_tu_goc: invoice.ma_hoa_don,
-            nhom_doi_tuong: 'khach_hang',
-            hach_toan: false
-        }), payment);
-
-        const paidAfter = paidBefore + payment.thuc_thu;
-        invoice.trang_thai = resolveInvoiceStatus(payable, paidAfter);
-        await invoice.save();
-        if (invoice.khach_hang_id) {
-            await CongNoKhachHang.create({
+        session = await mongoose.startSession();
+        const data = await session.withTransaction(async () => {
+            const current = await HoaDonBanHang.findOneAndUpdate({ _id: invoice._id, cua_hang_id: authorizedStore,
+                trang_thai_du_lieu: 'active', trang_thai: { $ne: 'cancelled' } },
+                { $inc: { __v: 1 } }, { new: true, session, timestamps: false });
+            if (!current || String(current.khach_hang_id || '') !== String(invoice.khach_hang_id || '')) {
+                throw Object.assign(new Error('Hóa đơn đã thay đổi. Vui lòng tải lại.'), { statusCode: 409 });
+            }
+            const { payable, paid: paidBefore, offset, remaining: due } = await invoiceBalance(current, session);
+            if (payment.thuc_thu > due) {
+                throw Object.assign(new Error('Khoản thu vượt số còn nợ hiện tại. Vui lòng tải lại hóa đơn.'), { statusCode: 409 });
+            }
+            const { thu: receipt } = await recordCustomerPaymentReceipts(buildCustomerPaymentReceiptPayload(req.body, payment, {
+                loai_thu_chi: 'Thu tien hoa don',
+                ngay_lap: new Date(),
+                cua_hang_id: invoice.cua_hang_id,
+                nguoi_tao_id: req.user?._id,
                 khach_hang_id: invoice.khach_hang_id,
+                doi_tuong: customer?.ten_khach_hang || 'Khách lẻ',
                 don_hang_id: invoice.don_hang_id || undefined,
                 hoa_don_id: invoice._id,
-                phieu_thu_chi_id: receipt._id,
-                so_tien: payment.thuc_thu,
-                loai: 'giam_no',
-                ghi_chu: `Thu tiền hóa đơn ${invoice.ma_hoa_don}`,
-                ngay: new Date()
-            });
-            const customerDebt = await KhachHang.findById(invoice.khach_hang_id).select('tong_no').lean();
-            if (customerDebt && typeof customerDebt.tong_no === 'number') {
-                await KhachHang.updateOne({ _id: invoice.khach_hang_id }, { $inc: { tong_no: -payment.thuc_thu } });
+                ma_chung_tu_goc: invoice.ma_hoa_don,
+                nhom_doi_tuong: 'khach_hang',
+                hach_toan: false
+            }), payment, { session });
+
+            const paidAfter = paidBefore + payment.thuc_thu;
+            current.trang_thai = resolveInvoiceStatus(payable, paidAfter + offset);
+            await current.save({ session });
+            if (invoice.khach_hang_id) {
+                await CongNoKhachHang.create([{
+                    cua_hang_id: authorizedStore,
+                    khach_hang_id: invoice.khach_hang_id,
+                    don_hang_id: invoice.don_hang_id || undefined,
+                    hoa_don_id: invoice._id,
+                    phieu_thu_chi_id: receipt._id,
+                    so_tien: payment.thuc_thu,
+                    loai: 'giam_no',
+                    ghi_chu: `Thu tiền hóa đơn ${invoice.ma_hoa_don}`,
+                    ngay: new Date()
+                }], { session });
+                const customerDebt = await KhachHang.findById(invoice.khach_hang_id).session(session).select('tong_no').lean();
+                if (customerDebt && typeof customerDebt.tong_no === 'number') {
+                    await KhachHang.updateOne({ _id: invoice.khach_hang_id }, { $inc: { tong_no: -payment.thuc_thu } }, { session });
+                }
             }
-        }
 
-        if (invoice.don_hang_id) {
-            const orderDoc = await DonHang.findById(invoice.don_hang_id);
-            if (orderDoc) await applyOrderPaymentBalance(orderDoc, orderDoc._id);
-        }
-
-        res.json({
-            success: true,
-            message: 'Đã tạo phiếu thu',
-            data: { receipt, paid: paidAfter, remaining: Math.max(payable - paidAfter, 0), payment }
+            await syncOrderDebt(current, session);
+            return { receipt, paid: paidAfter, gia_tri_can_tru_cong_no: offset, remaining: due - payment.thuc_thu, payment };
         });
+        res.json({ success: true, message: 'Đã tạo phiếu thu', data });
     } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
         next(error);
+    } finally {
+        if (session) await session.endSession();
     }
 };
 

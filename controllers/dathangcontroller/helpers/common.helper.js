@@ -1,3 +1,5 @@
+const { invoiceBalance, loadInvoiceBalances, loadReturnOffsets } = require('../../../services/salesReturnSettlement.service');
+const { returnLines } = require('../../../services/salesReturnPricing.service');
 const DeliveryInfo = require('../../../services/deliveryInfo.service');
 const mongoose = require('mongoose');
 const ExcelJS = require('exceljs');
@@ -79,7 +81,9 @@ const previewInvoiceTrash = disabledTrashOperation;
 const moveInvoicesToTrash = disabledTrashOperation;
 const previewReturnTrash = disabledTrashOperation;
 const moveReturnsToTrash = disabledTrashOperation;
-const cancelReturnSlip = disabledTrashOperation;
+function cancelReturnSlip(id, storeId, userId, reason) {
+    return require('../../../services/cancelSalesReturn.service')(id, storeId, userId, reason, restoreStockLine);
+}
 
 async function resolveOrderLineUnitPrice(item, product, bangGiaId, storeId) {
     const resolved = await resolveSalePrice({
@@ -313,6 +317,12 @@ const RETURN_EXPORT_COLUMNS = [
     { header: 'Giảm giá', key: 'giam_gia', style: { numFmt: '#,##0' } },
     { header: 'Phí trả hàng', key: 'phi_tra_hang', style: { numFmt: '#,##0' } },
     { header: 'Cần trả khách', key: 'can_tra_khach', style: { numFmt: '#,##0' } },
+    { header: 'Nợ hóa đơn trước trả', key: 'no_hoa_don_truoc', style: { numFmt: '#,##0' } },
+    { header: 'Cấn nợ hóa đơn', key: 'gia_tri_can_tru_cong_no', style: { numFmt: '#,##0' } },
+    { header: 'Hoàn tiền mặt', key: 'tien_mat_hoan', style: { numFmt: '#,##0' } },
+    { header: 'Hoàn chuyển khoản', key: 'chuyen_khoan_hoan', style: { numFmt: '#,##0' } },
+    { header: 'Thực hoàn', key: 'thuc_hoan', style: { numFmt: '#,##0' } },
+    { header: 'Nợ sau trả khi lập phiếu', key: 'no_hoa_don_sau', style: { numFmt: '#,##0' } },
     { header: 'Khách cần trả thêm', key: 'khach_can_tra_them', style: { numFmt: '#,##0' } },
     { header: 'Lý do', key: 'ly_do' },
     { header: 'Ghi chú', key: 'ghi_chu' },
@@ -702,6 +712,7 @@ async function recordSalesReturnRefundReceipt({
     if (!storeId) throw new Error('Thiếu cửa hàng để ghi phiếu chi hoàn tiền trả hàng.');
 
     const refundBase = {
+        document_type: 'phieu_tra_hang',
         loai_phieu: 'chi',
         loai_thu_chi: 'Hoan tien tra hang',
         ngay_lap: returnSlip.ngay_tra || new Date(),
@@ -836,47 +847,25 @@ async function loadReturnInvoiceContext(invoiceId) {
 
     const returns = await PhieuTraHang.find({
         hoa_don_id: invoice._id,
-        trang_thai: { $ne: 'cancelled' }
+        trang_thai: { $ne: 'cancelled' },
+        trang_thai_du_lieu: { $in: ['active', null, ''] }
     }).select('_id').lean();
     const returnedItems = returns.length
         ? await CTPhieuTraHang.find({ phieu_tra_hang_id: { $in: returns.map(row => row._id) }, loai_dong: { $ne: 'hang_doi' } })
-            .select('ct_hoa_don_id hang_hoa_id lo_hang_id so_luong')
+            .select('ct_hoa_don_id hang_hoa_id lo_hang_id so_luong don_gia thanh_tien')
             .lean()
         : [];
-    const returnedByLineKey = {};
-    const returnedByLegacyLine = {};
-    returnedItems.forEach(row => {
-        const invoiceLineId = optionalLineObjectId(row.ct_hoa_don_id);
-        if (invoiceLineId) {
-            const key = returnStockLineKey(row);
-            returnedByLineKey[key] = (returnedByLineKey[key] || 0) + Number(row.so_luong || 0);
-            return;
-        }
-        const legacyKey = legacyReturnLineKey(row);
-        returnedByLegacyLine[legacyKey] = (returnedByLegacyLine[legacyKey] || 0) + Number(row.so_luong || 0);
-    });
-
-    const expandedItems = expandReturnableInvoiceItems(items);
-    const returnableItems = expandedItems
-        .map(item => {
-            const key = returnStockLineKey(item);
-            const legacyKey = legacyReturnLineKey(item);
-            const returnedQty = Number(returnedByLineKey[key] || 0) + Number(returnedByLegacyLine[legacyKey] || 0);
-            const originalQty = Number(item.so_luong || 0);
-            const remainingQty = Math.max(originalQty - returnedQty, 0);
-            return Object.assign({}, item, {
-                so_luong_da_tra: returnedQty,
-                so_luong_con_lai: remainingQty,
-                so_luong: remainingQty
-            });
-        })
-        .filter(item => Number(item.so_luong_con_lai || 0) > 0);
+    const returnableItems = returnLines(invoice, items, returnedItems, expandReturnableInvoiceItems);
     if (!returnableItems.length) {
         const err = new Error('Hóa đơn đã được trả hết hàng');
         err.status = 400;
         throw err;
     }
 
+    const balance = await invoiceBalance(invoice);
+    invoice.con_no = invoice.khach_hang_id ? balance.remaining : 0;
+    invoice.khach_da_tra = balance.paid;
+    invoice.gia_tri_can_tru_cong_no = balance.offset;
     const hasMultiLotLines = returnableItems.some(item => item._return_from_multi_lot);
     return {
         invoice,
@@ -916,7 +905,7 @@ function buildOrderExportRow(order, detail, delivery) {
         giam_gia: Number(order.giam_gia || 0),
         kieu_giam_gia: order.kieu_giam_gia === 'phan_tram' ? '%' : 'VND',
         phi_giao_hang: shippingFee,
-        khach_can_tra: Number(order.khach_can_tra || order.tong_thanh_toan || order.tong_tien || 0),
+        khach_can_tra: Number(order.khach_can_tra ?? order.tong_thanh_toan ?? order.tong_tien ?? 0),
         khach_thanh_toan: Number(order.khach_thanh_toan || 0),
         tien_thua_tra_khach: Number(order.tien_thua_tra_khach || 0),
         cod_enabled: codOn ? 'Có' : 'Không',
@@ -1181,7 +1170,7 @@ function buildInvoiceExportRow(invoice, detail, delivery, paidAmount, debtAmount
     const product = detail?.hang_hoa_id || {};
     const customer = invoice.khach_hang_id || {};
     const order = invoice.don_hang_id || {};
-    const payable = Number(invoice.thanh_toan || invoice.tong_tien || 0);
+    const payable = Number(invoice.thanh_toan ?? invoice.tong_tien ?? 0);
     const shippingFee = Number(delivery?.phi_giao_hang || 0);
     const quantity = detail ? Number(detail.so_luong || 0) : 0;
     return {
@@ -1231,7 +1220,7 @@ async function loadInvoiceExportData(filter) {
         .sort({ ngay_ban: -1, created_at: -1 });
     const invoiceIds = invoices.map(invoice => invoice._id);
     const orderIds = invoices.map(invoice => invoice.don_hang_id?._id || invoice.don_hang_id).filter(Boolean);
-    const [details, deliveries, receipts, debts] = await Promise.all([
+    const [details, deliveries, balances] = await Promise.all([
         invoiceIds.length
             ? CTHoaDonBanHang.find({ hoa_don_id: { $in: invoiceIds } })
                 .populate({
@@ -1253,17 +1242,7 @@ async function loadInvoiceExportData(filter) {
                 ]
             }).populate('doi_tac_giao_hang_id').lean()
             : [],
-        (invoiceIds.length || orderIds.length)
-            ? PhieuThuChi.find(receiptRowsForNetPaidFilter({
-                $or: [
-                    { hoa_don_id: { $in: invoiceIds } },
-                    { don_hang_id: { $in: orderIds } }
-                ]
-            })).lean()
-            : [],
-        invoiceIds.length
-            ? CongNoKhachHang.find({ hoa_don_id: { $in: invoiceIds } }).lean()
-            : []
+        loadInvoiceBalances(invoices)
     ]);
 
     const detailMap = details.reduce((map, detail) => {
@@ -1281,30 +1260,11 @@ async function loadInvoiceExportData(filter) {
         const invoice = invoices.find(row => String(row.don_hang_id?._id || row.don_hang_id || '') === String(delivery.don_hang_id));
         if (invoice && !deliveryMap[String(invoice._id)]) deliveryMap[String(invoice._id)] = delivery;
     });
-    const orderToInvoiceId = invoices.reduce((map, invoice) => {
-        const orderId = String(invoice.don_hang_id?._id || invoice.don_hang_id || '');
-        if (orderId) map[orderId] = String(invoice._id);
-        return map;
-    }, {});
-    const paidRowsByInvoice = receipts.reduce((map, row) => {
-        const key = row.hoa_don_id
-            ? String(row.hoa_don_id)
-            : orderToInvoiceId[String(row.don_hang_id || '')];
-        if (!key) return map;
-        if (!map[key]) map[key] = [];
-        map[key].push(row);
-        return map;
-    }, {});
-    const paidMap = Object.entries(paidRowsByInvoice).reduce((map, [key, rows]) => {
-        map[key] = computeNetPaidFromReceiptRows(rows);
-        return map;
-    }, {});
-    const debtMap = debts.reduce((map, row) => {
-        const key = String(row.hoa_don_id || '');
-        map[key] = (map[key] || 0) + Number(row.so_tien || 0);
-        return map;
-    }, {});
-
+    const paidMap = {}, debtMap = {};
+    for (const [key, balance] of balances) {
+        paidMap[key] = balance.paid;
+        debtMap[key] = balance.remaining;
+    }
     return { invoices, detailMap, deliveryMap, paidMap, debtMap };
 }
 
@@ -1317,8 +1277,8 @@ async function sendInvoiceWorkbook(res, filename, invoices, detailMap, deliveryM
         const details = detailMap[String(invoice._id)] || [];
         const delivery = deliveryMap[String(invoice._id)] || null;
         const paid = paidMap[String(invoice._id)] || 0;
-        const payable = Number(invoice.thanh_toan || invoice.tong_tien || 0);
-        const debt = Math.max(0, payable - paid);
+        const payable = Number(invoice.thanh_toan ?? invoice.tong_tien ?? 0);
+        const debt = debtMap[String(invoice._id)] ?? Math.max(0, payable - paid);
         if (!details.length) {
             worksheet.addRow(buildInvoiceExportRow(invoice, null, delivery, paid, debt));
             return;
@@ -1370,6 +1330,12 @@ function buildReturnExportRow(returnSlip, detail, totals) {
         giam_gia: totals.discount,
         phi_tra_hang: totals.fee,
         can_tra_khach: totals.needRefund,
+        no_hoa_don_truoc: returnSlip.no_hoa_don_truoc ?? null,
+        gia_tri_can_tru_cong_no: returnSlip.gia_tri_can_tru_cong_no ?? null,
+        tien_mat_hoan: returnSlip.tien_mat_hoan ?? null,
+        chuyen_khoan_hoan: returnSlip.chuyen_khoan_hoan ?? null,
+        thuc_hoan: returnSlip.thuc_hoan ?? null,
+        no_hoa_don_sau: returnSlip.no_hoa_don_sau ?? null,
         khach_can_tra_them: totals.needCollect,
         ly_do: returnSlip.ly_do || '',
         ghi_chu: returnSlip.ghi_chu || '',
@@ -1820,23 +1786,11 @@ async function recordCustomerPaymentReceipts(data, payment, options = {}) {
 }
 
 async function computeOrderPaymentBalance(orderId, orderFallback = {}, options = {}) {
-    const invoices = await customerReadSession(HoaDonBanHang.find({
-        don_hang_id: orderId,
-        trang_thai_du_lieu: 'active',
-        trang_thai: { $ne: 'cancelled' }
-    }).select('thanh_toan'), options).lean();
-    const tong_da_thu_receipts = await getOrderPaidAmount(orderId, {}, options);
-    const storedPaid = Math.max(0, Number(orderFallback.khach_thanh_toan || 0));
-    const tong_da_thu = tong_da_thu_receipts > 0 ? tong_da_thu_receipts : storedPaid;
-    const tong_phai_thu = invoices.length
-        ? invoices.reduce((sum, row) => sum + Number(row.thanh_toan || 0), 0)
-        : Number(orderFallback.tong_thanh_toan || orderFallback.tong_tien || 0);
-    return {
-        tong_phai_thu,
-        tong_da_thu,
-        khach_thanh_toan: tong_da_thu,
-        khach_can_tra: Math.max(tong_phai_thu - tong_da_thu, 0)
-    };
+    const order = orderFallback._id ? orderFallback : await DonHang.findById(orderId).session(options.session || null).lean();
+    const state = await require('../../../services/customerAdvance.service').orderState(order, options.session);
+    return { tong_phai_thu: state.invoiced + state.pending, tong_da_thu: state.paid,
+        khach_thanh_toan: state.paid, gia_tri_can_tru_cong_no: state.offset, khach_can_tra: state.remaining,
+        da_can_tam_ung: state.advance, tra_truoc_con_lai: state.deposit + state.reserved, no_hoa_don: state.unpaid };
 }
 
 async function applyOrderPaymentBalance(order, orderId = order?._id, options = {}) {
@@ -1847,52 +1801,27 @@ async function applyOrderPaymentBalance(order, orderId = order?._id, options = {
 }
 
 async function computeDeliveryPaymentDue(orderId, batchPayable, orderFallback = {}, options = {}) {
-    const payable = Math.max(Number(batchPayable || 0), 0);
-    if (!orderId || payable <= 0) {
-        return {
-            batch_payable: payable,
-            prepayment_credit: 0,
-            amount_due: payable,
-            tong_da_thu: 0,
-            invoiced_payable: 0
-        };
-    }
-
-    const invoices = await customerReadSession(HoaDonBanHang.find({
-        don_hang_id: orderId,
-        trang_thai_du_lieu: 'active',
-        trang_thai: { $ne: 'cancelled' }
-    }).select('thanh_toan'), options).lean();
-    const invoicedPayable = invoices.reduce((sum, row) => sum + Number(row.thanh_toan || 0), 0);
-    const orderPaid = await getOrderPaidAmount(orderId, {}, options);
-    const storedPaid = Math.max(0, Number(orderFallback.khach_thanh_toan || 0));
-    const tongDaThu = orderPaid > 0 ? orderPaid : storedPaid;
-    const prepaymentCredit = Math.max(tongDaThu - invoicedPayable, 0);
-    const amountDue = Math.max(payable - prepaymentCredit, 0);
-
-    return {
-        batch_payable: payable,
-        prepayment_credit: prepaymentCredit,
-        amount_due: amountDue,
-        tong_da_thu: tongDaThu,
-        invoiced_payable: invoicedPayable
-    };
+    const order = orderFallback._id ? orderFallback : await DonHang.findById(orderId).session(options.session || null).lean();
+    const state = await require('../../../services/customerAdvance.service').orderState(order, options.session);
+    const payable = Math.max(0, Number(batchPayable || 0));
+    const credit = Math.min(payable, state.deposit + state.reserved);
+    return { batch_payable: payable, prepayment_credit: credit, amount_due: payable - credit,
+        advance: Math.max(0, credit - state.deposit), tong_da_thu: state.paid, invoiced_payable: state.invoiced };
 }
 
-/** Danh s�ch H� c�n n? (theo th? t? t?o) v� t?ng c�n n?. */
-async function getOrderInvoiceDebtSummary(orderId) {
+async function getOrderInvoiceDebtSummary(orderId, session = null) {
     const invoices = await HoaDonBanHang.find({
         don_hang_id: orderId,
         trang_thai_du_lieu: 'active',
         trang_thai: { $ne: 'cancelled' }
     })
         .sort({ created_at: 1 })
-        .lean();
+        .session(session).lean();
     let totalRemaining = 0;
     const openInvoices = [];
+    const balances = await loadInvoiceBalances(invoices, session);
     for (const inv of invoices) {
-        const paidOnInvoice = await getInvoicePaidAmount(inv._id);
-        const remaining = Math.max(Number(inv.thanh_toan || 0) - paidOnInvoice, 0);
+        const { remaining, paid: paidOnInvoice } = balances.get(String(inv._id));
         if (remaining > 0) {
             totalRemaining += remaining;
             openInvoices.push({ invoice: inv, remaining, paidOnInvoice });
@@ -3028,31 +2957,14 @@ async function buildInvoiceFilter(query = {}) {
 async function decorateInvoices(invoices) {
     const invoiceIds = invoices.map(item => item._id);
     const orderIds = invoices.map(item => item.don_hang_id?._id || item.don_hang_id).filter(Boolean);
-    const [deliveries, receipts, returns, debts] = await Promise.all([
+    const [deliveries, balances, returns, debts] = await Promise.all([
         DeliveryInfo.find({
             $or: [
                 { hoa_don_id: { $in: invoiceIds } },
                 { don_hang_id: { $in: orderIds } }
             ]
         }).populate('doi_tac_giao_hang_id').lean(),
-        PhieuThuChi.find({
-            $and: [
-                {
-                    $or: [
-                        { hoa_don_id: { $in: invoiceIds } },
-                        { don_hang_id: { $in: orderIds } },
-                        { 'allocations.hoa_don_id': { $in: invoiceIds } }
-                    ]
-                },
-                {
-                    $or: [
-                        { loai_phieu: 'thu' },
-                        { loai_phieu: 'chi', loai_thu_chi: 'tra_tien_thua_khach' }
-                    ]
-                }
-            ],
-            trang_thai: { $ne: 'cancelled' }
-        }).lean(),
+        loadInvoiceBalances(invoices),
         PhieuTraHang.find({ hoa_don_id: { $in: invoiceIds }, trang_thai: { $ne: 'cancelled' } }).lean(),
         CongNoKhachHang.find({ hoa_don_id: { $in: invoiceIds } }).lean()
     ]);
@@ -3067,40 +2979,6 @@ async function decorateInvoices(invoices) {
         if (invoice && !deliveryByInvoice[String(invoice._id)]) deliveryByInvoice[String(invoice._id)] = row;
     });
 
-    const orderToInvoiceId = invoices.reduce((map, invoice) => {
-        const orderId = String(invoice.don_hang_id?._id || invoice.don_hang_id || '');
-        if (orderId) map[orderId] = String(invoice._id);
-        return map;
-    }, {});
-    const paidByInvoice = {};
-    receipts.forEach(row => {
-        const allocs = Array.isArray(row.allocations)
-            ? row.allocations.filter(item => item && item.hoa_don_id)
-            : [];
-        if (allocs.length) {
-            allocs.forEach(alloc => {
-                const key = String(alloc.hoa_don_id || '');
-                if (!key) return;
-                if (!paidByInvoice[key]) paidByInvoice[key] = [];
-                paidByInvoice[key].push({
-                    loai_phieu: row.loai_phieu,
-                    loai_thu_chi: row.loai_thu_chi,
-                    gia_tri: Number(alloc.so_tien || 0),
-                    trang_thai: row.trang_thai
-                });
-            });
-            return;
-        }
-        const key = row.hoa_don_id
-            ? String(row.hoa_don_id)
-            : orderToInvoiceId[String(row.don_hang_id || '')];
-        if (!key) return;
-        if (!paidByInvoice[key]) paidByInvoice[key] = [];
-        paidByInvoice[key].push(row);
-    });
-    Object.keys(paidByInvoice).forEach(key => {
-        paidByInvoice[key] = computeNetPaidFromReceiptRows(paidByInvoice[key]);
-    });
     const returnByInvoice = returns.reduce((map, row) => {
         const key = String(row.hoa_don_id || '');
         if (!map[key]) map[key] = row;
@@ -3108,7 +2986,7 @@ async function decorateInvoices(invoices) {
     }, {});
     const debtByInvoice = debts.reduce((map, row) => {
         const key = String(row.hoa_don_id || '');
-        map[key] = (map[key] || 0) + Number(row.so_tien || 0);
+        map[key] = (map[key] || 0) + (row.loai === 'tang_no' ? 1 : -1) * Number(row.so_tien || 0);
         return map;
     }, {});
 
@@ -3117,8 +2995,10 @@ async function decorateInvoices(invoices) {
         const id = String(object._id);
         object.giao_hang = deliveryByInvoice[id] || null;
         object.phieu_tra_hang = returnByInvoice[id] || null;
-        object.khach_da_tra = paidByInvoice[id] || 0;
-        object.con_no = Math.max(0, Number(object.thanh_toan || 0) - object.khach_da_tra);
+        const balance = balances.get(id);
+        object.khach_da_tra = balance.paid;
+        object.gia_tri_can_tru_cong_no = balance.offset;
+        object.con_no = balance.remaining;
         object.cong_no_phat_sinh = debtByInvoice[id] || 0;
         object.trang_thai_chuan = normalizeInvoiceStatus(object.trang_thai);
         return object;

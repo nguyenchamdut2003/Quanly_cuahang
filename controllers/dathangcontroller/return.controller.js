@@ -1,3 +1,5 @@
+const { invoiceBalance, settleReturn, syncOrderDebt } = require('../../services/salesReturnSettlement.service');
+const { priceReturn } = require('../../services/salesReturnPricing.service');
 const DeliveryInfo = require('../../services/deliveryInfo.service');
 const { stockRequestParams } = require('../../services/salesFifo.service');
 const { beginStockRequest, finishStockRequest, lookupStockRequest } = require('../../services/stockRequest.service');
@@ -320,9 +322,16 @@ exports.postTraHangDeactivateSelected = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất một phiếu trả hàng.' });
         }
 
+        const storeId = await resolveStoreId(req);
+        if (!storeId) return res.status(403).json({ success: false, message: 'Chưa chọn cửa hàng làm việc.' });
+        const activeOffset = await PhieuTraHang.exists({ _id: { $in: ids }, cua_hang_id: storeId,
+            trang_thai: { $ne: 'cancelled' }, $or: [{ gia_tri_can_tru_cong_no: { $gt: 0 } }, { hoan_tam_ung: { $gt: 0 } }] });
+        if (activeOffset) {
+            return res.status(409).json({ success: false, message: 'Hãy hủy phiếu trả có cấn nợ trước khi xóa để khôi phục công nợ.' });
+        }
         const result = await PhieuTraHang.updateMany(
             {
-                _id: { $in: ids },
+                _id: { $in: ids }, cua_hang_id: storeId,
                 $or: [
                     { trang_thai_du_lieu: 'active' },
                     { trang_thai_du_lieu: { $exists: false } },
@@ -573,9 +582,11 @@ exports.postTraHangAdd = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Phiếu trả hàng chưa có sản phẩm' });
         }
 
-        const cleanItems = items
+        let cleanItems = items
             .map(item => ({
                 ct_hoa_don_id: optionalLineObjectId(item.ct_hoa_don_id),
+                don_gia_tra: item.don_gia_tra,
+                gia_tri_du_kien: item.gia_tri_du_kien,
                 hang_hoa_id: item.hang_hoa_id,
                 lo_hang_id: item.lo_hang_id || null,
                 so_luong: Number(item.so_luong || 0),
@@ -589,6 +600,8 @@ exports.postTraHangAdd = async (req, res, next) => {
                 gia_tri_thuoc_tinh_id: item.gia_tri_thuoc_tinh_id || null,
                 ten_quy_cach: String(item.ten_quy_cach || item.ten_thuoc_tinh || '').trim(),
                 ten_thuoc_tinh: String(item.ten_thuoc_tinh || item.ten_quy_cach || '').trim(),
+                chiet_khau: Number(item.chiet_khau ?? 0),
+                kieu_chiet_khau: item.kieu_chiet_khau,
                 so_luong: Number(item.so_luong || 0),
                 don_gia: Number(item.don_gia || 0)
             }))
@@ -609,7 +622,6 @@ exports.postTraHangAdd = async (req, res, next) => {
             cua_hang_id: sessionStoreId, vat_chua_request_key: containerRequestKey, trang_thai: 'completed'
         })).lean() : null;
         let invoice = null;
-        let sourceInvoiceItems = [];
         if (hoa_don_id) {
             invoice = await HoaDonBanHang.findOne({ _id: hoa_don_id, cua_hang_id: sessionStoreId, trang_thai_du_lieu: 'active' }).lean();
             if (!invoice) return res.status(404).json({ success: false, message: 'Không tìm thấy hóa đơn' });
@@ -617,70 +629,15 @@ exports.postTraHangAdd = async (req, res, next) => {
                 return res.status(400).json({ success: false, message: 'Hóa đơn đã hủy, không thể trả hàng' });
             }
             const invoiceItems = await CTHoaDonBanHang.find({ hoa_don_id }).lean();
-            sourceInvoiceItems = invoiceItems;
             const returns = await PhieuTraHang.find(activeReturnDataFilter({ hoa_don_id, trang_thai: { $ne: 'cancelled' },
                 ...(priorRequest ? { _id: { $ne: priorRequest._id } } : {}) })).select('_id').lean();
             const returnedItems = returns.length
-                ? await CTPhieuTraHang.find({ phieu_tra_hang_id: { $in: returns.map(row => row._id) }, loai_dong: { $ne: 'hang_doi' } }).select('ct_hoa_don_id hang_hoa_id lo_hang_id so_luong').lean()
+                ? await CTPhieuTraHang.find({ phieu_tra_hang_id: { $in: returns.map(row => row._id) }, loai_dong: { $ne: 'hang_doi' } }).select('ct_hoa_don_id hang_hoa_id lo_hang_id so_luong don_gia thanh_tien').lean()
                 : [];
-            const invoiceLineById = invoiceItems.reduce((map, row) => {
-                map[String(row._id)] = row;
-                return map;
-            }, {});
-            const invoiceLinesByLegacyKey = invoiceItems.reduce((map, row) => {
-                const key = legacyReturnLineKey(row);
-                if (!map[key]) map[key] = [];
-                map[key].push(row);
-                return map;
-            }, {});
-            const soldByLine = invoiceItems.reduce((map, row) => {
-                const key = legacyReturnLineKey(row);
-                map[key] = (map[key] || 0) + Number(row.so_luong || 0);
-                return map;
-            }, {});
-            const soldByInvoiceLine = invoiceItems.reduce((map, row) => {
-                map[String(row._id)] = Number(row.so_luong || 0);
-                return map;
-            }, {});
-            const returnedByInvoiceLine = {};
-            const returnedByLegacyLine = {};
-            returnedItems.forEach(row => {
-                const invoiceLineId = optionalLineObjectId(row.ct_hoa_don_id);
-                const map = invoiceLineId ? returnedByInvoiceLine : returnedByLegacyLine;
-                const key = invoiceLineId || legacyReturnLineKey(row);
-                map[key] = (map[key] || 0) + Number(row.so_luong || 0);
-            });
-            for (const item of cleanItems) {
-                if (item.ct_hoa_don_id) {
-                    const invoiceLine = invoiceLineById[item.ct_hoa_don_id];
-                    if (!invoiceLine) {
-                        return res.status(400).json({ success: false, message: 'Dòng hóa đơn trả không hợp lệ' });
-                    }
-                    item.invoiceLine = invoiceLine;
-                    item.hang_hoa_id = item.hang_hoa_id || invoiceLine.hang_hoa_id;
-                    item.lo_hang_id = item.lo_hang_id || invoiceLine.lo_hang_id || null;
-                    const legacyKey = legacyReturnLineKey(invoiceLine);
-                    const returnedQty = Number(returnedByInvoiceLine[item.ct_hoa_don_id] || 0) + Number(returnedByLegacyLine[legacyKey] || 0);
-                    const remainingQty = Math.max(Number(soldByInvoiceLine[item.ct_hoa_don_id] || 0) - returnedQty, 0);
-                    if (item.so_luong > remainingQty) {
-                        return res.status(400).json({ success: false, message: 'Số lượng trả vượt quá số lượng còn có thể trả' });
-                    }
-                    continue;
-                }
-                const key = legacyReturnLineKey(item);
-                const matchingInvoiceLines = invoiceLinesByLegacyKey[key] || [];
-                if (matchingInvoiceLines.length === 1) {
-                    item.invoiceLine = matchingInvoiceLines[0];
-                }
-                const returnedByMatchedInvoiceLines = matchingInvoiceLines.reduce((sum, row) => {
-                    return sum + Number(returnedByInvoiceLine[String(row._id)] || 0);
-                }, 0);
-                const returnedQty = Number(returnedByLegacyLine[key] || 0) + returnedByMatchedInvoiceLines;
-                const remainingQty = Math.max(Number(soldByLine[key] || 0) - returnedQty, 0);
-                if (item.so_luong > remainingQty) {
-                    return res.status(400).json({ success: false, message: 'Số lượng trả vượt quá số lượng còn có thể trả' });
-                }
-            }
+            cleanItems = priceReturn(invoice, invoiceItems, returnedItems, cleanItems, expandReturnableInvoiceItems);
+            const stale = cleanItems.some(item => item.gia_tri_du_kien != null
+                && Number(item.gia_tri_du_kien) !== item.thanh_tien);
+            if (stale) return res.status(409).json({ success: false, message: 'Giá trị hàng trả đã thay đổi. Vui lòng tải lại hóa đơn.' });
         }
 
         const warehouseId = kho_id || invoice?.kho_id;
@@ -732,16 +689,26 @@ exports.postTraHangAdd = async (req, res, next) => {
             }
         }
 
-        const tongTienHangTra = cleanItems.reduce((sum, item) => sum + item.so_luong * item.don_gia, 0);
-        const tongTienHangDoi = cleanExchangeItems.reduce((sum, item) => sum + item.so_luong * item.don_gia, 0);
-        const discountType = kieu_giam_gia === 'vnd' ? 'vnd' : 'vnd';
+        const tongTienHangTra = cleanItems.reduce((sum, item) => sum + (item.thanh_tien ?? item.so_luong * item.don_gia), 0);
+        for (const item of cleanExchangeItems) {
+            const base = item.so_luong * item.don_gia;
+            if (!Number.isFinite(base) || base < 0 || !Number.isFinite(item.chiet_khau) || item.chiet_khau < 0) {
+                return res.status(400).json({ success: false, message: 'Đơn giá hoặc giảm giá hàng đổi không hợp lệ.' });
+            }
+            item.thanh_tien = base - normalizeDiscount(item.chiet_khau, item.kieu_chiet_khau, base);
+        }
+        const tongTienHangDoi = cleanExchangeItems.reduce((sum, item) => sum + item.thanh_tien, 0);
+        const discountType = 'vnd';
         const discountValue = Math.max(Number(giam_gia || 0), 0);
         const returnFeeValue = Math.max(Number(phi_tra_hang || 0), 0);
         const pickupFeeCustomerPays = pickupFeePayer === 'khach' ? cleanPickupFee : 0;
         const chenhLech = tongTienHangDoi + discountValue + returnFeeValue + pickupFeeCustomerPays - tongTienHangTra;
         const khachCanTraThem = Math.max(chenhLech, 0);
         const canTraKhach = Math.max(-chenhLech, 0);
-        const customerId = khach_hang_id || invoice?.khach_hang_id || null;
+        if (invoice && khach_hang_id && String(khach_hang_id) !== String(invoice.khach_hang_id || '')) {
+            return res.status(400).json({ success: false, message: 'Khách trả hàng không khớp hóa đơn gốc.' });
+        }
+        const customerId = invoice?.khach_hang_id || khach_hang_id || null;
         const storeId = invoice?.cua_hang_id || warehouse.cua_hang_id || null;
         let parsedVatChua = { vatChuaId: '', qty: 0, hasQtyInput: false };
         try {
@@ -793,7 +760,6 @@ exports.postTraHangAdd = async (req, res, next) => {
         );
         let paid = 0;
         let debt = 0;
-        let refund = 0;
         if (chenhLech > 0) {
             const legacyPaid = Math.max(Number(khach_thanh_toan_them || 0), 0);
             paid = Math.min(returnPayment.thuc_thu > 0 ? returnPayment.thuc_thu : legacyPaid, chenhLech);
@@ -804,23 +770,8 @@ exports.postTraHangAdd = async (req, res, next) => {
                     return res.status(400).json({ success: false, message: bookErrors[0] });
                 }
             }
-        } else if (chenhLech < 0) {
-            refund = Math.abs(chenhLech);
-            if (refund > 0) {
-                const hasSplitPayout = returnPayment.thuc_thu > 0
-                    || returnPayment.tien_mat > 0
-                    || returnPayment.chuyen_khoan > 0;
-                if (hasSplitPayout) {
-                    const bookErrors = validatePaymentBooksForCustomer(returnPayment, paymentBooks);
-                    if (bookErrors.length) {
-                        return res.status(400).json({ success: false, message: bookErrors[0] });
-                    }
-                } else if (!refundCashBookId) {
-                    return res.status(400).json({ success: false, message: 'Vui lòng chọn sổ quỹ để hoàn tiền trả hàng.' });
-                }
-            }
         }
-        if ((paid > 0 || refund > 0) && !storeId) {
+        if ((paid > 0 || canTraKhach > 0) && !storeId) {
             return res.status(400).json({ success: false, message: 'Thiếu cửa hàng để ghi sổ quỹ thu/chi.' });
         }
         if (parsedVatChua.recognizeCash && parsedVatChua.payment && !priorRequest) {
@@ -884,27 +835,52 @@ exports.postTraHangAdd = async (req, res, next) => {
                     return;
                 }
             }
+            let sourceInvoice = invoice;
             if (invoice) {
                 // Recheck remaining quantities after the invoice write lock. Another
                 // return committed during the read-only validation must be visible.
                 const previous = await PhieuTraHang.find(activeReturnDataFilter({ hoa_don_id, trang_thai: { $ne: 'cancelled' } })).session(session).select('_id').lean();
                 const returnedRows = previous.length ? await CTPhieuTraHang.find({ phieu_tra_hang_id: { $in: previous.map(row => row._id) },
                     loai_dong: { $ne: 'hang_doi' } }).session(session).lean() : [];
-                const requested = new Map();
-                for (const item of cleanItems) {
-                    const sourceLine = item.ct_hoa_don_id ? sourceInvoiceItems.find(row => String(row._id) === String(item.ct_hoa_don_id)) : null;
-                    const legacyKey = legacyReturnLineKey(sourceLine || item);
-                    const matching = sourceInvoiceItems.filter(row => legacyReturnLineKey(row) === legacyKey);
-                    const sourceIds = matching.map(row => String(row._id));
-                    const sold = sourceLine ? Number(sourceLine.so_luong || 0) : matching.reduce((sum, row) => sum + Number(row.so_luong || 0), 0);
-                    const returned = returnedRows.filter(row => sourceLine
-                        ? String(row.ct_hoa_don_id || '') === String(sourceLine._id) || !row.ct_hoa_don_id && legacyReturnLineKey(row) === legacyKey
-                        : sourceIds.includes(String(row.ct_hoa_don_id || '')) || !row.ct_hoa_don_id && legacyReturnLineKey(row) === legacyKey)
-                        .reduce((sum, row) => sum + Number(row.so_luong || 0), 0);
-                    const key = item.ct_hoa_don_id || legacyKey;
-                    requested.set(key, Number(requested.get(key) || 0) + item.so_luong);
-                    if (requested.get(key) > Math.max(0, sold - returned)) {
-                        throw Object.assign(new Error('Số lượng còn có thể trả đã thay đổi. Vui lòng tải lại hóa đơn.'), { statusCode: 409 });
+                // Tính lại từ dữ liệu trong giao dịch sau khi đã khóa hóa đơn.
+                const current = await HoaDonBanHang.findById(invoice._id).session(session).lean();
+                const lines = await CTHoaDonBanHang.find({ hoa_don_id }).session(session).lean();
+                if (String(current.khach_hang_id || '') !== String(customerId || '')) {
+                    throw Object.assign(new Error('Khách hàng đã thay đổi. Vui lòng tải lại hóa đơn.'), { statusCode: 409 });
+                }
+                sourceInvoice = current;
+                const checked = priceReturn(current, lines, returnedRows, cleanItems, expandReturnableInvoiceItems);
+                if (checked.some((row, i) => row.thanh_tien !== cleanItems[i].thanh_tien
+                    || String(row.lo_hang_id || '') !== String(cleanItems[i].lo_hang_id || ''))) {
+                    throw Object.assign(new Error('Giá trị hàng trả đã thay đổi. Vui lòng tải lại hóa đơn.'), { statusCode: 409 });
+                }
+            }
+            // Chỉ tính sau khi khóa hóa đơn. Luôn đọc lại nếu MongoDB thử lại giao dịch.
+            let settlement = {};
+            let payoutBooks;
+            if (canTraKhach > 0) {
+                const before = sourceInvoice && customerId ? (await invoiceBalance(sourceInvoice, session)).remaining : 0;
+                const defaultTransfer = returnPaymentMethod === 'chuyen_khoan' ||
+                    Boolean(bankBookId && !paymentBooks.so_quy_tien_mat_id && !paymentBooks.so_quy_id);
+                settlement = settleReturn(canTraKhach, before, req.body, defaultTransfer);
+                const legacy = resolveCashBookIdFromBody({ so_quy_id: req.body.refund_so_quy_id ||
+                    req.body.refundCashBookId || req.body.refund_cash_book_id || paymentBooks.so_quy_id });
+                payoutBooks = {
+                    so_quy_tien_mat_id: settlement.tien_mat_hoan ? (paymentBooks.so_quy_tien_mat_id || legacy) : '',
+                    so_quy_chuyen_khoan_id: settlement.chuyen_khoan_hoan ? (bankBookId || legacy) : ''
+                };
+                for (const [amount, type, label] of [[settlement.tien_mat_hoan, 'tien_mat', 'tiền mặt'],
+                    [settlement.chuyen_khoan_hoan, 'chuyen_khoan', 'chuyển khoản']]) {
+                    if (!amount) continue;
+                    const requestedId = payoutBooks['so_quy_' + type + '_id'];
+                    if (!requestedId) throw Object.assign(new Error('Vui lòng chọn sổ ' + label + ' để hoàn tiền.'), { statusCode: 400 });
+                    try {
+                        const book = await resolveCashBookForPayment({ cuaHangId: storeId, loaiSoQuy: type, requestedId, session });
+                        if (String(book._id) !== String(requestedId) || (book.cua_hang_id && String(book.cua_hang_id) !== String(storeId))) {
+                            throw new Error('Sổ hoàn tiền không thuộc cửa hàng đang làm việc.');
+                        }
+                    } catch (error) {
+                        throw Object.assign(error, { statusCode: 400 });
                     }
                 }
             }
@@ -922,6 +898,7 @@ exports.postTraHangAdd = async (req, res, next) => {
                 phi_tra_hang: returnFeeValue,
                 khach_can_tra_them: khachCanTraThem,
                 can_tra_khach: canTraKhach,
+                ...settlement,
                 ly_do: String(ly_do || '').trim() || (cleanExchangeItems.length ? 'Khách đổi hàng' : 'Khách trả hàng'),
                 trang_thai: 'completed',
                 ghi_chu,
@@ -936,7 +913,7 @@ exports.postTraHangAdd = async (req, res, next) => {
                 cua_hang_id: invoice?.cua_hang_id || warehouse.cua_hang_id || null,
                 kho_id: warehouseId,
                 hoa_don_id: hoa_don_id || null,
-                khach_hang_id: khach_hang_id || null,
+                khach_hang_id: customerId,
                 nguoi_tao_id: req.user?._id,
                 vat_chua_request_key: parsedVatChua.vatChuaId && containerRequestKey || undefined,
                 vat_chua_config: containerConfig
@@ -959,7 +936,7 @@ exports.postTraHangAdd = async (req, res, next) => {
                     loai_dong: 'hang_tra',
                     so_luong: item.so_luong,
                     don_gia: item.don_gia,
-                    thanh_tien: item.so_luong * item.don_gia,
+                    thanh_tien: item.thanh_tien ?? item.so_luong * item.don_gia,
                     ghi_chu: invoiceLineMeta.ghi_chu
                 }], { session });
                 await restoreStockLine(warehouseId, buildReturnStockLine(item, invoiceLineMeta), {
@@ -1005,7 +982,7 @@ exports.postTraHangAdd = async (req, res, next) => {
                     loai_dong: 'hang_doi',
                     so_luong: item.so_luong,
                     don_gia: item.don_gia,
-                    thanh_tien: item.so_luong * item.don_gia
+                    thanh_tien: item.thanh_tien
                 }], { session });
             }
 
@@ -1016,6 +993,7 @@ exports.postTraHangAdd = async (req, res, next) => {
                     const useSplit = tienMatThu > 0 || chuyenKhoanThu > 0;
                     await taoPhieuThuChi({
                         loai_phieu: 'thu',
+                        document_type: 'phieu_tra_hang',
                         loai_thu_chi: 'Thu tien doi hang',
                         gia_tri: paid,
                         ngay_lap: returnSlip.ngay_tra || new Date(),
@@ -1060,11 +1038,31 @@ exports.postTraHangAdd = async (req, res, next) => {
                         await KhachHang.updateOne({ _id: customerId }, { $inc: { tong_no: debt } }, { session });
                     }
                 }
-            } else if (chenhLech < 0) {
+            }
+            await require('../../services/customerAdvance.service').creditReturn(returnSlip, req.user._id, session);
+            if (settlement.gia_tri_can_tru_cong_no > 0) {
+                const offset = settlement.gia_tri_can_tru_cong_no;
+                const updated = await KhachHang.updateOne({ _id: customerId, tong_no: { $gte: offset } },
+                    { $inc: { tong_no: -offset } }, { session });
+                if (!updated.matchedCount) {
+                    throw Object.assign(new Error('Công nợ khách hàng không đủ để cấn. Vui lòng đối chiếu lại.'), { statusCode: 409 });
+                }
+                await CongNoKhachHang.create([{
+                    khach_hang_id: customerId, cua_hang_id: storeId, hoa_don_id: sourceInvoice._id,
+                    phieu_tra_hang_id: returnSlip._id, loai: 'giam_no', so_tien: offset,
+                    ghi_chu: 'Cấn nợ phiếu trả ' + ma_phieu_tra + ' cho hóa đơn ' + sourceInvoice.ma_hoa_don,
+                    ngay: returnSlip.ngay_tra
+                }], { session });
+                const payable = Number(sourceInvoice.thanh_toan ?? sourceInvoice.tong_tien);
+                await HoaDonBanHang.updateOne({ _id: sourceInvoice._id },
+                    { $set: { trang_thai: resolveInvoiceStatus(payable, payable - settlement.no_hoa_don_sau) } }, { session });
+                await syncOrderDebt(sourceInvoice, session);
+            }
+            if (settlement.thuc_hoan > 0) {
                 await recordSalesReturnRefundReceipt({
-                    refund,
-                    returnPayment,
-                    paymentBooks,
+                    refund: settlement.thuc_hoan,
+                    returnPayment: { tien_mat: settlement.tien_mat_hoan, chuyen_khoan: settlement.chuyen_khoan_hoan },
+                    paymentBooks: payoutBooks,
                     refundCashBookId,
                     returnPaymentMethod,
                     returnSlip,
@@ -1105,7 +1103,7 @@ exports.postTraHangAdd = async (req, res, next) => {
                 }
             }
 
-            response = { success: true, message: ' tạo phiếu trả hàng', ma_phieu_tra, id: returnSlip._id, print_url: '/chung-tu-kho/tra-hang-ban/' + returnSlip._id };
+            response = { success: true, message: 'Đã tạo phiếu trả hàng', ...settlement, ma_phieu_tra, id: returnSlip._id, print_url: '/chung-tu-kho/tra-hang-ban/' + returnSlip._id };
             await finishStockRequest({ ...stockRequest, session, documentId: returnSlip._id, result: response });
         });
         return res.json(response);
@@ -1133,85 +1131,16 @@ exports.patchTraHangId = async (req, res, next) => {
 };
 
 
-exports.postTraHangIdCancel = async (req, res, next) => {
+exports.postTraHangIdCancel = async (req, res) => {
     try {
         const storeId = await resolveStoreId(req);
-        const result = await cancelReturnSlip(req.params.id, storeId, req.user && req.user._id);
-        return res.json({
-            success: true,
-            message: result && result.already_cancelled ? 'Phiếu đã hủy' : 'Đã hủy phiếu trả hàng',
-            data: result
-        });
-        const slip = await PhieuTraHang.findOne(activeReturnDataFilter({ _id: req.params.id }));
-        if (!slip) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu trả hàng' });
-        if (slip.trang_thai === 'cancelled') {
-            return res.json({ success: true, message: 'Phiếu đã hủy' });
-        }
-
-        const items = await CTPhieuTraHang.find({ phieu_tra_hang_id: slip._id }).lean();
-        const khoId = slip.kho_id;
-        const maPhieu = slip.ma_phieu_tra || String(slip._id);
-
-        for (const item of items) {
-            const qty = Number(item.so_luong || 0);
-            if (!qty || !item.hang_hoa_id) continue;
-            const stockLine = {
-                hang_hoa_id: item.hang_hoa_id,
-                lo_hang_id: item.lo_hang_id || undefined,
-                so_luong: qty,
-                gia_tri_thuoc_tinh_id: item.gia_tri_thuoc_tinh_id,
-                ten_quy_cach: item.ten_quy_cach || item.ten_thuoc_tinh || '',
-                ten_thuoc_tinh: item.ten_thuoc_tinh || item.ten_quy_cach || '',
-                lot_allocations: item.lot_allocations
-            };
-            const stockOptions = {
-                nguoi_tao_id: req.user?._id,
-                loai_phieu: 'tra_hang',
-                ma_phieu: maPhieu,
-                product_source_operation: 'rollback',
-                ghi_chu: item.loai_dong === 'hang_doi' ? `Huy doi hang ${maPhieu}` : `Huy tra hang ${maPhieu}`
-            };
-            if (item.loai_dong === 'hang_doi') {
-                await restoreStockLine(khoId, stockLine, stockOptions);
-            } else {
-                await deductStockLine(khoId, stockLine, stockOptions);
-            }
-        }
-
-        const receipts = await PhieuThuChi.find({ ma_chung_tu_goc: maPhieu, trang_thai: { $ne: 'cancelled' } });
-        for (const receipt of receipts) {
-            receipt.trang_thai = 'cancelled';
-            await receipt.save();
-        }
-
-        const debtRows = await CongNoKhachHang.find({
-            $or: [
-                { hoa_don_id: slip.hoa_don_id || undefined },
-                { ghi_chu: { $regex: maPhieu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') } }
-            ]
-        }).lean();
-        let debtDelta = 0;
-        for (const row of debtRows) {
-            const amount = Math.abs(Number(row.so_tien || 0));
-            if (row.loai === 'tang_no') debtDelta -= amount;
-            else if (row.loai === 'giam_no') debtDelta += amount;
-        }
-        if (slip.khach_hang_id && debtDelta !== 0) {
-            await KhachHang.updateOne({ _id: slip.khach_hang_id }, { $inc: { tong_no: debtDelta } });
-        }
-
-        slip.trang_thai = 'cancelled';
-        await slip.save();
-
-        const cancelStoreId = slip.cua_hang_id || (khoId ? (await Kho.findById(khoId).select('cua_hang_id').lean())?.cua_hang_id : null);
-        if (cancelStoreId) {
-            await cancelNhapVatChuaBySource(cancelStoreId, 'tra_hang_ban', slip._id);
-            await cancelXuatVatChuaBySource(cancelStoreId, 'tra_hang_ban', slip._id);
-        }
-
-        res.json({ success: true, message: 'Đã hủy phiếu trả hàng' });
+        const result = await cancelReturnSlip(req.params.id, storeId, req.user?._id, req.body?.ly_do || req.body?.reason);
+        return res.json({ success: true, message: result.already_cancelled ? 'Phiếu đã hủy' : 'Đã hủy phiếu trả hàng', data: result });
     } catch (error) {
-        next(error);
+        const status = Number(error.statusCode || error.status) || 500;
+        if (status >= 500) console.error('Hủy phiếu trả hàng', error);
+        return res.status(status).json({ success: false, message: status < 500 ? error.message :
+            'Không thể hủy phiếu trả. Kiểm tra tồn khả dụng và các chứng từ liên quan.' });
     }
 };
 

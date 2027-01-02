@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { allocatedLines, splitValue } = require('../utils/invoiceGoods');
 const {
   HangHoa,
   LoHang,
@@ -344,7 +345,7 @@ async function buildLotProfitReport(options = {}) {
     ];
   }
   const lines = await CTHoaDonBanHang.find(lineFilter)
-    .select('hoa_don_id lo_hang_id lot_allocations ten_quy_cach ten_thuoc_tinh gia_tri_thuoc_tinh_id so_luong don_gia')
+    .select('hoa_don_id')
     .lean();
   const invoiceIds = [...new Set(lines.map((row) => String(row.hoa_don_id || '')).filter(Boolean))];
 
@@ -359,14 +360,16 @@ async function buildLotProfitReport(options = {}) {
     };
     if (storeId) invoiceFilter.cua_hang_id = storeId;
     const invoices = await HoaDonBanHang.find(invoiceFilter)
-      .select('_id ma_hoa_don ngay_ban')
+      .select('_id ma_hoa_don ngay_ban tong_tien giam_gia')
       .lean();
-    const invoiceMap = new Map(invoices.map((row) => [String(row._id), row]));
-
-    lines.forEach((line) => {
-      if (!invoiceMap.get(String(line.hoa_don_id))) return;
-      const unitSale = Math.max(0, Number(line.don_gia || 0));
-      expandLineToLotSlices(line).forEach((slice) => {
+    const details = await CTHoaDonBanHang.find({ hoa_don_id: { $in: invoices.map(row => row._id) } })
+      .select('hoa_don_id hang_hoa_id lo_hang_id lot_allocations ten_quy_cach ten_thuoc_tinh gia_tri_thuoc_tinh_id so_luong don_gia chiet_khau thanh_tien')
+      .lean();
+    allocatedLines(invoices, details).forEach((line) => {
+      if (String(line.hang_hoa_id) !== String(hangHoaId)) return;
+      const slices = expandLineToLotSlices(line);
+      const shares = splitValue(line.net, slices.map(slice => slice.so_luong_xuat));
+      slices.forEach((slice, i) => {
         if (filterLoId && String(slice.lo_hang_id) !== String(filterLoId)) return;
         const key = makeLotSpecKey(slice.lo_hang_id, slice);
         if (!salesMap.has(key)) {
@@ -375,7 +378,7 @@ async function buildLotProfitReport(options = {}) {
         const bucket = salesMap.get(key);
         const qty = slice.so_luong_xuat;
         bucket.so_luong_xuat += qty;
-        bucket.tong_doanh_thu += qty * unitSale;
+        bucket.tong_doanh_thu += shares[i];
         if (!bucket.ten_lo && slice.ten_lo) bucket.ten_lo = slice.ten_lo;
         if (!bucket.ma_lo && slice.ma_lo) bucket.ma_lo = slice.ma_lo;
       });

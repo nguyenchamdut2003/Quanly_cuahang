@@ -165,6 +165,7 @@
   <script src="/javascripts/sales-group-inline.js" defer></script>
 </head>
 <body class="kv-store-list-ui kv-order-list-page kv-ui-standard kv-app-typography">
+  <div id="appRoot">
   <%- include('../partials/header') %>
   <form class="page" id="invoiceFilterForm" method="GET" action="/don-hang/hoa-don">
     <input type="hidden" name="page" id="invoicePageInput" value="<%= safePagination.page %>">
@@ -832,7 +833,7 @@
     }
     function paymentSummaryHtml(summary, paid) {
       if (!summary.gross && !summary.change) return '';
-      const net = Number(paid ?? summary.net);
+      const net = Number(summary.net);
       return `<div class="ship-grid" style="margin-bottom:10px">
         <div class="mini-field"><label>Tổng khách đưa</label><span>${moneyText(summary.gross)}</span></div>
         <div class="mini-field"><label>Tiền mặt</label><span>${moneyText(summary.cash)}</span></div>
@@ -890,7 +891,8 @@
       const paymentSummary = paymentSummaryFromReceipts(data.receipts || []);
       const paid = Number(data.paid || 0);
       const payable = Number(invoice.thanh_toan || 0);
-      const debt = Number(data.debt || Math.max(payable - paid, 0));
+      const offset = Number(data.gia_tri_can_tru_cong_no || 0);
+      const debt = Number(data.debt ?? Math.max(payable - paid - offset, 0));
       const receiptAction = debt > 0
         ? `<div class="totals-receipt-action"><button type="button" class="btn solid" onclick="openInvoiceReceiptPayModal('${invoice._id}', ${debt})"><i class="fa-solid fa-money-bill-wave"></i> Tạo phiếu thu</button></div>`
         : '';
@@ -981,8 +983,12 @@
               <div class="total-line"><span>Giảm giá hóa đơn</span><span>${moneyText(invoice.giam_gia)}</span></div>
               <div class="total-line"><span>Khách cần trả</span><strong>${moneyText(payable)}</strong></div>
               <div class="total-line"><span>Khách đã trả</span><strong>${moneyText(paid)}</strong></div>
+              ${data.da_can_tam_ung ? `<div class="total-line"><span>Trong đó từ tạm ứng</span><strong>${moneyText(data.da_can_tam_ung)}</strong></div>` : ''}
+              ${offset > 0 ? `<div class="total-line"><span>Đã cấn từ trả hàng</span><strong>${moneyText(offset)}</strong></div>` : ''}
               <div class="total-line"><span>Còn nợ</span><strong>${moneyText(debt)}</strong></div>
               ${receiptAction}
+              ${debt > 0 && customer._id && !['cancelled','merged'].includes(invoice.trang_thai) ?
+                `<div class="totals-receipt-action"><button type="button" class="btn solid" data-advance-doc="${invoice._id}" data-advance-type="invoices" data-customer="${escapeHtml(customer._id)}">Cấn tạm ứng</button></div>` : ''}
             </div>
           </div>
           <div class="page-actions page-actions--split page-actions--bordered detail-actions">
@@ -1279,7 +1285,7 @@
             <div class="item">Ngày hóa đơn<input id="editInvoiceDate" type="datetime-local" value="${escapeHtml(toDateTimeLocalValue(ticket.ngay_ban || ticket.created_at))}"></div>
             <div class="item">Kho<b>${escapeHtml(ticket.kho_id?.ten_kho || ticket.kho_id?.ma_kho || '--')}</b></div>
             <div class="item">Trạng thái<b>${escapeHtml(invoiceStatusText(ticket.trang_thai_chuan || ticket.trang_thai || 'processing'))}</b></div>
-            <div class="item">Khách cần trả<b>${moneyText(ticket.thanh_toan || ticket.tong_tien || 0)}</b></div>
+            <div class="item">Khách cần trả<b>${moneyText(ticket.thanh_toan ?? ticket.tong_tien ?? 0)}</b></div>
           </div>
           ${vatChuaSection}
           <div class="edit-table-wrap">
@@ -2370,5 +2376,10 @@
       row.scrollIntoView({ block: 'center' });
     });
   </script>
+  <%- include('../partials/advance-picker') %>
+  </div>
+  <link rel="stylesheet" href="/stylesheets/global-loading.css">
+  <%- include('../partials/global-loading') %>
+  <script src="/javascripts/global-loading.js"></script>
 </body>
 </html>

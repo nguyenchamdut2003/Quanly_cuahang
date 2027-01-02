@@ -115,7 +115,7 @@ async function buildCustomerListWorkbook(query) {
                 sdt: exportText(customer.sdt),
                 email: exportText(customer.email),
                 gioi_tinh: exportGender(customer.gioi_tinh),
-                mst: exportText(customer.mst),
+                mst: exportText(customer.loai_khach_hang === 'cong_ty' ? customer.ma_so_thue : customer.mst),
                 tong_no: exportMoney(customer.tong_no),
                 tong_ban: exportMoney(customer.tong_ban),
                 tong_ban_tru_tra_hang: exportMoney(customer.tong_ban_tru_tra_hang),

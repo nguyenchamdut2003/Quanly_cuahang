@@ -1,0 +1,28 @@
+#advancePicker {position:fixed;inset:0;background:rgba(16,32,54,.46);display:none;z-index:99990;align-items:center;justify-content:center;padding:12px}
+#advancePicker.is-visible {display:flex}
+#advancePicker [hidden] {display:none!important}
+#advancePicker .ap-box {display:flex;flex-direction:column;background:white;color:#24374a;border-radius:12px;width:min(850px,98vw);max-height:94vh;box-shadow:0 14px 48px #12243933;overflow:hidden}
+#advancePicker header,#advancePicker footer,#advancePicker .ap-heading,.ap-inline {display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+#advancePicker header,#advancePicker footer {padding:14px 22px;border-bottom:1px solid #dce5ed}
+#advancePicker h3 {margin:0}
+#advancePicker footer {border:0;border-top:1px solid #dce5ed;justify-content:flex-end}
+#advancePicker .ap-content {overflow:auto;padding:18px 22px}
+#advancePicker .ap-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;background:#eff6ff;padding:16px;border-radius:8px}
+#advancePicker .ap-summary strong {display:block;margin-top:6px;color:#0065c9;font-size:1.12em}
+#advancePicker .ap-heading {margin:15px 0 9px}
+#advancePicker .ap-scroll {max-height:23vh;overflow:auto;border:1px solid #dce5ed;border-radius:6px}
+#advancePicker #apHistory {max-height:65vh}
+#advancePicker table {width:100%;border-collapse:collapse;white-space:nowrap}
+#advancePicker th,#advancePicker td {position:static;text-align:left;border:0;border-bottom:1px solid #e5eaf1;padding:9px 12px;height:auto;background:white;color:inherit}
+#advancePicker th {position:sticky;top:0;background:#eaf3fe;font-weight:600;z-index:1}
+#advancePicker th:last-child,#advancePicker td:last-child,#advancePicker .ap-money {text-align:right}
+#advancePicker .ap-money {width:132px}
+#apType {width:auto}
+#advancePicker .ap-tip {margin:14px 0 0;color:#536779;line-height:1.45}
+#advancePicker .ap-close,.ap-link {border:0;background:none;color:#0065cb;font:inherit;font-weight:600;padding:4px;cursor:pointer}
+#advancePicker .ap-close {font-size:24px;line-height:1}
+#advancePicker #apError:not(:empty) {display:block;color:#bf2030;margin-top:8px}
+#advancePicker #apSave:disabled {opacity:.55;cursor:not-allowed}
+.ap-inline {margin:6px 0;padding:6px 10px;border-radius:6px;background:#eff6ff;color:#153d68;gap:4px;font-size:14px}
+.ap-inline .ap-link {padding:3px}
+.ap-inline output {margin-left:auto;font-weight:600}

@@ -147,13 +147,13 @@ async function loadRetailInvoice(id) {
     invoiceTotals: {
       goods: Number(invoice.tong_tien || 0),
       discount: Number(invoice.giam_gia || 0),
-      payable: Number(invoice.thanh_toan || invoice.tong_tien || 0),
+      payable: Number(invoice.thanh_toan ?? invoice.tong_tien ?? 0),
       paid: Number(invoice.khach_thanh_toan || invoice.khach_da_tra || 0),
       debt: Number(invoice.con_no || invoice.khach_can_tra || 0)
     },
     totals: {
       quantity: items.reduce(function(sum, row) { return sum + Number(row.so_luong || 0); }, 0),
-      value: Number(invoice.thanh_toan || invoice.tong_tien || 0)
+      value: Number(invoice.thanh_toan ?? invoice.tong_tien ?? 0)
     },
     items: items.map(function(row) {
       return rowBase(row, {

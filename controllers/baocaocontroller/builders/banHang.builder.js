@@ -1,3 +1,4 @@
+const { invoicePayable } = require('../../../utils/invoiceGoods');
 const { HoaDonBanHang, PhieuTraHang } = require('../../../models/kiot.model');
 const { getSalesRange, formatDateInput, formatDisplayDate } = require('../helpers/date.helper');
 
@@ -15,7 +16,7 @@ async function buildSalesReport(query = {}) {
         const key = formatDateInput(date);
         const dayInvoices = invoices.filter(item => formatDateInput(new Date(item.ngay_ban)) === key);
         const dayReturns = returns.filter(item => formatDateInput(new Date(item.ngay_tra)) === key);
-        const revenue = dayInvoices.reduce((sum, item) => sum + Number(item.thanh_toan || item.tong_tien || 0), 0);
+        const revenue = dayInvoices.reduce((sum, item) => sum + invoicePayable(item), 0);
         const returned = dayReturns.reduce((sum, item) => sum + Number(item.tong_tien_tra || 0), 0);
         return {
             key,

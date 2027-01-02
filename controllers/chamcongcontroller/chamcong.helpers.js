@@ -156,11 +156,12 @@ function serializePayrollAttendanceGroup(group, salaryMap) {
   var salary = salaryMap[String(group.employeeId)] || {};
   var salaryMonth = Number(salary.luong_thang || 0);
   var workDaysInMonth = Number(salary.so_ngay_cong_trong_thang || 0);
-  var daySalary = workDaysInMonth > 0 ? Math.round(salaryMonth / workDaysInMonth) : 0;
+  var daySalary = workDaysInMonth > 0 ? salaryMonth / workDaysInMonth : 0;
   var totalWork = group.rows.reduce(function(sum, row) {
     return sum + attendanceRegularWorkUnits(row);
   }, 0);
-  var totalMoney = daySalary > 0 ? Math.round(totalWork * daySalary) : 0;
+  // Tính theo cả kỳ. Chỉ quy đổi sang đồng nguyên khi ghi khoản lương.
+  var totalMoney = daySalary > 0 ? Math.round(salaryMonth * totalWork / workDaysInMonth) : 0;
   var codeEmployee = employee.ma_nhan_vien || String(group.employeeId).slice(-6).toUpperCase();
   var codeMonth = String(group.month || '').replace('-', '');
 
@@ -264,7 +265,7 @@ function buildPayrollPayloadFromGroup(group, salaryMap, allowanceMap, advanceMap
   var overtimeWork = group.rows.reduce(function(sum, row) { return sum + attendanceOvertimeWorkUnits(row); }, 0);
   var contributionBaseRows = buildContributionRows(salary, item.luong_theo_thang);
   var overtimeSalary = workDaysInMonth > 0
-    ? Math.round((overtimeWork / workDaysInMonth) * contributionFactor(contributionBaseRows) * item.luong_theo_thang)
+    ? Math.round(item.luong_theo_thang * overtimeWork * contributionFactor(contributionBaseRows) / workDaysInMonth)
     : 0;
   var allowanceRows = item.so_ngay_cong + overtimeWork > 0
     ? buildAllowanceRows(allowanceMap[String(group.employeeId)] || [], item.so_ngay_cong, item.so_ngay_cong)
@@ -502,7 +503,6 @@ function buildPayrollFormulaLines(row) {
   var workDays = Number(row.ngay_cong_thuc_te || 0);
   var standardDays = Number(row.so_ngay_cong_trong_thang || 0);
   var salaryMonth = Number(row.luong_thang || 0);
-  var daySalary = standardDays > 0 ? Math.round(salaryMonth / standardDays) : 0;
   var deductionFactor = contributionFactor(row.khoan_trus || []);
   var deductionCount = Math.max(0, Array.isArray(row.khoan_trus) ? row.khoan_trus.length : 0);
   var grossSalary = Number(row.tong_luong || 0);
@@ -512,7 +512,7 @@ function buildPayrollFormulaLines(row) {
       label: 'Lương ngày công',
       amount: Number(row.luong_thuc_te || 0),
       formula: standardDays > 0
-        ? 'Lương/ngày = ' + formatFormulaMoney(salaryMonth) + ' / ' + formatFormulaNumber(standardDays, 2) + ' = ' + formatFormulaMoney(daySalary) + '; ' + formatFormulaNumber(workDays, 2) + ' công x ' + formatFormulaMoney(daySalary) + ' = ' + formatFormulaMoney(row.luong_thuc_te)
+        ? formatFormulaMoney(salaryMonth) + ' × ' + formatFormulaNumber(workDays, 2) + ' công / ' + formatFormulaNumber(standardDays, 2) + ' công = ' + formatFormulaMoney(row.luong_thuc_te) + ' VNĐ'
         : formatFormulaNumber(workDays, 2) + ' công'
     },
     {
@@ -806,7 +806,7 @@ function serializeBangLuong(row, paymentMap) {
     so_ngay_cong: Number(row.ngay_cong_thuc_te || 0),
     tong_cong_hien_thi: Number(row.ngay_cong_thuc_te || 0) + Number(row.cong_tang_ca || 0),
     so_thang_cong: 0,
-    luong_theo_ngay: Number(row.so_ngay_cong_trong_thang || 0) > 0 ? Math.round(Number(row.luong_thang || 0) / Number(row.so_ngay_cong_trong_thang || 0)) : 0,
+    luong_theo_ngay: Number(row.so_ngay_cong_trong_thang || 0) > 0 ? Number(row.luong_thang || 0) / Number(row.so_ngay_cong_trong_thang || 0) : 0,
     luong_theo_thang: Number(row.luong_thang || 0),
     tong_tien: Math.max(0, due),
     tong_luong: Number(row.tong_luong || 0),

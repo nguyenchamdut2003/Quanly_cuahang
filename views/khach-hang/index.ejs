@@ -83,8 +83,8 @@
                 </div>
       
                 <div class="customer-form-field company-field kv-form-group" style="display:none;">
-                  <label class="kv-form-label">Mã số thuế</label>
-                  <input class="kv-form-control kv-form-control--normal" name="ma_so_thue" placeholder="Nhập mã số thuế">
+                  <label class="kv-form-label" for="companyTaxId">Mã số thuế *</label>
+                  <input class="kv-form-control kv-form-control--normal" name="ma_so_thue" id="companyTaxId" inputmode="numeric" pattern="[0-9]{10,13}" maxlength="13" data-digits-only disabled placeholder="Nhập mã số thuế">
                 </div>
       
                 <div class="customer-form-field kv-form-group">
@@ -118,8 +118,8 @@
                 </div>
       
                 <div class="customer-form-field individual-field kv-form-group">
-                  <label class="kv-form-label">MST *</label>
-                  <input class="kv-form-control kv-form-control--normal" name="mst" type="text" inputmode="numeric" pattern="[0-9]{10,13}" maxlength="13" placeholder="Nhập MST" required data-digits-only data-mst-input>
+                  <label class="kv-form-label" for="personalTaxId">Mã số thuế</label>
+                  <input class="kv-form-control kv-form-control--normal" name="mst" type="text" inputmode="numeric" pattern="[0-9]{10,13}" maxlength="13" id="personalTaxId" placeholder="Không bắt buộc" data-digits-only data-mst-input>
                 </div>
       
               </div>
@@ -302,9 +302,11 @@
               el.style.display = selected === 'ca_nhan' ? '' : 'none';
             });
 
-            if (mstInput) {
-              mstInput.required = selected === 'ca_nhan';
-              if (selected !== 'ca_nhan') mstInput.value = '';
+            const companyTax = document.getElementById('companyTaxId');
+            if (mstInput) mstInput.disabled = selected !== 'ca_nhan';
+            if (companyTax) {
+              companyTax.disabled = selected !== 'cong_ty';
+              companyTax.required = selected === 'cong_ty';
             }
           }
           window.toggleCustomerType = toggleCustomerType;
@@ -572,9 +574,10 @@
   </div>
     <%- include('../partials/address-type-modal', { addressTypeListId: 'addressTypeManageList', useStandardForm: true }) %>
     <%- include('../partials/debt-period-export-modal', { useStandardForm: true }) %>
+    <%- include('../partials/advance-picker') %>
+    <%- include('partials/_advance-modals') %>
   </div>
   <%- include('../partials/global-loading') %>
-  <%- include('partials/_advance-modals') %>
   <%- include('partials/_carrier-modal') %>
   <script id="customerGroupsSeed" type="application/json"><%- JSON.stringify(customerGroups || []) %></script>
   <script id="addressTypesSeed" type="application/json"><%- JSON.stringify(addressTypes || []).replace(/</g, '\\u003c') %></script>
@@ -1701,9 +1704,9 @@
       if (customerCreateForm) {
         customerCreateForm.addEventListener('submit', function(event) {
           var phoneInput = customerCreateForm.querySelector('[name="sdt"]');
-          var mstInput = customerCreateForm.querySelector('[name="mst"]');
           var selectedTypeInput = customerCreateForm.querySelector('input[name="loai_khach_hang"]:checked');
           var selectedType = selectedTypeInput ? selectedTypeInput.value : 'ca_nhan';
+          var mstInput = customerCreateForm.querySelector(selectedType === 'cong_ty' ? '[name="ma_so_thue"]' : '[name="mst"]');
           var phone = phoneInput ? String(phoneInput.value || '').trim() : '';
           var mst = mstInput ? String(mstInput.value || '').trim() : '';
 
@@ -1726,7 +1729,7 @@
             return;
           }
 
-          if (selectedType === 'ca_nhan') {
+          if (selectedType === 'cong_ty' || mst) {
             if (!mst) {
               event.preventDefault();
               alert('Vui lòng nhập MST.');

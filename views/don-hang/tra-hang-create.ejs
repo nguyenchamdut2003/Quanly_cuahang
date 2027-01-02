@@ -65,6 +65,12 @@
     .payment-input,.payment-select{height:32px;border:1px solid #cfd8e3;border-radius:6px;padding:0 10px;font-size:var(--text-base);background:#fff;text-align:right}
     .payment-select{text-align:left}
     .middle-payment{margin-top:10px;padding-top:14px;border-top:1px solid #d7dde5}
+    .return-offset-info{background:#f0f7ff;color:#344054;border-radius:6px;padding:10px 12px;margin:0 0 12px;line-height:1.5}
+    .return-offset-info .middle-payment-row{margin-bottom:4px;flex-wrap:wrap;color:#1d4ed8}
+    .return-offset-info button{background:transparent;color:#075bc6;border:0;padding:4px 0;cursor:pointer;font:inherit;font-weight:600}
+    .return-offset-info button:hover{text-decoration:underline}
+    .return-offset-info p{font-size:var(--text-sm,14px);margin:0}
+    .return-payment-error{color:#b42318;line-height:1.4;margin:6px 0;font-weight:600}
     .middle-payment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;color:#667085;font-size:var(--text-base);font-weight:700}
     .middle-payment-row .payment-input,.middle-payment-row .payment-select{width:148px}
     .middle-payment-total{color:#0b172a;font-size:var(--text-lg);font-weight:800}
@@ -144,7 +150,10 @@
   <link rel="stylesheet" href="/stylesheets/vat-chua-linked-payment.css">
   <script src="/javascripts/vat-chua-linked-payment.js"></script>
   <script src="/javascripts/stock-quantity.js"></script>
+  <script src="/javascripts/return-amount.js"></script>
   <%- include('../partials/ui-styles', { typographyAlreadyLoaded: false }) %>
+  <link rel="stylesheet" href="/stylesheets/kv-toast.css">
+  <script defer src="/javascripts/kv-toast.js"></script>
 </head>
 <body class="kv-ui-standard kv-app-typography">
   <div id="appRoot">
@@ -177,7 +186,8 @@
         <input id="returnNote" placeholder="Ghi chú phiếu trả hàng">
       </div>
       <div class="sum-group">
-        <div class="sum-line"><span class="sum-label">Tổng giá gốc hàng mua</span><span id="originTotal" class="sum-value">0</span></div>
+        <div class="sum-line"><span class="sum-label">Giá gốc hàng trả</span><span id="originTotal" class="sum-value">0</span></div>
+        <div class="sum-line" id="returnSavingRow" style="display:none"><span class="sum-label">Giảm giá đã áp dụng</span><span id="returnSaving" class="sum-value">0</span></div>
         <div class="sum-line"><span class="sum-label">Tổng tiền hàng trả</span><span id="returnTotal" class="sum-value">0</span></div>
         <div class="sum-line"><span class="sum-label">Tổng tiền hàng đổi</span><span id="exchangeTotal" class="sum-value">0</span></div>
       </div>
@@ -228,7 +238,7 @@
         </div>
       </div>
       <div class="sum-line"><span class="sum-label">Chênh lệch</span><strong id="differenceTotal" class="sum-value">0</strong></div>
-      <div class="sum-line"><span class="sum-label">Giảm giá</span><input id="discount" class="num-input" value="0" inputmode="numeric" oninput="handleNumInput(this, renderTotals)"></div>
+      <div class="sum-line"><span class="sum-label">Giảm thêm khi trả</span><input id="discount" class="num-input" value="0" inputmode="numeric" oninput="handleNumInput(this, renderTotals)"></div>
       <input id="discountType" type="hidden" value="vnd">
       <div class="sum-line"><span class="sum-label">Phí trả hàng</span><input id="returnFee" class="num-input" value="0" inputmode="numeric" oninput="handleNumInput(this, renderTotals)"></div>
       <div id="pickupFeeNote" class="fee-note">Phí lấy hàng do cửa hàng trả, không trừ vào tiền trả khách.</div>
@@ -256,22 +266,36 @@
         </div>
       </div>
       <div id="returnPaymentSection" class="middle-payment" style="display:none">
-        <div class="payment-title">Chi tiết thanh toán</div>
-        <div class="middle-payment-row"><span>Tiền mặt</span><span class="money-input-wrap"><input id="cashCustomerGiven" class="payment-input" value="0" inputmode="numeric" oninput="handleReturnPaymentInput(this, 'cash')"><span class="money-unit">VNĐ</span><button type="button" class="btn-pay-all" onclick="fillReturnPaymentAll('cash')">Tất cả</button></span></div>
+        <div class="payment-title" id="returnPaymentTitle">Chi tiết thanh toán</div>
+        <div class="return-offset-info" id="returnDebtPanel" hidden>
+          <div class="middle-payment-row"><span>Nợ hóa đơn gốc</span><strong id="returnDebtBefore"></strong></div>
+          <p>Ưu tiên cấn nợ trên hóa đơn này. Nếu hoàn tiền, nhập số thực trả khách bên dưới.</p>
+          <button type="button" id="resetReturnOffset" onclick="resetReturnOffset()">Cấn nợ tối đa</button>
+        </div>
+        <div class="middle-payment-row"><span>Tiền mặt</span><span class="money-input-wrap"><input id="cashCustomerGiven" aria-label="Tiền mặt" onfocus="this.select()" class="payment-input" value="0" inputmode="numeric" oninput="handleReturnPaymentInput(this, 'cash')"><span class="money-unit">VNĐ</span><button type="button" class="btn-pay-all" onclick="fillReturnPaymentAll('cash')">Tất cả</button></span></div>
         <div class="middle-payment-row"><span>Sổ tiền mặt <span id="cashBookRequiredMark" class="required-mark" style="display:none">*</span></span>
-          <select id="cashBookId" class="payment-select" disabled>
+          <select id="cashBookId" aria-label="Sổ tiền mặt" class="payment-select" disabled>
             <option value="">Chọn sổ tiền mặt</option>
           </select>
         </div>
-        <div class="middle-payment-row"><span>Chuyển khoản</span><span class="money-input-wrap"><input id="transferCustomerGiven" class="payment-input" value="0" inputmode="numeric" oninput="handleReturnPaymentInput(this, 'transfer')"><span class="money-unit">VNĐ</span><button type="button" class="btn-pay-all" onclick="fillReturnPaymentAll('transfer')">Tất cả</button></span></div>
+        <div class="middle-payment-row"><span>Chuyển khoản</span><span class="money-input-wrap"><input id="transferCustomerGiven" aria-label="Chuyển khoản" onfocus="this.select()" class="payment-input" value="0" inputmode="numeric" oninput="handleReturnPaymentInput(this, 'transfer')"><span class="money-unit">VNĐ</span><button type="button" class="btn-pay-all" onclick="fillReturnPaymentAll('transfer')">Tất cả</button></span></div>
         <div class="middle-payment-row"><span>Tài khoản ngân hàng <span id="bankBookRequiredMark" class="required-mark" style="display:none">*</span></span>
-          <select id="bankBookId" class="payment-select" disabled>
+          <select id="bankBookId" aria-label="Tài khoản ngân hàng" class="payment-select" disabled>
             <option value="">Chọn tài khoản</option>
           </select>
         </div>
-        <div class="middle-payment-row"><span>Tiền thừa</span><span class="money-input-wrap"><input id="changeReturnedToCustomer" class="payment-input" value="0" inputmode="numeric" oninput="handleReturnPaymentInput(this, 'change')"><span class="money-unit">VNĐ</span></span></div>
+        <div class="middle-payment-row"><span>Tiền thừa</span><span class="money-input-wrap"><input id="changeReturnedToCustomer" aria-label="Tiền thừa" onfocus="this.select()" class="payment-input" value="0" inputmode="numeric" oninput="handleReturnPaymentInput(this, 'change')"><span class="money-unit">VNĐ</span></span></div>
         <div class="middle-payment-row"><span id="returnPayableLabel">Cần trả khách</span><strong id="returnPayableAmount">0 VNĐ</strong></div>
         <div class="middle-payment-row"><span id="returnPaidLabel">Đã trả khách</span><strong id="returnPaidAmount">0 VNĐ</strong></div>
+        <div class="middle-payment-row" id="advanceReturnRow">
+          <label for="advanceReturn">Hoàn về tạm ứng</label>
+          <span class="money-input-wrap"><input id="advanceReturn" class="payment-input" inputmode="numeric" value="0" onfocus="this.select()" oninput="returnIsPayAllMode=false;renderReturnPaymentSummary()"><span class="money-unit">VNĐ</span></span>
+        </div>
+        <div id="returnOffsetSummary" hidden aria-live="polite">
+          <div class="middle-payment-row"><span>Cấn nợ hóa đơn</span><strong id="returnOffsetAmount"></strong></div>
+          <div class="middle-payment-row middle-payment-total"><span>Nợ sau khi trả</span><strong id="returnDebtAfter"></strong></div>
+        </div>
+        <div id="returnPaymentError" class="return-payment-error" role="alert" hidden></div>
         <div class="middle-payment-row middle-payment-total"><span id="returnRemainingLabel">Còn phải trả</span><strong id="returnRemainingAmount">0 VNĐ</strong></div>
       </div>
       <div id="returnStatus" class="return-status"></div>
@@ -357,7 +381,7 @@
     let returnPaymentPriority = 'cash';
     let cashBookOptions = [];
     let bankBookOptions = [];
-    let lastReturnPaymentTotals = { khachCanTra: 0, khachThanhToan: 0, tienThuaTraKhach: 0, tongKhachDua: 0, isRefund: true };
+    let lastReturnPaymentTotals = { tienMat: 0, chuyenKhoan: 0, khachCanTra: 0, khachThanhToan: 0, tienThuaTraKhach: 0, tongKhachDua: 0, isRefund: true };
     const fmt = n => Number(n || 0).toLocaleString('vi-VN');
     const fmtMoney = n => fmt(n) + ' VNĐ';
     const num = v => Number(String(v || '').replace(/\./g, '').replace(/,/g, '')) || 0;
@@ -844,6 +868,7 @@
               ten_thuoc_tinh: row.ten_thuoc_tinh || row.ten_quy_cach || '',
               so_luong: qty,
               don_gia: donGia,
+              chiet_khau: row.chiet_khau || 0, kieu_chiet_khau: row.kieu_chiet_khau,
               thanh_tien: net
             });
           });
@@ -856,6 +881,7 @@
           hang_hoa_id: item.hang_hoa_id,
           so_luong: item.so_luong,
           don_gia: item.don_gia,
+          chiet_khau: item.chiet_khau || 0, kieu_chiet_khau: item.kieu_chiet_khau,
           thanh_tien: net
         });
       });
@@ -998,13 +1024,17 @@
         lo_hang: item.lo_hang_display || item.lo_hang_id?.ten_lo || item.lo_hang_id?.ma_lo || '',
         chiet_khau: Number(item.chiet_khau || 0),
         don_gia: Number(item.don_gia || 0),
-        thanh_tien_goc: Number(item.thanh_tien || 0)
+        return_price: item.return_price
       }));
     }
 
     function applyInvoicePayload(payload) {
       if (!payload || !payload.invoice) throw new Error('Không có dữ liệu hóa đơn');
       selectedInvoice = payload.invoice;
+      returnPaymentTouched = false;
+      $('advanceReturn').value='0';
+      returnIsPayAllMode = false;
+      $('discount').value = '0';
       if (payload.return_multi_lot_note) alert(payload.return_multi_lot_note);
       returnItems = mapReturnItemsFromInvoiceLines(payload.items);
       const sellerNameEl = $('sellerName');
@@ -1263,12 +1293,22 @@
       }
       renderItems();
     }
+    function returnLineTotal(item) {
+      return item.return_price
+        ? window.KVReturnAmount.amount(item.return_price, item.so_luong, item.don_gia_tra)
+        : item.so_luong * item.don_gia;
+    }
+    function returnUnitPrice(item) {
+      return item.return_price && item.so_luong > 0
+        ? returnLineTotal(item) / item.so_luong
+        : item.don_gia;
+    }
     function renderItems(){
       const itemSearchEl = $('itemSearch');
       const q = itemSearchEl ? itemSearchEl.value.trim().toLowerCase() : '';
       const rows = returnItems.filter(i => !q || i.ma_hang.toLowerCase().includes(q) || i.ten_hang.toLowerCase().includes(q));
       const returnItemsEl = document.getElementById('returnItems');
-      returnItemsEl.innerHTML = rows.length ? rows.map((item, index) => `<div class="return-row"><i class="fa-regular fa-trash-can" onclick="removeItem('${item.line_key || item.hang_hoa_id}')" style="cursor:pointer"></i><div class="code">${item.ma_hang}</div><div class="name">${item.ten_hang}${item.ten_thuoc_tinh ? `<div class="origin">Thuộc tính: ${item.ten_thuoc_tinh}</div>` : ''}${item.lo_hang ? `<div class="origin">Lô: ${item.lo_hang}</div>` : ''}</div><div class="qty-wrap"><input class="line-input" inputmode="decimal" value="${window.KVStockQuantity.format(item.so_luong)}" oninput="handleNumInput(this)" onchange="setQty('${item.line_key || item.hang_hoa_id}',this.value)"><div class="origin">/ ${fmt(item.so_luong_goc)}</div></div><input class="line-input" inputmode="numeric" value="${fmt(item.don_gia)}" oninput="handleNumInput(this)" onchange="setPrice('${item.line_key || item.hang_hoa_id}',this.value)"><div class="num">${fmtMoney(item.so_luong * item.don_gia)}</div><i class="fa-solid fa-ellipsis-vertical"></i></div>`).join('') : '<div style="height:320px;display:flex;align-items:center;justify-content:center;color:#667085">Chọn hóa đơn để lấy hàng trả</div>';
+      returnItemsEl.innerHTML = rows.length ? rows.map((item, index) => `<div class="return-row"><i class="fa-regular fa-trash-can" onclick="removeItem('${item.line_key || item.hang_hoa_id}')" style="cursor:pointer"></i><div class="code">${item.ma_hang}</div><div class="name">${item.ten_hang}${item.ten_thuoc_tinh ? `<div class="origin">Thuộc tính: ${item.ten_thuoc_tinh}</div>` : ''}${item.lo_hang ? `<div class="origin">Lô: ${item.lo_hang}</div>` : ''}</div><div class="qty-wrap"><input class="line-input" inputmode="decimal" value="${window.KVStockQuantity.format(item.so_luong)}" oninput="handleNumInput(this)" onchange="setQty('${item.line_key || item.hang_hoa_id}',this.value)"><div class="origin">/ ${fmt(item.so_luong_goc)}</div></div><input class="line-input" inputmode="numeric" aria-label="Đơn giá trả" title="Đơn giá trả sau giảm. Xóa để dùng giá trên hóa đơn." data-allow-empty="1" value="${fmt(returnUnitPrice(item))}" oninput="handleNumInput(this)" onchange="setPrice('${item.line_key || item.hang_hoa_id}',this.value)"><div class="num">${fmtMoney(returnLineTotal(item))}</div><i class="fa-solid fa-ellipsis-vertical"></i></div>`).join('') : '<div style="height:320px;display:flex;align-items:center;justify-content:center;color:#667085">Chọn hóa đơn để lấy hàng trả</div>';
       renderTotals();
     }
     function renderSwapItems(){
@@ -1300,7 +1340,15 @@
     function setPrice(id, value){
       const item = returnItems.find(i => String(i.line_key || i.hang_hoa_id) === String(id));
       if(!item) return;
-      item.don_gia = num(value);
+      if (item.return_price) {
+        const proposed = value === '' ? null : Math.max(0, num(value));
+        const limit = window.KVReturnAmount.amount(item.return_price, item.so_luong);
+        if (proposed != null && proposed * item.so_luong > limit + 0.000001) {
+          alert('Đơn giá trả vượt giá trị sau giảm của hóa đơn.');
+        } else {
+          item.don_gia_tra = proposed;
+        }
+      } else item.don_gia = num(value);
       renderItems();
     }
     function removeItem(id){ returnItems = returnItems.filter(i => String(i.line_key || i.hang_hoa_id) !== String(id)); renderItems(); }
@@ -1351,7 +1399,7 @@
       renderSwapItems();
     }
     function getReturnDifferenceTotals() {
-      const total = returnItems.reduce((sum, item) => sum + item.so_luong * item.don_gia, 0);
+      const total = returnItems.reduce((sum, item) => sum + returnLineTotal(item), 0);
       const exchange = swapItems.reduce((sum, item) => sum + swapComputeLineTotal(item), 0);
       const discountEl = $('discount');
       const returnFeeEl = $('returnFee');
@@ -1402,6 +1450,11 @@
       }
       renderReturnPaymentSummary();
     }
+    // Đọc tiền do fmt() hiển thị theo vi-VN, không biến 1.234,5 thành 12.345.
+    function readPayment(el) {
+      const value = Number(String(el?.value || '0').replace(/\./g, '').replace(',', '.'));
+      return Number.isFinite(value) ? Math.max(0, value) : 0;
+    }
     function handleReturnPaymentInput(input, mode) {
       handleNumInput(input);
       if (mode === 'cash') returnPaymentPriority = 'cash';
@@ -1430,6 +1483,12 @@
       if (changeEl) changeEl.value = '0';
       renderReturnPaymentSummary();
     }
+    function resetReturnOffset() {
+      returnPaymentTouched = false;
+      $('advanceReturn').value='0';
+      returnIsPayAllMode = false;
+      renderReturnPaymentSummary();
+    }
     function renderReturnPaymentSummary() {
       const cashEl = $('cashCustomerGiven');
       const transferEl = $('transferCustomerGiven');
@@ -1440,26 +1499,37 @@
       const { payableValue, isRefund, isCollect } = getReturnDifferenceTotals();
       const khachCanTra = Math.max(0, payableValue);
       if (sectionEl) sectionEl.style.display = khachCanTra > 0 ? 'block' : 'none';
+      if (khachCanTra <= 0 || lastReturnPaymentTotals.isRefund !== isRefund) {
+        returnPaymentTouched = false;
+      $('advanceReturn').value='0';
+        returnIsPayAllMode = false;
+      }
       if (khachCanTra <= 0) {
         if (cashEl) cashEl.value = '0';
         if (transferEl) transferEl.value = '0';
         if (changeEl) changeEl.value = '0';
-        lastReturnPaymentTotals = { khachCanTra: 0, khachThanhToan: 0, tienThuaTraKhach: 0, tongKhachDua: 0, isRefund };
+        lastReturnPaymentTotals = { tienMat: 0, chuyenKhoan: 0, khachCanTra: 0, khachThanhToan: 0, tienThuaTraKhach: 0, tongKhachDua: 0, isRefund };
         return;
       }
-      if (!returnPaymentTouched && !returnIsPayAllMode) {
-        if (cashEl) cashEl.value = fmt(khachCanTra);
-        if (transferEl) transferEl.value = '0';
-        if (changeEl) changeEl.value = '0';
-      }
-      let tienMat = Math.max(0, num(cashEl ? cashEl.value : 0));
-      let chuyenKhoan = Math.max(0, num(transferEl ? transferEl.value : 0));
+      const autoPay = !returnPaymentTouched && !returnIsPayAllMode;
+      const noTruoc = isRefund ? Math.max(0, Number(selectedInvoice?.con_no || 0)) : 0;
+      $('returnPaymentTitle').textContent = isRefund ? 'Hoàn tiền và cấn nợ' : 'Chi tiết thanh toán';
+      $('returnDebtPanel').hidden = !isRefund || !noTruoc;
+      $('returnDebtBefore').textContent = fmtMoney(noTruoc);
+      $('returnOffsetSummary').hidden = !isRefund || !noTruoc;
+      changeEl.closest('.middle-payment-row').style.display = isRefund ? 'none' : '';
+      if (autoPay || isRefund) changeEl.value = '0';
+      $('advanceReturnRow').style.display = isRefund && selectedInvoice?.khach_hang_id ? '' : 'none';
+      const toAdvance = isRefund && selectedInvoice?.khach_hang_id ? readPayment($('advanceReturn')) : 0;
+      $('advanceReturn').value=fmt(toAdvance);
+      let tienMat = autoPay ? Math.max(0, khachCanTra - noTruoc - toAdvance) : readPayment(cashEl);
+      let chuyenKhoan = autoPay ? 0 : readPayment(transferEl);
       if (returnIsPayAllMode && khachCanTra > 0) {
         if (returnPayAllTarget === 'transfer') {
           tienMat = 0;
-          chuyenKhoan = khachCanTra;
+          chuyenKhoan = Math.max(0,khachCanTra - toAdvance);
         } else {
-          tienMat = khachCanTra;
+          tienMat = Math.max(0,khachCanTra - toAdvance);
           chuyenKhoan = 0;
         }
       }
@@ -1468,8 +1538,17 @@
       if (transferEl) transferEl.value = fmt(chuyenKhoan);
       const tienThuaTraKhach = Math.max(0, num(changeEl ? changeEl.value : 0));
       const khachThanhToan = tongKhachDua - tienThuaTraKhach;
-      const tienConLai = khachCanTra - khachThanhToan;
-      lastReturnPaymentTotals = { khachCanTra, khachThanhToan, tienThuaTraKhach, tongKhachDua, isRefund };
+      const canTru = Math.min(noTruoc, Math.max(0, khachCanTra - khachThanhToan - toAdvance));
+      const tienConLai = khachCanTra - khachThanhToan - canTru - toAdvance;
+      const loiHoan = !isRefund || !tienConLai ? '' : tienConLai < 0
+        ? 'Tiền thực hoàn vượt giá trị cần trả khách.'
+        : 'Cần hoàn thêm ' + fmtMoney(tienConLai) + ' sau khi cấn hết nợ hóa đơn.';
+      $('returnPaymentError').textContent = loiHoan;
+      $('returnPaymentError').hidden = !loiHoan;
+      $('returnOffsetAmount').textContent = fmtMoney(canTru);
+      $('returnDebtAfter').textContent = fmtMoney(noTruoc - canTru);
+      lastReturnPaymentTotals = { tienMat, chuyenKhoan, khachCanTra, khachThanhToan, tienThuaTraKhach,
+        tongKhachDua, isRefund, noTruoc, canTru, toAdvance, loiHoan };
       const payableLabelEl = $('returnPayableLabel');
       const paidLabelEl = $('returnPaidLabel');
       const remainingLabelEl = $('returnRemainingLabel');
@@ -1477,7 +1556,8 @@
       const paidAmountEl = $('returnPaidAmount');
       const remainingAmountEl = $('returnRemainingAmount');
       if (payableLabelEl) payableLabelEl.textContent = isCollect ? 'Khách cần trả thêm' : 'Cần trả khách';
-      if (paidLabelEl) paidLabelEl.textContent = isCollect ? 'Khách đã trả' : 'Đã trả khách';
+      if (paidLabelEl) paidLabelEl.textContent = isCollect ? 'Khách đã trả' : 'Thực hoàn cho khách';
+      remainingAmountEl.closest('.middle-payment-row').style.display = isRefund && noTruoc ? 'none' : '';
       if (remainingLabelEl) remainingLabelEl.textContent = isCollect
         ? (tienConLai < 0 ? 'Nợ khách' : 'Còn phải thu')
         : (tienConLai < 0 ? 'Trả thừa' : 'Còn phải trả');
@@ -1509,8 +1589,8 @@
       renderReturnPaymentSummary();
       const { payableValue } = getReturnDifferenceTotals();
       if (payableValue <= 0) return '';
-      const tienMat = num($('cashCustomerGiven')?.value);
-      const chuyenKhoan = num($('transferCustomerGiven')?.value);
+      if (lastReturnPaymentTotals.loiHoan) return lastReturnPaymentTotals.loiHoan;
+      const { tienMat, chuyenKhoan } = lastReturnPaymentTotals;
       const tienThua = num($('changeReturnedToCustomer')?.value);
       if (tienMat < 0 || chuyenKhoan < 0 || tienThua < 0) return 'Số tiền không được âm.';
       if (tienThua > lastReturnPaymentTotals.tongKhachDua) return 'Tiền thừa không được vượt tổng tiền thanh toán.';
@@ -1527,9 +1607,14 @@
       const cashBookEl = $('cashBookId');
       const bankBookEl = $('bankBookId');
       return {
-        khach_thanh_toan_them: lastReturnPaymentTotals.khachThanhToan,
-        tien_mat_khach_dua: Math.max(0, num($('cashCustomerGiven')?.value)),
-        chuyen_khoan_khach_dua: Math.max(0, num($('transferCustomerGiven')?.value)),
+        ...(lastReturnPaymentTotals.isRefund ? {
+          hoan_tam_ung: lastReturnPaymentTotals.toAdvance,
+          no_hoa_don_truoc: lastReturnPaymentTotals.noTruoc,
+          gia_tri_can_tru_cong_no: lastReturnPaymentTotals.canTru
+        } : {}),
+        khach_thanh_toan_them: lastReturnPaymentTotals.isRefund ? 0 : lastReturnPaymentTotals.khachThanhToan,
+        tien_mat_khach_dua: lastReturnPaymentTotals.tienMat,
+        chuyen_khoan_khach_dua: lastReturnPaymentTotals.chuyenKhoan,
         tien_thua_tra_khach: Math.max(0, num($('changeReturnedToCustomer')?.value)),
         payment_v2: true,
         so_quy_tien_mat_id: cashBookEl?.value || '',
@@ -1552,8 +1637,8 @@
       return window.KVVatChuaPayment.validate('returnVatChuaId');
     }
     function renderTotals(){
-      const origin = returnItems.reduce((sum, item) => sum + item.thanh_tien_goc, 0);
-      const total = returnItems.reduce((sum, item) => sum + item.so_luong * item.don_gia, 0);
+      const origin = returnItems.reduce((sum, item) => sum + item.so_luong * item.don_gia, 0);
+      const total = returnItems.reduce((sum, item) => sum + returnLineTotal(item), 0);
       const exchange = swapItems.reduce((sum, item) => sum + swapComputeLineTotal(item), 0);
       const discountEl = $('discount');
       const returnFeeEl = $('returnFee');
@@ -1569,6 +1654,8 @@
       const differenceTotalEl = $('differenceTotal');
       const pickupFeeNoteEl = $('pickupFeeNote');
       if (originTotalEl) originTotalEl.textContent = fmtMoney(origin);
+      $('returnSavingRow').style.display = origin - total > 0.000001 ? '' : 'none';
+      $('returnSaving').textContent = '−' + fmtMoney(Math.max(0, origin - total));
       if (returnTotalEl) returnTotalEl.textContent = fmtMoney(total);
       if (exchangeTotalEl) exchangeTotalEl.textContent = fmtMoney(exchange);
       if (differenceTotalEl) differenceTotalEl.textContent = fmtMoney(difference);
@@ -1586,7 +1673,7 @@
         openInvoiceModal();
         return;
       }
-      const items = returnItems.filter(i => i.so_luong > 0).map(i => ({ ct_hoa_don_id: i.ct_hoa_don_id || '', hang_hoa_id: i.hang_hoa_id, lo_hang_id: i.lo_hang_id || '', so_luong: i.so_luong, don_gia: i.don_gia, chiet_khau: i.chiet_khau || 0 }));
+      const items = returnItems.filter(i => i.so_luong > 0).map(i => ({ ct_hoa_don_id: i.ct_hoa_don_id || '', hang_hoa_id: i.hang_hoa_id, lo_hang_id: i.lo_hang_id || '', so_luong: i.so_luong, don_gia: i.don_gia, don_gia_tra: i.don_gia_tra, gia_tri_du_kien: returnLineTotal(i) }));
       if(!items.length) return alert('Vui lòng nhập số lượng hàng trả');
       const receiveMethod = getReceiveMethod();
       const senderName = (returnSenderName.value || '').trim() || selectedInvoice?.khach_hang_id?.ten_khach_hang || '';
@@ -1599,7 +1686,7 @@
       const swapStockError = validateSwapStock();
       if (swapStockError) return alert(swapStockError);
       const paymentError = validateReturnPayment();
-      if (paymentError) return alert(paymentError);
+      if (paymentError) return window.KvToast.show({ icon: 'error', text: paymentError });
       const vatChuaError = validateReturnVatChuaInput();
       if (vatChuaError) return alert(vatChuaError);
       const payload = {
@@ -1643,12 +1730,13 @@
         if(!res.ok || !result.success) throw new Error(result.message || 'Không tạo được phiếu trả hàng');
         status.style.color = '#008a3d';
         status.textContent = result.message || 'Đã tạo phiếu trả hàng';
+        window.KvToast.show({ icon: 'success', text: status.textContent });
         shouldNavigate = true;
         setTimeout(() => { window.location.href = '/don-hang/tra-hang'; }, 500);
       } catch (error) {
         status.style.color = '#d92d20';
         status.textContent = error.message || 'Lỗi khi tạo phiếu trả hàng';
-        alert(status.textContent);
+        window.KvToast.show({ icon: 'error', text: status.textContent });
         button.disabled = false;
         button.textContent = 'TRẢ HÀNG';
       } finally {
@@ -1664,7 +1752,7 @@
         copyDraft.return_items.forEach(row => {
           const key = String(row.hang_hoa_id) + '::' + String(row.lo_hang_id || '');
           const target = returnItems.find(item => String(item.hang_hoa_id) + '::' + String(item.lo_hang_id || '') === key);
-          if (target) target.so_luong = Number(row.so_luong || 0);
+          if (target) target.so_luong = Math.min(target.so_luong_goc, Number(row.so_luong || 0));
         });
       }
       if (copyDraft.exchange_items && copyDraft.exchange_items.length) {

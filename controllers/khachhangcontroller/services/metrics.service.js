@@ -8,7 +8,10 @@ async function loadCustomerFinancialMetrics(customerIds) {
     var results = await Promise.all([
         HoaDonBanHang.aggregate([
             { $match: { khach_hang_id: { $in: ids }, trang_thai: { $ne: 'cancelled' } } },
-            { $group: { _id: '$khach_hang_id', tong_ban: { $sum: { $ifNull: ['$tong_tien', 0] } } } }
+            // tong_tien đã trừ giảm giá dòng, chưa trừ giảm giá toàn hóa đơn.
+            { $group: { _id: '$khach_hang_id', tong_ban: { $sum: { $max: [0, { $subtract: [
+                { $ifNull: ['$tong_tien', 0] }, { $ifNull: ['$giam_gia', 0] }
+            ] }] } } } }
         ]),
         PhieuTraHang.aggregate([
             { $match: { khach_hang_id: { $in: ids }, trang_thai: { $ne: 'cancelled' } } },

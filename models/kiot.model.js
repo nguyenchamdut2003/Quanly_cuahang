@@ -1621,6 +1621,9 @@ GopHoaDonSchema.index({ hoa_don_nguon_ids: 1 });
 
 // PHIEU_TRA_HANG
 const PhieuTraHangSchema = new Schema({
+  nguoi_huy_id: { type: ObjectId, ref: 'NguoiDung' },
+  ngay_huy: Date,
+  ly_do_huy: String,
   vat_chua_request_key: { type: String, trim: true, maxlength: 120 },
   vat_chua_config: { type: Schema.Types.Mixed, default: undefined },
   ma_phieu_tra: { type: String, unique: true },
@@ -1634,6 +1637,14 @@ const PhieuTraHangSchema = new Schema({
   phi_tra_hang: { type: Number, default: 0 },
   khach_can_tra_them: { type: Number, default: 0 },
   can_tra_khach: { type: Number, default: 0 },
+  // Phiếu cũ không lưu tách phần thực hoàn và phần cấn nợ.
+  gia_tri_can_tru_cong_no: { type: Number, min: 0 },
+  no_hoa_don_truoc: { type: Number, min: 0 },
+  no_hoa_don_sau: { type: Number, min: 0 },
+  hoan_tam_ung: { type: Number, min: 0 },
+  tien_mat_hoan: { type: Number, min: 0 },
+  chuyen_khoan_hoan: { type: Number, min: 0 },
+  thuc_hoan: { type: Number, min: 0 },
   ly_do: { type: String },
   trang_thai: { type: String },
   trang_thai_du_lieu: { type: String, enum: ['active', 'inactive'], default: 'active' },

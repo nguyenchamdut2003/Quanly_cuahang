@@ -94,9 +94,9 @@ var CUSTOMER_IMPORT_NOTES = [
     { cot: 'Facebook', bat_buoc: 'Không', cach_nhap: 'Nhập link hoặc tên tài khoản Facebook.', dieu_kien: 'Có thể để trống.', vi_du: 'facebook.com/username' },
     { cot: 'Ngày sinh', bat_buoc: 'Không', cach_nhap: 'Nhập dạng DD/MM/YYYY hoặc YYYY-MM-DD.', dieu_kien: 'Chỉ dùng cho khách cá nhân; có thể để trống.', vi_du: '01/01/1990' },
     { cot: 'Giới tính', bat_buoc: 'Không', cach_nhap: 'Nhập "Nam", "Nữ", "Khác", "male", "female" hoặc "other".', dieu_kien: 'Giá trị khác danh sách cho phép sẽ để trống.', vi_du: 'Nam' },
-    { cot: 'MST', bat_buoc: 'Có với cá nhân', cach_nhap: 'Nhập mã số thuế cá nhân dạng số.', dieu_kien: 'Khách cá nhân bắt buộc có MST từ 10 đến 13 số.', vi_du: '0123456789' },
+    { cot: 'MST', bat_buoc: 'Không', cach_nhap: 'Nhập mã số thuế cá nhân dạng số.', dieu_kien: 'Có thể bỏ trống. Nếu nhập, dùng từ 10 đến 13 số.', vi_du: '0123456789' },
     { cot: 'Tên công ty', bat_buoc: 'Có với công ty', cach_nhap: 'Nhập tên công ty nếu loại khách hàng là Công ty.', dieu_kien: 'Khách công ty dùng tên này làm tên khách hàng nếu cột Tên khách hàng trống.', vi_du: 'Công ty ABC' },
-    { cot: 'Mã số thuế', bat_buoc: 'Không', cach_nhap: 'Nhập mã số thuế công ty.', dieu_kien: 'Dùng cho khách công ty; có thể để trống.', vi_du: '0312345678' },
+    { cot: 'Mã số thuế', bat_buoc: 'Có với công ty', cach_nhap: 'Nhập mã số thuế công ty.', dieu_kien: 'Công ty phải có mã số thuế từ 10 đến 13 số.', vi_du: '0312345678' },
     { cot: 'Ghi chú', bat_buoc: 'Không', cach_nhap: 'Nhập ghi chú nội bộ.', dieu_kien: 'Có thể để trống.', vi_du: 'Khách thân thiết' },
     { cot: 'Trạng thái', bat_buoc: 'Không', cach_nhap: 'Nhập "Đang hoạt động", "Ngừng hoạt động", "active" hoặc "inactive".', dieu_kien: 'Để trống mặc định là active. Giá trị khác danh sách cho phép sẽ báo lỗi.', vi_du: 'Đang hoạt động' }
 ];
@@ -391,7 +391,7 @@ function validateImportRows(parsed, validateCustomerPayload, normalizeCustomerPa
         } else if (validationError === 'invalid_phone') {
             errors.push('Dòng ' + item.rowNumber + ': số điện thoại không hợp lệ.');
         } else if (validationError === 'missing_mst') {
-            errors.push('Dòng ' + item.rowNumber + ': thiếu MST (khách cá nhân).');
+            errors.push('Dòng ' + item.rowNumber + ': thiếu mã số thuế công ty.');
         } else if (validationError === 'invalid_mst') {
             errors.push('Dòng ' + item.rowNumber + ': MST phải từ 10 đến 13 số.');
         }

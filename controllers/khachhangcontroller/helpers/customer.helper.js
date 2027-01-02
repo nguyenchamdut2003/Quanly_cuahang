@@ -56,7 +56,7 @@ function normalizeCustomerPayload(body) {
         mst: String(body.mst || '').trim(),
         ngay_sinh: parsedNgaySinh && !isNaN(parsedNgaySinh.getTime()) ? parsedNgaySinh : null,
         ten_cong_ty: tenCongTy,
-        ma_so_thue: String(body.ma_so_thue || '').trim(),
+        ma_so_thue: String(body.ma_so_thue ?? (loaiKhachHang === 'cong_ty' ? body.mst : '') ?? '').trim(),
         nguoi_dai_dien: String(body.nguoi_dai_dien || '').trim(),
         chuc_vu_nguoi_dai_dien: String(body.chuc_vu_nguoi_dai_dien || '').trim(),
         sdt: String(body.sdt || '').trim(),
@@ -97,10 +97,10 @@ function validateCustomerPayload(payload) {
     var primaryPhone = phoneDigits(payload.sdt);
     if (!primaryPhone) return 'missing_phone';
     if (!/^0\d{9}$/.test(primaryPhone)) return 'invalid_phone';
-    if (payload.loai_khach_hang === 'ca_nhan') {
-        if (!payload.mst) return 'missing_mst';
-        if (!/^\d{10,13}$/.test(payload.mst)) return 'invalid_mst';
-    }
+    var company = payload.loai_khach_hang === 'cong_ty';
+    var taxId = company ? payload.ma_so_thue : payload.mst;
+    if (company && !taxId) return 'missing_mst';
+    if (taxId && !/^\d{10,13}$/.test(taxId)) return 'invalid_mst';
     return '';
 }
 

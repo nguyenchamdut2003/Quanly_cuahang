@@ -1,3 +1,4 @@
+const { invoicePayable } = require('../../../utils/invoiceGoods');
 const { HoaDonBanHang, KhachHang, PhieuTraHang } = require('../../../models/kiot.model');
 const { buildProfitByCustomerReport } = require('../../../services/profitReport.service');
 const { getSalesRange } = require('../helpers/date.helper');
@@ -39,7 +40,7 @@ async function buildCustomerReport(query = {}) {
     invoices.forEach(item => {
         const key = String(item.khach_hang_id || '');
         const current = invoiceMap.get(key) || { revenue: 0, invoiceCount: 0 };
-        current.revenue += Number(item.thanh_toan || item.tong_tien || 0);
+        current.revenue += invoicePayable(item);
         current.invoiceCount += 1;
         invoiceMap.set(key, current);
     });

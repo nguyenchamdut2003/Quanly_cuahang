@@ -49,6 +49,7 @@ async function luuPhiVanChuyenKhachHang({
   dia_chi_khach_hang_id,
   doi_tac_giao_hang_id,
   phi_van_chuyen,
+  session,
   ghi_chu
 }) {
   if (!khach_hang_id || !dia_chi_khach_hang_id || !doi_tac_giao_hang_id) return null;
@@ -65,7 +66,7 @@ async function luuPhiVanChuyenKhachHang({
         trang_thai: 'active'
       }
     },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    { session, new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
   );
 }
 

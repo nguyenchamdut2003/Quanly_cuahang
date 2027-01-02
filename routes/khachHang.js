@@ -26,6 +26,8 @@ router.get('/api/:id/invoices', khachHangController.apiCustomerInvoices);
 router.get('/api/:id/returns', khachHangController.apiCustomerReturns);
 router.get('/api/:id/vat-chua', khachHangController.apiCustomerVatChua);
 router.get('/api/:id/debts', khachHangController.apiCustomerDebts);
+router.get('/api/:id/tam-ung/phan-bo', khachHangController.advanceWorkspace);
+router.post('/:id/tam-ung/can-tru', khachHangController.applyAdvanceOffset);
 router.get('/api/:id/tam-ung', khachHangController.apiCustomerAdvances);
 router.get('/api/:id/tam-ung/:advanceId/hoa-don', khachHangController.apiAdvancePayableInvoices);
 router.post('/:id/tam-ung', khachHangController.createCustomerAdvance);

@@ -46,14 +46,8 @@ async function detailSummary(kind,store,rows,goods){
  const originalPayable=sum(r=>order?r.tong_thanh_toan??r.tong_tien:r.thanh_toan);
  let paid=0,due=0,payable=0;
  if(order){
-  const [invoices,receipts]=await Promise.all([
-   models.HoaDonBanHang.find({cua_hang_id:store,don_hang_id:{$in:ids},trang_thai_du_lieu:'active',trang_thai:{$ne:'cancelled'}}).select('don_hang_id thanh_toan').lean(),
-   models.PhieuThuChi.find(receiptRowsForNetPaidFilter({cua_hang_id:store,$or:[{don_hang_id:{$in:ids}},{ma_chung_tu_goc:{$in:live.map(r=>r.ma_don_hang).filter(Boolean)}}],xuat_vat_chua_id:null,nhap_vat_chua_id:null})).select('don_hang_id ma_chung_tu_goc loai_phieu loai_thu_chi gia_tri trang_thai').lean()
-  ]);
-  const invBy=new Map(),receiptBy=new Map(),byCode=new Map(live.map(r=>[r.ma_don_hang,id(r._id)])),members=new Set(ids.map(id));
-  for(const r of invoices){const key=id(r.don_hang_id);invBy.set(key,(invBy.get(key)||0)+money(r.thanh_toan));}
-  for(const r of receipts){const key=members.has(id(r.don_hang_id))?id(r.don_hang_id):byCode.get(r.ma_chung_tu_goc);if(!key)continue;if(!receiptBy.has(key))receiptBy.set(key,[]);receiptBy.get(key).push(r);}
-  for(const r of live){const key=id(r._id),net=computeNetPaidFromReceiptRows(receiptBy.get(key)||[]),received=net>0?net:Math.max(0,money(r.khach_thanh_toan)),value=invBy.has(key)?invBy.get(key):money(r.tong_thanh_toan??r.tong_tien);paid+=received;payable+=value;due+=Math.max(0,value-received);}
+  const states=await require('./customerAdvance.service').orderStates(live);
+  for(const state of states.values()){paid+=state.paid;payable+=state.invoiced+state.pending;due+=state.remaining;}
  }else{
   // Match the invoice list's allocation-aware calculation without counting a receipt twice.
   const decorated=await require('../controllers/dathangcontroller/helpers/common.helper').decorateInvoices(live);

@@ -159,7 +159,16 @@ async function getDashboardData(user) {
       },
       { $unwind: '$invoice' },
       { $match: { 'invoice.ngay_ban': { $gte: monthStart } } },
-      { $group: { _id: '$hang_hoa_id', quantity: { $sum: '$so_luong' }, revenue: { $sum: '$thanh_tien' } } },
+      { $group: { _id: '$hang_hoa_id', quantity: { $sum: '$so_luong' }, revenue: {
+        $sum: { $cond: [
+          { $gt: ['$invoice.tong_tien', 0] },
+          { $multiply: ['$thanh_tien', { $divide: [
+            { $max: [0, { $subtract: ['$invoice.tong_tien', { $ifNull: ['$invoice.giam_gia', 0] }] }] },
+            '$invoice.tong_tien'
+          ] }] },
+          '$thanh_tien'
+        ] }
+      } } },
       { $sort: { revenue: -1 } },
       { $limit: 10 },
       {
@@ -206,7 +215,7 @@ async function getDashboardData(user) {
       icon: 'fa-receipt',
       actor: user?.ho_ten || 'Admin',
       text: `vừa bán đơn hàng ${item.ma_hoa_don}`,
-      value: item.thanh_toan || item.tong_tien || 0,
+      value: item.thanh_toan ?? item.tong_tien ?? 0,
       time: item.created_at || item.ngay_ban
     })),
     ...purchases.map(item => ({

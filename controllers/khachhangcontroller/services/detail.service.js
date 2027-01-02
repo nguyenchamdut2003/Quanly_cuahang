@@ -14,6 +14,7 @@ var {
     normalizeFilterQuery,
     buildFilterQueryString
 } = require('../helpers/filter.helper');
+var { loadCustomerFinancialMetrics } = require('./metrics.service');
 var { loadCustomerGroups } = require('./group.service');
 var { loadAddressTypes } = require('./addressType.service');
 
@@ -74,7 +75,11 @@ async function loadCustomerDetail(options) {
         .lean();
     if (!selectedCustomer) return null;
 
-    var customerGroups = await loadCustomerGroups();
+    var [customerGroups, metrics] = await Promise.all([
+        loadCustomerGroups(),
+        loadCustomerFinancialMetrics([selectedCustomer._id])
+    ]);
+    selectedCustomer.tong_ban = metrics[String(selectedCustomer._id)].tong_ban;
     var groupMap = customerGroups.reduce(function(map, group) {
         map[String(group._id)] = group.ten_nhom || '---';
         return map;

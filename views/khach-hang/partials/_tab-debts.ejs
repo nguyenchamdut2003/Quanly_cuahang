@@ -190,7 +190,12 @@
                   <td><%= formatDate(invoice.ngay_chung_tu) %></td>
                   <td class="text-right"><%= money(invoice.gia_tri_phai_tra || 0) %></td>
                   <td class="text-right"><%= money(invoice.da_thanh_toan || 0) %></td>
-                  <td class="text-right"><%= money(invoiceDebt) %></td>
+                  <td class="text-right">
+                    <%= money(invoiceDebt) %>
+                    <% if (invoice.gia_tri_can_tru_cong_no > 0) { %>
+                      <div class="customer-muted-cell kv-table-secondary kv-text-secondary">Đã cấn từ trả hàng <%= money(invoice.gia_tri_can_tru_cong_no) %></div>
+                    <% } %>
+                  </td>
                   <td class="text-right">
                     <input class="customer-pay-row-input js-customer-pay-row-paid-input kv-form-control kv-form-control--compact"
                       inputmode="numeric" autocomplete="off" value="0"

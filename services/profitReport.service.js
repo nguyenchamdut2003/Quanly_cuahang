@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { allocatedLines, splitValue } = require('../utils/invoiceGoods');
 const {
   HangHoa,
   LoHang,
@@ -34,18 +35,19 @@ function makeLotSpecKey(loHangId, spec) {
 function expandLineToLotSlices(line) {
   const attribute = String(line.ten_quy_cach || line.ten_thuoc_tinh || '').trim();
   const attrId = line.gia_tri_thuoc_tinh_id || null;
-  const unitSale = Math.max(0, Number(line.don_gia || 0));
   const allocations = Array.isArray(line.lot_allocations) ? line.lot_allocations : [];
 
   if (allocations.length) {
-    return allocations
-      .map(function(row) {
+    const valid = allocations.filter(row => row.lo_hang_id && Number(row.so_luong) > 0);
+    const shares = splitValue(line.net, valid.map(row => Number(row.so_luong)));
+    return valid
+      .map(function(row, i) {
         const qty = Math.max(0, Number(row.so_luong || 0));
         return {
           lo_hang_id: toObjectId(row.lo_hang_id),
           hang_hoa_id: toObjectId(line.hang_hoa_id?._id || line.hang_hoa_id),
           so_luong: qty,
-          doanh_thu: qty * unitSale,
+          doanh_thu: shares[i],
           ten_quy_cach: attribute,
           gia_tri_thuoc_tinh_id: attrId
         };
@@ -60,7 +62,7 @@ function expandLineToLotSlices(line) {
     lo_hang_id: lotId,
     hang_hoa_id: toObjectId(line.hang_hoa_id?._id || line.hang_hoa_id),
     so_luong: qty,
-    doanh_thu: qty * unitSale,
+    doanh_thu: line.net,
     ten_quy_cach: attribute,
     gia_tri_thuoc_tinh_id: attrId
   }];
@@ -83,7 +85,7 @@ async function loadSalesLineFacts(range, storeId) {
   if (storeId) invoiceFilter.cua_hang_id = storeId;
 
   const invoices = await HoaDonBanHang.find(invoiceFilter)
-    .select('_id khach_hang_id ma_hoa_don ngay_ban')
+    .select('_id khach_hang_id ma_hoa_don ngay_ban tong_tien giam_gia')
     .lean();
   if (!invoices.length) {
     return { invoices: [], lines: [], invoiceMap: new Map() };
@@ -99,7 +101,7 @@ async function loadSalesLineFacts(range, storeId) {
     .populate('lo_hang_id', 'ma_lo ten_lo gia_von don_gia_nhap nha_cung_cap_id')
     .lean();
 
-  return { invoices, lines, invoiceMap };
+  return { invoices, lines: allocatedLines(invoices, lines), invoiceMap };
 }
 
 async function buildLotCostMap(lines) {

@@ -1,4 +1,6 @@
 ﻿var ExcelJS = require('exceljs');
+var { formatDate } = require('./common.helper');
+var { buildFullAddress } = require('../../../utils/address');
 
 function exportText(value) {
     if (value === null || typeof value === 'undefined' || value === '') return '---';

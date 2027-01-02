@@ -125,6 +125,7 @@ async function applyMovement(p, direction) {
   const state = await prepareScope({ ...p, fifo_skip_reservation_sync: direction > 0 || p.fifo_skip_reservation_sync }), { scope, sources } = state;
   const quantity = qty(p.so_luong), variantName = name(p.ten_quy_cach);
   if (!(quantity > 0)) fail('Số lượng FIFO phải lớn hơn 0.');
+  if (direction < 0 && p.fifo_reverse_return_key) return undoReturn(p, state);
   if (p.fifo_restore_key || p.fifo_restore_line_id) return restoreMovement(p, state, direction);
   if (direction > 0) {
     const data = p.fifo_source || {};
@@ -172,6 +173,43 @@ async function applyMovement(p, direction) {
   if (remaining > EPS) allocations.push(...takeFromSources(sources, variantName, remaining, onlyIds));
   await saveSources(sources, p.session);
   return saveMovement(p, scope, direction, 'issue', allocations);
+}
+// Hủy trả hàng phải mở lại đúng phần đã hoàn trên dòng bán, không xuất FIFO lần thứ hai.
+async function undoReturn(p, state) {
+  const { scope, sources } = state;
+  const key = p.fifo_reverse_return_key;
+  const movement = await query(FifoMovement.findOne({ ...scope, movement_key: key }), p.session);
+  if (!movement) fail('Thiếu phân bổ gốc của phiếu trả. Cần đối soát kho trước khi hủy.');
+  if (movement.kind === 'receive') return restoreMovement({ ...p, fifo_restore_key: key }, state, -1);
+  if (movement.kind !== 'restore' || !movement.metadata?.originals?.length) fail('Nguồn trả hàng không hợp lệ.');
+  const originals = await query(FifoMovement.find({ ...scope, kind: 'issue',
+    movement_key: { $in: movement.metadata.originals } }).sort({ created_at: 1, _id: 1 }), p.session);
+  let total = 0;
+  const allocations = [];
+  for (const a of movement.allocations) {
+    const source = sources.find(s => id(s) === id(a.source_id));
+    if (!source || a.restored || a.ten_quy_cach !== name(p.ten_quy_cach)) fail('Nguồn trả hàng đã thay đổi.');
+    const v = variant(source, a.ten_quy_cach);
+    if (qty(v.so_luong - v.so_luong_dang_giu) < a.so_luong) fail('Hàng trả đã xuất hoặc đang được giữ, không đủ để hủy phiếu.');
+    let left = a.so_luong;
+    for (const sale of originals) {
+      for (const item of sale.allocations) {
+        if (id(item.source_id) !== id(source) || item.ten_quy_cach !== a.ten_quy_cach) continue;
+        const take = Math.min(item.restored, left);
+        item.restored = qty(item.restored - take);
+        left = qty(left - take);
+      }
+    }
+    if (left > EPS) fail('Số lượng hoàn không khớp dòng bán gốc.');
+    v.so_luong = qty(v.so_luong - a.so_luong);
+    source.issued = qty(source.issued + a.so_luong);
+    a.restored = a.so_luong;
+    total = qty(total + a.so_luong);
+    allocations.push({ source_id: a.source_id, ten_quy_cach: a.ten_quy_cach, so_luong: a.so_luong });
+  }
+  if (total !== qty(p.so_luong)) fail('Số lượng hủy không khớp dòng trả.');
+  await saveSources([...sources, ...originals, movement], p.session);
+  return saveMovement(p, scope, -1, 'reverse_receive', allocations, { originals: [key], cancelled_return: true });
 }
 async function restoreMovement(p, state, direction) {
   const { scope, sources } = state; let remaining = qty(p.so_luong); const allocations = []; let restoredValue = 0;

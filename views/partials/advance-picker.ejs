@@ -1,0 +1,39 @@
+<link rel="stylesheet" media="screen" href="/stylesheets/advance-picker.css">
+<div id="advancePicker" class="modal-overlay kv-ui-standard kv-app-typography" aria-hidden="true">
+  <section role="dialog" aria-modal="true" aria-labelledby="apTitle" class="ap-box">
+    <header><h3 class="kv-modal-title" id="apTitle">Cấn trừ tạm ứng</h3>
+      <button type="button" aria-label="Đóng" data-ap-close class="ap-close">×</button>
+    </header>
+    <div class="ap-content">
+      <div id="apHistory" class="ap-scroll" hidden></div>
+      <div id="apEditor">
+        <div class="ap-summary">
+          <div>Số dư tạm ứng<strong id="apAvailable"></strong></div>
+          <div>Số tiền cấn<strong id="apUsed"></strong></div>
+          <div>Còn sau khi cấn<strong id="apLeft"></strong></div>
+        </div>
+        <div class="ap-heading"><strong>Phiếu tạm ứng</strong>
+          <button type="button" class="ap-link" id="apFill">Dùng tối đa</button>
+        </div>
+        <div class="ap-scroll" id="apSources"></div>
+        <div id="apTargets">
+          <div class="ap-heading"><strong>Chứng từ nhận tiền cấn</strong>
+            <select class="kv-form-control kv-form-control--compact" aria-label="Loại chứng từ" id="apType">
+              <option value="orders">Đơn đặt hàng</option><option value="invoices">Hóa đơn</option>
+            </select>
+          </div>
+          <div id="apDocuments" class="ap-scroll"></div>
+          <div class="ap-heading"><span id="apSplit"></span>
+            <button type="button" class="ap-link" id="apAuto">Phân bổ từ cũ đến mới</button>
+          </div>
+          <input type="text" class="kv-form-control kv-form-control--normal" id="apNote" placeholder="Ghi chú cấn trừ" maxlength="300" aria-label="Ghi chú cấn trừ">
+        </div>
+        <p class="ap-tip" id="apTip"></p>
+        <div class="kv-form-error" role="alert" id="apError"></div>
+      </div>
+    </div>
+    <footer><button class="btn btn-secondary kv-button-text" type="button" data-ap-close>Bỏ qua</button>
+      <button class="btn btn-primary kv-button-text" type="button" id="apSave">Lưu cấn trừ</button></footer>
+  </section>
+</div>
+<script src="/javascripts/advance-picker.js"></script>
